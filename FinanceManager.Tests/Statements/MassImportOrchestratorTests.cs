@@ -2,10 +2,12 @@ using FinanceManager.Application.Securities;
 using FinanceManager.Application.Statements;
 using FinanceManager.Infrastructure.Statements;
 using FinanceManager.Infrastructure.Statements.Files;
+using FinanceManager.Infrastructure.Statements.Parsers;
 using FinanceManager.Shared.Dtos.Securities;
 using FinanceManager.Shared.Dtos.Statements;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using System.Text;
 
 namespace FinanceManager.Tests.Statements;
 
@@ -269,6 +271,70 @@ public sealed class MassImportOrchestratorTests
         Assert.Equal(MassImportFileType.Unknown, result.Files[0].FileType);
         Assert.False(result.Files[0].CanImport);
         Assert.Contains("File type could not be recognized", result.Files[0].ValidationMessage, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A Sparkasse transaction CSV must be analyzed as an account statement of the bank "Sparkasse": the
+    /// statement file factory resolves the new <see cref="Sparkasse_Csv_StatementFile"/>, the parser yields
+    /// movements, and the service display name is derived from the "Sparkasse" part of the file type's
+    /// class name.
+    /// </summary>
+    [Fact]
+    public async Task ProcessAsync_ShouldReportAccountStatement_WithBankSparkasse_ForSparkasseCsv()
+    {
+        var csvBytes = Encoding.UTF8.GetBytes(
+            "\"Auftragskonto\";\"Buchungstag\";\"Valutadatum\";\"Buchungstext\";\"Verwendungszweck\";\"Beguenstigter/Zahlungspflichtiger\";\"Kontonummer\";\"BLZ\";\"Betrag\";\"Waehrung\";\"Info\"\r\n" +
+            "\"DE44500105170648489890\";\"02.11.26\";\"03.11.26\";\"SONST.GUTSCHRIFT\";\"MREF+E000000000001.01.20200001CRED+DE00ZZZ00000000000\";\"Musterperson, Max\";\"DE38500105175423366608\";\"INGDDEFFXXX\";\"139,00\";\"EUR\";\"Umsatz gebucht\"\r\n");
+
+        var statementFile = new Sparkasse_Csv_StatementFile(NullLogger<Sparkasse_Csv_StatementFile>.Instance);
+        Assert.True(statementFile.Load("sparkasse.csv", csvBytes));
+
+        var statementFileFactory = new Mock<IStatementFileFactory>();
+        statementFileFactory
+            .Setup(x => x.Load(It.IsAny<string>(), It.IsAny<byte[]>()))
+            .Returns(statementFile);
+
+        var statementDraftService = new Mock<IStatementDraftService>();
+        statementDraftService
+            .Setup(x => x.CreateDraftAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()))
+            .Returns(EmptyDrafts());
+
+        var securityService = new Mock<ISecurityService>();
+        securityService
+            .Setup(x => x.ListAsync(It.IsAny<Guid>(), true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<SecurityDto>());
+
+        var importServiceFactory = new Mock<ISecurityPriceImportServiceFactory>();
+
+        var orchestrator = new MassImportOrchestrator(
+            statementDraftService.Object,
+            statementFileFactory.Object,
+            new IStatementFileParser[] { new Sparkasse_CSV_StatementFileParser(NullLogger<Sparkasse_CSV_StatementFileParser>.Instance) },
+            securityService.Object,
+            importServiceFactory.Object,
+            NullLogger<MassImportOrchestrator>.Instance);
+
+        var request = new MassImportBatchRequestDto
+        {
+            DialogPolicy = MassImportDialogPolicy.OnMissingInformation,
+            ConfirmExecution = false,
+            Files = new[]
+            {
+                new MassImportFileUploadDto
+                {
+                    FileId = Guid.NewGuid(),
+                    FileName = "sparkasse.csv",
+                    Content = csvBytes
+                }
+            }
+        };
+
+        var result = await orchestrator.ProcessAsync(Guid.NewGuid(), request, "trace-sparkasse", CancellationToken.None);
+
+        var file = Assert.Single(result.Files);
+        Assert.Equal(MassImportFileType.AccountStatement, file.FileType);
+        Assert.Equal("sparkasse", file.ServiceKey);
+        Assert.Equal("Sparkasse", file.ServiceDisplayName);
     }
 
     private static Fixture CreateFixture(
