@@ -108,6 +108,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStatementFileParser, Backup_JSON_StatementFileParser>();
         services.AddScoped<IStatementFileParser, Sparkasse_CSV_StatementFileParser>();
         services.AddScoped<IStatementFileParser, Sparkasse_MT940_StatementFileParser>();
+        services.AddScoped<IStatementFileParser, Sparkasse_Camt_StatementFileParser>();
         services.AddScoped<ISavingsPlanService, SavingsPlanService>();
         services.AddScoped<ISavingsPlanAccountLinkService, SavingsPlanAccountLinkService>();
         services.AddScoped<ISavingsPlanCategoryService, SavingsPlanCategoryService>();
@@ -147,6 +148,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStatementFile, Backup_JSON_StatementFile>();
         services.AddScoped<IStatementFile, Sparkasse_Csv_StatementFile>();
         services.AddScoped<IStatementFile, Sparkasse_MT940_StatementFile>();
+        services.AddScoped<IStatementFile, Sparkasse_Camt_StatementFile>();
         services.AddScoped<IStatementFileFactory>(sp => new StatementFileFactory(sp));
         services.AddScoped<IBudgetPlanningService, BudgetPlanningService>();
         services.AddScoped<IBudgetPurposeService, BudgetPurposeService>();
