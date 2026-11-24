@@ -289,6 +289,7 @@ public sealed class Sparkasse_MT940_StatementFileTests_Load
         services.AddScoped<IStatementFile, Backup_JSON_StatementFile>();
         services.AddScoped<IStatementFile, Sparkasse_Csv_StatementFile>();
         services.AddScoped<IStatementFile, Sparkasse_MT940_StatementFile>();
+        services.AddScoped<IStatementFile, Sparkasse_Camt_StatementFile>();
         services.AddScoped<IStatementFileFactory>(sp => new StatementFileFactory(sp));
         return services.BuildServiceProvider().GetRequiredService<IStatementFileFactory>();
     }

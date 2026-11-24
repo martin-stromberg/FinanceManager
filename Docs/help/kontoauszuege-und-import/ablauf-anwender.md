@@ -16,7 +16,9 @@ Ein Konto muss vorhanden sein. Für Wertpapierimporte sollte das betroffene Wert
 
 Die Umsatz-CSV-Exporte der Sparkasse („CSV", „camt.052 als CSV" und „MT940 als CSV") können unverändert hochgeladen werden — Format, Bank und Konto werden automatisch erkannt. Es werden nur bereits gebuchte Umsätze übernommen; vorgemerkte Umsätze bleiben unberücksichtigt. Enthält die Datei Umsätze mehrerer Konten, entsteht je Konto ein eigener Entwurf.
 
-Auch die MT940-Textdatei der Sparkasse (SWIFT-Tag-Format, `.TXT`) kann unverändert hochgeladen werden — Format, Bank und Konto werden ebenfalls automatisch erkannt. Alle Tagesblöcke der Datei werden zu einem einzigen Entwurf zusammengeführt; auch hier werden nur gebuchte Umsätze übernommen. Andere Sparkasse-Exportformate (XML- oder ZIP-Dateien) werden derzeit nicht erkannt.
+Auch die MT940-Textdatei der Sparkasse (SWIFT-Tag-Format, `.TXT`) kann unverändert hochgeladen werden — Format, Bank und Konto werden ebenfalls automatisch erkannt. Alle Tagesblöcke der Datei werden zu einem einzigen Entwurf zusammengeführt; auch hier werden nur gebuchte Umsätze übernommen.
+
+Ebenso kann der camt.052-Export der Sparkasse hochgeladen werden — ein ZIP-Archiv, das je Buchungstag ein XML-Dokument enthält. Das Archiv wird unverändert hochgeladen, ein Entpacken ist nicht erforderlich; Format, Bank und Konto werden automatisch erkannt. Enthält das Archiv Umsätze mehrerer Konten, entsteht je Konto ein eigener Entwurf; auch hier werden nur bereits gebuchte Umsätze übernommen. Lose XML-Dateien und andere ZIP-Archive werden derzeit nicht erkannt.
 
 Wenn eine Datei nicht automatisch zugeordnet werden kann, erscheint der Dialog „Massenimport prüfen". Dort wird jede Datei mit ihrem erkannten Typ und — falls der Import nicht möglich ist — dem Grund dafür angezeigt (z. B. „Der Dateityp konnte nicht erkannt werden."). Sie können Dateien aus dem Import ausschließen oder bei Wertpapierkursdateien das zugehörige Wertpapier auswählen. Die abschließende Sicherheitsfrage „Die Aktion kann nicht rückgängig gemacht werden." erscheint nur, wenn tatsächlich mindestens eine Datei importiert wird.
 

@@ -14,5 +14,7 @@ public enum ImportFormat
     /// <summary>Reversal/cancellation of a posting.</summary>
     Reversal = 3,
     /// <summary>SWIFT MT940 text file.</summary>
-    Mt940 = 4
+    Mt940 = 4,
+    /// <summary>ISO 20022 camt statement archive (XML in ZIP).</summary>
+    Camt = 5
 }

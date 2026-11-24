@@ -219,8 +219,9 @@
 - Erneuter Import derselben Datei oder derselben Variante: identische `Subject`-Werte → die Zeilen werden als `AlreadyBooked` markiert statt erneut gebucht.
 - Import desselben Zeitraums in einer anderen Variante: abweichende `Subject`-Werte → keine Duplikatmarkierung, die Zeilen erscheinen als neue Buchungen.
 - Import desselben Zeitraums als MT940-Textdatei: die `?20`-Unterfelder liefern denselben `MREF+…`-Verwendungszweck wie die Variante „MT940 als CSV" → die Duplikatmarkierung greift auch über diese Dateiformate hinweg.
+- Import desselben Zeitraums als camt.052-Archiv: das `Subject` folgt der camt-eigenen Referenzregel (`FI-UMSATZ-ID`/`AcctSvcrRef`) und weicht von den CSV- und MT940-Werten ab → keine formatübergreifende Duplikatmarkierung; innerhalb des camt-Formats greift die Erkennung wegen der deterministischen Regel.
 
-**Umsetzung:** `Sparkasse_CSV_StatementFileParser` (unveränderte `Verwendungszweck`-Übernahme in `Subject`), `SparkasseMt940Format.ParseTag86` (unveränderte `?20`-Konkatenation), `StatementDraftService.ClassifyInternalAsync` (Duplikatkriterium `BookingDate` + `Subject` + `Amount`).
+**Umsetzung:** `Sparkasse_CSV_StatementFileParser` (unveränderte `Verwendungszweck`-Übernahme in `Subject`), `SparkasseMt940Format.ParseTag86` (unveränderte `?20`-Konkatenation), `SparkasseCamtFormat` (camt-`Subject`-Regel), `StatementDraftService.ClassifyInternalAsync` (Duplikatkriterium `BookingDate` + `Subject` + `Amount`).
 
 ## MT940-Textexporte liefern nur gebuchte N-gekennzeichnete Sätze
 
@@ -282,3 +283,66 @@
 - Buchungstage ab dem Jahr 2050 würden der Regel folgend ins 20. Jahrhundert gelegt — dieselbe dokumentierte Grenze wie beim CSV-Format.
 
 **Umsetzung:** `SparkasseMt940Format.ParseSwiftDate`/`TryParseStatementLine61` (fester Pivot 49, identisch zu `SparkasseCsvFormat.ParseTwoDigitYearDate`).
+
+## camt.052-Archive liefern nur gebuchte Umsätze
+
+**Beschreibung:** Beim Import des camt.052-ZIP-Archivs der Sparkasse werden ausschließlich Einträge (`Ntry`) mit dem Status `BOOK` übernommen; Einträge mit anderem Status (z. B. `PDNG`) werden übersprungen.
+
+**Bedingungen:**
+- Die Datei wurde als camt.052-Archiv erkannt: ZIP-Container innerhalb der Schutzlimits, in dem mindestens ein Eintrag die camt-Dokumentsignatur erfüllt (`Document`-Wurzel in einem `camt.052.001.*`-Namespace mit `BkToCstmrAcctRpt`-Kind).
+- Der Status liegt als `<Sts>BOOK</Sts>` (Namespace-Version 2) oder `<Sts><Cd>BOOK</Cd></Sts>` (Version 8) vor; der Vergleich ist unabhängig von der Groß-/Kleinschreibung.
+
+**Verhalten:**
+- Status `BOOK`: Der Eintrag wird als Entwurfszeile übernommen.
+- Sonst: Der Eintrag wird übersprungen, bevor seine Feldinhalte ausgewertet werden.
+- Enthält das gesamte Archiv keinen gebuchten Eintrag, wird kein Entwurf erzeugt — die Datei gilt als nicht importierbar.
+- Ein gebuchter Eintrag mit fehlendem oder unparsebarem `BookgDt`, `Amt` oder `CdtDbtInd` verwirft das gesamte Archiv.
+
+**Umsetzung:** `SparkasseCamtFormat.IsBookedEntry`/`TryParseReport` und `Sparkasse_Camt_StatementFileParser`.
+
+## camt.052-Archiv erzeugt einen Entwurf je Konto
+
+**Beschreibung:** Das camt.052-Archiv ist die Verarbeitungseinheit: alle XML-Einträge werden gemeinsam gelesen und nach der Konto-Kennung ihrer Reports gruppiert; je enthaltenem Konto entsteht ein eigener Entwurf.
+
+**Bedingungen:**
+- Gruppierungsschlüssel ist `Rpt/Acct/Id/IBAN`; ein fehlender oder leerer `IBAN`-Wert fällt auf `Rpt/Acct/Id/Othr/Id` zurück.
+- Ein Report ganz ohne `Acct/Id` ist eine Strukturverletzung und verwirft das gesamte Archiv.
+
+**Verhalten:**
+- Je Konto entsteht ein `StatementParseResult` in Reihenfolge des ersten Auftretens; die Einträge werden je Entwurf fortlaufend ab 1 nummeriert.
+- `Header.IBAN` trägt die Konto-IBAN; beim `Othr/Id`-Fallback bleibt sie leer und der Zuordnungsdialog greift. `AccountNumber` erhält den Gruppierungsschlüssel, `BankCode` bleibt leer (camt.052 führt keine Bankleitzahl).
+- `Bal`-Salden-Elemente erzeugen keine Einträge; ihr frühestes bzw. spätestes Datum liefert `PeriodStart`/`PeriodEnd` des Entwurfs.
+- Archiveinträge ohne camt-Signatur (fremdes XML) werden toleriert und übersprungen.
+
+**Umsetzung:** `Sparkasse_Camt_StatementFileParser.ParseInternal`/`BuildResults` (Kontogruppen), `SparkasseCamtFormat.TryParseReport` (Konto-Fallback `IBAN` → `Othr/Id`).
+
+## camt-Subject stammt aus FI-UMSATZ-ID oder AcctSvcrRef
+
+**Beschreibung:** Der `Subject`-Wert einer camt-Entwurfszeile folgt einer festen Referenzregel und ist damit deterministisch; eine Bytegleichheit mit den `Subject`-Werten der CSV- und MT940-Exporte existiert nicht.
+
+**Bedingungen:**
+- Der Eintrag ist ein gebuchter Umsatz (`Sts` = `BOOK`).
+
+**Verhalten:**
+- Das erste `Refs/Prtry` mit `Tp` = `FI-UMSATZ-ID` liefert seinen `Ref`-Wert als `Subject`.
+- Fehlt eine solche Referenz, wird `AcctSvcrRef` unverändert übernommen — einschließlich des Literals `NONREF`.
+- Fehlt auch `AcctSvcrRef`, bleibt `Subject` leer.
+- Da das camt-Format kein `MREF`-Token führt, greift die Duplikaterkennung nur formatintern: Ein erneuter Import desselben camt-Archivs markiert die Zeilen als `AlreadyBooked`; derselbe Zeitraum als CSV- oder MT940-Export erzeugt abweichende `Subject`-Werte und damit neue Zeilen.
+
+**Umsetzung:** `SparkasseCamtFormat.TryParseReport`/`TryParseNtry` (`FiUmsatzIdType`, `AcctSvcrRef`-Fallback), `StatementDraftService.ClassifyInternalAsync` (Duplikatkriterium `BookingDate` + `Subject` + `Amount`).
+
+## camt.052-Archive unterliegen Schutzlimits beim Entpacken
+
+**Beschreibung:** Beim Laden eines camt.052-Archivs werden Sicherheitsgrenzen erzwungen, bevor der erste Eintrag entpackt wird; ein Archiv, das eine Grenze verletzt oder beschädigt ist, gilt als nicht erkannt — nicht als Fehler.
+
+**Bedingungen:**
+- Maximal 10 MB komprimierte Archivgröße, höchstens 400 Einträge, je Eintrag maximal 10 MB unkomprimiert, insgesamt höchstens 50 MB unkomprimiert und ein Kompressionsverhältnis bis 25 je Eintrag.
+- Eintragsnamen müssen flache `*.xml`-Dateinamen sein; Traversal-Segmente, Verzeichniseinträge und verschachtelte Archive werden abgewiesen.
+
+**Verhalten:**
+- Die Metadaten aller Einträge werden vor dem Entpacken validiert; jede Verletzung bricht die Erkennung ab.
+- Einträge werden mit begrenzter Kopie entpackt; ein Abweichen des tatsächlichen vom deklarierten Volumen verwirft das Archiv.
+- Grenzverletzungen und beschädigte Archive liefern „nicht erkannt" (`Load` = `false`), niemals eine Exception.
+- Das XML-Parsing läuft unter gehärteten Leseeinstellungen (DTDs verboten, Resolver deaktiviert) und ist gegen XXE- und Entity-Expansion-Angriffe abgesichert.
+
+**Umsetzung:** `Sparkasse_Camt_StatementFile.Load`, `SparkasseCamtFormat.HasZipSignature`/`TryExtractEntries`/`SafeXmlReaderSettings`.

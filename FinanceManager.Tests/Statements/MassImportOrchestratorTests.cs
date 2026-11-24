@@ -407,6 +407,68 @@ public sealed class MassImportOrchestratorTests
         Assert.Equal("Sparkasse", file.ServiceDisplayName);
     }
 
+    /// <summary>
+    /// A Sparkasse camt.052 ZIP archive must be analyzed as an account statement of the bank
+    /// "Sparkasse": the statement file factory resolves the new
+    /// <see cref="Sparkasse_Camt_StatementFile"/>, the parser yields movements, and the service
+    /// display name is derived from the "Sparkasse" part of the file type's class name.
+    /// </summary>
+    [Fact]
+    public async Task ProcessAsync_ShouldReportAccountStatement_WithBankSparkasse_ForSparkasseCamt()
+    {
+        var camtZip = CamtTestData.EvidenceArchive(v8: false);
+
+        var statementFile = new Sparkasse_Camt_StatementFile(NullLogger<Sparkasse_Camt_StatementFile>.Instance);
+        Assert.True(statementFile.Load("export.zip", camtZip));
+
+        var statementFileFactory = new Mock<IStatementFileFactory>();
+        statementFileFactory
+            .Setup(x => x.Load(It.IsAny<string>(), It.IsAny<byte[]>()))
+            .Returns(statementFile);
+
+        var statementDraftService = new Mock<IStatementDraftService>();
+        statementDraftService
+            .Setup(x => x.CreateDraftAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()))
+            .Returns(EmptyDrafts());
+
+        var securityService = new Mock<ISecurityService>();
+        securityService
+            .Setup(x => x.ListAsync(It.IsAny<Guid>(), true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<SecurityDto>());
+
+        var importServiceFactory = new Mock<ISecurityPriceImportServiceFactory>();
+
+        var orchestrator = new MassImportOrchestrator(
+            statementDraftService.Object,
+            statementFileFactory.Object,
+            new IStatementFileParser[] { new Sparkasse_Camt_StatementFileParser(NullLogger<Sparkasse_Camt_StatementFileParser>.Instance) },
+            securityService.Object,
+            importServiceFactory.Object,
+            NullLogger<MassImportOrchestrator>.Instance);
+
+        var request = new MassImportBatchRequestDto
+        {
+            DialogPolicy = MassImportDialogPolicy.OnMissingInformation,
+            ConfirmExecution = false,
+            Files = new[]
+            {
+                new MassImportFileUploadDto
+                {
+                    FileId = Guid.NewGuid(),
+                    FileName = "export.zip",
+                    Content = camtZip
+                }
+            }
+        };
+
+        var result = await orchestrator.ProcessAsync(Guid.NewGuid(), request, "trace-sparkasse-camt", CancellationToken.None);
+
+        var file = Assert.Single(result.Files);
+        Assert.Equal(MassImportFileType.AccountStatement, file.FileType);
+        Assert.Equal("sparkasse", file.ServiceKey);
+        Assert.Equal("Sparkasse", file.ServiceDisplayName);
+    }
+
     private static Fixture CreateFixture(
         IReadOnlyList<SecurityDto> activeSecurities,
         SecurityDto? resolvedSecurity,
