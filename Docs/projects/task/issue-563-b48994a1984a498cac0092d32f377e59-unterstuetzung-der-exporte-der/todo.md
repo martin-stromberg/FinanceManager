@@ -13,8 +13,8 @@ Issue: #563 – Unterstützung der Exporte der Sparkasse
 | [x] | 4 | Projektplan erstellen | `project-plan.md` |
 | [x] | 4 | Offene Punkte klären | 3 Punkte mit Auftraggeber entschieden (alle Formate, generisch, Enum erweitern) |
 | [x] | 4 | Planprüfung | `project-plan-check.md` (vollständig nach 2. Lauf) |
-| [ ] | 5 | Planungscommit | – |
-| [ ] | 5 | Entwicklungsschritte-Tracking | `steps.md`, `status.html` |
+| [x] | 5 | Planungscommit | – |
+| [x] | 5 | Entwicklungsschritte-Tracking | `steps.md`, `status.html` |
 | [ ] | 6 | Entwicklungsschleife | `acceptance-schritt-{n}.md` |
 | [ ] | 7 | Aufräumen und Abschlusscommit | – |
 
