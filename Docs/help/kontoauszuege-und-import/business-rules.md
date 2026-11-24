@@ -218,5 +218,67 @@
 **Verhalten:**
 - Erneuter Import derselben Datei oder derselben Variante: identische `Subject`-Werte → die Zeilen werden als `AlreadyBooked` markiert statt erneut gebucht.
 - Import desselben Zeitraums in einer anderen Variante: abweichende `Subject`-Werte → keine Duplikatmarkierung, die Zeilen erscheinen als neue Buchungen.
+- Import desselben Zeitraums als MT940-Textdatei: die `?20`-Unterfelder liefern denselben `MREF+…`-Verwendungszweck wie die Variante „MT940 als CSV" → die Duplikatmarkierung greift auch über diese Dateiformate hinweg.
 
-**Umsetzung:** `Sparkasse_CSV_StatementFileParser` (unveränderte `Verwendungszweck`-Übernahme in `Subject`), `StatementDraftService.ClassifyInternalAsync` (Duplikatkriterium `BookingDate` + `Subject` + `Amount`).
+**Umsetzung:** `Sparkasse_CSV_StatementFileParser` (unveränderte `Verwendungszweck`-Übernahme in `Subject`), `SparkasseMt940Format.ParseTag86` (unveränderte `?20`-Konkatenation), `StatementDraftService.ClassifyInternalAsync` (Duplikatkriterium `BookingDate` + `Subject` + `Amount`).
+
+## MT940-Textexporte liefern nur gebuchte N-gekennzeichnete Sätze
+
+**Beschreibung:** Beim Import der MT940-Textdatei der Sparkasse werden ausschließlich `:61:`-Sätze mit `N`-Transaktionscode und ohne `EC`/`ED`-Marke übernommen; vorgemerkte Umsätze sowie Salden- und Metatags erzeugen keine Entwurfszeilen.
+
+**Bedingungen:**
+- Die Datei wurde an der Tag-Signatur erkannt: erste nicht-leere Zeile `:20:`, im ersten Block (bis zum Blockende-`-` bzw. Dateiende) `:25:` und `:60F:`/`:60M:`.
+- Der `:61:`-Satz ist strukturell wohlgeformt; ein beschädigter Satz verwirft die gesamte Datei.
+
+**Verhalten:**
+- `C` und `RD` erzeugen positive Beträge (Gutschrift), `D` und `RC` negative (Belastung) — die Reversal-Marken kehren die Grundrichtung um.
+- `EC`/`ED`-Marken (vorgemerkte Umsätze) und Transaktionscodes ohne `N`-Präfix (z. B. `S`/`F`) werden übersprungen.
+- Salden- und Metatags (`:20:`/`:28C:`/`:60F:`/`:60M:`/`:62F:`/`:62M:`/`:64:`/`:65:`) erzeugen keine Einträge; `:60:`/`:62:` liefern lediglich Währung und Zeitraum des Entwurfs.
+- Enthält die Datei keinen gebuchten Umsatz, wird kein Entwurf erzeugt — die Datei gilt als nicht importierbar.
+
+**Umsetzung:** `Sparkasse_MT940_StatementFileParser` und `SparkasseMt940Format.TryParseStatementLine61` (`Mt940StatementLine.ProducesMovement`).
+
+## MT940-Textexporte ergeben einen Entwurf je Datei
+
+**Beschreibung:** Alle Tagesblöcke (`:20:`-Blöcke) einer MT940-Datei werden zu einem einzigen Entwurf zusammengeführt; ein hochgeladener Export erzeugt genau ein Ergebnis.
+
+**Bedingungen:**
+- Vor dem ersten `:61:`-Satz muss eine `:25:`-Kontokennung stehen — ein `:61:` ohne vorherige `:25:` verwirft die gesamte Datei.
+- Blöcke enden mit einer `-`-Zeile; Leerzeilen und ein abschließendes `-` ohne Zeilenumbruch sind zulässig.
+
+**Verhalten:**
+- Die Einträge behalten ihre Dateireihenfolge über Blockgrenzen hinweg und werden fortlaufend von 1 an nummeriert.
+- Weichen `:25:`-Kontokennungen der Blöcke voneinander ab, gilt die erste; die Abweichung wird als Warnung protokolliert, der Merge bleibt.
+- Ein `:86:`-Tag gehört zum unmittelbar vorhergehenden `:61:`-Satz seines Blocks; ein `:86:` ohne `:61:` oder zu einem übersprungenen `:61:` wird ignoriert.
+
+**Umsetzung:** `Sparkasse_MT940_StatementFileParser` (`AggregateBlocks`, `BuildResult`).
+
+## Kontozuordnung bei MT940 erfolgt über eine mod-97-abgeleitete IBAN
+
+**Beschreibung:** Die `:25:`-Kontokennung des MT940-Exports wird für die automatische Kontozuordnung in eine IBAN überführt; schlägt die Ableitung fehl, greifen der Kontoname-Fallback und der Zuordnungsdialog.
+
+**Bedingungen:**
+- `:25:` trägt entweder bereits eine IBAN oder die Form `BLZ/Kontonummer` (achtstellige BLZ, ein- bis zehnstellige Kontonummer).
+
+**Verhalten:**
+- `BLZ/Kontonummer`: Die Kontonummer wird links auf zehn Stellen aufgefüllt und die deutsche IBAN per mod-97-Verfahren berechnet.
+- Bereits-IBAN-Form: Der Wert wird direkt übernommen.
+- Weder die eine noch die andere Form: `Header.IBAN` bleibt leer; der Entwurf geht ohne automatische Kontozuordnung in den Zuordnungsdialog.
+
+**Umsetzung:** `SparkasseMt940Format.TryDeriveGermanIban` und `Sparkasse_MT940_StatementFileParser.BuildResult`.
+
+## Zweistellige Jahreszahlen im MT940-Export folgen derselben Pivotregel
+
+**Beschreibung:** Valuta- und Buchungsdaten der `:61:`-Sätze sowie die Salden-Daten liegen im SWIFT-Format `YYMMDD` vor; die zweistellige Jahreszahl wird mit derselben festen Pivotregel wie bei den Sparkasse-CSV-Exporten überführt.
+
+**Bedingungen:**
+- Der Wert besteht aus exakt sechs Ziffern und bildet ein gültiges Datum.
+- Das optionale `MMDD`-Buchungsdatum trägt keine Jahresangabe; fehlt es, gilt das Valutadatum als Buchungsdatum.
+
+**Verhalten:**
+- Jahre `00`–`49` werden als `2000`–`2049` gelesen, Jahre `50`–`99` als `1950`–`1999`.
+- Ein `MMDD`-Buchungsdatum erhält das Jahr des Valutadatums; liegt Buchungstag/-monat nach dem Valutadatum, gilt das Vorjahr (Buchung im Dezember, Valuta im Januar).
+- Ein nicht parsebares `:61:`-Datum führt zur Ablehnung der gesamten Datei; ein nicht parsebares Salden-Datum wird nur als Warnung protokolliert.
+- Buchungstage ab dem Jahr 2050 würden der Regel folgend ins 20. Jahrhundert gelegt — dieselbe dokumentierte Grenze wie beim CSV-Format.
+
+**Umsetzung:** `SparkasseMt940Format.ParseSwiftDate`/`TryParseStatementLine61` (fester Pivot 49, identisch zu `SparkasseCsvFormat.ParseTwoDigitYearDate`).
