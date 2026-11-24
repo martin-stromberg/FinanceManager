@@ -175,3 +175,48 @@
 - Ist keine Verknüpfung vorhanden, bleibt der Entwurf unzugeordnet.
 
 **Umsetzung:** `StatementDraftService` und `AccountService.GetLinkedIbansAsync`.
+
+## Sparkasse-CSV-Exporte liefern nur gebuchte Umsätze
+
+**Beschreibung:** Beim Import der Umsatz-CSV-Exporte der Sparkasse werden ausschließlich Zeilen mit dem Status „Umsatz gebucht" übernommen; andere Statuszeilen (z. B. vorgemerkte Umsätze) werden verworfen, bevor ihre Feldinhalte ausgewertet werden.
+
+**Bedingungen:**
+- Die Datei wurde an der Header-Signatur erkannt: vollständig quotierte `;`-CSV, deren erste nicht-leere Zeile den Pflichtkern der Spaltennamen enthält (`Auftragskonto`, `Buchungstag`, `Valutadatum`, `Buchungstext`, `Verwendungszweck`, `Beguenstigter/Zahlungspflichtiger`, `Betrag`, `Waehrung`, `Info`).
+- Die Datenzeile besteht die strukturelle Prüfung (vollständiges Quoting, Feldzahl gleich der Headerzahl); eine strukturell beschädigte Zeile verwirft die gesamte Datei.
+
+**Verhalten:**
+- Wenn `Info` = `Umsatz gebucht` (Groß-/Kleinschreibung egal): Die Zeile wird als Entwurfszeile übernommen.
+- Sonst: Die Zeile wird vor jeder Feldwert-Auswertung übersprungen.
+- Enthält die Datei keine gebuchte Zeile, wird kein Entwurf erzeugt — die Datei gilt als nicht importierbar.
+- Zeilen ohne `Auftragskonto`-Wert werden übersprungen und als Warnung protokolliert.
+
+**Umsetzung:** `Sparkasse_CSV_StatementFileParser` (`SparkasseCsvFormat.InfoBookedText`, `TryGetHeaderIndexMap`, `TrySplitQuotedCsvLine`).
+
+## Zweistellige Jahreszahlen im Sparkasse-Export folgen einer festen Pivotregel
+
+**Beschreibung:** `Buchungstag` und `Valutadatum` der Sparkasse-CSV-Exporte liegen im strengen Format `TT.MM.JJ` vor; die zweistellige Jahreszahl wird nach einer festen, dokumentierten Regel in ein vierstelliges Jahr überführt.
+
+**Bedingungen:**
+- Der Wert entspricht exakt dem Muster `TT.MM.JJ` (acht Zeichen, Punkte als Trenner).
+- Ein leeres `Valutadatum` ist zulässig und fällt auf das `Buchungstag` zurück.
+
+**Verhalten:**
+- Jahre `00`–`49` werden als `2000`–`2049` gelesen, Jahre `50`–`99` als `1950`–`1999` (Semantik analog `Calendar.TwoDigitYearMax` mit Pivot 2049).
+- Ein nicht parsebares `Buchungstag` oder ein befülltes, nicht parsebares `Valutadatum` führt zur Ablehnung der gesamten Datei.
+- Buchungstage ab dem Jahr 2050 würden der Regel folgend ins 20. Jahrhundert gelegt — eine bewusste, dokumentierte Grenze des Formats.
+
+**Umsetzung:** `SparkasseCsvFormat.ParseTwoDigitYearDate` (fester Pivot 49, konsistent zur impliziten `de-DE`-Auswertung der Template-Parser).
+
+## Duplikaterkennung beim Sparkasse-CSV-Import wirkt innerhalb eines Exportformats
+
+**Beschreibung:** Die Duplikatmarkierung bereits gebuchter Zeilen greift zuverlässig, wenn derselbe Zeitraum im selben Exportformat erneut importiert wird; formatübergreifend ist sie nicht möglich.
+
+**Bedingungen:**
+- Duplikatkriterium ist die Kombination aus Buchungsdatum, Verwendungszweck (`Subject`) und Betrag.
+- Der `Verwendungszweck` wird unverändert übernommen; die Exportvarianten liefern unterschiedliche Inhalte (leer bzw. der MT940-Referenztoken `MREF+…`).
+
+**Verhalten:**
+- Erneuter Import derselben Datei oder derselben Variante: identische `Subject`-Werte → die Zeilen werden als `AlreadyBooked` markiert statt erneut gebucht.
+- Import desselben Zeitraums in einer anderen Variante: abweichende `Subject`-Werte → keine Duplikatmarkierung, die Zeilen erscheinen als neue Buchungen.
+
+**Umsetzung:** `Sparkasse_CSV_StatementFileParser` (unveränderte `Verwendungszweck`-Übernahme in `Subject`), `StatementDraftService.ClassifyInternalAsync` (Duplikatkriterium `BookingDate` + `Subject` + `Amount`).

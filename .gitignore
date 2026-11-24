@@ -457,3 +457,6 @@ issue.md
 /stitch_advanced_portfolio_analysis_report.zip
 /.agents/
 /AGENTS.md
+
+# Scratchpad with real bank data - must never be committed
+_scraptchpad/

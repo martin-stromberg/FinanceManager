@@ -10,6 +10,8 @@ Der Bereich importiert Kontoauszugsdateien, erstellt daraus Entwürfe und verbuc
 
 Dateien werden hochgeladen und als Entwürfe vorbereitet. Danach folgen Klassifizierung, Validierung und optionale Nachbearbeitung pro Zeile, zum Beispiel Kontakt, Sparplan, Wertpapier, Split oder Kostenneutralität. Abschließend werden einzelne oder mehrere geprüfte Entwurfszeilen verbucht.
 
+Als Kontoauszugsdateien werden unter anderem die Umsatz-CSV-Exporte der Sparkasse erkannt — die Varianten „CSV", „camt.052 als CSV" und „MT940 als CSV" können unverändert hochgeladen werden; Format, Bank und Konto werden automatisch zugeordnet. Enthält eine solche Datei Umsätze mehrerer Konten, entsteht je Konto ein eigener Entwurf.
+
 Bei der Klassifizierung erhält jede Entwurfszeile außerdem eine Postenart: Eingang, Ausgang, Zinsen oder Steuer. Die Postenart wird zuerst über die am zugeordneten Bankkonto hinterlegten Kontierungsregeln bestimmt (siehe [Konten und Buchungen](../konten-und-buchungen/beschreibung.md)); trifft keine Regel zu, entscheidet das Betragsvorzeichen — negative Beträge gelten als Ausgang, alle anderen als Eingang. Die ermittelte Postenart steht als eigene Spalte in der Eintragsliste und ist auf der Karte der Entwurfszeile über das Feld „Postenart" vor dem Buchen manuell korrigierbar. Eine manuell gewählte Postenart bleibt bei späteren Klassifizierungsläufen erhalten und wird nicht überschrieben. Beim Buchen wird die Postenart der Zeile auf den entstehenden Bankposten übertragen.
 
 Im Massenänderungsmodus können editierbare Entwurfszeilen gemeinsam bearbeitet, zum Löschen vorgemerkt oder über die letzte leere Tabellenzeile neu ergänzt werden. Diese Änderungen bleiben zunächst lokal und werden erst beim Speichern des Massenänderungsmodus gemeinsam übernommen.
@@ -31,6 +33,7 @@ Die mobile Karte zeigt die fachlich relevanten Zuordnungen direkt am Eintrag: ei
 ## Beispiele
 
 - Ein CSV-Kontoauszug wird importiert und automatisch klassifiziert.
+- Ein Sparkasse-Umsatzexport wird hochgeladen; je enthaltenem Konto entsteht ein eigener Entwurf, nur die gebuchten Umsätze werden übernommen.
 - Ein unbekannter Händler wird anhand der bekannten Kontakte automatisch als Benutzerkontakt angelegt.
 - Ein Sammelauszug erzeugt mehrere Entwürfe, die später einzeln zugeordnet werden können.
 - Einzelne Entwurfszeilen werden vor der Verbuchung manuell korrigiert.
@@ -47,5 +50,8 @@ Die mobile Karte zeigt die fachlich relevanten Zuordnungen direkt am Eintrag: ei
 - Mehrdeutige Treffer in der bekannten-Kontakte-Liste erzeugen keine automatische Kontaktanlage.
 - Validierungswarnungen können das Buchen blockieren, wenn nicht explizit freigegeben.
 - Die Postenart ist in der Schnellbearbeitung und im Massenänderungsmodus nur lesend sichtbar; die manuelle Korrektur erfolgt ausschließlich über die Karte der Entwurfszeile. Bereits gebuchte Zeilen lassen sich dort nicht mehr ändern.
+- Aus den Sparkasse-CSV-Exporten werden ausschließlich gebuchte Umsätze übernommen; vorgemerkte Umsätze bleiben unberücksichtigt. Enthält eine solche Datei keinen einzigen gebuchten Umsatz, entsteht kein Entwurf.
+- Andere Sparkasse-Exportformate (reine Text- oder XML-Dateien) werden derzeit nicht erkannt; für den Import sind die CSV-Umsatzexporte zu verwenden.
+- In Sparkasse-CSV-Exporten stehen die Jahreszahlen zweistellig in der Datei; Buchungstage ab dem Jahr 2050 würden der festen Interpretationsregel folgend ins 20. Jahrhundert gelegt.
 - Die Anzahl exportierbarer Entwurfszeilen ist serverseitig begrenzt (Konfigurationsschlüssel `Exports:MaxRows`, Standard 50.000 Zeilen); bei Überschreitung wird der Export abgelehnt.
 - Im CSV-Export werden Zellwerte, die Tabellenprogramme als Formel interpretieren würden (z. B. führendes `=`, `+`, `-`, `@`), mit einem führenden Apostroph entschärft; der Text bleibt lesbar.
