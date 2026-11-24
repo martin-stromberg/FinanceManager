@@ -15,8 +15,8 @@ Issue: #563 – Unterstützung der Exporte der Sparkasse
 | [x] | 4 | Planprüfung | `project-plan-check.md` (vollständig nach 2. Lauf) |
 | [x] | 5 | Planungscommit | – |
 | [x] | 5 | Entwicklungsschritte-Tracking | `steps.md`, `status.html` |
-| [ ] | 6 | Entwicklungsschleife | `acceptance-schritt-{n}.md` |
-| [ ] | 7 | Aufräumen und Abschlusscommit | – |
+| [x] | 6 | Entwicklungsschleife | `acceptance-schritt-{1,2,3}.md` — alle Schritte abgenommen und gemergt |
+| [x] | 7 | Aufräumen und Abschlusscommit | – |
 
 ## Hinweise zur Ausführung
 
