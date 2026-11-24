@@ -337,6 +337,76 @@ public sealed class MassImportOrchestratorTests
         Assert.Equal("Sparkasse", file.ServiceDisplayName);
     }
 
+    /// <summary>
+    /// A Sparkasse MT940 text export must be analyzed as an account statement of the bank "Sparkasse":
+    /// the statement file factory resolves the new <see cref="Sparkasse_MT940_StatementFile"/>, the
+    /// parser yields movements, and the service display name is derived from the "Sparkasse" part of the
+    /// file type's class name.
+    /// </summary>
+    [Fact]
+    public async Task ProcessAsync_ShouldReportAccountStatement_WithBankSparkasse_ForSparkasseMt940()
+    {
+        var mt940Bytes = Encoding.UTF8.GetBytes(
+            ":20:STARTUMSE\r\n" +
+            ":25:40050150/0454091869\r\n" +
+            ":28C:00000/001\r\n" +
+            ":60F:C260803EUR30653,36\r\n" +
+            ":61:2609020901CR139,00N071NONREF\r\n" +
+            ":86:166?00SONST.GUTSCHRIFT?32Stromberg, Martin\r\n" +
+            ":62F:C260901EUR30792,36\r\n" +
+            "-\r\n");
+
+        var statementFile = new Sparkasse_MT940_StatementFile(NullLogger<Sparkasse_MT940_StatementFile>.Instance);
+        Assert.True(statementFile.Load("umsMT940.TXT", mt940Bytes));
+
+        var statementFileFactory = new Mock<IStatementFileFactory>();
+        statementFileFactory
+            .Setup(x => x.Load(It.IsAny<string>(), It.IsAny<byte[]>()))
+            .Returns(statementFile);
+
+        var statementDraftService = new Mock<IStatementDraftService>();
+        statementDraftService
+            .Setup(x => x.CreateDraftAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()))
+            .Returns(EmptyDrafts());
+
+        var securityService = new Mock<ISecurityService>();
+        securityService
+            .Setup(x => x.ListAsync(It.IsAny<Guid>(), true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<SecurityDto>());
+
+        var importServiceFactory = new Mock<ISecurityPriceImportServiceFactory>();
+
+        var orchestrator = new MassImportOrchestrator(
+            statementDraftService.Object,
+            statementFileFactory.Object,
+            new IStatementFileParser[] { new Sparkasse_MT940_StatementFileParser(NullLogger<Sparkasse_MT940_StatementFileParser>.Instance) },
+            securityService.Object,
+            importServiceFactory.Object,
+            NullLogger<MassImportOrchestrator>.Instance);
+
+        var request = new MassImportBatchRequestDto
+        {
+            DialogPolicy = MassImportDialogPolicy.OnMissingInformation,
+            ConfirmExecution = false,
+            Files = new[]
+            {
+                new MassImportFileUploadDto
+                {
+                    FileId = Guid.NewGuid(),
+                    FileName = "umsMT940.TXT",
+                    Content = mt940Bytes
+                }
+            }
+        };
+
+        var result = await orchestrator.ProcessAsync(Guid.NewGuid(), request, "trace-sparkasse-mt940", CancellationToken.None);
+
+        var file = Assert.Single(result.Files);
+        Assert.Equal(MassImportFileType.AccountStatement, file.FileType);
+        Assert.Equal("sparkasse", file.ServiceKey);
+        Assert.Equal("Sparkasse", file.ServiceDisplayName);
+    }
+
     private static Fixture CreateFixture(
         IReadOnlyList<SecurityDto> activeSecurities,
         SecurityDto? resolvedSecurity,
