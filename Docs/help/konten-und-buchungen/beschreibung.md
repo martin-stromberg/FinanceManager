@@ -18,6 +18,8 @@ Jede Bankbuchung trägt eine Postenart: Eingang, Ausgang, Zinsen oder Steuer. Di
 
 In der Detailansicht einer Buchung bietet die Ribbon-Gruppe „Verknüpfte Informationen“ direkte Sprünge zu den verknüpften Datensätzen: „Konto öffnen“, „Kontakt öffnen“, „Sparplan öffnen“ und „Wertpapier öffnen“ führen zur jeweiligen Detailkarte; von dort bringt die Zurück-Aktion zurück zur Buchung. Ist eine Verknüpfung am Eintrag nicht gesetzt, ist der zugehörige Eintrag deaktiviert. Über „Anhänge“ lässt sich die Anhangsliste der Buchung öffnen und dort Dateien und Links verwalten.
 
+Auf der Bankkonto-Karte führt die Aktion „Bankkontakt" in derselben Gruppe zur Karte des zugeordneten Kontakts. Sie folgt der aktuell im Feld „Bankkontakt" eingestellten Auswahl — einschließlich einer gerade geänderten, noch nicht gespeicherten Auswahl — und ist ohne Bankkontakt sowie bei einem neuen, noch nicht gespeicherten Konto deaktiviert.
+
 ## Beispiele
 
 - Ein Girokonto wird angelegt und mit einem Bankkontakt verknüpft.

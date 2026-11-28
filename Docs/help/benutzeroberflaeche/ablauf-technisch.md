@@ -73,6 +73,31 @@ Beteiligte Komponenten:
 - `FinanceManager.Web/Components/Shared/OverlayHost.razor` — rendert `UiOverlaySpec`-Payloads (`AttachmentsPanel`).
 - Tests: `PostingsCardViewModelLinkedTests` (Action-Ids, Payloads, `Disabled`-Konstellationen), `PostingsCardLinkedActionsPlaywrightTests` (Klick-Navigation inkl. `?back=`-Rückweg, Overlay, deaktivierte Buttons).
 
+### 5a. Effektiver Feldwert und „Kategorie"-Aufrufe in der `Linked`-Gruppe (Issue #597)
+
+Linked-Aktionen, deren Zielverknüpfung auf der Karte als Lookup-Feld editierbar ist, ermitteln Ziel-Id und `Disabled`-Status seit Issue #597 aus dem **effektiven Feldwert** — inklusive ungespeicherter Auswahl. Dafür stellt `BaseCardViewModel<T>` den `protected`-Helfer `GetEffectiveFieldGuidValue(string labelKey, Guid? fallback = null)` bereit, der die Semantik der bisherigen lokalen Funktion `GetFieldGuidValue` aus `SecurityCardViewModel.BuildRequestFromModel` verallgemeinert:
+
+1. `_pendingFieldValues[labelKey]` auswerten — Werte mit `Key`-Property (`LookupItem.Key` als `Guid` oder Guid-parsebarer String), direkte `Guid`-Werte oder Guid-parsebare Strings liefern den effektiven Wert; ein explizit `null`-gesetzter Pending-Eintrag gilt nicht als „geleert" und fällt wie ein fehlender Eintrag zurück.
+2. `CardRecord.Fields[labelKey].ValueId` (ungleich `null`/`Guid.Empty`) — `ValueId` ist aktuell, da `OnSelectLookupAsync` es direkt setzt und die `BuildCardRecord*`-Pfade Pending-Werte über `ApplyPendingValues` einmergen.
+3. VM-spezifischer persistierter Fallback (`Security?.CategoryId`, `Purpose?.BudgetCategoryId`, `Account?.BankContactId`, `Entry?.ContactId`/`SavingsPlanId`/`SecurityId`, `Draft?.DetectedAccountId`).
+4. Ein aufgelöstes `Guid.Empty` wird einheitlich zu `null` („kein Wert") normalisiert; `Disabled` prüft zusätzlich `Id`/`EntryId`/`DraftId == Guid.Empty` (ungespeicherte Neuanlage → Aktion erst nach dem Speichern aktiv).
+
+Die konkreten Anbindungen:
+
+- `SecurityCardViewModel` — neue `UiRibbonAction("Category", …)` an Position 0 des `Ribbon_Group_Linked`-Tabs (vor `Postings`, `Attachments`, `Prices`), Label `Ribbon_Category`, Icon `#groups`, `UiRibbonItemSize.Small`; Callback feuert `RaiseUiActionRequested("OpenCategory", $"card/securities/categories/{id}")` (relativ, ohne `?back=`); `CardPage.razor` `case "OpenCategory"` navigiert das Payload direkt. Die lokale `GetFieldGuidValue` in `BuildRequestFromModel` delegiert jetzt an den Basis-Helfer — die Speichersemantik bleibt unverändert.
+- `BudgetPurposeCardViewModel` — `Category` nutzt `GetEffectiveFieldGuidValue("Card_Caption_BudgetPurpose_BudgetCategoryId", Purpose?.BudgetCategoryId)`; Bugfix: Das Callback-Event wurde von `"Back"` (erzeugte in `CardPage` die defekte Route `list/budget/card/budget/categories/{id}`) auf `"OpenCategory"` korrigiert — Ziel `card/budget/categories/{id}` ohne `?back=`, analog zum Sparplan-Muster.
+- `BankAccountCardViewModel` — `OpenBankContact` nutzt `GetEffectiveFieldGuidValue("Card_Caption_Account_Contact", Account?.BankContactId)`; Payload-Format `contacts,{id}` unverändert (`CardPage` baut `card/contacts/{id}?back=…`).
+- `StatementDraftCardViewModel` — `OpenAccountDetails` nutzt `GetEffectiveFieldGuidValue("Card_Caption_StatementDrafts_AssignedAccount", Draft?.DetectedAccountId)` und sendet die effektive Konto-Id als String-Payload; `CardPage.razor` `case "OpenAccountDetails"` wertet ein Guid-Payload aus und baut `card/accounts/{id}?back=…` (der dortige VM-Fallback auf `Draft.DetectedAccountId` bleibt als Restpfad bestehen).
+- `StatementDraftEntryCardViewModel` — `OpenContact`/`OpenSavingsPlan`/`OpenSecurity` nutzen je `GetEffectiveFieldGuidValue` mit den Label-Keys `Card_Caption_StatementDrafts_Contact`/`_SavingsPlan`/`_Security` und Fallback `Entry?.X`; `RequestOpenLinkedCard(route, effektiveId)` inkl. `?back=` unverändert.
+- Unverändert bleiben Aktionen ohne editierbares Referenzfeld: `PostingsCardViewModel.Open*`, `BankAccountCardViewModel.OpenPostings`/`OpenAttachments`, `StatementDraftEntryCardViewModel.OpenAssignedStatement`.
+
+Beteiligte Komponenten:
+- `FinanceManager.Web/ViewModels/Common/BaseCardViewModel.cs` — `GetEffectiveFieldGuidValue` (Pending → `ValueId` → Fallback).
+- `FinanceManager.Web/ViewModels/Securities/SecurityCardViewModel.cs` — neue `Category`-Aktion, Delegation der lokalen `GetFieldGuidValue`.
+- `FinanceManager.Web/ViewModels/Budget/BudgetPurposeCardViewModel.cs`, `FinanceManager.Web/ViewModels/Accounts/BankAccountCardViewModel.cs`, `FinanceManager.Web/ViewModels/StatementDrafts/StatementDraftCardViewModel.cs`, `FinanceManager.Web/ViewModels/StatementDrafts/StatementDraftEntryCardViewModel.cs` — Effektivwert-Umstellung der Linked-Aktionen.
+- `FinanceManager.Web/Components/Pages/CardPage.razor` — generische `case`-Behandlung für `OpenCategory`, `OpenBankContact`, `OpenAccountDetails` (Guid-Payload).
+- Tests: `SecurityCardViewModelTests`, `BudgetPurposeCardViewModelTests`, `StatementDraftEntryCardViewModelTests`, Ergänzungen in `AccountDetailViewModelTests`/`StatementDraftCardViewModelTests`/`RibbonConfigTests` sowie die Playwright-Suites `SecurityCardLinkedActionsPlaywrightTests`, `BudgetPurposeCardLinkedActionsPlaywrightTests`, `LinkedActionsEffectiveValuePlaywrightTests`.
+
 ### 6. Seitenbezogene Mobile-Regeln
 
 Seiten mit komplexen Inhalten erhalten ergänzende Styles für Mobile-Breakpoints.

@@ -26,7 +26,7 @@
 | Sparplankategorieübersicht (`SavingsPlanCategoryListViewModel`) | `Navigieren`: Zurück — groß · `Verwalten`: Neu — groß |
 | Sparplankategoriedetail (`SavingsPlanCategoryCardViewModel`) | `Navigieren`: Zurück — groß · `Verwalten`: Speichern — groß, Löschen — klein |
 | Wertpapierübersicht (`SecuritiesListViewModel`) | `Verwalten`: Neu — groß, Kategorien — groß · `Ansicht`: Neu laden — groß, Suche zurücksetzen — klein, Nur aktive/Archiviert — klein · `Berichte`: Depot-Bericht — groß |
-| Wertpapierdetail (`SecurityCardViewModel`) | `Navigieren`: Zurück — groß · `Verwalten`: Speichern — groß, Löschen — klein, Archivieren — klein · `Verknüpfte Informationen`: Buchungen, Anhänge, Kurse — klein · `Berichte`: Detaillierte Analyse — groß |
+| Wertpapierdetail (`SecurityCardViewModel`) | `Navigieren`: Zurück — groß · `Verwalten`: Speichern — groß, Löschen — klein, Archivieren — klein · `Verknüpfte Informationen`: Kategorie, Buchungen, Anhänge, Kurse — klein · `Berichte`: Detaillierte Analyse — groß |
 | Wertpapierkategorieübersicht (`SecurityCategoriesListViewModel`) | `Navigieren`: Zurück — groß · `Verwalten`: Neu — groß |
 | Wertpapierkategoriedetail (`SecurityCategoryCardViewModel`) | `Navigieren`: Zurück — groß · `Verwalten`: Speichern — groß, Löschen — klein |
 | Budgetübersicht (`BudgetPurposeListViewModel`) | `Verwalten`: Neu — groß, Kategorien — groß · `Ansicht`: Neu laden — groß, Suche zurücksetzen — klein · `Analyse`: Vormonat, Aktueller Monat, Vorjahr, Aktuelles Jahr — klein · `Berichte`: Bericht — groß |
@@ -41,7 +41,7 @@
 
 **Umsetzung:** `GetRibbonRegisters(...)`/`GetRibbonRegisterDefinition(...)` der jeweiligen ViewModels baut die `UiRibbonTab`-Liste mit den `Sort`-Werten der Skala; `Ribbon.BuildTabsToRender()` merged registerübergreifend nach Gruppentitel und sortiert stabil nach `Sort` — dadurch kann die Setup-Ansicht ihr Ribbon aus den Registern mehrerer ViewModels zusammensetzen.
 
-> **Offene Ergänzungen:** In der Zielkonfiguration vorgesehene, heute noch nicht implementierte Aktionen (u. a. „Zurücksetzen" auf den Detailansichten, „Neu laden"/„Suche zurücksetzen" auf den Übersichten Sparplankategorie, Benutzer und KI-Zugänge, „Kategorie" im Wertpapierdetail, „Regeln → Neu" im Budgetzweck) werden nicht gestubbt; sie sind als GitHub-Issues #593–#609 erfasst und ergänzen das Menü, sobald sie implementiert sind.
+> **Offene Ergänzungen:** In der Zielkonfiguration vorgesehene, heute noch nicht implementierte Aktionen (u. a. „Zurücksetzen" auf den Detailansichten, „Neu laden"/„Suche zurücksetzen" auf den Übersichten Sparplankategorie, Benutzer und KI-Zugänge, „Regeln → Neu" im Budgetzweck) werden nicht gestubbt; sie sind als GitHub-Issues #593–#609 erfasst und ergänzen das Menü, sobald sie implementiert sind. Die Aktion „Kategorie" im Wertpapierdetail ist seit Issue #597 umgesetzt.
 
 ## Konditionaler Zurück-Button auf Übersichts- und Berichtsansichten
 
@@ -57,3 +57,19 @@
 - Wird ein `back`-Ziel abgelehnt, greifen die bisherigen Fallback-Routen (z. B. Liste der jeweiligen Entität).
 
 **Umsetzung:** `BankAccountListViewModel` und `BudgetReportViewModel` (bedingte Gruppenerzeugung), `ListPage`/`CardPage` (Parameter-Bindung, Validierung, `SetBackNavigation`), `NavigationManagerExtensions.IsSameOriginUri` (Open-Redirect-Abwehr).
+
+## Effektiver Feldwert in Aktionen der Gruppe „Verknüpfte Informationen"
+
+**Beschreibung:** Mit Issue #597 folgen alle Linked-Aktionen, deren Zielverknüpfung auf der Karte als Auswahlfeld (Lookup) editierbar ist, dem effektiven Feldwert — also der aktuell im Formular eingestellten Auswahl inklusive noch nicht gespeicherter Änderungen — statt dem zuletzt persistierten Wert. Ziel-URL und `Disabled`-Status spiegeln damit immer das, was der Anwender gerade sieht.
+
+**Bedingungen:**
+- Ein „effektiver Wert" liegt nur vor, wenn die Referenz per Kartenfeld änderbar ist. Aktionen ohne editierbares Referenzfeld (z. B. die `Open*`-Aktionen des `PostingsCardViewModel`, `OpenPostings`/`OpenAttachments`) verwenden weiterhin den persistierten Wert des geladenen Datensatzes.
+- Betroffene Zuordnungen: `SecurityCardViewModel.Category` (Feld `Card_Caption_Security_Category`), `SavingsPlanCardViewModel.Category` (Referenzimplementierung über `ValidateLookupField`-Model-Sync), `BudgetPurposeCardViewModel.Category` (`Card_Caption_BudgetPurpose_BudgetCategoryId`), `BankAccountCardViewModel.OpenBankContact` (`Card_Caption_Account_Contact`), `StatementDraftCardViewModel.OpenAccountDetails` (`Card_Caption_StatementDrafts_AssignedAccount`) sowie `StatementDraftEntryCardViewModel.OpenContact`/`OpenSavingsPlan`/`OpenSecurity` (`Card_Caption_StatementDrafts_Contact`/`_SavingsPlan`/`_Security`).
+
+**Verhalten:**
+- Wenn eine ungespeicherte Lookup-Auswahl vorliegt: Aktion navigiert auf den neu gewählten Datensatz; `Disabled` richtet sich nach diesem Wert.
+- Wenn keine Auswahl vorliegt bzw. das Feld leer ist: Aktion ist vorhanden, aber deaktiviert.
+- Wenn der Datensatz neu und ungespeichert ist (`Id`/`EntryId`/`DraftId == Guid.Empty`): Aktion deaktiviert — Aktivierung erst nach dem Speichern, auch bei bereits vorgewählter Verknüpfung.
+- `Guid.Empty` gilt überall als „kein Wert" und wird wie `null` behandelt.
+
+**Umsetzung:** `BaseCardViewModel<T>.GetEffectiveFieldGuidValue(string labelKey, Guid? fallback)` löst den Wert einheitlich auf: `_pendingFieldValues[labelKey]` (`LookupItem.Key`/`Guid`/Guid-parsebarer String) → `CardRecord.Fields[labelKey].ValueId` → persistierter Fallback; aufgelöstes `Guid.Empty` wird zu `null` normalisiert. Ein explizit auf `null` gesetzter Pending-Eintrag bedeutet kein „Geleert" (das Pending-Modell kann „geleert" nicht ausdrücken) und fällt wie ein fehlender Eintrag auf `ValueId`/Fallback zurück — identisch zur Speichersemantik in `BuildRequestFromModel`.

@@ -461,6 +461,8 @@ public sealed class BudgetPurposeCardViewModel : BaseCardViewModel<(string Key, 
             new UiRibbonAction("Delete", localizer["Ribbon_Delete"].Value, "<svg><use href='icons/sprite.svg#delete'/></svg>", UiRibbonItemSize.Small, Id == Guid.Empty, null, () => { RaiseUiActionRequested("Delete"); return Task.CompletedTask; })
         }, Sort: 10);
 
+        var effectiveCategoryId = GetEffectiveFieldGuidValue("Card_Caption_BudgetPurpose_BudgetCategoryId", Purpose?.BudgetCategoryId);
+
         var linked = new UiRibbonTab(localizer["Ribbon_Group_Linked"], new List<UiRibbonAction>
         {
             new UiRibbonAction(
@@ -468,17 +470,16 @@ public sealed class BudgetPurposeCardViewModel : BaseCardViewModel<(string Key, 
                 localizer["Ribbon_BudgetCategory"].Value,
                 "<svg><use href='icons/sprite.svg#tag'/></svg>",
                 UiRibbonItemSize.Small,
-                Purpose?.BudgetCategoryId == null || Purpose?.BudgetCategoryId == Guid.Empty,
+                Id == Guid.Empty || effectiveCategoryId == null,
                 null,
                 () =>
                 {
-                    var id = Purpose?.BudgetCategoryId;
-                    if (id == null || id == Guid.Empty)
+                    if (effectiveCategoryId == null)
                     {
                         return Task.CompletedTask;
                     }
 
-                    RaiseUiActionRequested("Back", $"card/budget/categories/{id.Value}");
+                    RaiseUiActionRequested("OpenCategory", $"card/budget/categories/{effectiveCategoryId.Value}");
                     return Task.CompletedTask;
                 })
         }, Sort: 55);

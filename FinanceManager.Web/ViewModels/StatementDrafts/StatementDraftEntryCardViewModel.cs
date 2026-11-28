@@ -1010,18 +1010,22 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
         tabs.Add(new UiRibbonTab(localizer["Ribbon_Group_Actions"].Value, actions));
 
         // Linked information group: open assigned Contact, SavingsPlan, Security (disabled when not assigned)
+        // Use effective field values so unsaved lookup selections are honored.
+        var effectiveContactId = GetEffectiveFieldGuidValue("Card_Caption_StatementDrafts_Contact", Entry?.ContactId);
+        var effectiveSavingsPlanId = GetEffectiveFieldGuidValue("Card_Caption_StatementDrafts_SavingsPlan", Entry?.SavingsPlanId);
+        var effectiveSecurityId = GetEffectiveFieldGuidValue("Card_Caption_StatementDrafts_Security", Entry?.SecurityId);
         var linkedActions = new List<UiRibbonAction>
         {
-            new UiRibbonAction("OpenContact", localizer["Ribbon_OpenContact"].Value, "<svg><use href='icons/sprite.svg#external'/></svg>", UiRibbonItemSize.Small, Entry == null || Entry.ContactId == null, null, new Func<Task>(() => {
-                RequestOpenLinkedCard("contacts", Entry?.ContactId);
+            new UiRibbonAction("OpenContact", localizer["Ribbon_OpenContact"].Value, "<svg><use href='icons/sprite.svg#external'/></svg>", UiRibbonItemSize.Small, EntryId == Guid.Empty || effectiveContactId == null, null, new Func<Task>(() => {
+                RequestOpenLinkedCard("contacts", effectiveContactId);
                 return Task.CompletedTask;
             })) { MobileShortcut = true },
-            new UiRibbonAction("OpenSavingsPlan", localizer["Ribbon_OpenSavingsPlan"].Value, "<svg><use href='icons/sprite.svg#external'/></svg>", UiRibbonItemSize.Small, Entry == null || Entry.SavingsPlanId == null, null, new Func<Task>(() => {
-                RequestOpenLinkedCard("savings-plans", Entry?.SavingsPlanId);
+            new UiRibbonAction("OpenSavingsPlan", localizer["Ribbon_OpenSavingsPlan"].Value, "<svg><use href='icons/sprite.svg#external'/></svg>", UiRibbonItemSize.Small, EntryId == Guid.Empty || effectiveSavingsPlanId == null, null, new Func<Task>(() => {
+                RequestOpenLinkedCard("savings-plans", effectiveSavingsPlanId);
                 return Task.CompletedTask;
             })) { MobileShortcut = true },
-            new UiRibbonAction("OpenSecurity", localizer["Ribbon_OpenSecurity"].Value, "<svg><use href='icons/sprite.svg#external'/></svg>", UiRibbonItemSize.Small, Entry == null || Entry.SecurityId == null, null, new Func<Task>(() => {
-                 RequestOpenLinkedCard("securities", Entry?.SecurityId);
+            new UiRibbonAction("OpenSecurity", localizer["Ribbon_OpenSecurity"].Value, "<svg><use href='icons/sprite.svg#external'/></svg>", UiRibbonItemSize.Small, EntryId == Guid.Empty || effectiveSecurityId == null, null, new Func<Task>(() => {
+                 RequestOpenLinkedCard("securities", effectiveSecurityId);
                  return Task.CompletedTask;
              })) { MobileShortcut = true }
         };
