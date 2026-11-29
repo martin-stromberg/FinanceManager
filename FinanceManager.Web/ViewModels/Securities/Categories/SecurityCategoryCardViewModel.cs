@@ -120,6 +120,14 @@ public sealed class SecurityCategoryCardViewModel : BaseCardViewModel<(string Ke
             if (symField != null) Model.SymbolAttachmentId = symField.SymbolId;
         }
 
+        // A symbol selected via ValidateSymbolAsync is stored as a pending attachment id; it is
+        // assigned to the category after the name was persisted (a new category needs its created id).
+        Guid? pendingSymbolId = null;
+        if (_pendingFieldValues.TryGetValue("Card_Caption_SecurityCategory_Symbol", out var pendingSymbol) && pendingSymbol is Guid g && g != Guid.Empty)
+        {
+            pendingSymbolId = g;
+        }
+
         try
         {
             if (Id == Guid.Empty)
@@ -151,6 +159,33 @@ public sealed class SecurityCategoryCardViewModel : BaseCardViewModel<(string Ke
             Model.Name = prevName; Model.SymbolAttachmentId = prevSymbolId;
             SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? ex.Message);
             return false;
+        }
+
+        // Create/Update already succeeded at this point. The pending symbol is assigned in its own
+        // try/catch so a failure here reports an error without rolling back the persisted baseline
+        // (SecurityCategories_SetSymbolAsync throws via EnsureSuccessStatusCode on non-404 errors).
+        if (pendingSymbolId.HasValue)
+        {
+            try
+            {
+                var assigned = await ApiClient.SecurityCategories_SetSymbolAsync(Id, pendingSymbolId.Value);
+                if (!assigned)
+                {
+                    // The name is persisted but the symbol was not assigned. Keep the pending value
+                    // so the user can trigger the save again (Save stays enabled). The baseline
+                    // symbol stays at the previously persisted attachment.
+                    Model.SymbolAttachmentId = prevSymbolId;
+                    SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? "Symbol assignment failed");
+                    return false;
+                }
+                Model.SymbolAttachmentId = pendingSymbolId;
+            }
+            catch (Exception ex)
+            {
+                Model.SymbolAttachmentId = prevSymbolId;
+                SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? ex.Message);
+                return false;
+            }
         }
 
         // Create/Update already succeeded - a reload failure only affects the view refresh and
@@ -260,26 +295,63 @@ public sealed class SecurityCategoryCardViewModel : BaseCardViewModel<(string Ke
     protected override bool IsSymbolUploadAllowed() => true;
 
     /// <summary>
-    /// Assigns a newly uploaded symbol (attachment) to the category. Updates the server and reloads the category; exceptions are swallowed.
+    /// Assigns a newly uploaded symbol (attachment) to the category by delegating to the API.
+    /// Kept as the contract implementation of the base class; this card assigns pending symbols
+    /// from <see cref="SaveAsync"/> instead, so errors propagate to the caller.
     /// </summary>
     /// <param name="attachmentId">Attachment id of the uploaded symbol, or <c>null</c> to clear the symbol.</param>
     protected override async Task AssignNewSymbolAsync(Guid? attachmentId)
     {
+        if (attachmentId.HasValue)
+        {
+            await ApiClient.SecurityCategories_SetSymbolAsync(Id, attachmentId.Value);
+        }
+        else
+        {
+            await ApiClient.SecurityCategories_ClearSymbolAsync(Id);
+        }
+    }
+
+    /// <summary>
+    /// Uploads the selected symbol file immediately (without assigning it) and marks the symbol
+    /// field as pending so the change participates in the card's save/reset flow. The assignment
+    /// via the set-symbol API happens in <see cref="SaveAsync"/> after create/update.
+    /// </summary>
+    /// <param name="stream">Stream containing the file content.</param>
+    /// <param name="fileName">Original file name.</param>
+    /// <param name="contentType">MIME content type.</param>
+    /// <returns>The uploaded attachment id, or <c>null</c> when the upload failed.</returns>
+    public override async Task<Guid?> ValidateSymbolAsync(System.IO.Stream stream, string fileName, string contentType)
+    {
         try
         {
-            if (attachmentId.HasValue)
+            if (!IsSymbolUploadAllowed()) return null;
+            var parent = GetSymbolParent();
+            var dto = await ApiClient.Attachments_UploadFileAsync((short)parent.Kind, parent.ParentId, stream, fileName, contentType, null, (short)FinanceManager.Domain.Attachments.AttachmentRole.Symbol);
+            if (dto == null)
             {
-                await ApiClient.SecurityCategories_SetSymbolAsync(Id, attachmentId.Value);
+                SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? "Upload failed");
+                return null;
+            }
+            var symField = CardRecord?.Fields.FirstOrDefault(f => f.LabelKey == "Card_Caption_SecurityCategory_Symbol");
+            if (symField != null)
+            {
+                symField.SymbolId = dto.Id;
+                ValidateFieldValue(symField, dto.Id); // marks the field pending and raises state changed
             }
             else
             {
-                await ApiClient.SecurityCategories_ClearSymbolAsync(Id);
+                _pendingFieldValues["Card_Caption_SecurityCategory_Symbol"] = dto.Id;
+                RaiseStateChanged();
             }
-            await LoadAsync(Id);
+            SetError(null, null); // clear a stale error banner from a previous failed attempt
+            return dto.Id;
         }
-        catch
+        catch (Exception ex)
         {
-            // ignore
+            SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? ex.Message);
+            RaiseStateChanged();
+            return null;
         }
     }
 
