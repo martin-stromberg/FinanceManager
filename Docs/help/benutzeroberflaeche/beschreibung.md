@@ -8,14 +8,29 @@ Die Anwendung stellt zentrale Seiten auf kleinen Displays (z. B. Smartphone-Brei
 
 ## Funktionsweise
 
-Das Layout nutzt eine mobile Leiste mit Menü-Schalter, ein ausklappbares Seitenmenü und eine abdeckende Fläche für die mobile Navigation.
+Die Anwendung nutzt auf dem Desktop eine schmale Symbol-Leiste am linken Rand als Hauptnavigation. Die Leiste enthält die Bereiche in fester Reihenfolge (Start, Konten, Kontakte, Sparpläne, Wertpapiere, Kontoauszüge, Budget, Berichte sowie – für Administratoren – Benutzerverwaltung, KI-Zugänge, Einrichtung, Hilfe und Abmelden); die Beschriftung erscheint als Tooltip, wenn der Mauszeiger auf einem Symbol ruht. Oberhalb des Inhalts zeigt eine Leiste den Titel des aktuellen Bereichs.
+Auf kleinen Displays ersetzt eine mobile Leiste mit Menü-Schalter die Symbol-Leiste; das Menü klappt dann als einblendbares Seitenmenü mit sichtbaren Beschriftungen auf und lässt sich über eine abdeckende Fläche wieder schließen.
 Listen, Karten und tabellarische Bereiche sind so eingebettet, dass bei Bedarf nur der Tabellenbereich horizontal scrollt.
 Zusätzlich gibt es seitenbezogene Anpassungen für Startseite, Berichte, Budgetreport, Einrichtung und Wertpapier-Auswertung auf schmalen Bildschirmen.
 Das Ribbon wird auf mobilen Breiten als Gruppe dargestellt. Geschlossene Gruppen können rechts im Gruppen-Header kompakte Symbol-Shortcuts anzeigen, wenn eine Aktion als mobiler Shortcut vorgesehen ist oder die Gruppe genau eine sichtbare und aktivierte Aktion enthält. Diese Shortcuts führen dieselbe Aktion wie der normale Ribbon-Eintrag aus, ohne die Gruppe zu öffnen. Sobald die Gruppe geöffnet ist, werden die Header-Shortcuts ausgeblendet.
 
-Auf den Detailseiten einzelner Einträge (z. B. Sparplan, Bankkonto oder Posten) ordnet das Ribbon seine Gruppen in einer festen Reihenfolge: Ganz vorne steht die Gruppe „Navigieren" mit der Zurück-Aktion, danach folgen die Verwaltungsaktionen des Eintrags (z. B. „Verwalten") und weiterführende Aktionsgruppen (z. B. „Buchungen" oder „Analyse"). Die Gruppe „Verknüpfte Informationen" — etwa für Anhänge oder zugehörige Datensätze — bildet stets den Abschluss des Ribbons.
+Das Ribbon folgt je Ansicht einer verbindlichen Standardkonfiguration: Welche Gruppen in welcher Reihenfolge erscheinen und ob eine Aktion als großes oder kleines Symbol dargestellt wird, ist pro Übersichts-, Detail-, Berichts- und Einstellungsansicht festgelegt. Die Gruppe „Navigieren" mit der Zurück-Aktion steht — sofern vorhanden — ganz vorne, gefolgt von der Gruppe „Verwalten" (Neu, Speichern, Zurücksetzen, Löschen, Archivieren). Danach ordnen sich weiterführende Gruppen ein — etwa „Ansicht" (Neu laden, Suche zurücksetzen, Anzeigefilter), „Filter", fachliche Gruppen wie „Analyse", „Buchungen", „Regeln", „Berichte" oder „Export". Die Gruppe „Verknüpfte Informationen" — etwa für Anhänge oder zugehörige Datensätze — bildet stets den Abschluss des Ribbons. Die primäre Aktion einer Ansicht erscheint mit großem Symbol, ergänzende Aktionen mit kleinem Symbol.
+
+Auf den Karten-Detailansichten verwirft die Aktion „Zurücksetzen" in der Gruppe „Verwalten" alle noch nicht gespeicherten Feldänderungen und stellt den zuletzt geladenen bzw. zuletzt erfolgreich gespeicherten Zustand wieder her — ohne den Datensatz erneut zu laden. Die Aktion ist nur aktiviert, solange ungespeicherte Änderungen vorliegen; auf einer Neuanlage-Karte stellt sie den initialen Zustand (leer bzw. vorbelegt) wieder her. Eine Ausnahme bildet die KI-Zugangskarte: Dort werden Änderungen am Rechteprofil, an Filtern und an Freigaben sofort gespeichert und bleiben vom Zurücksetzen der Kartenfelder unberührt.
+
+Die Aktionen der Gruppe „Verknüpfte Informationen" auf den Karten-Detailansichten öffnen direkt die Karte des zugeordneten Datensatzes — zum Beispiel „Kategorie" auf der Wertpapierkarte und der Budgetzweck-Karte, „Bankkontakt" auf der Bankkonto-Karte, „Bankkonto" auf der Kontoauszugs-Karte sowie „Kontakt", „Sparplan" und „Wertpapier" auf der Karte einer Kontoauszugszeile. Entspricht die Verknüpfung einem Auswahlfeld auf der Karte, folgt die Aktion stets der dort aktuell eingestellten Auswahl — einschließlich einer gerade geänderten, noch nicht gespeicherten Auswahl. Ist keine Verknüpfung gesetzt oder der Datensatz neu und noch nicht gespeichert, ist die Aktion deaktiviert; sie wird frühestens nach dem ersten Speichern aktiv.
+
+Auf der Kontenübersicht und im Budgetbericht erscheint die Gruppe „Navigieren" mit der Zurück-Aktion nur, wenn die Ansicht aus einem Kontext heraus geöffnet wurde, der eine Rückkehr vorsieht — beim regulären Öffnen über die Hauptnavigation entfällt sie. In allen Fällen führt „Zurück" ausschließlich zu Zielen innerhalb der Anwendung. Die Aktion „Suche zurücksetzen" ist auf Übersichtsseiten nur aktiviert, solange ein Suchbegriff eingegeben ist.
+
+Übersichtsseiten besitzen wie die Detailansichten ein eigenes Inhaltspanel, sodass Listen und Karten beim Wechsel zwischen Übersicht und Detailansicht an derselben Stelle mit denselben Abständen stehen und kein Layout-Sprung auftritt.
+
+Auf der Einstellungsseite heißen die Ribbon-Gruppen „Programmversion" (bisher „Aktualisierungen", gleichzeitig Titel des zugehörigen Abschnitts) und „Sicherungen" (bisher „Datensicherungen"). Weitere Gruppen sind „Daten" (Aggregatposten neu berechnen, Cache zurücksetzen), „Profil" (Zeitzone neu ermitteln) und „KI" (Genehmigungen, Protokoll, Sicherheit). In der Sicherungs-Tabelle wird das Löschen-Symbol lesbar dargestellt — schwarz auf dem roten Button, im Hover-Zustand in dunklem Rot.
+
+Als Programmsymbol (Favicon) verwendet die Anwendung ein F-Monogramm mit Chart-Trendlinie im Teal-Violett-Verlauf auf dunkler Kachel — passend zur Farbgestaltung der Oberfläche.
 
 Bei Navigationen, bei Formularen und bei länger laufenden Aktionen, die Inhalte nachladen, zeigt die Oberfläche eine globale, schmale Ladeleiste. Sie liegt auf Desktopgeräten am oberen Rand und auf mobilen Breiten direkt unterhalb der mobilen Leiste. Die animierte Leiste verwendet bei jedem Neustart eine neue Farbe und bleibt sichtbar, bis die Zielseite erreicht oder der Vorgang abgeschlossen ist. Mehrere schnelle Interaktionen aktualisieren dieselbe Leiste, sodass höchstens eine Ladeleiste sichtbar ist.
+
+Über den Eintrag „Hilfe" in der Symbol-Leiste öffnet sich der Hilfebereich mit einer Übersicht aller freigegebenen Anwender-Themen. Die Suche dort startet live während der Eingabe sowie per Eingabetaste oder über die Schaltfläche „S" und berücksichtigt Begriffe ab zwei Zeichen. Bei Treffern erscheint eine Liste der gefundenen Themen, die sich per Klick direkt öffnen lassen; findet die Suche nichts, weist ein Hinweis darauf hin. Wird die Eingabe unter zwei Zeichen gekürzt oder geleert, erscheint wieder die vollständige Themenliste. Solange die Anwendung die Suche beim ersten Aufruf vorbereitet, zeigt ein Ladezeichen neben der Schaltfläche den Vorgang an; lässt sich die Suche nicht vorbereiten, erscheint eine Meldung, über die sich der Vorgang per „Erneut versuchen" wiederholen lässt.
 
 ### Bestätigungsdialoge
 
@@ -31,8 +46,13 @@ Ob solche Nachfragen erscheinen, steuert die Einstellung „Bestätigungsdialoge
 - Auf der Berichtsseite werden Filtergruppen und Dialogaktionen auf mobile Breiten gestapelt.
 - In der Wertpapier-Performance bleiben Tabs nutzbar, da die Tab-Leiste horizontal scrollbar ist.
 - In geschlossenen mobilen Ribbon-Gruppen können häufige Aktionen wie Speichern, Neu laden oder Zurück direkt über das Symbol im Header ausgelöst werden.
+- Auf der Kontaktkarte stellt „Zurücksetzen" nach einer Feldänderung den zuletzt gespeicherten Stand wieder her; ohne ungespeicherte Änderungen ist die Schaltfläche deaktiviert.
+- Auf der Sparplanübersicht bietet das Ribbon die Gruppen „Verwalten" (Neu, Kategorien) und „Ansicht" (Neu laden, Suche zurücksetzen, Nur aktive/Archiviert) in dieser Reihenfolge.
+- Vom Budgetbericht führt „Zurück" zur Budgetübersicht, wenn der Bericht von dort aus geöffnet wurde; beim direkten Aufruf über die Hauptnavigation fehlt die Schaltfläche.
+- Auf der Wertpapierkarte führt „Kategorie" in der Gruppe „Verknüpfte Informationen" direkt zur Karte der zugeordneten Kategorie — auch dann, wenn die Kategorie gerade erst im Auswahlfeld geändert und noch nicht gespeichert wurde.
 - Bei einem Seitenwechsel oder beim Nachladen größerer Berichte zeigt die globale Ladeleiste unmittelbar den laufenden Vorgang an.
 - Beim Löschen eines Anhangs in der geöffneten Anhangsliste erscheint die Sicherheitsabfrage im Vordergrund und lässt sich bestätigen oder abbrechen.
+- In der Hilfe liefert die Eingabe „Konto" bereits während des Tippens eine Trefferliste; ein Klick auf ein Ergebnis öffnet das Thema direkt.
 
 ## Einschränkungen
 

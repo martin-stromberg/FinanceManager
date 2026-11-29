@@ -217,18 +217,92 @@ public sealed class UsersViewModelTests
     }
 
     /// <summary>
-    /// Verifies that the user list's ribbon exposes exactly one group ("Actions") in the current UI design,
-    /// a regression guard against an unintended extra group appearing after a ribbon layout change.
+    /// The users overview hides the date range filter — users carry no list-relevant date.
     /// </summary>
     [Fact]
-    public void GetRibbon_ShouldComposeGroups_ByState()
+    public void AllowRangeFiltering_IsFalse()
+    {
+        var (vm, _) = CreateListVm();
+        Assert.False(vm.AllowRangeFiltering);
+    }
+
+    /// <summary>
+    /// A search term filters the user list by username substring (case-insensitive); clearing it
+    /// restores the full list.
+    /// </summary>
+    [Fact]
+    public async Task Search_ShouldFilterByUsername()
+    {
+        var (vm, apiMock) = CreateListVm();
+        var users = new List<UserAdminDto>
+        {
+            new UserAdminDto(Guid.NewGuid(), "alice", false, true, null, DateTime.UtcNow, null),
+            new UserAdminDto(Guid.NewGuid(), "Bob", true, true, null, DateTime.UtcNow, null)
+        };
+        apiMock.Setup(a => a.Admin_ListUsersAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(users);
+
+        vm.SetSearch("ALI");
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
+        Assert.Single(vm.Items);
+        Assert.Equal("alice", vm.Items[0].Username);
+
+        vm.SetSearch("ob");
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
+        Assert.Single(vm.Items);
+        Assert.Equal("Bob", vm.Items[0].Username);
+
+        vm.SetSearch(string.Empty);
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2, vm.Items.Count);
+    }
+
+    /// <summary>
+    /// Verifies that the user list's ribbon composes the "Verwalten" group (Sort 10, New) and the
+    /// "Ansicht" group (Sort 30, Reload + ClearSearch) — ClearSearch is disabled while no search
+    /// term is set and both actions raise the matching generic UI action.
+    /// </summary>
+    [Fact]
+    public async Task GetRibbon_ShouldComposeGroups_ByState()
     {
         var (listVm, _) = CreateListVm();
         var loc = new FakeLocalizer();
 
         var regs = listVm.GetRibbon(loc);
         var groups = regs.ToUiRibbonGroups(loc);
-        Assert.Equal(1, groups.Count); // UserListViewModel exposes only Actions group in new design
+        Assert.Equal(2, groups.Count);
+
+        var tabs = (regs ?? new List<UiRibbonRegister>()).SelectMany(r => r.Tabs ?? new List<UiRibbonTab>()).ToList();
+        Assert.Equal(2, tabs.Count);
+        Assert.Equal("Ribbon_Group_Manage", tabs[0].Title);
+        Assert.Equal(10, tabs[0].Sort);
+        Assert.Equal(new[] { "New" }, tabs[0].Items.Select(i => i.Id));
+
+        Assert.Equal("Ribbon_Group_View", tabs[1].Title);
+        Assert.Equal(30, tabs[1].Sort);
+        Assert.Equal(new[] { "Reload", "ClearSearch" }, tabs[1].Items.Select(i => i.Id));
+
+        var reload = tabs[1].Items[0];
+        Assert.Equal(UiRibbonItemSize.Large, reload.Size);
+        Assert.True(reload.MobileShortcut);
+        Assert.False(reload.Disabled);
+
+        var clearSearch = tabs[1].Items[1];
+        Assert.Equal(UiRibbonItemSize.Small, clearSearch.Size);
+        Assert.True(clearSearch.Disabled); // no search term set
+
+        // Disabled is a snapshot taken when the register is built — refetch after SetSearch.
+        listVm.SetSearch("x");
+        var tabsAfterSearch = (listVm.GetRibbon(loc) ?? new List<UiRibbonRegister>())
+            .SelectMany(r => r.Tabs ?? new List<UiRibbonTab>()).ToList();
+        var clearSearchEnabled = tabsAfterSearch.Single(t => t.Title == "Ribbon_Group_View").Items.Single(i => i.Id == "ClearSearch");
+        Assert.False(clearSearchEnabled.Disabled);
+
+        var raised = new List<string?>();
+        listVm.UiActionRequested += (_, e) => raised.Add(e?.Action);
+        await reload.Callback!();
+        await clearSearchEnabled.Callback!();
+        Assert.Equal(new string?[] { "Reload", "ClearSearch" }, raised);
     }
 
     private sealed class FakeLocalizer : IStringLocalizer

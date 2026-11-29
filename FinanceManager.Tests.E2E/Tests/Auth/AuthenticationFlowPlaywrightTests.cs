@@ -69,7 +69,21 @@ public sealed class AuthenticationFlowPlaywrightTests
         await page.Locator("#Reload").WaitForAsync();
         await seed.InvalidateSecurityStampAsync(username);
 
-        await page.EvaluateAsync("() => document.querySelector('#Reload')?.click()");
+        // The expiry-triggered redirect can already be in flight when the click is dispatched:
+        // a destroyed execution context then just means the page was mid-navigation — retry the
+        // best-effort click; the redirect itself satisfies the next wait either way.
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await page.EvaluateAsync("() => document.querySelector('#Reload')?.click()");
+                break;
+            }
+            catch (Microsoft.Playwright.PlaywrightException) when (attempt < 3)
+            {
+                await page.WaitForTimeoutAsync(500);
+            }
+        }
         await WaitForLoginUrlWithReturnUrlAsync(page, protectedRoute);
         GetQueryParameter(new Uri(page.Url), "returnUrl").Should().Be(protectedRoute);
 

@@ -226,6 +226,355 @@ public sealed class SecurityCategoryDetailViewModelTests
         Assert.False(save.Disabled);
     }
 
+    /// <summary>
+    /// The "Zurücksetzen" action must sit in the manage group directly behind Save as a small,
+    /// disabled-by-default item with the undo icon and no mobile shortcut.
+    /// </summary>
+    [Fact]
+    public async Task Ribbon_ContainsReset_AfterSave_InManageGroup()
+    {
+        var (vm, apiMock) = CreateVm();
+        var loc = new TestLocalizer<SecurityCategoryDetailViewModelTests>();
+        var id = Guid.NewGuid();
+        apiMock.Setup(a => a.SecurityCategories_GetAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1" });
+        await vm.InitializeAsync(id);
+
+        var manage = FindTab(vm, loc, "Ribbon_Group_Manage");
+        var ids = manage.Items.Select(i => i.Id).ToList();
+        var saveIndex = ids.IndexOf("Save");
+        Assert.True(saveIndex >= 0);
+        Assert.Equal(saveIndex + 1, ids.IndexOf("Reset"));
+
+        var reset = manage.Items[saveIndex + 1];
+        Assert.Equal(FinanceManager.Web.ViewModels.Common.UiRibbonItemSize.Small, reset.Size);
+        Assert.Contains("#undo", reset.IconSvg);
+        Assert.Equal("Ribbon_Reset", reset.Label);
+        Assert.False(reset.MobileShortcut);
+        Assert.True(reset.Disabled);
+    }
+
+    /// <summary>
+    /// Reset discards the pending name edit and rebuilds the card record from the loaded
+    /// model without re-fetching the category.
+    /// </summary>
+    [Fact]
+    public async Task Reset_DiscardsPendingChanges()
+    {
+        var (vm, apiMock) = CreateVm();
+        var loc = new TestLocalizer<SecurityCategoryDetailViewModelTests>();
+        var id = Guid.NewGuid();
+        apiMock.Setup(a => a.SecurityCategories_GetAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1" });
+        await vm.InitializeAsync(id);
+
+        var nameField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SecurityCategory_Name");
+        vm.ValidateFieldValue(nameField, "NewName");
+        Assert.True(vm.HasPendingChanges);
+
+        var reset = FindAction(vm, loc, "Reset");
+        Assert.False(reset.Disabled);
+        await reset.Callback!();
+
+        Assert.False(vm.HasPendingChanges);
+        Assert.Equal("Cat1", vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SecurityCategory_Name").Text);
+        apiMock.Verify(a => a.SecurityCategories_GetAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// When the update call fails the save path must roll the model baseline back to the
+    /// persisted state, so a subsequent Reset rebuilds the card from the persisted name -
+    /// not from the unsaved value that had been copied into the model before the API call.
+    /// </summary>
+    [Fact]
+    public async Task Reset_AfterFailedSave_RestoresPersistedBaseline()
+    {
+        var (vm, apiMock) = CreateVm();
+        var loc = new TestLocalizer<SecurityCategoryDetailViewModelTests>();
+        var id = Guid.NewGuid();
+        apiMock.Setup(a => a.SecurityCategories_GetAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1" });
+        apiMock.Setup(a => a.SecurityCategories_UpdateAsync(id, It.IsAny<SecurityCategoryRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((SecurityCategoryDto?)null);
+        await vm.InitializeAsync(id);
+
+        var nameField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SecurityCategory_Name");
+        vm.ValidateFieldValue(nameField, "NewName");
+        vm.ApplyPendingValues(vm.CardRecord!);
+
+        var ok = await vm.SaveAsync();
+        Assert.False(ok);
+        Assert.Equal("Cat1", vm.Model.Name);
+
+        await FindAction(vm, loc, "Reset").Callback!();
+
+        Assert.False(vm.HasPendingChanges);
+        Assert.Equal("Cat1", vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SecurityCategory_Name").Text);
+    }
+
+    /// <summary>
+    /// When the update succeeds but the subsequent reload fails, the save must still report
+    /// success and keep the just-persisted values as the reset baseline - it must not roll
+    /// the model back to the pre-save state.
+    /// </summary>
+    [Fact]
+    public async Task Save_Success_ReloadFailure_KeepsPersistedBaseline()
+    {
+        var (vm, apiMock) = CreateVm();
+        var id = Guid.NewGuid();
+        apiMock.SetupSequence(a => a.SecurityCategories_GetAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1" })
+            .ReturnsAsync((SecurityCategoryDto?)null);
+        apiMock.Setup(a => a.SecurityCategories_UpdateAsync(id, It.IsAny<SecurityCategoryRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Updated" });
+        await vm.InitializeAsync(id);
+
+        var nameField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SecurityCategory_Name");
+        vm.ValidateFieldValue(nameField, "Updated");
+        vm.ApplyPendingValues(vm.CardRecord!);
+
+        var ok = await vm.SaveAsync();
+
+        Assert.True(ok);
+        Assert.Equal("Updated", vm.Model.Name);
+        Assert.False(vm.HasPendingChanges);
+    }
+
+    /// <summary>
+    /// In new-create mode Reset must restore the initial state including the InitPrefill name
+    /// without persisting anything.
+    /// </summary>
+    [Fact]
+    public async Task Reset_NewMode_RestoresPrefill()
+    {
+        var (vm, apiMock) = CreateVm();
+        var loc = new TestLocalizer<SecurityCategoryDetailViewModelTests>();
+        vm.SetInitValue("PreCat");
+        await vm.InitializeAsync(Guid.Empty);
+
+        var nameField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SecurityCategory_Name");
+        Assert.Equal("PreCat", nameField.Text);
+        vm.ValidateFieldValue(nameField, "Other");
+        Assert.True(vm.HasPendingChanges);
+
+        await FindAction(vm, loc, "Reset").Callback!();
+
+        Assert.False(vm.HasPendingChanges);
+        Assert.Equal("PreCat", vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SecurityCategory_Name").Text);
+        apiMock.Verify(a => a.SecurityCategories_CreateAsync(It.IsAny<SecurityCategoryRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Selecting a symbol file uploads it immediately without assigning it, marks the symbol field
+    /// as a pending change and enables the ribbon's Save action - the assignment must not happen
+    /// eagerly on selection.
+    /// </summary>
+    [Fact]
+    public async Task SymbolSelection_MarksPending_AndEnablesSave()
+    {
+        var (vm, apiMock) = CreateVm();
+        var loc = new TestLocalizer<SecurityCategoryDetailViewModelTests>();
+        var id = Guid.NewGuid();
+        var attachmentId = Guid.NewGuid();
+        apiMock.Setup(a => a.SecurityCategories_GetAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1" });
+        apiMock.Setup(a => a.Attachments_UploadFileAsync(It.IsAny<short>(), It.IsAny<Guid>(), It.IsAny<System.IO.Stream>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<short?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AttachmentDto(attachmentId, 11, id, "s.png", "image/png", 3, null, DateTime.UtcNow, false));
+
+        await vm.InitializeAsync(id);
+        var newId = await vm.ValidateSymbolAsync(new MemoryStream(new byte[] { 1, 2, 3 }), "s.png", "image/png");
+
+        Assert.Equal(attachmentId, newId);
+        Assert.True(vm.HasPendingChanges);
+        Assert.Equal(attachmentId, Assert.IsType<Guid>(vm.PendingFieldValues["Card_Caption_SecurityCategory_Symbol"]));
+        Assert.False(FindAction(vm, loc, "Save").Disabled);
+        apiMock.Verify(a => a.SecurityCategories_SetSymbolAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// When the symbol upload fails the view model reports the API error and does not mark any
+    /// pending change, so Save stays disabled.
+    /// </summary>
+    [Fact]
+    public async Task SymbolSelection_UploadFailure_SetsError()
+    {
+        var (vm, apiMock) = CreateVm();
+        var id = Guid.NewGuid();
+        apiMock.Setup(a => a.SecurityCategories_GetAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1" });
+        apiMock.Setup(a => a.Attachments_UploadFileAsync(It.IsAny<short>(), It.IsAny<Guid>(), It.IsAny<System.IO.Stream>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<short?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((AttachmentDto)null!);
+        apiMock.SetupGet(a => a.LastError).Returns("upload failed");
+
+        await vm.InitializeAsync(id);
+        var newId = await vm.ValidateSymbolAsync(new MemoryStream(new byte[] { 1, 2, 3 }), "s.png", "image/png");
+
+        Assert.Null(newId);
+        Assert.Equal("upload failed", vm.LastError);
+        Assert.False(vm.HasPendingChanges);
+    }
+
+    /// <summary>
+    /// Saving an existing category with a pending symbol assigns the uploaded attachment via the
+    /// set-symbol API and refreshes the model's symbol id.
+    /// </summary>
+    [Fact]
+    public async Task Save_Edit_AssignsPendingSymbol()
+    {
+        var (vm, apiMock) = CreateVm();
+        var id = Guid.NewGuid();
+        var attachmentId = Guid.NewGuid();
+        apiMock.SetupSequence(a => a.SecurityCategories_GetAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1" })
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1", SymbolAttachmentId = attachmentId });
+        apiMock.Setup(a => a.SecurityCategories_UpdateAsync(id, It.IsAny<SecurityCategoryRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1" });
+        apiMock.Setup(a => a.Attachments_UploadFileAsync(It.IsAny<short>(), It.IsAny<Guid>(), It.IsAny<System.IO.Stream>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<short?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AttachmentDto(attachmentId, 11, id, "s.png", "image/png", 3, null, DateTime.UtcNow, false));
+        apiMock.Setup(a => a.SecurityCategories_SetSymbolAsync(id, attachmentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        await vm.InitializeAsync(id);
+        await vm.ValidateSymbolAsync(new MemoryStream(new byte[] { 1, 2, 3 }), "s.png", "image/png");
+        var ok = await vm.SaveAsync();
+
+        Assert.True(ok);
+        Assert.Null(vm.LastError);
+        Assert.Equal(attachmentId, vm.Model.SymbolAttachmentId);
+        Assert.False(vm.HasPendingChanges);
+        apiMock.Verify(a => a.SecurityCategories_SetSymbolAsync(id, attachmentId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// For a newly created category the pending symbol must be assigned with the freshly created
+    /// category id - not with <see cref="Guid.Empty"/> - after the create call succeeded.
+    /// </summary>
+    [Fact]
+    public async Task Save_New_AssignsSymbol_AfterCreate()
+    {
+        var (vm, apiMock) = CreateVm();
+        var createdId = Guid.NewGuid();
+        var attachmentId = Guid.NewGuid();
+        var createdDto = new SecurityCategoryDto { Id = createdId, Name = "NewCat", SymbolAttachmentId = attachmentId };
+        apiMock.Setup(a => a.SecurityCategories_CreateAsync(It.IsAny<SecurityCategoryRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(createdDto);
+        apiMock.Setup(a => a.SecurityCategories_GetAsync(createdId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(createdDto);
+        apiMock.Setup(a => a.Attachments_UploadFileAsync(It.IsAny<short>(), It.IsAny<Guid>(), It.IsAny<System.IO.Stream>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<short?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AttachmentDto(attachmentId, 11, Guid.Empty, "s.png", "image/png", 3, null, DateTime.UtcNow, false));
+        apiMock.Setup(a => a.SecurityCategories_SetSymbolAsync(createdId, attachmentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        await vm.InitializeAsync(Guid.Empty);
+        var nameField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SecurityCategory_Name");
+        vm.ValidateFieldValue(nameField, "NewCat");
+        await vm.ValidateSymbolAsync(new MemoryStream(new byte[] { 1, 2, 3 }), "s.png", "image/png");
+        vm.ApplyPendingValues(vm.CardRecord!);
+
+        var ok = await vm.SaveAsync();
+
+        Assert.True(ok);
+        apiMock.Verify(a => a.SecurityCategories_SetSymbolAsync(createdId, attachmentId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// When the set-symbol call fails after a successful update, the save reports the error and
+    /// keeps the pending symbol value so the user can retry - the persisted name is not rolled back.
+    /// </summary>
+    [Fact]
+    public async Task Save_SymbolAssignFailure_ReportsError_AndKeepsPending()
+    {
+        var (vm, apiMock) = CreateVm();
+        var id = Guid.NewGuid();
+        var attachmentId = Guid.NewGuid();
+        apiMock.Setup(a => a.SecurityCategories_GetAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1" });
+        apiMock.Setup(a => a.SecurityCategories_UpdateAsync(id, It.IsAny<SecurityCategoryRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1" });
+        apiMock.Setup(a => a.Attachments_UploadFileAsync(It.IsAny<short>(), It.IsAny<Guid>(), It.IsAny<System.IO.Stream>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<short?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AttachmentDto(attachmentId, 11, id, "s.png", "image/png", 3, null, DateTime.UtcNow, false));
+        apiMock.Setup(a => a.SecurityCategories_SetSymbolAsync(id, attachmentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        apiMock.SetupGet(a => a.LastError).Returns("assign failed");
+
+        await vm.InitializeAsync(id);
+        await vm.ValidateSymbolAsync(new MemoryStream(new byte[] { 1, 2, 3 }), "s.png", "image/png");
+        var ok = await vm.SaveAsync();
+
+        Assert.False(ok);
+        Assert.Equal("assign failed", vm.LastError);
+        Assert.True(vm.HasPendingChanges);
+        Assert.Equal("Cat1", vm.Model.Name);
+        apiMock.Verify(a => a.SecurityCategories_SetSymbolAsync(id, attachmentId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Reset must discard a pending symbol selection: the pending entry is cleared and a later
+    /// save does not call the set-symbol API.
+    /// </summary>
+    [Fact]
+    public async Task Reset_DiscardsPendingSymbol()
+    {
+        var (vm, apiMock) = CreateVm();
+        var loc = new TestLocalizer<SecurityCategoryDetailViewModelTests>();
+        var id = Guid.NewGuid();
+        var attachmentId = Guid.NewGuid();
+        apiMock.Setup(a => a.SecurityCategories_GetAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1" });
+        apiMock.Setup(a => a.SecurityCategories_UpdateAsync(id, It.IsAny<SecurityCategoryRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1" });
+        apiMock.Setup(a => a.Attachments_UploadFileAsync(It.IsAny<short>(), It.IsAny<Guid>(), It.IsAny<System.IO.Stream>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<short?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AttachmentDto(attachmentId, 11, id, "s.png", "image/png", 3, null, DateTime.UtcNow, false));
+
+        await vm.InitializeAsync(id);
+        await vm.ValidateSymbolAsync(new MemoryStream(new byte[] { 1, 2, 3 }), "s.png", "image/png");
+        Assert.True(vm.HasPendingChanges);
+
+        await FindAction(vm, loc, "Reset").Callback!();
+
+        Assert.False(vm.HasPendingChanges);
+        Assert.Null(vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SecurityCategory_Symbol").SymbolId);
+
+        await vm.SaveAsync();
+        apiMock.Verify(a => a.SecurityCategories_SetSymbolAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// A pure name change without a symbol selection must not trigger the set-symbol API - name and
+    /// symbol remain independently saveable.
+    /// </summary>
+    [Fact]
+    public async Task Save_WithoutSymbolSelection_DoesNotCallSetSymbol()
+    {
+        var (vm, apiMock) = CreateVm();
+        var id = Guid.NewGuid();
+        apiMock.Setup(a => a.SecurityCategories_GetAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Cat1" });
+        apiMock.Setup(a => a.SecurityCategories_UpdateAsync(id, It.IsAny<SecurityCategoryRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SecurityCategoryDto { Id = id, Name = "Updated" });
+
+        await vm.InitializeAsync(id);
+        var nameField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SecurityCategory_Name");
+        vm.ValidateFieldValue(nameField, "Updated");
+        vm.ApplyPendingValues(vm.CardRecord!);
+
+        var ok = await vm.SaveAsync();
+
+        Assert.True(ok);
+        apiMock.Verify(a => a.SecurityCategories_SetSymbolAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private static FinanceManager.Web.ViewModels.Common.UiRibbonTab FindTab(FinanceManager.Web.ViewModels.Securities.Categories.SecurityCategoryCardViewModel vm, IStringLocalizer loc, string title)
+        => vm.GetRibbonRegisters(loc)!
+            .SelectMany(r => r.Tabs ?? Enumerable.Empty<FinanceManager.Web.ViewModels.Common.UiRibbonTab>())
+            .Single(t => t.Title == title);
+
+    private static FinanceManager.Web.ViewModels.Common.UiRibbonAction FindAction(FinanceManager.Web.ViewModels.Securities.Categories.SecurityCategoryCardViewModel vm, IStringLocalizer loc, string actionId)
+        => vm.GetRibbonRegisters(loc)!
+            .SelectMany(r => r.Tabs ?? Enumerable.Empty<FinanceManager.Web.ViewModels.Common.UiRibbonTab>())
+            .SelectMany(t => t.Items)
+            .Single(a => a.Id == actionId);
+
     private sealed class TestLocalizer<T> : IStringLocalizer<T>
     {
         public LocalizedString this[string name] => new(name, name);

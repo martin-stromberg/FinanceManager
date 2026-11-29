@@ -13,19 +13,12 @@ namespace FinanceManager.Web.ViewModels.Common
     public abstract class BaseCardViewModel<TKeyValue> : BaseViewModel, ISymbolAssignableCard, ICardInitializable
     {
         private string? _initPrefill;
-        private string? _initBack;
 
         /// <summary>
         /// Sets an optional initial prefill payload used when the card is first created/initialized.
         /// </summary>
         /// <param name="prefill">Arbitrary prefill string provided by the caller or navigation context.</param>
         public void SetInitValue(string? prefill) => _initPrefill = prefill;
-
-        /// <summary>
-        /// Sets an optional back navigation URL used by the UI to navigate back from the card.
-        /// </summary>
-        /// <param name="backUrl">Relative or absolute URL to navigate back to, or <c>null</c> to clear.</param>
-        public void SetBackNavigation(string? backUrl) => _initBack = backUrl;
 
         /// <summary>
         /// Default initialize implementation which delegates to <see cref="LoadAsync(Guid)"/>.
@@ -46,11 +39,6 @@ namespace FinanceManager.Web.ViewModels.Common
         /// Optional initial prefill string (available to derived classes).
         /// </summary>
         protected string? InitPrefill => _initPrefill;
-
-        /// <summary>
-        /// Optional back navigation URL (available to derived classes).
-        /// </summary>
-        protected string? InitBack => _initBack;
 
         /// <summary>
         /// Loads the card for the given identifier. Derived classes must implement loading and set the CardRecord / Loading / Error state accordingly.
@@ -145,6 +133,37 @@ namespace FinanceManager.Web.ViewModels.Common
         /// </summary>
         protected void ClearPendingChanges()
             => _pendingFieldValues.Clear();
+
+        /// <summary>
+        /// Resolves the effective <see cref="Guid"/> value of a card field. A non-<c>null</c> pending
+        /// (unsaved) value wins over the field's <see cref="CardField.ValueId"/> and the supplied fallback,
+        /// matching the save semantics used when building update requests. A pending entry explicitly set
+        /// to <c>null</c> does not represent an explicit clear (the pending model cannot express "cleared");
+        /// it falls back to <see cref="CardField.ValueId"/> and the fallback like a missing entry.
+        /// A resolved <see cref="Guid.Empty"/> is normalized to <c>null</c> ("no value").
+        /// </summary>
+        /// <param name="labelKey">Label key of the card field to resolve.</param>
+        /// <param name="fallback">Fallback value (e.g. the persisted dto value) used when neither a pending value nor a field value exists.</param>
+        /// <returns>The effective field value or <c>null</c> when no value is available.</returns>
+        protected Guid? GetEffectiveFieldGuidValue(string labelKey, Guid? fallback = null)
+        {
+            if (_pendingFieldValues.TryGetValue(labelKey, out var pv) && pv != null)
+            {
+                var t = pv.GetType();
+                var keyProp = t.GetProperty("Key");
+                if (keyProp != null)
+                {
+                    var val = keyProp.GetValue(pv);
+                    if (val is Guid gg) return gg == Guid.Empty ? null : gg;
+                    if (val is string s && Guid.TryParse(s, out var parsed)) return parsed == Guid.Empty ? null : parsed;
+                }
+                if (pv is Guid g) return g == Guid.Empty ? null : g;
+                if (pv is string s2 && Guid.TryParse(s2, out var parsed2)) return parsed2 == Guid.Empty ? null : parsed2;
+            }
+            var f = CardRecord?.Fields?.FirstOrDefault(x => x.LabelKey == labelKey);
+            if (f != null && f.ValueId != null && f.ValueId != Guid.Empty) return f.ValueId;
+            return fallback == Guid.Empty ? null : fallback;
+        }
 
         /// <summary>
         /// Applies in-memory pending field overrides to the supplied <see cref="CardRecord"/> instance.

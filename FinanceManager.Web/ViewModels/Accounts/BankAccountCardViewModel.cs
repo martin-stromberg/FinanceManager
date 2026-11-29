@@ -288,9 +288,12 @@ namespace FinanceManager.Web.ViewModels.Accounts
             var manageActions = new List<UiRibbonAction>
             {
                 new UiRibbonAction("Save", localizer["Ribbon_Save"].Value, "<svg><use href='icons/sprite.svg#save'/></svg>", UiRibbonItemSize.Large, !HasPendingChanges, null, async () => { await SavePendingAsync(); }) { MobileShortcut = true },
-                new UiRibbonAction("Reset", localizer["Ribbon_Reset"].Value, "<svg><use href='icons/sprite.svg#undo'/></svg>", UiRibbonItemSize.Small, !HasPendingChanges, null, async () => { await ResetPendingAsync(); }) { MobileShortcut = true },
+                new UiRibbonAction("Reset", localizer["Ribbon_Reset"].Value, "<svg><use href='icons/sprite.svg#undo'/></svg>", UiRibbonItemSize.Small, !HasPendingChanges, null, async () => { await ResetPendingAsync(); }),
                 new UiRibbonAction("Delete", localizer["Ribbon_Delete"].Value, "<svg><use href='icons/sprite.svg#trash'/></svg>", UiRibbonItemSize.Small, isNew, null, () => { RaiseUiActionRequested("Delete"); return Task.CompletedTask; })
             };
+
+            // Effective (including unsaved) bank contact selection of the Card_Caption_Account_Contact field
+            var effectiveContactId = GetEffectiveFieldGuidValue("Card_Caption_Account_Contact", Account?.BankContactId);
 
             // Group: Verknüpfte Informationen (OpenPostings, OpenBankContact, OpenAttachments)
             var linkedActions = new List<UiRibbonAction>
@@ -301,10 +304,10 @@ namespace FinanceManager.Web.ViewModels.Accounts
                     RaiseUiActionRequested("OpenPostings", url);
                     return Task.CompletedTask;
                 }),
-                new UiRibbonAction("OpenBankContact", localizer["Ribbon_OpenBankContact"].Value, "<svg><use href='icons/sprite.svg#bank'/></svg>", UiRibbonItemSize.Small, Account == null || Account.BankContactId == Guid.Empty, null, () => {
-                    if (Account != null && Account.BankContactId != Guid.Empty)
+                new UiRibbonAction("OpenBankContact", localizer["Ribbon_OpenBankContact"].Value, "<svg><use href='icons/sprite.svg#bank'/></svg>", UiRibbonItemSize.Small, Id == Guid.Empty || effectiveContactId == null, null, () => {
+                    if (effectiveContactId != null)
                     {
-                        var payload = $"contacts,{Account.BankContactId}";
+                        var payload = $"contacts,{effectiveContactId}";
                         RaiseUiActionRequested("OpenBankContact", payload);
                     }
                     return Task.CompletedTask;

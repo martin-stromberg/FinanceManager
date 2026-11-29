@@ -26,7 +26,18 @@ Prüfen Sie außerdem die automatisch ermittelte Postenart in der gleichnamigen 
 >
 > Eine manuell gewählte Postenart ist geschützt: Sie bleibt auch dann erhalten, wenn die Zeile später erneut klassifiziert wird.
 
-### 3. Mehrere Zeilen gemeinsam bearbeiten
+### 3. Aufteilung (Split) zuordnen
+
+Sofern die Zeile einen als Zahlungsvermittler gekennzeichneten Kontakt trägt, können Sie ihr einen anderen Entwurf als Aufteilung (Split) zuordnen — typischerweise die Kreditkartenabrechnung der Abbuchungszeile des Girokontos.
+
+1. Öffnen Sie die Karte der Entwurfszeile und wählen Sie die Ribbon-Aktion „Aufteilungsaufzug zuordnen".
+2. Wählen Sie im Auswahl-Overlay den passenden Entwurf aus — angeboten werden offene Entwürfe ohne Kontozuordnung.
+3. Prüfen Sie anschließend auf der Zeilenkarte die Felder „Zugeordneter Betrag" und „Differenz": Sie zeigen die Summe der zugeordneten Split-Gruppe im Abgleich zum Betrag der Zeile.
+4. Über die Ribbon-Aktion „Zugeordneter Kontoauszug" springen Sie zum zugeordneten Entwurf; „Kontoauszugzuordnung entfernen" löst die Zuordnung wieder auf.
+
+> **Hinweis:** Ohne als Zahlungsvermittler gekennzeichneten Kontakt auf der Zeile steht keine Split-Aktion bereit. Weicht die Summe der Split-Gruppe vom Betrag der Zeile ab, warnt die Validierung.
+
+### 4. Mehrere Zeilen gemeinsam bearbeiten
 
 Aktivieren Sie bei Bedarf den Massenänderungsmodus für die Entwurfszeilen.
 
@@ -38,7 +49,7 @@ Speichern Sie die Massenänderung, um Bearbeitungen, Löschungen und neue Zeilen
 
 > **Hinweis:** Bereits gebuchte Zeilen können im Massenänderungsmodus nicht gelöscht werden. Angekündigte Zeilen bleiben nicht editierbar, können aber zum Löschen vorgemerkt werden.
 
-### 4. Schnellbearbeitung per Tastatur verwenden
+### 5. Schnellbearbeitung per Tastatur verwenden
 
 Im Schnellbearbeitungsmodus können Sie den Fokus innerhalb derselben Feldspalte zeilenweise verschieben:
 
@@ -47,7 +58,7 @@ Im Schnellbearbeitungsmodus können Sie den Fokus innerhalb derselben Feldspalte
 
 Am Anfang oder Ende der Liste bleibt der Fokus im aktuellen Eingabefeld. Die Tastenkombinationen wirken nur in den Eingabefeldern des Schnellbearbeitungsmodus.
 
-### 5. Mobile Ansicht prüfen
+### 6. Mobile Ansicht prüfen
 
 Auf mobilen Geräten erscheinen die Kontoauszugseinträge als Karten. Prüfen Sie dort pro Eintrag:
 
@@ -58,13 +69,13 @@ Auf mobilen Geräten erscheinen die Kontoauszugseinträge als Karten. Prüfen Si
 - Zugeordnete Wertpapiere werden zusammen mit der Buchungsart in Klammern angezeigt.
 - Lange Dateinamen und lange Textwerte brechen innerhalb der Karte um.
 
-### 6. Einträge exportieren
+### 7. Einträge exportieren
 
 Öffnen Sie in der Detailansicht eines Kontoauszugs die Ribbon-Gruppe „Export" und wählen Sie „CSV exportieren" oder „Excel exportieren". Der Download startet direkt im Browser; die Datei enthält alle Einträge des Entwurfs in der Reihenfolge des Auszugs.
 
 > **Hinweis:** Haben Sie in der Eintragsliste eine Suche oder einen Datumsbereich gesetzt, werden nur die gefilterten Zeilen exportiert. Der Export enthält grundsätzlich auch bereits gebuchte und angekündigte Zeilen sowie den Verarbeitungsstatus und die zugeordneten Kontakte, Sparpläne und Wertpapiere als lesbare Namen. Bei sehr großen Entwürfen kann der Server den Export wegen einer Mengenbeschränkung ablehnen.
 
-### 7. Verbuchen
+### 8. Verbuchen
 
 Starten Sie die Verbuchung für den gesamten Entwurf oder einzelne Zeilen.
 

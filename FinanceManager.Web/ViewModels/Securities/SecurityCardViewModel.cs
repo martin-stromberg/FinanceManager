@@ -205,6 +205,21 @@ public sealed class SecurityCardViewModel : BaseCardViewModel<(string Key, strin
     {
         Error = null;
         SetError(null, null);
+
+        // Snapshot the model so the persisted baseline can be restored when the save fails;
+        // ApplyPendingValuesToModel mutates Model before the API call.
+        var prevModel = new EditModel
+        {
+            Name = Model.Name,
+            Identifier = Model.Identifier,
+            Description = Model.Description,
+            AlphaVantageCode = Model.AlphaVantageCode,
+            CurrencyCode = Model.CurrencyCode,
+            CategoryId = Model.CategoryId,
+            SymbolAttachmentId = Model.SymbolAttachmentId,
+            Region = Model.Region,
+            Sector = Model.Sector
+        };
         try
         {
             // Ensure any pending UI field values are applied to the in-memory Model so request uses latest inputs
@@ -217,6 +232,7 @@ public sealed class SecurityCardViewModel : BaseCardViewModel<(string Key, strin
                 var dto = await ApiClient.Securities_CreateAsync(req, ct);
                 if (dto == null)
                 {
+                    RestoreModel(prevModel);
                     Error = ApiClient.LastError;
                     SetError(ApiClient.LastErrorCode, ApiClient.LastError);
                     RaiseStateChanged();
@@ -227,6 +243,7 @@ public sealed class SecurityCardViewModel : BaseCardViewModel<(string Key, strin
                 Display = new DisplayModel { Id = dto.Id, IsActive = dto.IsActive, CategoryName = dto.CategoryName };
                 Model.SymbolAttachmentId = dto.SymbolAttachmentId;
                 CardRecord = await BuildCardRecordAsync(dto);
+                ClearPendingChanges();
                 RaiseUiActionRequested("Saved", Id.ToString());
                 return dto;
             }
@@ -235,6 +252,7 @@ public sealed class SecurityCardViewModel : BaseCardViewModel<(string Key, strin
                 var dto = await ApiClient.Securities_UpdateAsync(Id, req, ct);
                 if (dto == null)
                 {
+                    RestoreModel(prevModel);
                     Error = ApiClient.LastError;
                     SetError(ApiClient.LastErrorCode, ApiClient.LastError);
                     RaiseStateChanged();
@@ -244,12 +262,14 @@ public sealed class SecurityCardViewModel : BaseCardViewModel<(string Key, strin
                 Display = new DisplayModel { Id = dto.Id, IsActive = dto.IsActive, CategoryName = dto.CategoryName };
                 Model.SymbolAttachmentId = dto.SymbolAttachmentId;
                 CardRecord = await BuildCardRecordAsync(dto);
+                ClearPendingChanges();
                 RaiseUiActionRequested("Saved", Id.ToString());
                 return dto;
             }
         }
         catch (Exception ex)
         {
+            RestoreModel(prevModel);
             Error = ApiClient.LastError ?? ex.Message;
             SetError(ApiClient.LastErrorCode, ApiClient.LastError ?? ex.Message);
             return null;
@@ -258,6 +278,19 @@ public sealed class SecurityCardViewModel : BaseCardViewModel<(string Key, strin
         {
             RaiseStateChanged();
         }
+    }
+
+    private void RestoreModel(EditModel snapshot)
+    {
+        Model.Name = snapshot.Name;
+        Model.Identifier = snapshot.Identifier;
+        Model.Description = snapshot.Description;
+        Model.AlphaVantageCode = snapshot.AlphaVantageCode;
+        Model.CurrencyCode = snapshot.CurrencyCode;
+        Model.CategoryId = snapshot.CategoryId;
+        Model.SymbolAttachmentId = snapshot.SymbolAttachmentId;
+        Model.Region = snapshot.Region;
+        Model.Sector = snapshot.Sector;
     }
 
     private SecurityRequest BuildRequestFromModel()
@@ -283,27 +316,7 @@ public sealed class SecurityCardViewModel : BaseCardViewModel<(string Key, strin
         }
 
         Guid? GetFieldGuidValue(string key, Guid? fallback = null)
-        {
-            if (_pendingFieldValues.TryGetValue(key, out var pv))
-            {
-                if (pv != null)
-                {
-                    var t = pv.GetType();
-                    var keyProp = t.GetProperty("Key");
-                    if (keyProp != null)
-                    {
-                        var val = keyProp.GetValue(pv);
-                        if (val is Guid gg) return gg;
-                        if (val is string s && Guid.TryParse(s, out var parsed)) return parsed;
-                    }
-                    if (pv is Guid g) return g;
-                    if (pv is string s2 && Guid.TryParse(s2, out var parsed2)) return parsed2;
-                }
-            }
-            var f = CardRecord?.Fields?.FirstOrDefault(x => x.LabelKey == key);
-            if (f != null && f.ValueId != null && f.ValueId != Guid.Empty) return f.ValueId;
-            return fallback;
-        }
+            => GetEffectiveFieldGuidValue(key, fallback);
 
         var name = GetFieldText("Card_Caption_Security_Name", Model.Name);
         var identifier = GetFieldText("Card_Caption_Security_Identifier", Model.Identifier);
@@ -360,31 +373,55 @@ public sealed class SecurityCardViewModel : BaseCardViewModel<(string Key, strin
                                 CardRecord.Fields.Any(f => f.LabelKey == "Card_Caption_Security_Name" && !string.IsNullOrWhiteSpace(f.Text)) &&
                                 CardRecord.Fields.Any(f => f.LabelKey == "Card_Caption_Security_Identifier" && !string.IsNullOrWhiteSpace(f.Text));
         var canSave = HasPendingChanges && hasRequiredValues;
+        var effectiveCategoryId = GetEffectiveFieldGuidValue("Card_Caption_Security_Category", Security?.CategoryId);
 
         var tabs = new List<UiRibbonTab>
         {
             new UiRibbonTab(localizer["Ribbon_Group_Navigation"].Value, new List<UiRibbonAction>
             {
                 new UiRibbonAction("Back", localizer["Ribbon_Back"].Value, "<svg><use href='icons/sprite.svg#back'/></svg>", UiRibbonItemSize.Large, false, null, () => { RaiseUiActionRequested("Back"); return Task.CompletedTask; }) { MobileShortcut = true }
-            }),
+            }, Sort: 0),
 
             new UiRibbonTab(localizer["Ribbon_Group_Manage"].Value, new List<UiRibbonAction>
             {
                 new UiRibbonAction("Save", localizer["Ribbon_Save"].Value, "<svg><use href='icons/sprite.svg#save'/></svg>", UiRibbonItemSize.Large, !canSave, null, async () => { await SaveAsync(); }) { MobileShortcut = true },
-                new UiRibbonAction("Archive", localizer["Ribbon_Archive"].Value, "<svg><use href='icons/sprite.svg#archive'/></svg>", UiRibbonItemSize.Small, !(Id != Guid.Empty && Security != null && Security.IsActive), null, async () => { await ArchiveAsync(); }),
-                new UiRibbonAction("Delete", localizer["Ribbon_Delete"].Value, "<svg><use href='icons/sprite.svg#delete'/></svg>", UiRibbonItemSize.Small, !(Id != Guid.Empty && Security != null && !Security.IsActive), null, async () => { await DeleteAsync(); })
-            }),
+                new UiRibbonAction("Reset", localizer["Ribbon_Reset"].Value, "<svg><use href='icons/sprite.svg#undo'/></svg>", UiRibbonItemSize.Small, !HasPendingChanges, null, async () => { await ResetPendingAsync(); }),
+                new UiRibbonAction("Delete", localizer["Ribbon_Delete"].Value, "<svg><use href='icons/sprite.svg#delete'/></svg>", UiRibbonItemSize.Small, !(Id != Guid.Empty && Security != null && !Security.IsActive), null, async () => { await DeleteAsync(); }),
+                new UiRibbonAction("Archive", localizer["Ribbon_Archive"].Value, "<svg><use href='icons/sprite.svg#archive'/></svg>", UiRibbonItemSize.Small, !(Id != Guid.Empty && Security != null && Security.IsActive), null, async () => { await ArchiveAsync(); })
+            }, Sort: 10),
 
             new UiRibbonTab(localizer["Ribbon_Group_Linked"].Value, new List<UiRibbonAction>
             {
+                new UiRibbonAction("Category", localizer["Ribbon_Category"].Value, "<svg><use href='icons/sprite.svg#groups'/></svg>", UiRibbonItemSize.Small, Id == Guid.Empty || effectiveCategoryId == null, null, () => { if (effectiveCategoryId == null) { return Task.CompletedTask; } RaiseUiActionRequested("OpenCategory", $"card/securities/categories/{effectiveCategoryId.Value}"); return Task.CompletedTask; }),
                 new UiRibbonAction("Postings", localizer["Ribbon_Postings"].Value, "<svg><use href='icons/sprite.svg#postings'/></svg>", UiRibbonItemSize.Small, !(Id != Guid.Empty), null, () => { var url = $"list/postings/security/{Id}"; RaiseUiActionRequested("OpenPostings", url); return Task.CompletedTask; }),
-                new UiRibbonAction("Prices", localizer["Ribbon_Prices"].Value, "<svg><use href='icons/sprite.svg#postings'/></svg>", UiRibbonItemSize.Small, !(Id != Guid.Empty), null, () => { var url = $"list/securities/prices/{Id}"; RaiseUiActionRequested("OpenPrices", url); return Task.CompletedTask; }),
-                new UiRibbonAction("Performance", localizer["Ribbon_Performance"].Value, "<svg><use href='icons/sprite.svg#chart'/></svg>", UiRibbonItemSize.Small, !(Id != Guid.Empty), null, () => { var url = $"securities/{Id}/performance"; RaiseUiActionRequested("OpenPerformance", url); return Task.CompletedTask; }),
-                new UiRibbonAction("Attachments", localizer["Ribbon_Attachments"].Value, "<svg><use href='icons/sprite.svg#attachment'/></svg>", UiRibbonItemSize.Small, !(Id != Guid.Empty), null, () => { RequestOpenAttachments(AttachmentEntityKind.Security, Id); return Task.CompletedTask; })
-            })
+                new UiRibbonAction("Attachments", localizer["Ribbon_Attachments"].Value, "<svg><use href='icons/sprite.svg#attachment'/></svg>", UiRibbonItemSize.Small, !(Id != Guid.Empty), null, () => { RequestOpenAttachments(AttachmentEntityKind.Security, Id); return Task.CompletedTask; }),
+                new UiRibbonAction("Prices", localizer["Ribbon_Prices"].Value, "<svg><use href='icons/sprite.svg#postings'/></svg>", UiRibbonItemSize.Small, !(Id != Guid.Empty), null, () => { var url = $"list/securities/prices/{Id}"; RaiseUiActionRequested("OpenPrices", url); return Task.CompletedTask; })
+            }, Sort: 55),
+
+            new UiRibbonTab(localizer["Ribbon_Group_Reports"].Value, new List<UiRibbonAction>
+            {
+                new UiRibbonAction("Performance", localizer["Ribbon_Performance"].Value, "<svg><use href='icons/sprite.svg#chart'/></svg>", UiRibbonItemSize.Large, !(Id != Guid.Empty), null, () => { var url = $"securities/{Id}/performance"; RaiseUiActionRequested("OpenPerformance", url); return Task.CompletedTask; })
+            }, Sort: 70)
         };
 
         return new List<UiRibbonRegister> { new UiRibbonRegister(UiRibbonRegisterKind.Actions, tabs) };
+    }
+
+    private async Task ResetPendingAsync()
+    {
+        try
+        {
+            ClearPendingChanges();
+            if (Security != null)
+            {
+                CardRecord = await BuildCardRecordAsync(Security);
+            }
+        }
+        catch
+        {
+            // ignore
+        }
+        RaiseStateChanged();
     }
 
     /// <summary>

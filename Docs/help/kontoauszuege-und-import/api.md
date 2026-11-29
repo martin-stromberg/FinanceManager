@@ -62,6 +62,19 @@ Die Schnittstelle wird über `StatementDraftsController` und `StatementDraftEntr
 | 400/409 | `postingType` mit Wert `Unspecified` oder undefiniertem Enum-Wert (`Err_InvalidArgument`/Validierungsfehler) |
 | 404 | Entwurf oder Zeile existiert nicht bzw. gehört nicht zum Benutzer |
 
+Über die optionalen Felder `splitDraftId` bzw. `clearSplit` desselben Requests lässt sich die Split-Zuordnung der Zeile alternativ setzen bzw. auflösen (gleiche Semantik wie der Endpunkt `…/split`).
+
+### `POST /api/statement-drafts/{draftId}/entries/{entryId}/split`
+
+**Beschreibung:** Setzt oder löst die Split-Zuordnung einer Entwurfszeile (`StatementDraftSetSplitDraftRequest` mit `splitDraftId`; `null` löst die Zuordnung). Die Zeile verweist damit als Eltern-Zeile auf einen Kind-Entwurf, der indirekt über sie mitgebucht wird — Voraussetzungen und Rahmenbedingungen (Zahlungsvermittler-Kontakt, `UploadGroupId`-Unterschiedlichkeit, einmalige Verknüpfbarkeit, `CreditCard`-Ausnahme) siehe [Business Rules](business-rules.md). Die Antwort (`StatementDraftSetEntrySplitDraftResultDto`) enthält die aktualisierte Zeile sowie `splitSum` und `diff` — die Summe der Split-Gruppe im Abgleich zum Zeilenbetrag.
+
+**Fehler:**
+
+| Code | Ursache |
+|------|---------|
+| 404 | Entwurf oder Zeile existiert nicht bzw. gehört nicht zum Benutzer, oder der Entwurf ist nicht im Status `Draft` |
+| 409 | Ungültiger Zustand (`Err_InvalidState`): Zeile ohne Kontakt, Kontakt kein Zahlungsvermittler, Kind-Entwurf nicht gefunden, bereits verlinkt, aus derselben `UploadGroupId` oder mit einem Nicht-`CreditCard`-Konto verknüpft |
+
 ### `POST /api/statement-draft-entries/batch-update`
 
 **Beschreibung:** Führt Batch-Änderungen auf Entwurfszeilen aus. Ein direktes Setzen der Postenart ist über den Batch-Pfad nicht vorgesehen; automatisch ermittelte Werte werden nach Kernfeldänderungen (Betrag, Verwendungszweck, Buchungsbeschreibung) neu bewertet, sofern die Zeile nicht manuell gesetzt wurde.

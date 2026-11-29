@@ -154,7 +154,9 @@ public sealed class ChangePasswordWellKnownPlaywrightTests
     private static async Task SubmitUntilFeedbackAsync(IPage page, string currentPassword, string newPassword, string confirmPassword)
     {
         var feedback = page.Locator("div.info, div.error");
-        var submit = page.Locator("button[type=submit]");
+        // Scoped to the change-password EditForm: the nav rail's logout control is also a
+        // button[type=submit] (issue #628) and would otherwise break strict mode.
+        var submit = page.Locator("form:has(#change-password-current) button[type=submit]");
         for (var attempt = 0; attempt < 15; attempt++)
         {
             if (await feedback.CountAsync() > 0)

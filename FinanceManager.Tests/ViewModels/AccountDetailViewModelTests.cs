@@ -321,6 +321,62 @@ public sealed class AccountDetailViewModelTests
         Assert.Equal("min(60rem, 95vw)", spec.Parameters["OverlayMaxWidth"]);
     }
 
+    /// <summary>
+    /// Verifies that <c>OpenBankContact</c> uses the effective field value: after an unsaved change of
+    /// the bank contact lookup the action fires <c>"OpenBankContact"</c> with the newly selected
+    /// contact id as payload instead of the persisted one.
+    /// </summary>
+    [Fact]
+    public async Task OpenBankContact_UsesEffectiveContactId()
+    {
+        var accountId = Guid.NewGuid();
+        var persistedContactId = Guid.NewGuid();
+        var pendingContactId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+        var loc = new DummyLocalizer();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new FinanceManager.Shared.Dtos.Accounts.AccountDto(accountId, "My Account", FinanceManager.Shared.Dtos.Accounts.AccountType.Giro, "DE00", 0m, persistedContactId, null, FinanceManager.Shared.Dtos.Accounts.SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.Contacts_GetAsync(persistedContactId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContactDto(persistedContactId, "Bank A", ContactType.Bank, null, null, false, null));
+        apiMock.Setup(a => a.GetPostingRulesAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<FinanceManager.Shared.Dtos.Accounts.AccountPostingRuleDto>());
+
+        await vm.InitializeAsync(accountId);
+
+        var contactField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Account_Contact");
+        vm.ValidateLookupField(contactField, new BaseViewModel.LookupItem(pendingContactId, "Bank B"));
+
+        BaseViewModel.UiActionEventArgs? captured = null;
+        vm.UiActionRequested += (_, e) => captured = e;
+
+        var action = FindRibbonAction(vm, loc, "OpenBankContact");
+        Assert.False(action.Disabled);
+        await action.Callback!();
+
+        Assert.Equal("OpenBankContact", captured?.Action);
+        Assert.Equal($"contacts,{pendingContactId}", captured?.Payload);
+    }
+
+    /// <summary>
+    /// Verifies that <c>OpenBankContact</c> stays disabled for a new, unsaved account — even when a
+    /// bank contact has already been preselected in the form's lookup field.
+    /// </summary>
+    [Fact]
+    public async Task OpenBankContact_Disabled_ForNewUnsavedAccount()
+    {
+        var (vm, _) = CreateVm();
+        var loc = new DummyLocalizer();
+
+        await vm.InitializeAsync(Guid.Empty);
+
+        var contactField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Account_Contact");
+        vm.ValidateLookupField(contactField, new BaseViewModel.LookupItem(Guid.NewGuid(), "Bank B"));
+
+        var action = FindRibbonAction(vm, loc, "OpenBankContact");
+        Assert.True(action.Disabled);
+    }
+
     private static UiRibbonAction FindRibbonAction(FinanceManager.Web.ViewModels.Accounts.BankAccountCardViewModel vm, IStringLocalizer loc, string actionId)
     {
         var registers = vm.GetRibbonRegisters(loc);

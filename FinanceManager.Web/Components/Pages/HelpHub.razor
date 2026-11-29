@@ -1,9 +1,14 @@
 @page "/help"
 @layout HelpLayout
+@* Bewusst KEIN @rendermode InteractiveServer: die Hilfe bleibt statisches SSR ohne
+   Blazor-Circuit (gepinnt durch HelpSecurityMiddlewareTests - kein blazor.web.js,
+   keine Inline-Skripte). Die Ausnahme von der AGENT.md-Render-Mode-Regel ist
+   fachlich begruendet (Issue #628). *@
 @using System.Globalization
 @using FinanceManager.Web.Services.Help
 @inject IHelpAssetIntegrityValidator HelpAssetIntegrityValidator
 @inject IWebHostEnvironment Environment
+@inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> L
 
 @{
     var lang = language;
@@ -36,6 +41,13 @@
             <button class="btn btn-primary" type="button" id="searchBtn" aria-label="@(lang == "en" ? "Start search" : "Suche starten")">
                 <span aria-hidden="true">S</span>
             </button>
+            @* Ships hidden so a page where help-search.js never runs does not announce a
+               permanent "loading" state; the script reveals it only while the index fetch
+               is actually in flight. The visually hidden text keeps the role="status" live
+               region announceable - an empty element toggled via display is not reliably
+               announced by screen readers (the global .visually-hidden rule from
+               app.AggregateBarChart.css is loaded on every page via App.razor). *@
+            <span id="helpSearchIndexLoading" class="help-search-spinner d-none" role="status"><span class="visually-hidden">@L["Help_Search_IndexLoading"]</span></span>
         </div>
     </section>
 
@@ -48,7 +60,12 @@
             <span class="help-topic-count">@documents.Count @(lang == "en" ? "topics" : "Themen")</span>
         </div>
 
-        <div id="searchResults" class="d-none" aria-live="polite"></div>
+        <div id="searchResults" class="d-none" aria-live="polite"
+             data-text-unavailable="@L["Help_Search_Unavailable"]"
+             data-text-no-results="@L["Help_Search_NoResults"]"
+             data-text-guide="@L["Help_Search_Guide"]"
+             data-text-open-topic="@L["Help_Search_OpenTopic"]"
+             data-text-retry="@L["Help_Search_Retry"]"></div>
 
         <div id="featureList">
             @if (documents.Count == 0)

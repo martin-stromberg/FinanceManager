@@ -40,6 +40,11 @@ public sealed class UserListViewModel : BaseListViewModel<UserListItem>
     }
 
     /// <summary>
+    /// Users carry no list-relevant date — the date range filter is not offered.
+    /// </summary>
+    public override bool AllowRangeFiltering => false;
+
+    /// <summary>
     /// Loads the full user list from the admin API and populates the view model's <see cref="FinanceManager.Web.ViewModels.Common.BaseListViewModel{TItem}.Items"/> collection.
     /// This method is safe to call from the UI and will clear the list on failure.
     /// </summary>
@@ -54,7 +59,11 @@ public sealed class UserListViewModel : BaseListViewModel<UserListItem>
             Items.Clear();
             if (list != null)
             {
-                Items.AddRange(list.Select(u => new UserListItem(u.Id, u.Username, u.IsAdmin, u.Active, u.LockoutEnd, u.LastLoginUtc)));
+                var search = Search?.Trim();
+                var filtered = string.IsNullOrEmpty(search)
+                    ? list
+                    : list.Where(u => u.Username?.Contains(search, StringComparison.OrdinalIgnoreCase) == true);
+                Items.AddRange(filtered.Select(u => new UserListItem(u.Id, u.Username, u.IsAdmin, u.Active, u.LockoutEnd, u.LastLoginUtc)));
             }
         }
         catch
@@ -102,7 +111,8 @@ public sealed class UserListViewModel : BaseListViewModel<UserListItem>
     }
 
     /// <summary>
-    /// Provides ribbon register definitions for the users list including a New action.
+    /// Provides ribbon register definitions for the users list including a New action and view actions
+    /// (reload and clear-search).
     /// </summary>
     /// <param name="localizer">Localizer used to resolve UI labels.</param>
     /// <returns>A collection of <see cref="UiRibbonRegister"/> instances or <c>null</c> when none are provided.</returns>
@@ -119,9 +129,35 @@ public sealed class UserListViewModel : BaseListViewModel<UserListItem>
                 null,
                 new Func<Task>(() => { RaiseUiActionRequested("New"); return Task.CompletedTask; })
             )
+            { MobileShortcut = true }
         };
 
-        var tabs = new List<UiRibbonTab> { new UiRibbonTab(localizer["Ribbon_Group_Manage"].Value, actions) };
+        var view = new List<UiRibbonAction>
+        {
+            new UiRibbonAction(
+                "Reload",
+                localizer["Ribbon_Reload"].Value,
+                "<svg><use href='icons/sprite.svg#refresh'/></svg>",
+                UiRibbonItemSize.Large,
+                false,
+                null,
+                new Func<Task>(() => { RaiseUiActionRequested("Reload"); return Task.CompletedTask; }))
+            { MobileShortcut = true },
+            new UiRibbonAction(
+                "ClearSearch",
+                localizer["Ribbon_ClearSearch"].Value,
+                "<svg><use href='icons/sprite.svg#clear'/></svg>",
+                UiRibbonItemSize.Small,
+                string.IsNullOrWhiteSpace(Search),
+                null,
+                new Func<Task>(() => { RaiseUiActionRequested("ClearSearch"); return Task.CompletedTask; }))
+        };
+
+        var tabs = new List<UiRibbonTab>
+        {
+            new UiRibbonTab(localizer["Ribbon_Group_Manage"].Value, actions, Sort: 10),
+            new UiRibbonTab(localizer["Ribbon_Group_View"].Value, view, Sort: 30)
+        };
         return new List<UiRibbonRegister> { new UiRibbonRegister(UiRibbonRegisterKind.Actions, tabs) };
     }
 }

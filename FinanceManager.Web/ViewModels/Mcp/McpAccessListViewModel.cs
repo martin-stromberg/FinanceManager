@@ -17,6 +17,7 @@ namespace FinanceManager.Web.ViewModels.Mcp;
 /// <param name="IsExpired">Whether the access is currently expired.</param>
 /// <param name="ExpiresUtc">Optional expiry timestamp.</param>
 /// <param name="LastUsedUtc">Last successful authentication timestamp.</param>
+/// <returns>The result.</returns>
 public sealed record McpAccessListItem(
     Guid Id,
     string Name,
@@ -53,6 +54,9 @@ public sealed class McpAccessListViewModel : BaseListViewModel<McpAccessListItem
     /// <summary>
     /// Indicates whether the last load reported <c>Err_Mcp_Disabled</c> (MCP feature disabled server-side).
     /// The list then renders a friendly hint record instead of data rows.
+    /// The default <c>false</c> is intentionally fail-open: until the first status check completes
+    /// the New action stays enabled and the create wizard performs its own status check as the
+    /// second line of defense.
     /// </summary>
     public bool IsMcpDisabled { get; private set; }
 
@@ -153,6 +157,10 @@ public sealed class McpAccessListViewModel : BaseListViewModel<McpAccessListItem
     /// </summary>
     public void RequestCreateWizard()
     {
+        if (IsMcpDisabled)
+        {
+            return;
+        }
         var parms = new Dictionary<string, object?>
         {
             ["OverlayTitle"] = Localizer?["McpWizard_Title"].Value
@@ -161,27 +169,52 @@ public sealed class McpAccessListViewModel : BaseListViewModel<McpAccessListItem
     }
 
     /// <summary>
-    /// Provides ribbon registers for the MCP access list: a create-wizard action and a reload action.
+    /// Provides ribbon registers for the MCP access list: a create-wizard action, view actions
+    /// (reload and clear-search) and linked-information actions.
     /// </summary>
     /// <param name="localizer">Localizer used to resolve UI labels.</param>
     /// <returns>A collection of <see cref="UiRibbonRegister"/> instances.</returns>
     protected override IReadOnlyList<UiRibbonRegister>? GetRibbonRegisterDefinition(IStringLocalizer localizer)
     {
-        var actions = new List<UiRibbonAction>
+        var manage = new List<UiRibbonAction>
         {
             new UiRibbonAction(
                 "New",
                 localizer["Ribbon_New"].Value,
                 "<svg><use href='icons/sprite.svg#plus'/></svg>",
                 UiRibbonItemSize.Large,
-                false,
-                null,
+                IsMcpDisabled,
+                IsMcpDisabled ? localizer["Mcp_Disabled_Hint"].Value : null,
                 new Func<Task>(() =>
                 {
                     RequestCreateWizard();
                     return Task.CompletedTask;
                 }))
-                { MobileShortcut = true },
+                { MobileShortcut = true }
+        };
+
+        var view = new List<UiRibbonAction>
+        {
+            new UiRibbonAction(
+                "Reload",
+                localizer["Ribbon_Reload"].Value,
+                "<svg><use href='icons/sprite.svg#refresh'/></svg>",
+                UiRibbonItemSize.Large,
+                false,
+                null,
+                new Func<Task>(async () => { await LoadAsync(); })),
+            new UiRibbonAction(
+                "ClearSearch",
+                localizer["Ribbon_ClearSearch"].Value,
+                "<svg><use href='icons/sprite.svg#clear'/></svg>",
+                UiRibbonItemSize.Small,
+                string.IsNullOrWhiteSpace(Search),
+                null,
+                new Func<Task>(() => { RaiseUiActionRequested("ClearSearch"); return Task.CompletedTask; }))
+        };
+
+        var linked = new List<UiRibbonAction>
+        {
             new UiRibbonAction(
                 "Approvals",
                 localizer["Nav_McpApprovals"].Value,
@@ -225,18 +258,15 @@ public sealed class McpAccessListViewModel : BaseListViewModel<McpAccessListItem
                     ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>()
                         .NavigateTo("card/mcp-security");
                     return Task.CompletedTask;
-                })),
-            new UiRibbonAction(
-                "Reload",
-                localizer["Ribbon_Reload"].Value,
-                "<svg><use href='icons/sprite.svg#refresh'/></svg>",
-                UiRibbonItemSize.Small,
-                false,
-                null,
-                new Func<Task>(async () => { await LoadAsync(); }))
+                }))
         };
 
-        var tabs = new List<UiRibbonTab> { new UiRibbonTab(localizer["Ribbon_Group_Manage"].Value, actions) };
+        var tabs = new List<UiRibbonTab>
+        {
+            new UiRibbonTab(localizer["Ribbon_Group_Manage"].Value, manage, Sort: 10),
+            new UiRibbonTab(localizer["Ribbon_Group_View"].Value, view, Sort: 30),
+            new UiRibbonTab(localizer["Ribbon_Group_Linked"].Value, linked, Sort: 55)
+        };
         return new List<UiRibbonRegister> { new UiRibbonRegister(UiRibbonRegisterKind.Actions, tabs) };
     }
 }

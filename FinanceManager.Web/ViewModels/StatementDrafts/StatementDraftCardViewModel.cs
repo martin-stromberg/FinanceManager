@@ -413,10 +413,19 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
         };
         tabs.Add(new UiRibbonTab(localizer["Ribbon_Group_Export"].Value, exportItems));
 
-        // Linked information group
+        // Linked information group — use the effective (incl. unsaved) account field value
+        var effectiveAccountId = GetEffectiveFieldGuidValue("Card_Caption_StatementDrafts_AssignedAccount", Draft?.DetectedAccountId);
         var linkedItems = new List<UiRibbonAction>
         {
-            new UiRibbonAction("OpenAccountDetails", localizer["Ribbon_AccountDetails"].Value, "<svg><use href='icons/sprite.svg#bank'/></svg>", UiRibbonItemSize.Small, Draft == null || Draft.DetectedAccountId == null, null, new Func<Task>(() => { RaiseUiActionRequested("OpenAccountDetails"); return Task.CompletedTask; }))
+            new UiRibbonAction("OpenAccountDetails", localizer["Ribbon_AccountDetails"].Value, "<svg><use href='icons/sprite.svg#bank'/></svg>", UiRibbonItemSize.Small, DraftId == Guid.Empty || effectiveAccountId == null, null, new Func<Task>(() =>
+            {
+                if (effectiveAccountId == null)
+                {
+                    return Task.CompletedTask;
+                }
+                RaiseUiActionRequested("OpenAccountDetails", effectiveAccountId.Value.ToString());
+                return Task.CompletedTask;
+            }))
         };
         tabs.Add(new UiRibbonTab(localizer["Ribbon_Group_Linked"].Value, linkedItems));
 

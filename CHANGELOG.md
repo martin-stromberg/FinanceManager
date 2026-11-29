@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Hilfeseiten ins Anwendungslayout integriert (Issue #628)**
+
+- **Einheitliche Ribbon-Gruppe „Ansicht" auf Übersichtslisten:** Die Übersichten Sparplankategorien, Benutzer, KI-Zugänge (MCP), Sparpläne und Wertpapiere bieten jetzt einheitlich die Aktionen „Neu laden" (groß; Mobilkurzbefehl außer auf der KI-Zugänge-Übersicht) und „Suche zurücksetzen" (klein, nur aktiv bei gesetztem Suchbegriff) — „Neu laden" behält den Suchbegriff, „Suche zurücksetzen" leert ihn und lädt die volle Liste (Issues #594/#595/#596/#598).
+
 - **Aktive Session-Erneuerung:** Authentifizierte Browser-Nutzung hält die JWT-Session jetzt per stillem Keepalive aufrecht. Navigation, Interaktion und das Verlassen von Eingabefeldern im Kontoauszugs-Schnellbearbeitungsmodus lösen bei Bedarf einen gedrosselten Refresh-Ping aus; nicht erneuerbare Sessions bleiben beim normalen Login-Redirect mit Return-URL.
 
 - **Posting Reversal (Stornierung):** Erroneous postings can now be cancelled (reversed) via the API and UI (feature branch `140-buchung-rückgängig-machen`).
@@ -41,6 +45,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **msTools.Updater auf 0.11.0-rc.8 aktualisiert:** `FinanceManager.Web`, `FinanceManager.Tests` und `FinanceManager.Tests.Integration` referenzieren jetzt das lokale NuGet-Paket `msTools.Updater 0.11.0-rc.8`. Damit wird der Upstream-Fix aus `martin-stromberg/msTools.Updater#85` wirksam: Eine geplante Update-Installation, deren Zeitpunkt verstrichen ist, während das Paket bereitstand oder der Prozess nicht lief, wird unmittelbar nachgeholt statt auf das nächste konfigurierte Zeitfenster zu warten — nach dem Upgrade kann eine zuvor versäumte Installation daher unmittelbar starten. Die bisherigen Paketdateien `0.10.1` und `0.10.0-rc.1` unter `external/msTools.Updater/` wurden entfernt.
+
 - **msTools.Updater auf 0.10.0-rc.1 aktualisiert:** `FinanceManager.Web`, `FinanceManager.Tests` und `FinanceManager.Tests.Integration` referenzieren jetzt das lokale NuGet-Paket `msTools.Updater 0.10.0-rc.1`. Die alte `0.8.0-rc.1`-Paketdatei in `external/msTools.Updater/` wurde entfernt.
 
 - **Schnellbearbeitung im Kontoauszug:** `Strg`+`Pfeil hoch` bzw. `Strg`+`Pfeil runter` navigiert im Schnellbearbeitungsmodus in derselben Feldspalte zur vorherigen bzw. nächsten sichtbaren editierbaren Zeile.
@@ -63,6 +69,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Ersatzzeichen (U+FFFD) in Quelldateien:** Ein früherer Encoding-Roundtrip hatte nicht-ASCII-Zeichen literal als U+FFFD-Ersatzzeichen in 37 Quelldateien hinterlassen (Umlaute in Kommentaren/Doku/Testdaten, `€` hinter Währungsbeträgen, `–`/`·`/`—` als Trennzeichen). Alle Vorkommen wurden kontextuell rekonstruiert; die Budget-Kachel zeigt wieder `€` und die Berichtsübersicht das Trennzeichen `·`. Neuer blockierender Pre-Commit-/Pre-Push-Check `.githooks/no-replacement-char-check.py` verhindert die Wiedereinführung (Issue #533).
 - **ING-CSV-Kontoauszugimport:** Das neue ING-Exportlayout mit zusätzlicher Spalte `Referenz` (zwischen `Verwendungszweck` und `Saldo`) wird wieder importiert; ältere Exporte mit 9 Spalten bleiben über das bisherige Template lesbar.
 - **Massenimport-Prüfdialog:** Nicht importierbare Dateien werden jetzt sichtbar mit ihrem Grund angezeigt (lokalisierte Meldung statt englischem Server-Text für unbekannte Dateitypen). Die Warnung „Die Aktion kann nicht rückgängig gemacht werden." erscheint nur noch, wenn mindestens eine Datei tatsächlich importiert wird.
+- **Symbolbild-Upload auf der Wertpapierkategorie-Karte:** Die Auswahl einer Symbolbild-Datei gilt jetzt als ungespeicherte Änderung (Speichern/Zurücksetzen werden aktiv, Vorschau zeigt das Bild) und wird beim Speichern als Kategoriesymbol hochgeladen und zugeordnet — auch bei neu angelegten Kategorien, wo die Zuordnung bisher still fehlschlug (Issue #625).
 
 ---
 
