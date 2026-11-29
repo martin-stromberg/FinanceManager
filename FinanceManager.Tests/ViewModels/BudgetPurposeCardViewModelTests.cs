@@ -10,10 +10,12 @@ using Moq;
 namespace FinanceManager.Tests.ViewModels;
 
 /// <summary>
-/// Unit tests for the <c>Category</c> ribbon action of <see cref="BudgetPurposeCardViewModel"/>.
-/// Covers the regression fix where the action raised the wrong UI action (<c>"Back"</c> instead of
-/// <c>"OpenCategory"</c>), the disabled-state constellations, and that an unsaved category selection
-/// in the card's lookup field wins over the persisted value.
+/// Unit tests for the <c>Category</c> and <c>Reset</c> ribbon actions of <see cref="BudgetPurposeCardViewModel"/>.
+/// Covers the regression fix where the category action raised the wrong UI action (<c>"Back"</c> instead of
+/// <c>"OpenCategory"</c>), the disabled-state constellations, that an unsaved category selection in the card's
+/// lookup field wins over the persisted value, and that the "Zurücksetzen" action sits directly behind Save
+/// in the manage group, is disabled without pending changes and rebuilds the card record from the loaded
+/// <see cref="BudgetPurposeDto"/> without re-fetching the entity.
 /// </summary>
 public sealed class BudgetPurposeCardViewModelTests
 {
@@ -30,6 +32,7 @@ public sealed class BudgetPurposeCardViewModelTests
         public LocalizedString this[string name] => new(name, name, resourceNotFound: false);
         public LocalizedString this[string name, params object[] arguments] => new(name, string.Format(name, arguments), resourceNotFound: false);
         public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => Array.Empty<LocalizedString>();
+        public IStringLocalizer WithCulture(System.Globalization.CultureInfo culture) => this;
     }
 
     private sealed class PassthroughLocalizer<T> : IStringLocalizer<T>
@@ -54,21 +57,38 @@ public sealed class BudgetPurposeCardViewModelTests
     private static async Task<BudgetPurposeCardViewModel> CreateLoadedVmAsync(Guid purposeId, Guid? budgetCategoryId)
     {
         var (vm, apiMock) = CreateVm();
-        apiMock
-            .Setup(x => x.Budgets_GetPurposeAsync(purposeId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new BudgetPurposeDto(purposeId, Guid.NewGuid(), "Sparziel", null, BudgetSourceType.ContactGroup, Guid.NewGuid(), budgetCategoryId));
+        SetupLoad(apiMock, purposeId, new BudgetPurposeDto(purposeId, Guid.NewGuid(), "Sparziel", null, BudgetSourceType.ContactGroup, Guid.NewGuid(), budgetCategoryId));
         await vm.LoadAsync(purposeId);
         return vm;
     }
 
-    private static UiRibbonAction FindLinkedAction(BudgetPurposeCardViewModel vm, string id)
+    private static BudgetPurposeDto NewPurpose(Guid id)
+        => new(id, Guid.NewGuid(), "Purpose A", "desc", BudgetSourceType.ContactGroup, Guid.NewGuid(), null);
+
+    private static void SetupLoad(Mock<IApiClient> apiMock, Guid purposeId, BudgetPurposeDto dto)
     {
-        var registers = vm.GetRibbonRegisters(new PassthroughLocalizer());
-        return registers!
-            .SelectMany(r => r.Tabs ?? Enumerable.Empty<UiRibbonTab>())
-            .SelectMany(t => t.Items ?? Enumerable.Empty<UiRibbonAction>())
-            .Single(a => a.Id == id);
+        apiMock.Setup(a => a.Budgets_GetPurposeAsync(purposeId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(dto);
+        apiMock.Setup(a => a.Budgets_ListRulesByPurposeAsync(purposeId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<BudgetRuleDto>());
+        apiMock.Setup(a => a.ContactCategories_ListAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<ContactCategoryDto>());
+        apiMock.Setup(a => a.Budgets_ListCategoriesAsync(It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<BudgetCategoryOverviewDto>());
     }
+
+    private static UiRibbonTab FindTab(BudgetPurposeCardViewModel vm, string title)
+        => vm.GetRibbonRegisters(new PassthroughLocalizer())!
+            .SelectMany(r => r.Tabs ?? Enumerable.Empty<UiRibbonTab>())
+            .Single(t => t.Title == title);
+
+    private static UiRibbonAction FindAction(BudgetPurposeCardViewModel vm, string actionId)
+        => vm.GetRibbonRegisters(new PassthroughLocalizer())!
+            .SelectMany(r => r.Tabs ?? Enumerable.Empty<UiRibbonTab>())
+            .SelectMany(t => t.Items)
+            .Single(a => a.Id == actionId);
+
+    private static UiRibbonAction FindLinkedAction(BudgetPurposeCardViewModel vm, string id) => FindAction(vm, id);
 
     private static List<BaseViewModel.UiActionEventArgs> CaptureUiActions(BudgetPurposeCardViewModel vm)
     {
@@ -155,5 +175,125 @@ public sealed class BudgetPurposeCardViewModelTests
         var evt = Assert.Single(events);
         Assert.Equal("OpenCategory", evt.Action);
         Assert.Equal($"card/budget/categories/{pendingCategoryId}", evt.Payload);
+    }
+
+    /// <summary>
+    /// The "Zurücksetzen" action must sit in the manage group directly behind Save as a small
+    /// item with the undo icon, no mobile shortcut and a disabled state while no pending
+    /// changes exist.
+    /// </summary>
+    [Fact]
+    public async Task Ribbon_ContainsReset_AfterSave_InManageGroup()
+    {
+        var (vm, apiMock) = CreateVm();
+        var purposeId = Guid.NewGuid();
+        SetupLoad(apiMock, purposeId, NewPurpose(purposeId));
+        await vm.LoadAsync(purposeId);
+
+        var manage = FindTab(vm, "Ribbon_Group_Manage");
+        var ids = manage.Items.Select(i => i.Id).ToList();
+        var saveIndex = ids.IndexOf("Save");
+        Assert.True(saveIndex >= 0);
+        Assert.Equal(saveIndex + 1, ids.IndexOf("Reset"));
+
+        var reset = manage.Items[saveIndex + 1];
+        Assert.Equal(UiRibbonItemSize.Small, reset.Size);
+        Assert.Contains("#undo", reset.IconSvg);
+        Assert.Equal("Ribbon_Reset", reset.Label);
+        Assert.False(reset.MobileShortcut);
+        Assert.True(reset.Disabled);
+    }
+
+    /// <summary>
+    /// Reset discards the pending name edit and rebuilds the card record from the loaded
+    /// purpose dto without re-fetching the entity.
+    /// </summary>
+    [Fact]
+    public async Task Reset_DiscardsPendingChanges()
+    {
+        var (vm, apiMock) = CreateVm();
+        var purposeId = Guid.NewGuid();
+        SetupLoad(apiMock, purposeId, NewPurpose(purposeId));
+        await vm.LoadAsync(purposeId);
+
+        var nameField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_BudgetPurpose_Name");
+        vm.ValidateFieldValue(nameField, "Changed");
+        Assert.True(vm.HasPendingChanges);
+
+        var reset = FindAction(vm, "Reset");
+        Assert.False(reset.Disabled);
+        await reset.Callback!();
+
+        Assert.False(vm.HasPendingChanges);
+        Assert.Equal("Purpose A", vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_BudgetPurpose_Name").Text);
+        apiMock.Verify(a => a.Budgets_GetPurposeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Changing the source type clears the source-id field and switches its lookup type in the
+    /// pending record; Reset must rebuild the card so the persisted source type's lookup
+    /// configuration is restored.
+    /// </summary>
+    [Fact]
+    public async Task Reset_RestoresSourceFieldConsistency()
+    {
+        var (vm, apiMock) = CreateVm();
+        var purposeId = Guid.NewGuid();
+        SetupLoad(apiMock, purposeId, NewPurpose(purposeId));
+        await vm.LoadAsync(purposeId);
+
+        var sourceTypeField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_BudgetPurpose_SourceType");
+        vm.ValidateLookupField(sourceTypeField, new BaseViewModel.LookupItem(Guid.NewGuid(), nameof(BudgetSourceType.Contact)));
+
+        var sourceIdField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_BudgetPurpose_SourceId");
+        Assert.Equal("Contact", sourceIdField.LookupType);
+
+        await FindAction(vm, "Reset").Callback!();
+
+        var restored = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_BudgetPurpose_SourceId");
+        Assert.Equal("ContactCategory", restored.LookupType);
+        Assert.False(vm.HasPendingChanges);
+    }
+
+    /// <summary>
+    /// In new-create mode Reset restores the initial dto including the InitPrefill name without
+    /// any create/fetch API calls for the entity itself.
+    /// </summary>
+    [Fact]
+    public async Task Reset_NewMode_RestoresPrefill()
+    {
+        var (vm, apiMock) = CreateVm();
+        apiMock.Setup(a => a.ContactCategories_ListAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<ContactCategoryDto>());
+        apiMock.Setup(a => a.Budgets_ListCategoriesAsync(It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<BudgetCategoryOverviewDto>());
+        vm.SetInitValue("PrePurpose");
+        await vm.LoadAsync(Guid.Empty);
+
+        var nameField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_BudgetPurpose_Name");
+        Assert.Equal("PrePurpose", nameField.Text);
+        vm.ValidateFieldValue(nameField, "Other");
+        Assert.True(vm.HasPendingChanges);
+
+        await FindAction(vm, "Reset").Callback!();
+
+        Assert.False(vm.HasPendingChanges);
+        Assert.Equal("PrePurpose", vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_BudgetPurpose_Name").Text);
+        apiMock.Verify(a => a.Budgets_GetPurposeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        apiMock.Verify(a => a.Budgets_CreatePurposeAsync(It.IsAny<BudgetPurposeCreateRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Invoking the Reset callback while no purpose is loaded must not throw and must leave
+    /// the card state untouched.
+    /// </summary>
+    [Fact]
+    public async Task Reset_NullBaseline_DoesNotThrow()
+    {
+        var (vm, _) = CreateVm();
+
+        await FindAction(vm, "Reset").Callback!();
+
+        Assert.False(vm.HasPendingChanges);
     }
 }

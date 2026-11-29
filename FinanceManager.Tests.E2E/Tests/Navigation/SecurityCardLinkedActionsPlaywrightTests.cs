@@ -5,9 +5,10 @@ namespace FinanceManager.Tests.E2E;
 /// <summary>
 /// End-to-end verification of the <c>Category</c> ribbon action on the security card
 /// (<c>/card/securities/{id}</c>): clicking it navigates to the linked security category's card
-/// without a <c>back</c> parameter, an unsaved category selection in the card's lookup field is
-/// honored as the navigation target, and the action stays disabled for new/unsaved securities and
-/// for securities without an assigned category.
+/// (the view model passes no <c>back</c> parameter itself — the generic <c>OpenCategory</c>
+/// page handler appends the current card as <c>back</c> target), an unsaved category selection
+/// in the card's lookup field is honored as the navigation target, and the action stays
+/// disabled for new/unsaved securities and for securities without an assigned category.
 /// </summary>
 [Collection(PlaywrightCollection.CollectionName)]
 public sealed class SecurityCardLinkedActionsPlaywrightTests
@@ -24,8 +25,8 @@ public sealed class SecurityCardLinkedActionsPlaywrightTests
     }
 
     /// <summary>
-    /// Clicking "#Category" on a security with an assigned category navigates to the category card
-    /// without a <c>back</c> parameter.
+    /// Clicking "#Category" on a security with an assigned category navigates to the category card;
+    /// the generic <c>OpenCategory</c> page handler appends the current card as <c>back</c> target.
     /// </summary>
     [Fact]
     public async Task SecurityCard_Category_NavigatesToCategoryCard()
@@ -46,7 +47,7 @@ public sealed class SecurityCardLinkedActionsPlaywrightTests
 
         await page.WaitForURLAsync(url => url.Contains($"/card/securities/categories/{category.Id}"));
         page.Url.Should().Contain($"/card/securities/categories/{category.Id}");
-        page.Url.Should().NotContain("back=", "the category action follows the savings-plan pattern without a back target");
+        page.Url.Should().Contain("back=", "the OpenCategory handler appends the current card as back target");
     }
 
     /// <summary>
