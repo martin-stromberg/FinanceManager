@@ -14,6 +14,8 @@ Ein Kontaktsymbol wird als spezieller Anhang gespeichert und in den Kontaktansic
 
 Beim Kontoauszugsimport kann die Anwendung fehlende Kontakte aus der mitgelieferten Datei `Data/KnownContacts.json` automatisch anlegen. Die Datei enthält bekannte Unternehmen und Alias-Muster. Die automatisch angelegten Kontakte werden als normale Benutzerkontakte gespeichert und erhalten die Aliasse aus der Definition.
 
+Auf der Kontaktkarte kann ein Kontakt über das Feld „Zahlungsvermittler" gekennzeichnet werden — etwa der Kreditkartenherausgeber. Nur Entwurfszeilen mit einem so gekennzeichneten Kontakt können einem anderen Entwurf als Eltern-Zeile einer Aufteilung (Split) zugeordnet werden (siehe [Kontoauszüge und Import](../kontoauszuege-und-import/beschreibung.md)).
+
 ## Beispiele
 
 - Ein Händler wird als Kontakt mit Kategorie angelegt.
