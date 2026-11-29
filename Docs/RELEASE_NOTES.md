@@ -6,6 +6,7 @@
 
 ## What's New
 
+- UI: the help pages are now integrated into the application layout — the navigation rail and section title are available on the help hub and help articles, so you can navigate back to the application directly from help (issue #628).
 - Bugfix: selecting a new symbol image on the security category card is now treated as a pending change — Save becomes enabled and saving uploads the file and assigns it as the category symbol, including for newly created categories (issue #625).
 - UI: uniform "View" ribbon group on the savings plan category, user, AI access (MCP), savings plan and securities overviews — "Reload" and "Clear search" with consistent labels, icons, sizes and disabled binding; "Clear search" is only enabled while a search term is set and "Reload" keeps the active term (issues #594, #595, #596, #598).
 - UI: new "Category" action in the "Linked information" ribbon group of the security card — opens the card of the security category currently selected in the form, including a not-yet-saved selection; disabled until the security has been saved and a category is assigned (issue #597).
@@ -31,6 +32,7 @@
 
 ## Neuerungen
 
+- UI: die Hilfeseiten sind jetzt in das Anwendungslayout integriert — Menüleiste und Bereichstitel stehen auch auf Hilfe-Übersicht und Hilfeartikeln zur Verfügung, die Rücknavigation in die Anwendung erfolgt direkt über die Menüleiste (Issue #628).
 - Bugfix: die Auswahl eines neuen Symbolbilds auf der Wertpapierkategorie-Karte gilt jetzt als Änderung — Speichern wird aktiv und lädt das Bild hoch und ordnet es als Kategoriesymbol zu, auch bei neu angelegten Kategorien (Issue #625).
 - UI: einheitliche Ribbon-Gruppe „Ansicht" auf den Übersichten Sparplankategorien, Benutzer, KI-Zugänge (MCP), Sparpläne und Wertpapiere — „Neu laden" und „Suche zurücksetzen" mit konsistenten Bezeichnungen, Symbolen, Größen und Deaktivierungs-Bindung; „Suche zurücksetzen" ist nur aktiv, solange ein Suchbegriff eingegeben ist, und „Neu laden" behält den Suchbegriff bei (Issues #594, #595, #596, #598).
 - UI: neue Aktion „Kategorie" in der Ribbon-Gruppe „Verknüpfte Informationen" der Wertpapierkarte — öffnet die Karte der aktuell im Formular ausgewählten Wertpapierkategorie, inklusive einer noch nicht gespeicherten Auswahl; deaktiviert, solange das Wertpapier ungespeichert ist oder keine Kategorie zugeordnet ist (Issue #597).

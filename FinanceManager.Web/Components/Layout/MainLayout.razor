@@ -6,7 +6,7 @@
 @inject IJSRuntime JS
 @implements IDisposable
 
-<div class="app-shell dark-mode @(_isGuest ? "guest" : null)">
+<div class="app-shell dark-mode @(_isGuest ? "guest" : null) @(_isGuest && _isHelpSection ? "guest-help" : null)">
     <input type="checkbox" id="nav-toggle" class="nav-toggle" />
     <nav class="sidebar" aria-label="@L["Nav_Rail_AriaLabel"]">
         <div class="brand">
@@ -148,6 +148,7 @@
 @code {
     private bool _useFullWidth;
     private bool _isGuest;
+    private bool _isHelpSection;
     private string? _sectionTitle;
     private IDisposable? _locationChangingRegistration;
     private bool _keepaliveRegistered;
@@ -289,8 +290,11 @@
 
         // Guest mode (no rail/topbar chrome) for unauthenticated visitors
         _isGuest = !CurrentUser.IsAuthenticated;
+        _isHelpSection = section == "help";
 
-        // Full-width for table-heavy pages
+        // Full-width for table-heavy pages. "help" deliberately stays out: the inline
+        // style="max-width:none" attribute would be blocked by the restrictive help CSP
+        // (style-src 'self', no unsafe-inline); .help-shell bounds the width itself.
         _useFullWidth = section == "statement-drafts"
             || section == "accounts"
             || section == "reports"

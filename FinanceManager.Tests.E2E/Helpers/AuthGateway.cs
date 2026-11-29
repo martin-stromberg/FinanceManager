@@ -107,7 +107,10 @@ public sealed class AuthGateway
             && response.Request.Method == "POST");
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            await _page.Locator("button[type=submit]").ClickAsync();
+            // Scoped to the login EditForm: the nav rail's logout control is also a
+            // button[type=submit] (issue #628) and would otherwise break strict mode
+            // whenever the rail renders next to the login form.
+            await _page.Locator("form:has(#login-user) button[type=submit]").ClickAsync();
             if (await Task.WhenAny(loginResponse, Task.Delay(2_000)) == loginResponse)
             {
                 var response = await loginResponse;
@@ -138,7 +141,7 @@ public sealed class AuthGateway
     {
         await _page.Context.ClearCookiesAsync();
         await GotoToleratingForcedRedirectAsync("/login");
-        await _page.Locator("button[type=submit]").WaitForAsync();
+        await _page.Locator("form:has(#login-user) button[type=submit]").WaitForAsync();
     }
 
     /// <summary>

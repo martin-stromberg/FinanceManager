@@ -145,8 +145,11 @@ public sealed class AuthController : ControllerBase
 
     /// <summary>
     /// Logs the current user out by clearing the auth cookie and clearing the in-memory token cache where applicable.
+    /// Plain HTML form posts (the statically rendered logout button, e.g. on the help pages that run without a
+    /// Blazor circuit) are redirected to the login page; fetch callers (<c>fmAuthLogout</c>) keep receiving 200
+    /// and navigate client-side.
     /// </summary>
-    /// <returns>HTTP 200 when logout completed.</returns>
+    /// <returns>HTTP 302 to the login page for form posts; HTTP 200 for all other callers.</returns>
     [HttpPost("logout")]
     public IActionResult Logout()
     {
@@ -159,6 +162,11 @@ public sealed class AuthController : ControllerBase
                 HttpOnly = true,
                 SameSite = SameSiteMode.Lax
             });
+        }
+
+        if (Request.HasFormContentType)
+        {
+            return LocalRedirect(Request.PathBase + "/login");
         }
 
         return Ok();
