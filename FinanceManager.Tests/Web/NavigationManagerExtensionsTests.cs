@@ -78,6 +78,54 @@ public sealed class NavigationManagerExtensionsTests
         nav.IsSameOriginUri(uri).Should().BeFalse();
     }
 
+    /// <summary>
+    /// Verifies that <c>IsHelpSurfaceUri</c> detects every shape of help-surface target that a
+    /// user-controlled navigation (e.g. the <c>?back=</c> query parameter) could carry: the hub
+    /// route itself, help detail routes, absolute same-origin URIs, and targets whose query or
+    /// fragment must not defeat the detection. Such targets require <c>forceLoad</c>, because an
+    /// enhanced navigation would land on the static help surface without executing
+    /// <c>help-search.js</c> (issue #627).
+    /// </summary>
+    /// <param name="uri">The candidate navigation target.</param>
+    [Theory]
+    [InlineData("help")]
+    [InlineData("/help")]
+    [InlineData("HELP")]
+    [InlineData("help/view/konten-und-buchungen")]
+    [InlineData("/help/view/konten-und-buchungen/vorlaeufige-buchungen")]
+    [InlineData("help?utm_source=share")]
+    [InlineData("/help#helpSearch")]
+    [InlineData("https://app.test/help")]
+    [InlineData("https://app.test/help?view=all")]
+    public void IsHelpSurfaceUri_ShouldDetectHelpTargets(string uri)
+    {
+        var nav = new TestNavigationManager();
+        nav.IsHelpSurfaceUri(uri).Should().BeTrue();
+    }
+
+    /// <summary>
+    /// Verifies that non-help targets are rejected: <c>null</c>/blank input, regular app routes,
+    /// paths that merely start with the letters "help" (<c>/helpful</c>, <c>/helps</c>), and URLs
+    /// that only mention "help" inside a query parameter - navigating to those stays a normal
+    /// enhanced navigation.
+    /// </summary>
+    /// <param name="uri">The candidate navigation target to reject.</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("list/accounts")]
+    [InlineData("/list/accounts?back=help")]
+    [InlineData("helpful")]
+    [InlineData("/helps")]
+    [InlineData("card/setup?back=help")]
+    [InlineData("https://app.test/helps")]
+    public void IsHelpSurfaceUri_ShouldRejectNonHelpTargets(string? uri)
+    {
+        var nav = new TestNavigationManager();
+        nav.IsHelpSurfaceUri(uri).Should().BeFalse();
+    }
+
     private sealed class TestNavigationManager : NavigationManager
     {
         public TestNavigationManager()

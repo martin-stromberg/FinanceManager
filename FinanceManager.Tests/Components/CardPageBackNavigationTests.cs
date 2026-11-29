@@ -102,6 +102,93 @@ namespace FinanceManager.Tests.Components
         }
 
         /// <summary>
+        /// A <c>?back=</c> target pointing at the static help surface must be reached with
+        /// <c>forceLoad</c> through the explicit-back-parameter branch: an enhanced navigation
+        /// would render the help hub without executing <c>help-search.js</c>, leaving the help
+        /// search dead (issue #627).
+        /// </summary>
+        [Fact]
+        public void Card_Back_ToHelpTargetViaBackParameter_UsesForceLoad()
+        {
+            var apiMock = CreateMcpAuditApiMock();
+            RegisterServices(apiMock);
+
+            Services.GetRequiredService<NavigationManager>()
+                .NavigateTo("card/mcp-audit?back=" + Uri.EscapeDataString("/help"));
+
+            var cut = Render<FinanceManager.Web.Components.Pages.CardPage>(parameters => parameters
+                .Add(p => p.Kind, "mcp-audit")
+                .Add(p => p.Id, Guid.Empty));
+
+            cut.WaitForState(() => cut.FindAll("button").Any(b => b.Id == "Back"));
+            cut.FindAll("button").First(b => b.Id == "Back").Click();
+
+            var nav = (Bunit.TestDoubles.BunitNavigationManager)Services.GetRequiredService<NavigationManager>();
+            var helpNavigation = nav.History.First();
+            Assert.EndsWith("/help", helpNavigation.Uri);
+            Assert.True(helpNavigation.Options.ForceLoad);
+        }
+
+        /// <summary>
+        /// The same help-surface guard applies to the payload-URL branch: a budget rule whose
+        /// <c>?back=</c> parameter flows through <c>InitBack</c> as a direct <c>/help</c> payload
+        /// must also navigate with <c>forceLoad</c> (issue #627).
+        /// </summary>
+        [Fact]
+        public void Card_Back_ToHelpTargetViaPayload_UsesForceLoad()
+        {
+            var apiMock = new Mock<IApiClient>();
+            var ruleId = Guid.NewGuid();
+            var purposeId = Guid.NewGuid();
+            apiMock.Setup(a => a.Budgets_GetRuleAsync(ruleId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new BudgetRuleDto(ruleId, Guid.NewGuid(), purposeId, null, 25m,
+                    BudgetIntervalType.Monthly, null, DateOnly.FromDateTime(DateTime.Today), null));
+            RegisterServices(apiMock);
+
+            Services.GetRequiredService<NavigationManager>()
+                .NavigateTo($"card/budget/rules/{ruleId}?back=" + Uri.EscapeDataString("/help"));
+
+            var cut = Render<FinanceManager.Web.Components.Pages.CardPage>(parameters => parameters
+                .Add(p => p.Kind, "budget")
+                .Add(p => p.SubKind, "rules")
+                .Add(p => p.Id, ruleId));
+
+            cut.WaitForState(() => cut.FindAll("button").Any(b => b.Id == "Back"));
+            cut.FindAll("button").First(b => b.Id == "Back").Click();
+
+            var nav = (Bunit.TestDoubles.BunitNavigationManager)Services.GetRequiredService<NavigationManager>();
+            var helpNavigation = nav.History.First();
+            Assert.EndsWith("/help", helpNavigation.Uri);
+            Assert.True(helpNavigation.Options.ForceLoad);
+        }
+
+        /// <summary>
+        /// Non-help back targets keep the regular enhanced navigation: the force-load guard must
+        /// not leak into the normal card routes.
+        /// </summary>
+        [Fact]
+        public void Card_Back_ToNonHelpTarget_KeepsEnhancedNavigation()
+        {
+            var apiMock = CreateMcpAuditApiMock();
+            RegisterServices(apiMock);
+
+            Services.GetRequiredService<NavigationManager>()
+                .NavigateTo("card/mcp-audit?back=" + Uri.EscapeDataString("card/mcp-accesses"));
+
+            var cut = Render<FinanceManager.Web.Components.Pages.CardPage>(parameters => parameters
+                .Add(p => p.Kind, "mcp-audit")
+                .Add(p => p.Id, Guid.Empty));
+
+            cut.WaitForState(() => cut.FindAll("button").Any(b => b.Id == "Back"));
+            cut.FindAll("button").First(b => b.Id == "Back").Click();
+
+            var nav = (Bunit.TestDoubles.BunitNavigationManager)Services.GetRequiredService<NavigationManager>();
+            var lastNavigation = nav.History.First();
+            Assert.EndsWith("card/mcp-accesses", lastNavigation.Uri);
+            Assert.False(lastNavigation.Options.ForceLoad);
+        }
+
+        /// <summary>
         /// An existing budget rule sends <c>card/budget/purposes/{id}</c> as back payload; the click
         /// must navigate to the parent purpose card instead of the invalid fallback
         /// <c>list/budget/card/budget/purposes/{id}</c> (issues #600/#608).

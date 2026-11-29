@@ -70,6 +70,23 @@ public sealed class MainLayoutTests : BunitContext
     }
 
     /// <summary>
+    /// The rail help entry disables Blazor enhanced navigation (<c>data-enhance-nav="false"</c>) so
+    /// reaching <c>/help</c> always triggers a full page load (issue #627): the static help surface
+    /// ships <c>help-search.js</c> instead of <c>blazor.web.js</c>, and a script element patched into
+    /// the DOM by an enhanced navigation would never execute - leaving the help search dead.
+    /// </summary>
+    [Fact]
+    public void HelpNavEntry_DisablesEnhancedNavigation_WhenAuthenticated()
+    {
+        RegisterServices(isAuthenticated: true);
+
+        var cut = Render<MainLayout>();
+
+        var helpLink = cut.Find("nav.sidebar .nav-links a[href='help']");
+        Assert.Equal("false", helpLink.GetAttribute("data-enhance-nav"));
+    }
+
+    /// <summary>
     /// An authenticated user on a help route sees the rail help entry marked active and the section
     /// title resolved to the help resource.
     /// </summary>

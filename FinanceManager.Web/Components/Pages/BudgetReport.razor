@@ -67,10 +67,11 @@
     {
         if (e?.Action == "Back")
         {
-            // The back target is validated against the app origin to prevent open redirects.
+            // The back target is validated against the app origin to prevent open redirects;
+            // help targets need a full load (issue #627).
             if (Nav.IsSameOriginUri(Back))
             {
-                Nav.NavigateTo(Back!);
+                Nav.NavigateTo(Back!, forceLoad: Nav.IsHelpSurfaceUri(Back));
             }
             return;
         }

@@ -214,10 +214,12 @@ else
                 break;
             case "Back":
                 // Prefer an explicit back target from the query when present; the target is
-                // validated against the app origin to prevent open redirects.
+                // validated against the app origin to prevent open redirects. Help targets
+                // need a full load - enhanced nav leaves the static help surface without an
+                // executed help-search.js (issue #627).
                 if (Nav.IsSameOriginUri(Back))
                 {
-                    Nav.NavigateTo(Back!);
+                    Nav.NavigateTo(Back!, forceLoad: Nav.IsHelpSurfaceUri(Back));
                     break;
                 }
                 // For postings lists, navigate back to card of calling dataset

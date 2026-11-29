@@ -137,7 +137,9 @@ else
                         && (payload.StartsWith("/", StringComparison.Ordinal) || payload.StartsWith("http", StringComparison.OrdinalIgnoreCase))
                         && NavigationManager.IsSameOriginUri(payload))
                     {
-                        NavigationManager.NavigateTo(payload);
+                        // Help targets need a full load - enhanced nav would leave the static
+                        // help surface without an executed help-search.js (issue #627).
+                        NavigationManager.NavigateTo(payload, forceLoad: NavigationManager.IsHelpSurfaceUri(payload));
                         break;
                     }
 
@@ -145,7 +147,7 @@ else
                     // origin to prevent open redirects.
                     if (NavigationManager.IsSameOriginUri(Back))
                     {
-                        NavigationManager.NavigateTo(Back!);
+                        NavigationManager.NavigateTo(Back!, forceLoad: NavigationManager.IsHelpSurfaceUri(Back));
                         break;
                     }
 
@@ -345,8 +347,8 @@ else
                     break;
                 case "Deleted":
                     // when deleted navigate back to list (prefer Back, validated against the
-                    // app origin to prevent open redirects)
-                    if (NavigationManager.IsSameOriginUri(Back)) NavigationManager.NavigateTo(Back!);
+                    // app origin to prevent open redirects; help targets need a full load)
+                    if (NavigationManager.IsSameOriginUri(Back)) NavigationManager.NavigateTo(Back!, forceLoad: NavigationManager.IsHelpSurfaceUri(Back));
                     else NavigationManager.NavigateTo(BuildListPath());
                     break;
                 case "Saved":
@@ -356,11 +358,11 @@ else
                     {
                         try
                         {
-                            // navigate back to Back URL (non-null per IsSameOriginUri check)
+                            // navigate back to Back URL (non-null per IsSameOriginUri check);
+                            // help targets need a full load (issue #627)
                             var backUri = new Uri(Back!);
-                            var basePath = backUri.GetLeftPart(UriPartial.Path);
-                            var newQuery = backUri.Query;
-                            NavigationManager.NavigateTo(basePath + newQuery);
+                            var backTarget = backUri.GetLeftPart(UriPartial.Path) + backUri.Query;
+                            NavigationManager.NavigateTo(backTarget, forceLoad: NavigationManager.IsHelpSurfaceUri(backTarget));
                         }
                         catch
                         {

@@ -103,6 +103,74 @@ public sealed partial class HelpSecurityMiddlewareTests : IClassFixture<TestWebA
     }
 
     /// <summary>
+    /// Verifies that the help hub markup wires up the client-side search (issue #627): the external
+    /// search script is referenced (it only runs on a full page load, which is why the rail entry
+    /// disables enhanced navigation), the search input and the results container exist, the
+    /// localized script texts are passed via <c>data-text-*</c> attributes, and the index-loading
+    /// indicator ships hidden next to the search button - it is revealed by the script only while
+    /// the index fetch is in flight, so a page on which the script never runs does not announce a
+    /// permanent "loading" state.
+    /// </summary>
+    [Fact]
+    public async Task HelpUi_IncludesSearchAssetsAndFeedbackMarkup()
+    {
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync("/help", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        Assert.Contains("<script src=\"help/js/help-search.js\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"helpSearch\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"searchBtn\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"searchResults\"", html, StringComparison.Ordinal);
+        Assert.Contains("data-text-unavailable", html, StringComparison.Ordinal);
+        Assert.Contains("data-text-no-results", html, StringComparison.Ordinal);
+        Assert.Contains("data-text-guide", html, StringComparison.Ordinal);
+        Assert.Contains("data-text-open-topic", html, StringComparison.Ordinal);
+        // The localized retry-button label for the load-error notice travels the same
+        // data-text-* channel; help-search.js renders it into the alert on demand.
+        Assert.Contains("data-text-retry", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"helpSearchIndexLoading\" class=\"help-search-spinner d-none\"", html, StringComparison.Ordinal);
+        // role="status" alone on an empty element is not reliably announced; the indicator
+        // carries a visually hidden localized text so screen readers report the loading state.
+        Assert.Contains("role=\"status\"><span class=\"visually-hidden\">", html, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Verifies that a query string does not defeat the help-surface detection in <c>App.razor</c>
+    /// (issue #627): <c>/help?utm=...</c> and help detail pages with a query still get the static
+    /// help asset variant - <c>help-search.js</c> instead of <c>blazor.web.js</c> - while a non-help
+    /// route whose query merely mentions "help" keeps the interactive asset variant.
+    /// </summary>
+    /// <param name="path">The request path including the query string under test.</param>
+    /// <param name="expectHelpAssets">Whether the static help asset variant is expected.</param>
+    [Theory]
+    [InlineData("/help?utm_source=share", true)]
+    [InlineData("/help?view=all&x=1", true)]
+    [InlineData("/help/view/konten-und-buchungen?back=help", true)]
+    [InlineData("/login?returnUrl=%2Fhelp", false)]
+    public async Task HelpSurfaceDetection_IgnoresQueryString(string path, bool expectHelpAssets)
+    {
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        if (expectHelpAssets)
+        {
+            Assert.Contains("<script src=\"help/js/help-search.js\"", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("_framework/blazor.web.js", html, StringComparison.OrdinalIgnoreCase);
+        }
+        else
+        {
+            Assert.DoesNotContain("<script src=\"help/js/help-search.js\"", html, StringComparison.Ordinal);
+            Assert.Contains("_framework/blazor.web.js", html, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>
     /// Verifies that an authenticated user gets the full app chrome on the static help surface - including
     /// the logout control rendered as a plain HTML form posting to the relative <c>api/auth/logout</c>
     /// endpoint, so logout keeps working without a Blazor circuit. The Bearer-authentication in

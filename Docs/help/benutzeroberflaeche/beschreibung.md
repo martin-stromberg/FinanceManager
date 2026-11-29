@@ -30,6 +30,8 @@ Als Programmsymbol (Favicon) verwendet die Anwendung ein F-Monogramm mit Chart-T
 
 Bei Navigationen, bei Formularen und bei länger laufenden Aktionen, die Inhalte nachladen, zeigt die Oberfläche eine globale, schmale Ladeleiste. Sie liegt auf Desktopgeräten am oberen Rand und auf mobilen Breiten direkt unterhalb der mobilen Leiste. Die animierte Leiste verwendet bei jedem Neustart eine neue Farbe und bleibt sichtbar, bis die Zielseite erreicht oder der Vorgang abgeschlossen ist. Mehrere schnelle Interaktionen aktualisieren dieselbe Leiste, sodass höchstens eine Ladeleiste sichtbar ist.
 
+Über den Eintrag „Hilfe" in der Symbol-Leiste öffnet sich der Hilfebereich mit einer Übersicht aller freigegebenen Anwender-Themen. Die Suche dort startet live während der Eingabe sowie per Eingabetaste oder über die Schaltfläche „S" und berücksichtigt Begriffe ab zwei Zeichen. Bei Treffern erscheint eine Liste der gefundenen Themen, die sich per Klick direkt öffnen lassen; findet die Suche nichts, weist ein Hinweis darauf hin. Wird die Eingabe unter zwei Zeichen gekürzt oder geleert, erscheint wieder die vollständige Themenliste. Solange die Anwendung die Suche beim ersten Aufruf vorbereitet, zeigt ein Ladezeichen neben der Schaltfläche den Vorgang an; lässt sich die Suche nicht vorbereiten, erscheint eine Meldung, über die sich der Vorgang per „Erneut versuchen" wiederholen lässt.
+
 ### Bestätigungsdialoge
 
 Vor kritischen Aktionen — etwa dem Löschen eines Eintrags — erscheint ein Bestätigungsdialog (z. B. „Löschen bestätigen"). Der Dialog liegt immer oberhalb bereits geöffneter Bereiche, zum Beispiel der geöffneten Anhangsliste, und ist dadurch sichtbar und bedienbar.
@@ -50,6 +52,7 @@ Ob solche Nachfragen erscheinen, steuert die Einstellung „Bestätigungsdialoge
 - Auf der Wertpapierkarte führt „Kategorie" in der Gruppe „Verknüpfte Informationen" direkt zur Karte der zugeordneten Kategorie — auch dann, wenn die Kategorie gerade erst im Auswahlfeld geändert und noch nicht gespeichert wurde.
 - Bei einem Seitenwechsel oder beim Nachladen größerer Berichte zeigt die globale Ladeleiste unmittelbar den laufenden Vorgang an.
 - Beim Löschen eines Anhangs in der geöffneten Anhangsliste erscheint die Sicherheitsabfrage im Vordergrund und lässt sich bestätigen oder abbrechen.
+- In der Hilfe liefert die Eingabe „Konto" bereits während des Tippens eine Trefferliste; ein Klick auf ein Ergebnis öffnet das Thema direkt.
 
 ## Einschränkungen
 
