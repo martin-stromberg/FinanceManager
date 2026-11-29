@@ -6,6 +6,7 @@
 
 ## What's New
 
+- Bugfix: selecting a new symbol image on the security category card is now treated as a pending change — Save becomes enabled and saving uploads the file and assigns it as the category symbol, including for newly created categories (issue #625).
 - UI: uniform "View" ribbon group on the savings plan category, user, AI access (MCP), savings plan and securities overviews — "Reload" and "Clear search" with consistent labels, icons, sizes and disabled binding; "Clear search" is only enabled while a search term is set and "Reload" keeps the active term (issues #594, #595, #596, #598).
 - UI: new "Category" action in the "Linked information" ribbon group of the security card — opens the card of the security category currently selected in the form, including a not-yet-saved selection; disabled until the security has been saved and a category is assigned (issue #597).
 - UI: all "Linked information" actions with an editable reference field now navigate to the effective field value including unsaved changes — bank contact on the account card, category on the budget purpose card, contact/savings plan/security on the statement draft entry card and account on the statement draft card (issue #597).
@@ -30,6 +31,7 @@
 
 ## Neuerungen
 
+- Bugfix: die Auswahl eines neuen Symbolbilds auf der Wertpapierkategorie-Karte gilt jetzt als Änderung — Speichern wird aktiv und lädt das Bild hoch und ordnet es als Kategoriesymbol zu, auch bei neu angelegten Kategorien (Issue #625).
 - UI: einheitliche Ribbon-Gruppe „Ansicht" auf den Übersichten Sparplankategorien, Benutzer, KI-Zugänge (MCP), Sparpläne und Wertpapiere — „Neu laden" und „Suche zurücksetzen" mit konsistenten Bezeichnungen, Symbolen, Größen und Deaktivierungs-Bindung; „Suche zurücksetzen" ist nur aktiv, solange ein Suchbegriff eingegeben ist, und „Neu laden" behält den Suchbegriff bei (Issues #594, #595, #596, #598).
 - UI: neue Aktion „Kategorie" in der Ribbon-Gruppe „Verknüpfte Informationen" der Wertpapierkarte — öffnet die Karte der aktuell im Formular ausgewählten Wertpapierkategorie, inklusive einer noch nicht gespeicherten Auswahl; deaktiviert, solange das Wertpapier ungespeichert ist oder keine Kategorie zugeordnet ist (Issue #597).
 - UI: alle „Verknüpfte Informationen"-Aktionen mit editierbarem Referenzfeld navigieren jetzt zum effektiven Feldwert inklusive ungespeicherter Änderungen — Bankkontakt auf der Kontokarte, Kategorie auf der Budgetzweck-Karte, Kontakt/Sparplan/Wertpapier auf der Kontoauszugposten-Karte sowie Konto auf der Kontoauszug-Karte (Issue #597).
