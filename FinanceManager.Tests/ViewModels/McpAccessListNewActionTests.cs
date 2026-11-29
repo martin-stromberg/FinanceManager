@@ -52,12 +52,23 @@ public sealed class McpAccessListNewActionTests
     }
 
     private static UiRibbonAction FindNewAction(McpAccessListViewModel vm, IServiceProvider sp)
+        => FindAction(vm, sp, "New");
+
+    private static UiRibbonAction FindAction(McpAccessListViewModel vm, IServiceProvider sp, string id)
     {
         var loc = sp.GetRequiredService<IStringLocalizer<McpAccessListNewActionTests>>();
         return (vm.GetRibbonRegisters(loc) ?? Array.Empty<UiRibbonRegister>())
             .SelectMany(r => r.Tabs ?? new List<UiRibbonTab>())
             .SelectMany(t => t.Items)
-            .Single(i => i.Id == "New");
+            .Single(i => i.Id == id);
+    }
+
+    private static UiRibbonTab FindViewTab(McpAccessListViewModel vm, IServiceProvider sp)
+    {
+        var loc = sp.GetRequiredService<IStringLocalizer<McpAccessListNewActionTests>>();
+        return (vm.GetRibbonRegisters(loc) ?? Array.Empty<UiRibbonRegister>())
+            .SelectMany(r => r.Tabs ?? new List<UiRibbonTab>())
+            .Single(t => t.Title == "Ribbon_Group_View");
     }
 
     /// <summary>
@@ -157,5 +168,38 @@ public sealed class McpAccessListNewActionTests
         Assert.True(FindNewAction(vm, sp).Disabled);
         var record = Assert.Single(vm.Records ?? new List<ListRecord>());
         Assert.Contains(record.Cells, c => c.Text == "Mcp_Disabled_Hint");
+    }
+
+    /// <summary>
+    /// The view group keeps its existing Reload action and additionally exposes "Suche zurücksetzen"
+    /// (#596): ClearSearch is a small action bound to the search term — disabled while the search is
+    /// empty, enabled after a term is set — and invoking it raises the generic "ClearSearch" UI action.
+    /// </summary>
+    [Fact]
+    public async Task ViewGroup_ClearSearch_BoundToSearchAndRaisesUiAction()
+    {
+        var apiMock = CreateApiMock(mcpEnabled: true);
+        var sp = CreateSp(apiMock);
+        var vm = new McpAccessListViewModel(sp);
+
+        await vm.LoadAsync();
+
+        var view = FindViewTab(vm, sp);
+        Assert.Equal(new[] { "Reload", "ClearSearch" }, view.Items.Select(i => i.Id));
+
+        var clearSearch = view.Items[1];
+        Assert.Equal(UiRibbonItemSize.Small, clearSearch.Size);
+        Assert.Contains("#clear", clearSearch.IconSvg);
+        Assert.True(clearSearch.Disabled); // no search term set
+
+        // Disabled is a snapshot taken when the register is built — refetch after SetSearch.
+        vm.SetSearch("abc");
+        var clearSearchEnabled = FindAction(vm, sp, "ClearSearch");
+        Assert.False(clearSearchEnabled.Disabled);
+
+        string? raised = null;
+        vm.UiActionRequested += (_, e) => raised = e?.Action;
+        await clearSearchEnabled.Callback!();
+        Assert.Equal("ClearSearch", raised);
     }
 }

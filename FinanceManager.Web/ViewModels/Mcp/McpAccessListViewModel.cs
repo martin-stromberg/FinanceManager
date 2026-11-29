@@ -169,7 +169,8 @@ public sealed class McpAccessListViewModel : BaseListViewModel<McpAccessListItem
     }
 
     /// <summary>
-    /// Provides ribbon registers for the MCP access list: a create-wizard action and a reload action.
+    /// Provides ribbon registers for the MCP access list: a create-wizard action, view actions
+    /// (reload and clear-search) and linked-information actions.
     /// </summary>
     /// <param name="localizer">Localizer used to resolve UI labels.</param>
     /// <returns>A collection of <see cref="UiRibbonRegister"/> instances.</returns>
@@ -201,7 +202,15 @@ public sealed class McpAccessListViewModel : BaseListViewModel<McpAccessListItem
                 UiRibbonItemSize.Large,
                 false,
                 null,
-                new Func<Task>(async () => { await LoadAsync(); }))
+                new Func<Task>(async () => { await LoadAsync(); })),
+            new UiRibbonAction(
+                "ClearSearch",
+                localizer["Ribbon_ClearSearch"].Value,
+                "<svg><use href='icons/sprite.svg#clear'/></svg>",
+                UiRibbonItemSize.Small,
+                string.IsNullOrWhiteSpace(Search),
+                null,
+                new Func<Task>(() => { RaiseUiActionRequested("ClearSearch"); return Task.CompletedTask; }))
         };
 
         var linked = new List<UiRibbonAction>

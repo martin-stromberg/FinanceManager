@@ -440,7 +440,9 @@ public sealed class SavingsPlansListViewModel : BaseListViewModel<SavingsPlanLis
 
         var view = new List<UiRibbonAction>
         {
-            new UiRibbonAction("ToggleActive", OnlyActive ? localizer["OnlyActive"].Value : localizer["StatusArchived"].Value, "<svg><use href='icons/sprite.svg#refresh'/></svg>", UiRibbonItemSize.Small, false, null, () => { ToggleActive(); return Task.CompletedTask; })
+            new UiRibbonAction("Reload", localizer["Ribbon_Reload"].Value, "<svg><use href='icons/sprite.svg#refresh'/></svg>", UiRibbonItemSize.Large, false, null, () => { RaiseUiActionRequested("Reload"); return Task.CompletedTask; }) { MobileShortcut = true },
+            new UiRibbonAction("ClearSearch", localizer["Ribbon_ClearSearch"].Value, "<svg><use href='icons/sprite.svg#clear'/></svg>", UiRibbonItemSize.Small, string.IsNullOrWhiteSpace(Search), null, () => { RaiseUiActionRequested("ClearSearch"); return Task.CompletedTask; }),
+            new UiRibbonAction("ToggleActive", OnlyActive ? localizer["OnlyActive"].Value : localizer["StatusArchived"].Value, "<svg><use href='icons/sprite.svg#check'/></svg>", UiRibbonItemSize.Small, false, null, () => { ToggleActive(); return Task.CompletedTask; })
         };
 
         var tabs = new List<UiRibbonTab>

@@ -194,6 +194,25 @@ public sealed partial class SecuritiesListViewModel : BaseListViewModel<Security
         var view = new List<UiRibbonAction>
         {
             new UiRibbonAction(
+                "Reload",
+                localizer["Ribbon_Reload"].Value,
+                "<svg><use href='icons/sprite.svg#refresh'/></svg>",
+                UiRibbonItemSize.Large,
+                false,
+                null,
+                new Func<Task>(() => { RaiseUiActionRequested("Reload"); return Task.CompletedTask; })
+            )
+            { MobileShortcut = true },
+            new UiRibbonAction(
+                "ClearSearch",
+                localizer["Ribbon_ClearSearch"].Value,
+                "<svg><use href='icons/sprite.svg#clear'/></svg>",
+                UiRibbonItemSize.Small,
+                string.IsNullOrWhiteSpace(Search),
+                null,
+                new Func<Task>(() => { RaiseUiActionRequested("ClearSearch"); return Task.CompletedTask; })
+            ),
+            new UiRibbonAction(
                 "ToggleActive",
                 localizer["Ribbon_ToggleActive"].Value,
                 "<svg><use href='icons/sprite.svg#check'/></svg>",

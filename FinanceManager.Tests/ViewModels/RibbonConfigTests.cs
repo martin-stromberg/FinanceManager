@@ -228,7 +228,8 @@ public sealed class RibbonConfigTests
 
     /// <summary>
     /// The securities list splits into "Verwalten" (New, Categories — both large), "Ansicht"
-    /// (ToggleActive small) and "Berichte" (PortfolioAnalysisReport large) in sort order 10/30/70.
+    /// (Reload large, ClearSearch small — disabled without a search term — and ToggleActive small)
+    /// and "Berichte" (PortfolioAnalysisReport large) in sort order 10/30/70.
     /// </summary>
     [Fact]
     public void SecuritiesList_Groups_ManageViewReports_InOrder()
@@ -246,9 +247,12 @@ public sealed class RibbonConfigTests
         Assert.All(manage.Items, a => Assert.Equal(UiRibbonItemSize.Large, a.Size));
 
         var view = tabs[1];
-        var toggleActive = Assert.Single(view.Items);
-        Assert.Equal("ToggleActive", toggleActive.Id);
-        Assert.Equal(UiRibbonItemSize.Small, toggleActive.Size);
+        Assert.Equal(new[] { "Reload", "ClearSearch", "ToggleActive" }, view.Items.Select(a => a.Id));
+        Assert.Equal(new[] { UiRibbonItemSize.Large, UiRibbonItemSize.Small, UiRibbonItemSize.Small }, view.Items.Select(a => a.Size));
+        Assert.True(view.Items[0].MobileShortcut); // Reload is the primary action of the group
+        Assert.False(view.Items[0].Disabled);
+        Assert.True(view.Items[1].Disabled); // ClearSearch: no search term set
+        Assert.False(view.Items[2].Disabled); // ToggleActive
 
         var reports = tabs[2];
         var report = Assert.Single(reports.Items);
