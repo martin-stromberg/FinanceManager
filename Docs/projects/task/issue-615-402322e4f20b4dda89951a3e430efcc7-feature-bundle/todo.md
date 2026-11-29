@@ -10,12 +10,12 @@ Issue: #615 (Feature-Bundle)
 | [x] | Einstiegspunkt | Neue Anforderung → Anforderung aufbereiten | – |
 | [x] | Anforderung | Strukturierte Anforderung | `requirement.md` |
 | [x] | Bestandsaufnahme | Ist-Stand Ribbon, Symbolupload, Hilfe-Layout, Dependabot-PRs | `inventory.md`, `inventory/` |
-| [ ] | Projektplan | Grobe Planung mit Entwicklungsschritten | `project-plan.md` |
-| [ ] | Offene Punkte | Klärung (Antworten aus Issue-Kommentar einarbeiten) | `project-plan.md` |
-| [ ] | Planprüfung | Plan gegen Anforderung prüfen | `project-plan-check.md` |
-| [ ] | Planungscommit | `plan: Feature-Bundle …` | – |
-| [ ] | Entwicklungsschritte-Tracking | steps.md + status.html | `steps.md`, `status.html` |
-| [ ] | Dependabot-Integration | PRs #622/#623/#624 in den Basisbranch mergen | Merge-Commits |
+| [x] | Projektplan | Grobe Planung mit Entwicklungsschritten | `project-plan.md` |
+| [x] | Offene Punkte | Klärung (Antworten aus Issue-Kommentar einarbeiten) | `project-plan.md` |
+| [x] | Planprüfung | Plan gegen Anforderung prüfen | `project-plan-check.md` |
+| [x] | Planungscommit | `plan: Feature-Bundle …` | – |
+| [x] | Entwicklungsschritte-Tracking | steps.md + status.html | `steps.md`, `status.html` |
+| [x] | Dependabot-Integration | PRs #622/#623/#624 in den Basisbranch mergen | Merge-Commits |
 | [ ] | Entwicklungsschleife | Schritte via lifecycle auf Schritt-Branches, Abnahme, Merge | – |
 | [ ] | UI-Nachweis | E2E-Abnahme-Screenshots + Sichtprüfung (für attachmentsPath) | Screenshots |
 | [ ] | PR gegen staging | Gemeinsamer PR mit Closing-Tags, Checks überwachen | PR-Nummer |
