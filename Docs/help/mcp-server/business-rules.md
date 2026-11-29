@@ -163,7 +163,7 @@
 - `fm_statement_draft_edit` (`assignAccount`) setzt/überschreibt die Entwurfs-Kontozuordnung über `SetAccountAsync` und löst die Klassifizierung erneut aus; auf bereits verlinkte Split-Kinder sind nur `CreditCard`-Zuordnungen zulässig (Domänenfehler `Err_ValidationFailed`).
 - `fm_statement_drafts_read` referenziert im Einzel-Entwurf den Original-Anhang (`sourceAttachment`, via `fm_attachments_read` lesbar; Liste: `hasSourceAttachment`).
 
-**Umsetzung:** `AccountType.CreditCard`, `StatementDraftService` (Split-Exemption + `CARD_REQUIRES_PARENT`), `FmStatementDraft*Handler`.
+**Umsetzung:** `AccountType.CreditCard`, `StatementDraftService` (Split-Exemption + `CARD_REQUIRES_PARENT`), `FmStatementDraft*Handler`. Die vollständige Beschreibung des Split-Mechanismus in der Oberfläche steht in [Kontoauszüge und Import — Business Rules](../kontoauszuege-und-import/business-rules.md).
 
 ## Mehrjahres-Aggregate deklarieren ihre Zeitabdeckung
 

@@ -10,7 +10,7 @@
 |-------------|-----|--------------|
 | `Id` | `Guid` | Konto-ID |
 | `OwnerUserId` | `Guid` | Eigentümer |
-| `Type` | `AccountType` | Kontotyp |
+| `Type` | `AccountType` | Kontotyp: `Giro` (Giro-/Kontokorrentkonto), `Savings` (Sparkonto) oder `CreditCard` (Kreditkarten-Abrechnungskonto — dessen Auszugsentwürfe nur indirekt als Split einer Eltern-Auszugszeile gebucht werden, siehe [Kontoauszüge und Import](../kontoauszuege-und-import/business-rules.md)) |
 | `Name` | `string` | Kontobezeichnung |
 | `Iban` | `string?` | Optionale IBAN |
 | `CurrentBalance` | `decimal` | Aktueller Kontostand |
