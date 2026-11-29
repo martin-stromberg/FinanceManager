@@ -99,6 +99,70 @@
     font-weight: 700;
 }
 
+/* Search feedback utilities (used by help-search.js; scoped to .help-shell
+   because this stylesheet is loaded on every page). */
+.help-shell .alert {
+    padding: 12px 16px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+}
+
+.help-shell .alert-warning {
+    border-color: var(--warning);
+    background: rgba(240, 180, 41, .14);
+}
+
+.help-shell .alert-info {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
+/* Retry button rendered by help-search.js inside the load-error alert. The global
+   button rule supplies accent background/contrast color; this only adds layout. */
+.help-shell .help-search-retry {
+    margin-left: 12px;
+    padding: 6px 14px;
+    border: 0;
+    border-radius: 6px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.help-shell .help-search-retry:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.help-shell .help-search-spinner {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--glass-border);
+    border-top-color: currentColor;
+    border-radius: 50%;
+    vertical-align: middle;
+    animation: help-spin .8s linear infinite;
+}
+
+.help-shell .help-search-control .help-search-spinner {
+    margin-left: 10px;
+}
+
+.help-shell .help-state .help-search-spinner {
+    margin-right: .5rem;
+}
+
+/* Kept after the spinner rules so the d-none toggle wins over display:inline-block. */
+.help-shell .d-none {
+    display: none;
+}
+
+@keyframes help-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 .help-section-header {
     display: flex;
     justify-content: space-between;
@@ -408,6 +472,18 @@ mark,
 
     .help-detail-links a {
         color: var(--bg-alt);
+    }
+
+    .help-shell .alert {
+        color: var(--bg);
+    }
+
+    /* Dark scheme inverts the panels to a light surface (background: var(--text)). The
+       spinner's white glass rest ring would vanish on it, so pin a dark arc and a faint
+       dark rest ring - mirroring the explicit dark alert color above. */
+    .help-shell .help-search-spinner {
+        border-color: rgba(8, 10, 15, .18);
+        border-top-color: var(--bg);
     }
 
     .help-view-content code,

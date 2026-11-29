@@ -210,6 +210,43 @@ public static class NavigationManagerExtensions
         }
     }
 
+    /// <summary>
+    /// Determines whether the supplied URI targets the static help surface (<c>/help</c> or any
+    /// <c>/help/...</c> route, ignoring query string and fragment). Help pages ship
+    /// <c>help-search.js</c> instead of <c>blazor.web.js</c>, so an enhanced navigation that lands
+    /// on a help route would patch the script into the DOM without executing it and leave the
+    /// help search dead (issue #627). Navigation calls with a user-controllable target - for
+    /// example the <c>?back=</c> query parameter - must pass <c>forceLoad: true</c> whenever this
+    /// returns <c>true</c> so the help page is reached through a full page load.
+    /// </summary>
+    /// <param name="nav">The <see cref="NavigationManager"/> instance. Must not be <c>null</c>.</param>
+    /// <param name="uri">The URI to inspect (relative or absolute). May be <c>null</c>.</param>
+    /// <returns><c>true</c> when the URI path targets <c>/help</c> or a <c>/help/...</c> route; otherwise <c>false</c>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="nav"/> is <c>null</c>.</exception>
+    public static bool IsHelpSurfaceUri(this NavigationManager nav, string? uri)
+    {
+        if (nav == null) throw new ArgumentNullException(nameof(nav));
+        if (string.IsNullOrWhiteSpace(uri)) return false;
+
+        try
+        {
+            var targetPath = nav.ToAbsoluteUri(uri).AbsolutePath;
+            var basePath = new Uri(nav.BaseUri).AbsolutePath;
+            if (!targetPath.StartsWith(basePath, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var relative = targetPath[basePath.Length..].TrimStart('/');
+            return relative.Equals("help", StringComparison.OrdinalIgnoreCase)
+                || relative.StartsWith("help/", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     // Detects a URI scheme prefix (e.g. "https:", "javascript:") at the start of a candidate string.
     private static readonly Regex SchemePrefixRegex =
         new(@"^[a-zA-Z][a-zA-Z0-9+.\-]*:", RegexOptions.Compiled | RegexOptions.CultureInvariant);

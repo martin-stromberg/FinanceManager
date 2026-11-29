@@ -43,6 +43,9 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
 
         /// <summary>The locale to emulate for the session's browser context, or <see langword="null"/> to use Playwright's default.</summary>
         public string? Locale { get; init; }
+
+        /// <summary>The <c>prefers-color-scheme</c> value to emulate for the session's browser context, or <see langword="null"/> to use Playwright's default.</summary>
+        public ColorScheme? ColorScheme { get; init; }
     }
 
     /// <summary>
@@ -218,6 +221,7 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
             IsMobile = options?.IsMobile,
             HasTouch = options?.HasTouch,
             Locale = options?.Locale,
+            ColorScheme = options?.ColorScheme,
         });
         context.SetDefaultTimeout(_options.ActionTimeoutSeconds * 1000);
         context.SetDefaultNavigationTimeout(_options.NavigationTimeoutSeconds * 1000);

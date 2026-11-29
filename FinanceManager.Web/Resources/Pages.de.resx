@@ -3006,6 +3006,12 @@
   <data name="Nav_AppLogoAlt" xml:space="preserve"><value>App-Logo</value></data>
   <data name="Nav_MenuAriaLabel" xml:space="preserve"><value>Menü</value></data>
   <data name="Help_SkipToSearch" xml:space="preserve"><value>Zur Hilfesuche springen</value></data>
+  <data name="Help_Search_IndexLoading" xml:space="preserve"><value>Suchindex wird geladen</value></data>
+  <data name="Help_Search_Unavailable" xml:space="preserve"><value>Die Hilfesuche ist aktuell nicht verfügbar. Bitte versuchen Sie es erneut.</value></data>
+  <data name="Help_Search_NoResults" xml:space="preserve"><value>Keine passenden Hilfethemen gefunden.</value></data>
+  <data name="Help_Search_Guide" xml:space="preserve"><value>Anleitung</value></data>
+  <data name="Help_Search_OpenTopic" xml:space="preserve"><value>Thema öffnen</value></data>
+  <data name="Help_Search_Retry" xml:space="preserve"><value>Erneut versuchen</value></data>
   <data name="Error_Heading" xml:space="preserve"><value>Bei der Verarbeitung Ihrer Anfrage ist ein Fehler aufgetreten.</value></data>
   <data name="Error_RequestId" xml:space="preserve"><value>Anfrage-ID:</value></data>
   <data name="Error_DevMode_Heading" xml:space="preserve"><value>Entwicklungsmodus</value></data>

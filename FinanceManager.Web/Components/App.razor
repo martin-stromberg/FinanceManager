@@ -111,6 +111,15 @@
     protected override async Task OnInitializedAsync()
     {
         var currentPath = Navigation.ToBaseRelativePath(Navigation.Uri);
+        // ToBaseRelativePath keeps query string and fragment (e.g. "help?utm=..."), which must
+        // not defeat the help-surface detection on shared or bookmarked links - otherwise such
+        // a URL would render the interactive asset variant without help-search.js (dead search).
+        var separatorIndex = currentPath.IndexOfAny('?', '#');
+        if (separatorIndex >= 0)
+        {
+            currentPath = currentPath[..separatorIndex];
+        }
+
         _isHelpSurface = currentPath.Equals("help", StringComparison.OrdinalIgnoreCase)
             || currentPath.StartsWith("help/", StringComparison.OrdinalIgnoreCase);
         if (HttpContext is null)

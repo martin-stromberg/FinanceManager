@@ -58,6 +58,16 @@ Bei Aktionen wie dem Löschen eines Eintrags — zum Beispiel eines Anhangs übe
 
 > **Hinweis:** Erscheint keine Nachfrage, ist die Einstellung „Bestätigungsdialoge anzeigen" unter „Einrichtung" → „Profil" deaktiviert — die Aktion wird dann sofort ausgeführt.
 
+### 7. Hilfe durchsuchen
+
+Über den Eintrag „Hilfe" in der Symbol-Leiste (Desktop) bzw. im eingeblendeten Seitenmenü (mobil) öffnen Sie den Hilfebereich. Geben Sie im Suchfeld mindestens zwei Zeichen ein — die Suche läuft bereits während der Eingabe; alternativ lösen Sie sie per Eingabetaste oder über die Schaltfläche „S" aus.
+
+- Bei Treffern erscheint eine Liste der gefundenen Themen; ein Eintrag öffnet das Thema direkt.
+- Ohne Treffer weist ein Hinweis darauf hin.
+- Kürzen oder leeren Sie die Eingabe unter zwei Zeichen, erscheint wieder die vollständige Themenliste.
+
+> **Hinweis:** Bereitet die Anwendung die Suche beim ersten Aufruf noch vor, zeigt ein Ladezeichen neben der Schaltfläche den Vorgang an. Lässt sich die Suche nicht vorbereiten, erscheint eine Meldung mit „Erneut versuchen", über die Sie den Vorgang wiederholen.
+
 ## Ergebnis
 
 Kernabläufe (Anmeldung, Navigation, Rückkehr nach abgelaufener Sitzung, Favoriten/Reporting, Import) bleiben auch im mobilen Viewport nutzbar und wurden zusätzlich per E2E geprüft.
@@ -66,4 +76,5 @@ Kernabläufe (Anmeldung, Navigation, Rückkehr nach abgelaufener Sitzung, Favori
 
 - Der mobile Menü-Trigger ist über `aria-label="Menu"` gekennzeichnet.
 - Diagramme und Tabellen verwenden in mehreren Bereichen zusätzliche `aria-label`-Attribute.
+- Die Treffer- und Hinweisausgabe der Hilfesuche ist als Live-Bereich gekennzeichnet und wird Bildschirmlesern automatisch angesagt.
 
