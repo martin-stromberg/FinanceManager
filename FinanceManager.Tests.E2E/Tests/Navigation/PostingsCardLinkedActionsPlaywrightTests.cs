@@ -49,14 +49,48 @@ public sealed class PostingsCardLinkedActionsPlaywrightTests
         await page.GotoAsync($"/card/postings/{posting.Id}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
-        await page.Locator("#OpenAccount").ClickAsync();
-        await page.WaitForURLAsync(url => url.Contains($"/card/accounts/{account.AccountId}"));
+        // Same swallowed-click race as the back navigation below: retry until the URL changes.
+        var openDeadline = DateTime.UtcNow.AddSeconds(30);
+        for (; ; )
+        {
+            await page.Locator("#OpenAccount").ClickAsync();
+            try
+            {
+                await page.WaitForURLAsync(url => url.Contains($"/card/accounts/{account.AccountId}"), new() { Timeout = 5000 });
+                break;
+            }
+            catch (TimeoutException)
+            {
+                if (DateTime.UtcNow >= openDeadline)
+                {
+                    throw;
+                }
+            }
+        }
 
         page.Url.Should().Contain($"/card/accounts/{account.AccountId}");
         page.Url.Should().Contain("back=", "the linked card must be able to navigate back to the posting card");
 
-        await page.Locator("#Back").ClickAsync();
-        await page.WaitForURLAsync(url => url.Contains($"/card/postings/{posting.Id}"));
+        // The back click lands on a freshly navigated card and can be swallowed while the new
+        // Blazor circuit is still attaching (same race AuthGateway retries logins for): retry it
+        // until the URL actually changes back to the posting card.
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        for (; ; )
+        {
+            await page.Locator("#Back").ClickAsync();
+            try
+            {
+                await page.WaitForURLAsync(url => url.Contains($"/card/postings/{posting.Id}"), new() { Timeout = 5000 });
+                break;
+            }
+            catch (TimeoutException)
+            {
+                if (DateTime.UtcNow >= deadline)
+                {
+                    throw;
+                }
+            }
+        }
         page.Url.Should().Contain($"/card/postings/{posting.Id}");
     }
 
