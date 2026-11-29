@@ -1,5 +1,6 @@
 using FinanceManager.Application;
 using FinanceManager.Shared;
+using FinanceManager.Web.ViewModels.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Microsoft.Extensions.Localization;
@@ -152,6 +153,30 @@ public sealed class SecuritiesListViewModelTests
         await vm.LoadAsync(TestContext.Current.CancellationToken);
         Assert.Equal(3, vm.Items.Count);
     }
+
+    /// <summary>
+    /// The "Ansicht" group's ClearSearch action is disabled while no search term is set and becomes
+    /// enabled once a term is applied — Disabled is a snapshot, so the register is refetched.
+    /// </summary>
+    [Fact]
+    public void ClearSearch_EnabledAfterSetSearch()
+    {
+        var (vm, _) = CreateVm();
+        var loc = new PassthroughLocalizer<SecuritiesListViewModelTests>();
+
+        var disabledAction = FindClearSearch(vm, loc);
+        Assert.True(disabledAction.Disabled);
+
+        vm.SetSearch("alpha");
+        var enabledAction = FindClearSearch(vm, loc);
+        Assert.False(enabledAction.Disabled);
+    }
+
+    private static UiRibbonAction FindClearSearch(SecuritiesListViewModel vm, IStringLocalizer loc)
+        => (vm.GetRibbonRegisters(loc) ?? new List<UiRibbonRegister>())
+            .SelectMany(r => r.Tabs ?? new List<UiRibbonTab>())
+            .SelectMany(t => t.Items)
+            .Single(i => i.Id == "ClearSearch");
 
     /// <summary>
     /// Verifies that an unauthenticated user never reaches the securities API: initialization raises

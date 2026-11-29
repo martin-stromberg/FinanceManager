@@ -111,7 +111,8 @@ public sealed class UserListViewModel : BaseListViewModel<UserListItem>
     }
 
     /// <summary>
-    /// Provides ribbon register definitions for the users list including a New action.
+    /// Provides ribbon register definitions for the users list including a New action and view actions
+    /// (reload and clear-search).
     /// </summary>
     /// <param name="localizer">Localizer used to resolve UI labels.</param>
     /// <returns>A collection of <see cref="UiRibbonRegister"/> instances or <c>null</c> when none are provided.</returns>
@@ -131,7 +132,32 @@ public sealed class UserListViewModel : BaseListViewModel<UserListItem>
             { MobileShortcut = true }
         };
 
-        var tabs = new List<UiRibbonTab> { new UiRibbonTab(localizer["Ribbon_Group_Manage"].Value, actions, Sort: 10) };
+        var view = new List<UiRibbonAction>
+        {
+            new UiRibbonAction(
+                "Reload",
+                localizer["Ribbon_Reload"].Value,
+                "<svg><use href='icons/sprite.svg#refresh'/></svg>",
+                UiRibbonItemSize.Large,
+                false,
+                null,
+                new Func<Task>(() => { RaiseUiActionRequested("Reload"); return Task.CompletedTask; }))
+            { MobileShortcut = true },
+            new UiRibbonAction(
+                "ClearSearch",
+                localizer["Ribbon_ClearSearch"].Value,
+                "<svg><use href='icons/sprite.svg#clear'/></svg>",
+                UiRibbonItemSize.Small,
+                string.IsNullOrWhiteSpace(Search),
+                null,
+                new Func<Task>(() => { RaiseUiActionRequested("ClearSearch"); return Task.CompletedTask; }))
+        };
+
+        var tabs = new List<UiRibbonTab>
+        {
+            new UiRibbonTab(localizer["Ribbon_Group_Manage"].Value, actions, Sort: 10),
+            new UiRibbonTab(localizer["Ribbon_Group_View"].Value, view, Sort: 30)
+        };
         return new List<UiRibbonRegister> { new UiRibbonRegister(UiRibbonRegisterKind.Actions, tabs) };
     }
 }

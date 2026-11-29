@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Einheitliche Ribbon-Gruppe „Ansicht" auf Übersichtslisten:** Die Übersichten Sparplankategorien, Benutzer, KI-Zugänge (MCP), Sparpläne und Wertpapiere bieten jetzt einheitlich die Aktionen „Neu laden" (groß; Mobilkurzbefehl außer auf der KI-Zugänge-Übersicht) und „Suche zurücksetzen" (klein, nur aktiv bei gesetztem Suchbegriff) — „Neu laden" behält den Suchbegriff, „Suche zurücksetzen" leert ihn und lädt die volle Liste (Issues #594/#595/#596/#598).
+
 - **Aktive Session-Erneuerung:** Authentifizierte Browser-Nutzung hält die JWT-Session jetzt per stillem Keepalive aufrecht. Navigation, Interaktion und das Verlassen von Eingabefeldern im Kontoauszugs-Schnellbearbeitungsmodus lösen bei Bedarf einen gedrosselten Refresh-Ping aus; nicht erneuerbare Sessions bleiben beim normalen Login-Redirect mit Return-URL.
 
 - **Posting Reversal (Stornierung):** Erroneous postings can now be cancelled (reversed) via the API and UI (feature branch `140-buchung-rückgängig-machen`).
