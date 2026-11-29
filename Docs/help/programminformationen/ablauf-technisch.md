@@ -61,12 +61,11 @@ Beteiligte Komponenten:
 
 ### 6. Logout (optional)
 
-Falls der Benutzer auf den Logout-Button klickt, wird `LogoutAsync()` aufgerufen. Dies ist unverändert gegenüber der Vorgängerversion.
+Falls der Benutzer auf den Logout-Button klickt, sendet die Schaltfläche ein einfaches HTML-Formular (`POST api/auth/logout`) ab. Das funktioniert auch auf statisch gerenderten Seiten ohne Blazor-Circuit (z. B. den Hilfeseiten, Issue #628).
 
-Beteiligte Methoden:
-- `LoginStatus.LogoutAsync()` — Logout-Ablauf
-- `IJSRuntime.InvokeAsync<bool>("fmAuthLogout")` — Ruft JS-Logout auf
-- `NavigationManager.NavigateTo("/login", forceLoad: true)` — Navigiert zur Login-Seite
+Beteiligte Elemente:
+- `LogoutNavButton.razor` — Formular mit Submit-Schaltfläche
+- `AuthController.Logout` — Löscht das Auth-Cookie; beantwortet Form-Posts mit einem Redirect zur Login-Seite, fetch-Aufrufer mit HTTP 200
 
 ## Diagramm
 
