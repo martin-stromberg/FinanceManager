@@ -149,46 +149,60 @@ public sealed class CardResetPlaywrightTests
         await LoginNewUserAsync(page, "card-reset-mcp", isAdmin: true);
 
         // The access management only renders editable when MCP is enabled (admin setting).
-        await BrowserApiHelper.PutNoContentAsync(
-            page,
-            "/api/mcp-audit/settings",
-            new McpSettingsUpdateRequest(true, true));
+        // The kill switch is a global singleton, so the previous state must be restored —
+        // otherwise the enabled flag leaks into unrelated tests that assert the default-off
+        // state (the collection's test order is not fixed).
+        var originalSettings = await BrowserApiHelper.GetJsonAsync<McpSettingsDto>(page, "/api/mcp-audit/settings");
+        try
+        {
+            await BrowserApiHelper.PutNoContentAsync(
+                page,
+                "/api/mcp-audit/settings",
+                new McpSettingsUpdateRequest(true, true));
 
-        var originalName = $"zugriff-{Guid.NewGuid():N}";
-        var scope = new McpAccessScopeDto(Guid.Empty, (short)McpDataType.Postings, (short)McpRightKind.Read, null, null, null, null, null);
-        var created = await BrowserApiHelper.PostJsonAsync<McpAccessCreateRequest, McpAccessCreatedDto>(
-            page,
-            "/api/mcp-accesses",
-            new McpAccessCreateRequest(originalName, null, (short)McpAccessLevel.Individuell, (short)McpApprovalMode.PerAction, null, null, new[] { scope }));
+            var originalName = $"zugriff-{Guid.NewGuid():N}";
+            var scope = new McpAccessScopeDto(Guid.Empty, (short)McpDataType.Postings, (short)McpRightKind.Read, null, null, null, null, null);
+            var created = await BrowserApiHelper.PostJsonAsync<McpAccessCreateRequest, McpAccessCreatedDto>(
+                page,
+                "/api/mcp-accesses",
+                new McpAccessCreateRequest(originalName, null, (short)McpAccessLevel.Individuell, (short)McpApprovalMode.PerAction, null, null, new[] { scope }));
 
-        var detail = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{created.Access.Id}");
-        detail.EffectiveScopes.Should().ContainSingle(
-            s => s.DataType == (short)McpDataType.Postings && s.Right == (short)McpRightKind.Read,
-            "the seeded individual scope profile must persist before the reset test starts");
+            var detail = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{created.Access.Id}");
+            detail.EffectiveScopes.Should().ContainSingle(
+                s => s.DataType == (short)McpDataType.Postings && s.Right == (short)McpRightKind.Read,
+                "the seeded individual scope profile must persist before the reset test starts");
 
-        await page.GotoAsync($"/card/mcp-accesses/{created.Access.Id}");
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            await page.GotoAsync($"/card/mcp-accesses/{created.Access.Id}");
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
-        var nameInput = FieldInput(page, "Name");
-        await nameInput.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
-        (await nameInput.InputValueAsync()).Should().Be(originalName);
+            var nameInput = FieldInput(page, "Name");
+            await nameInput.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
+            (await nameInput.InputValueAsync()).Should().Be(originalName);
 
-        var resetButton = page.Locator("button#Reset");
-        await Microsoft.Playwright.Assertions.Expect(resetButton).ToBeDisabledAsync();
+            var resetButton = page.Locator("button#Reset");
+            await Microsoft.Playwright.Assertions.Expect(resetButton).ToBeDisabledAsync();
 
-        await nameInput.FillAsync($"{originalName}-GEAENDERT");
-        await Microsoft.Playwright.Assertions.Expect(resetButton).ToBeEnabledAsync();
+            await nameInput.FillAsync($"{originalName}-GEAENDERT");
+            await Microsoft.Playwright.Assertions.Expect(resetButton).ToBeEnabledAsync();
 
-        await resetButton.ClickAsync();
+            await resetButton.ClickAsync();
 
-        await Microsoft.Playwright.Assertions.Expect(nameInput).ToHaveValueAsync(originalName);
-        await Microsoft.Playwright.Assertions.Expect(resetButton).ToBeDisabledAsync();
+            await Microsoft.Playwright.Assertions.Expect(nameInput).ToHaveValueAsync(originalName);
+            await Microsoft.Playwright.Assertions.Expect(resetButton).ToBeDisabledAsync();
 
-        // The scope profile persists immediately through its own endpoint — Reset must not touch it.
-        var afterReset = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{created.Access.Id}");
-        afterReset.EffectiveScopes.Should().ContainSingle(
-            s => s.DataType == (short)McpDataType.Postings && s.Right == (short)McpRightKind.Read,
-            "the scope profile must survive a card-field reset unchanged");
+            // The scope profile persists immediately through its own endpoint — Reset must not touch it.
+            var afterReset = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{created.Access.Id}");
+            afterReset.EffectiveScopes.Should().ContainSingle(
+                s => s.DataType == (short)McpDataType.Postings && s.Right == (short)McpRightKind.Read,
+                "the scope profile must survive a card-field reset unchanged");
+        }
+        finally
+        {
+            await BrowserApiHelper.PutNoContentAsync(
+                page,
+                "/api/mcp-audit/settings",
+                new McpSettingsUpdateRequest(originalSettings.Enabled, originalSettings.WriteAccessEnabled));
+        }
     }
 
     /// <summary>
