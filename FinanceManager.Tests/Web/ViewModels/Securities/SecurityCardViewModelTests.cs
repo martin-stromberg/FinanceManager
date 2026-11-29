@@ -61,6 +61,137 @@ public sealed class SecurityCardViewModelTests
     }
 
     /// <summary>
+    /// Verifies that the category action is the first item of the linked-information group and
+    /// renders as a small action carrying the category label.
+    /// </summary>
+    [Fact]
+    public async Task Category_ExistsAtFirstPositionInLinkedGroup()
+    {
+        var vm = CreateVm(out var apiMock);
+        var securityId = Guid.NewGuid();
+        SetupSecurity(apiMock, securityId, Guid.NewGuid());
+
+        await vm.LoadAsync(securityId);
+
+        var linkedItems = GetLinkedActions(vm);
+        Assert.Equal("Category", linkedItems[0].Action);
+        Assert.Equal(UiRibbonItemSize.Small, linkedItems[0].Size);
+        Assert.Equal("Ribbon_Category", linkedItems[0].Label);
+    }
+
+    /// <summary>
+    /// Verifies that the category action is disabled when the loaded security has no category assigned.
+    /// </summary>
+    [Fact]
+    public async Task Category_Disabled_WhenNoCategoryAssigned()
+    {
+        var vm = CreateVm(out var apiMock);
+        var securityId = Guid.NewGuid();
+        SetupSecurity(apiMock, securityId);
+
+        await vm.LoadAsync(securityId);
+
+        var action = GetAction(vm, "Category");
+        Assert.True(action.Disabled);
+    }
+
+    /// <summary>
+    /// Verifies that the category action stays disabled for a new, unsaved security even when a
+    /// category was already preselected in the form.
+    /// </summary>
+    [Fact]
+    public async Task Category_Disabled_WhenNewUnsavedSecurity()
+    {
+        var vm = CreateVm(out var apiMock);
+        apiMock.Setup(x => x.SecurityCategories_ListAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<SecurityCategoryDto>());
+
+        await vm.LoadAsync(Guid.Empty);
+
+        var categoryField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Security_Category");
+        vm.ValidateLookupField(categoryField, new BaseViewModel.LookupItem(Guid.NewGuid(), "Vorauswahl"));
+
+        var action = GetAction(vm, "Category");
+        Assert.True(action.Disabled);
+    }
+
+    /// <summary>
+    /// Verifies that invoking the category action's callback outside the disabled-state guard
+    /// (e.g. a stale ribbon snapshot) does not raise <c>OpenCategory</c> when no category is set.
+    /// </summary>
+    [Fact]
+    public async Task Category_Callback_DoesNotRaiseOpenCategory_WhenNoCategoryAssigned()
+    {
+        var vm = CreateVm(out var apiMock);
+        var securityId = Guid.NewGuid();
+        SetupSecurity(apiMock, securityId);
+
+        BaseViewModel.UiActionEventArgs? raisedAction = null;
+        vm.UiActionRequested += (_, e) => raisedAction = e;
+
+        await vm.LoadAsync(securityId);
+        var action = GetAction(vm, "Category");
+        Assert.True(action.Disabled);
+        await action.Callback!();
+
+        Assert.Null(raisedAction);
+    }
+
+    /// <summary>
+    /// Verifies that the category action raises the generic <c>OpenCategory</c> UI action with the
+    /// persisted category's card route as payload.
+    /// </summary>
+    [Fact]
+    public async Task Category_RaisesOpenCategory_WithPersistedId()
+    {
+        var vm = CreateVm(out var apiMock);
+        var securityId = Guid.NewGuid();
+        var categoryId = Guid.NewGuid();
+        SetupSecurity(apiMock, securityId, categoryId);
+
+        BaseViewModel.UiActionEventArgs? raisedAction = null;
+        vm.UiActionRequested += (_, e) => raisedAction = e;
+
+        await vm.LoadAsync(securityId);
+        var action = GetAction(vm, "Category");
+        Assert.False(action.Disabled);
+        await action.Callback!();
+
+        Assert.NotNull(raisedAction);
+        Assert.Equal("OpenCategory", raisedAction!.Action);
+        Assert.Equal($"card/securities/categories/{categoryId}", raisedAction.Payload);
+    }
+
+    /// <summary>
+    /// Verifies that an unsaved category selection made in the card's lookup field wins over the
+    /// persisted value: the action navigates to the newly selected category's card.
+    /// </summary>
+    [Fact]
+    public async Task Category_RaisesOpenCategory_WithUnsavedPendingId()
+    {
+        var vm = CreateVm(out var apiMock);
+        var securityId = Guid.NewGuid();
+        var persistedCategoryId = Guid.NewGuid();
+        var pendingCategoryId = Guid.NewGuid();
+        SetupSecurity(apiMock, securityId, persistedCategoryId);
+
+        BaseViewModel.UiActionEventArgs? raisedAction = null;
+        vm.UiActionRequested += (_, e) => raisedAction = e;
+
+        await vm.LoadAsync(securityId);
+        var categoryField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Security_Category");
+        vm.ValidateLookupField(categoryField, new BaseViewModel.LookupItem(pendingCategoryId, "Neue Kategorie"));
+
+        var action = GetAction(vm, "Category");
+        Assert.False(action.Disabled);
+        await action.Callback!();
+
+        Assert.NotNull(raisedAction);
+        Assert.Equal("OpenCategory", raisedAction!.Action);
+        Assert.Equal($"card/securities/categories/{pendingCategoryId}", raisedAction.Payload);
+    }
+
+    /// <summary>
     /// The "Zurücksetzen" action must sit in the manage group directly behind Save as a small
     /// item with the undo icon, no mobile shortcut and a disabled state while no pending
     /// changes exist.
@@ -198,7 +329,7 @@ public sealed class SecurityCardViewModelTests
         apiMock.Verify(x => x.Securities_GetAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    private static void SetupSecurity(Mock<IApiClient> apiMock, Guid securityId)
+    private static void SetupSecurity(Mock<IApiClient> apiMock, Guid securityId, Guid? categoryId = null)
     {
         apiMock.Setup(x => x.Securities_GetAsync(securityId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SecurityDto
@@ -207,7 +338,8 @@ public sealed class SecurityCardViewModelTests
                 Name = "ETF",
                 Identifier = "ISIN123",
                 CurrencyCode = "EUR",
-                IsActive = true
+                IsActive = true,
+                CategoryId = categoryId
             });
         apiMock.Setup(x => x.SecurityCategories_ListAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<SecurityCategoryDto>());
@@ -237,6 +369,12 @@ public sealed class SecurityCardViewModelTests
 
     private static UiRibbonAction GetAction(SecurityCardViewModel vm, string actionId)
         => GetActions(vm).Single(x => x.Action == actionId);
+
+    private static IReadOnlyList<UiRibbonAction> GetLinkedActions(SecurityCardViewModel vm)
+        => vm.GetRibbon(new PassthroughLocalizer())!
+            .SelectMany(x => x.Tabs ?? new List<UiRibbonTab>())
+            .Single(t => t.Title == "Ribbon_Group_Linked")
+            .Items;
 
     private sealed class TestCurrentUserService : ICurrentUserService
     {

@@ -16,6 +16,8 @@ Im Budgetbericht zeigen Kategoriezeilen das zusammengefasste Budget der Kategori
 
 Passende Buchungen, die wegen der Budgetwertungsart nicht in den Istwert eines Verwendungszwecks eingehen, bleiben beim Verwendungszweck sichtbar und erscheinen zusaetzlich in der regulaeren Auflistung der nicht budgetierten Betraege. In der Postenauflistung des Verwendungszwecks werden sie als nicht budgetiert gekennzeichnet und optisch schwaecher dargestellt.
 
+Auf der Karte eines Verwendungszwecks führt die Aktion „Kategorie" in der Ribbon-Gruppe „Verknüpfte Informationen" direkt zur Karte der zugeordneten Budgetkategorie. Die Aktion folgt der aktuell im Feld „Kategorie" eingestellten Auswahl — einschließlich einer gerade geänderten, noch nicht gespeicherten Auswahl — und ist ohne zugeordnete Kategorie sowie bei einem neuen, noch nicht gespeicherten Verwendungszweck deaktiviert.
+
 ## Zeilenstruktur im Budgetbericht
 
 Der Detailbericht gliedert sich nach folgendem Muster:

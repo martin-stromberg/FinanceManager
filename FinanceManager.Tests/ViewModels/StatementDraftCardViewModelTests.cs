@@ -81,12 +81,12 @@ public sealed class StatementDraftCardViewModelTests
             null);
     }
 
-    private static StatementDraftDetailDto Draft(Guid draftId, IReadOnlyList<StatementDraftEntryDto> entries)
+    private static StatementDraftDetailDto Draft(Guid draftId, IReadOnlyList<StatementDraftEntryDto> entries, Guid? detectedAccountId = null)
         => new(
             draftId,
             "statement.csv",
             null,
-            null,
+            detectedAccountId,
             StatementDraftStatus.Draft,
             entries.Sum(e => e.Amount),
             false,
@@ -123,13 +123,13 @@ public sealed class StatementDraftCardViewModelTests
     private static StatementDraftEntriesListViewModel EmbeddedEntries(StatementDraftCardViewModel vm)
         => Assert.IsType<StatementDraftEntriesListViewModel>(vm.EmbeddedList);
 
-    private static async Task<StatementDraftCardViewModel> CreateLoadedCardAsync(IReadOnlyList<StatementDraftEntryDto> entries)
+    private static async Task<StatementDraftCardViewModel> CreateLoadedCardAsync(IReadOnlyList<StatementDraftEntryDto> entries, Guid? detectedAccountId = null)
     {
         var draftId = Guid.NewGuid();
         var (vm, apiMock) = CreateVm();
         apiMock
             .Setup(x => x.StatementDrafts_GetAsync(draftId, false, null, null, null, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Draft(draftId, entries));
+            .ReturnsAsync(Draft(draftId, entries, detectedAccountId));
 
         await vm.LoadAsync(draftId);
         return vm;
@@ -616,5 +616,45 @@ public sealed class StatementDraftCardViewModelTests
         var xlsx = Assert.Single(actions.Where(a => a.Action == "ExportXlsx"));
         Assert.True(csv.Disabled);
         Assert.True(xlsx.Disabled);
+    }
+
+    /// <summary>
+    /// Verifies that <c>OpenAccountDetails</c> fires with the effective account id: after an unsaved
+    /// change of the assigned-account lookup the action sends the newly selected account id as its
+    /// string payload instead of the persisted <c>DetectedAccountId</c>.
+    /// </summary>
+    [Fact]
+    public async Task OpenAccountDetails_SendsEffectiveAccountId()
+    {
+        var persistedAccountId = Guid.NewGuid();
+        var pendingAccountId = Guid.NewGuid();
+        var cardVm = await CreateLoadedCardAsync(Array.Empty<StatementDraftEntryDto>(), detectedAccountId: persistedAccountId);
+
+        var accountField = cardVm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_StatementDrafts_AssignedAccount");
+        cardVm.ValidateLookupField(accountField, new BaseViewModel.LookupItem(pendingAccountId, "Konto B"));
+
+        BaseViewModel.UiActionEventArgs? captured = null;
+        cardVm.UiActionRequested += (_, e) => captured = e;
+
+        var action = RibbonActions(cardVm).Single(a => a.Action == "OpenAccountDetails");
+        Assert.False(action.Disabled);
+        await action.Callback!();
+
+        Assert.Equal("OpenAccountDetails", captured?.Action);
+        Assert.Equal(pendingAccountId.ToString(), captured?.Payload);
+    }
+
+    /// <summary>
+    /// Verifies that <c>OpenAccountDetails</c> is disabled while the draft has no assigned account at
+    /// all (no effective value), and enabled once the persisted draft carries a detected account.
+    /// </summary>
+    [Fact]
+    public async Task OpenAccountDetails_Disabled_WithoutEffectiveAccount()
+    {
+        var withoutAccount = await CreateLoadedCardAsync(Array.Empty<StatementDraftEntryDto>());
+        Assert.True(RibbonActions(withoutAccount).Single(a => a.Action == "OpenAccountDetails").Disabled);
+
+        var withAccount = await CreateLoadedCardAsync(Array.Empty<StatementDraftEntryDto>(), detectedAccountId: Guid.NewGuid());
+        Assert.False(RibbonActions(withAccount).Single(a => a.Action == "OpenAccountDetails").Disabled);
     }
 }

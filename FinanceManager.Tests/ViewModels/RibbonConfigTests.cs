@@ -261,7 +261,7 @@ public sealed class RibbonConfigTests
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// The security card keeps linked-information actions (Postings, Attachments, Prices — all
+    /// The security card keeps linked-information actions (Category, Postings, Attachments, Prices — all
     /// small) in their own group while "Performance" was promoted into a separate "Berichte"
     /// group rendered as a large action.
     /// </summary>
@@ -278,7 +278,7 @@ public sealed class RibbonConfigTests
             tabs.Select(t => t.Title));
 
         var linked = tabs.Single(t => t.Title == "Ribbon_Group_Linked");
-        Assert.Equal(new[] { "Postings", "Attachments", "Prices" }, linked.Items.Select(a => a.Id));
+        Assert.Equal(new[] { "Category", "Postings", "Attachments", "Prices" }, linked.Items.Select(a => a.Id));
         Assert.DoesNotContain(linked.Items, a => a.Id == "Performance");
         Assert.All(linked.Items, a => Assert.Equal(UiRibbonItemSize.Small, a.Size));
 

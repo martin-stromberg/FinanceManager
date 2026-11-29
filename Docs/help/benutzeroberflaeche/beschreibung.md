@@ -18,6 +18,8 @@ Das Ribbon folgt je Ansicht einer verbindlichen Standardkonfiguration: Welche Gr
 
 Auf den Karten-Detailansichten verwirft die Aktion „Zurücksetzen" in der Gruppe „Verwalten" alle noch nicht gespeicherten Feldänderungen und stellt den zuletzt geladenen bzw. zuletzt erfolgreich gespeicherten Zustand wieder her — ohne den Datensatz erneut zu laden. Die Aktion ist nur aktiviert, solange ungespeicherte Änderungen vorliegen; auf einer Neuanlage-Karte stellt sie den initialen Zustand (leer bzw. vorbelegt) wieder her. Eine Ausnahme bildet die KI-Zugangskarte: Dort werden Änderungen am Rechteprofil, an Filtern und an Freigaben sofort gespeichert und bleiben vom Zurücksetzen der Kartenfelder unberührt.
 
+Die Aktionen der Gruppe „Verknüpfte Informationen" auf den Karten-Detailansichten öffnen direkt die Karte des zugeordneten Datensatzes — zum Beispiel „Kategorie" auf der Wertpapierkarte und der Budgetzweck-Karte, „Bankkontakt" auf der Bankkonto-Karte, „Bankkonto" auf der Kontoauszugs-Karte sowie „Kontakt", „Sparplan" und „Wertpapier" auf der Karte einer Kontoauszugszeile. Entspricht die Verknüpfung einem Auswahlfeld auf der Karte, folgt die Aktion stets der dort aktuell eingestellten Auswahl — einschließlich einer gerade geänderten, noch nicht gespeicherten Auswahl. Ist keine Verknüpfung gesetzt oder der Datensatz neu und noch nicht gespeichert, ist die Aktion deaktiviert; sie wird frühestens nach dem ersten Speichern aktiv.
+
 Auf der Kontenübersicht und im Budgetbericht erscheint die Gruppe „Navigieren" mit der Zurück-Aktion nur, wenn die Ansicht aus einem Kontext heraus geöffnet wurde, der eine Rückkehr vorsieht — beim regulären Öffnen über die Hauptnavigation entfällt sie. In allen Fällen führt „Zurück" ausschließlich zu Zielen innerhalb der Anwendung. Die Aktion „Suche zurücksetzen" ist auf Übersichtsseiten nur aktiviert, solange ein Suchbegriff eingegeben ist.
 
 Übersichtsseiten besitzen wie die Detailansichten ein eigenes Inhaltspanel, sodass Listen und Karten beim Wechsel zwischen Übersicht und Detailansicht an derselben Stelle mit denselben Abständen stehen und kein Layout-Sprung auftritt.
@@ -45,6 +47,7 @@ Ob solche Nachfragen erscheinen, steuert die Einstellung „Bestätigungsdialoge
 - Auf der Kontaktkarte stellt „Zurücksetzen" nach einer Feldänderung den zuletzt gespeicherten Stand wieder her; ohne ungespeicherte Änderungen ist die Schaltfläche deaktiviert.
 - Auf der Sparplanübersicht bietet das Ribbon die Gruppen „Verwalten" (Neu, Kategorien) und „Ansicht" (Neu laden, Suche zurücksetzen, Nur aktive/Archiviert) in dieser Reihenfolge.
 - Vom Budgetbericht führt „Zurück" zur Budgetübersicht, wenn der Bericht von dort aus geöffnet wurde; beim direkten Aufruf über die Hauptnavigation fehlt die Schaltfläche.
+- Auf der Wertpapierkarte führt „Kategorie" in der Gruppe „Verknüpfte Informationen" direkt zur Karte der zugeordneten Kategorie — auch dann, wenn die Kategorie gerade erst im Auswahlfeld geändert und noch nicht gespeichert wurde.
 - Bei einem Seitenwechsel oder beim Nachladen größerer Berichte zeigt die globale Ladeleiste unmittelbar den laufenden Vorgang an.
 - Beim Löschen eines Anhangs in der geöffneten Anhangsliste erscheint die Sicherheitsabfrage im Vordergrund und lässt sich bestätigen oder abbrechen.
 

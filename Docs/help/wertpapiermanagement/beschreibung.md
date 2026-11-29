@@ -27,6 +27,14 @@ die Phase „Nähert sich" oder „Erreicht", wird einmal pro Zyklus ein Hinweis
 der Startseite erzeugt; dieser lässt sich in den Benachrichtigungseinstellungen
 abschalten.
 
+Auf der Wertpapierkarte führt die Aktion „Kategorie" in der Ribbon-Gruppe
+„Verknüpfte Informationen" — sie steht dort an erster Stelle vor „Buchungen",
+„Anhänge" und „Kurse" — direkt zur Karte der zugeordneten Wertpapierkategorie.
+Die Aktion folgt dabei der aktuell im Feld „Kategorie" eingestellten Auswahl,
+auch wenn diese gerade erst geändert und noch nicht gespeichert wurde. Ohne
+zugeordnete Kategorie sowie bei einem neuen, noch nicht gespeicherten
+Wertpapier ist die Aktion deaktiviert.
+
 Zusätzlich zur Performance-Ansicht je einzelnem Wertpapier gibt es den
 **Depot-Analysebericht**: eine konsolidierte Auswertung über alle Wertpapiere
 eines Benutzers hinweg. Der Bericht wird über den Ribbon-Button

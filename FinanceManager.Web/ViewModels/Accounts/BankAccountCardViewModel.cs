@@ -292,6 +292,9 @@ namespace FinanceManager.Web.ViewModels.Accounts
                 new UiRibbonAction("Delete", localizer["Ribbon_Delete"].Value, "<svg><use href='icons/sprite.svg#trash'/></svg>", UiRibbonItemSize.Small, isNew, null, () => { RaiseUiActionRequested("Delete"); return Task.CompletedTask; })
             };
 
+            // Effective (including unsaved) bank contact selection of the Card_Caption_Account_Contact field
+            var effectiveContactId = GetEffectiveFieldGuidValue("Card_Caption_Account_Contact", Account?.BankContactId);
+
             // Group: Verknüpfte Informationen (OpenPostings, OpenBankContact, OpenAttachments)
             var linkedActions = new List<UiRibbonAction>
             {
@@ -301,10 +304,10 @@ namespace FinanceManager.Web.ViewModels.Accounts
                     RaiseUiActionRequested("OpenPostings", url);
                     return Task.CompletedTask;
                 }),
-                new UiRibbonAction("OpenBankContact", localizer["Ribbon_OpenBankContact"].Value, "<svg><use href='icons/sprite.svg#bank'/></svg>", UiRibbonItemSize.Small, Account == null || Account.BankContactId == Guid.Empty, null, () => {
-                    if (Account != null && Account.BankContactId != Guid.Empty)
+                new UiRibbonAction("OpenBankContact", localizer["Ribbon_OpenBankContact"].Value, "<svg><use href='icons/sprite.svg#bank'/></svg>", UiRibbonItemSize.Small, Id == Guid.Empty || effectiveContactId == null, null, () => {
+                    if (effectiveContactId != null)
                     {
-                        var payload = $"contacts,{Account.BankContactId}";
+                        var payload = $"contacts,{effectiveContactId}";
                         RaiseUiActionRequested("OpenBankContact", payload);
                     }
                     return Task.CompletedTask;

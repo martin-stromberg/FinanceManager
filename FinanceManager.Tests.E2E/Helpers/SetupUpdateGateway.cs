@@ -11,7 +11,7 @@ namespace FinanceManager.Tests.E2E;
 /// </summary>
 public sealed class SetupUpdateGateway
 {
-    private static readonly Regex UpdateSectionToggleText = new("Update|Aktualisierung", RegexOptions.IgnoreCase);
+    private static readonly Regex UpdateSectionToggleText = new("Update|Aktualisierung|Programmversion|Program version", RegexOptions.IgnoreCase);
 
     private readonly IPage _page;
 
@@ -24,9 +24,10 @@ public sealed class SetupUpdateGateway
 
     /// <summary>
     /// Navigates to the setup page and ensures the update section's content is visible: if the accordion
-    /// section is currently collapsed, this finds the toggle whose text matches "Update"/"Aktualisierung"
-    /// (localization-agnostic) and clicks it, then waits for the section's content and its definition list
-    /// to finish rendering before returning.
+    /// section is currently collapsed, this finds the toggle whose text matches the update section's
+    /// localized title ("Programmversion"/"Program version", formerly "Update"/"Aktualisierung") and
+    /// clicks it, then waits for the section's content and its definition list to finish rendering
+    /// before returning.
     /// </summary>
     public async Task OpenAsync()
     {
@@ -34,23 +35,58 @@ public sealed class SetupUpdateGateway
         await _page.Locator(".setup-sections-accordion").WaitForAsync();
 
         var content = _page.Locator(".setup-update-tab");
-        if (await content.CountAsync() == 0)
+
+        // Two startup races make a single click insufficient here: Blazor Server can swallow the
+        // toggle click while the circuit is still attaching (the same race the login submit retry
+        // in AuthGateway works around), and the section list can materialize before the admin
+        // context is resolved so the admin-only update toggle is missing entirely. Re-click the
+        // collapsed toggle until the content renders; if no matching toggle exists at all, reload
+        // once so the sections are materialized again. An already-expanded toggle is left alone
+        // so a retry can never collapse the section again.
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        var reloaded = false;
+        for (; ; )
         {
-            var toggles = _page.Locator(".setup-section-toggle");
-            var count = await toggles.CountAsync();
-            for (var i = 0; i < count; i++)
+            var clicked = false;
+            if (!await content.IsVisibleAsync())
             {
-                var toggle = toggles.Nth(i);
-                var text = await toggle.InnerTextAsync();
-                if (UpdateSectionToggleText.IsMatch(text))
+                var toggles = _page.Locator(".setup-section-toggle");
+                var count = await toggles.CountAsync();
+                for (var i = 0; i < count; i++)
                 {
-                    await toggle.ClickAsync();
-                    break;
+                    var toggle = toggles.Nth(i);
+                    var text = await toggle.InnerTextAsync();
+                    var expanded = await toggle.GetAttributeAsync("aria-expanded");
+                    if (UpdateSectionToggleText.IsMatch(text) && !string.Equals(expanded, "true", StringComparison.OrdinalIgnoreCase))
+                    {
+                        await toggle.ClickAsync();
+                        clicked = true;
+                        break;
+                    }
+                }
+
+                if (!clicked && !reloaded && count > 0)
+                {
+                    reloaded = true;
+                    await _page.ReloadAsync();
+                    await _page.Locator(".setup-sections-accordion").WaitForAsync();
+                }
+            }
+
+            try
+            {
+                await content.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 2000 });
+                break;
+            }
+            catch (TimeoutException)
+            {
+                if (DateTime.UtcNow >= deadline)
+                {
+                    throw;
                 }
             }
         }
 
-        await content.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
         await WaitUntilLoadedAsync();
     }
 

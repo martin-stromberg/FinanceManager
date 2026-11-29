@@ -135,6 +135,37 @@ namespace FinanceManager.Web.ViewModels.Common
             => _pendingFieldValues.Clear();
 
         /// <summary>
+        /// Resolves the effective <see cref="Guid"/> value of a card field. A non-<c>null</c> pending
+        /// (unsaved) value wins over the field's <see cref="CardField.ValueId"/> and the supplied fallback,
+        /// matching the save semantics used when building update requests. A pending entry explicitly set
+        /// to <c>null</c> does not represent an explicit clear (the pending model cannot express "cleared");
+        /// it falls back to <see cref="CardField.ValueId"/> and the fallback like a missing entry.
+        /// A resolved <see cref="Guid.Empty"/> is normalized to <c>null</c> ("no value").
+        /// </summary>
+        /// <param name="labelKey">Label key of the card field to resolve.</param>
+        /// <param name="fallback">Fallback value (e.g. the persisted dto value) used when neither a pending value nor a field value exists.</param>
+        /// <returns>The effective field value or <c>null</c> when no value is available.</returns>
+        protected Guid? GetEffectiveFieldGuidValue(string labelKey, Guid? fallback = null)
+        {
+            if (_pendingFieldValues.TryGetValue(labelKey, out var pv) && pv != null)
+            {
+                var t = pv.GetType();
+                var keyProp = t.GetProperty("Key");
+                if (keyProp != null)
+                {
+                    var val = keyProp.GetValue(pv);
+                    if (val is Guid gg) return gg == Guid.Empty ? null : gg;
+                    if (val is string s && Guid.TryParse(s, out var parsed)) return parsed == Guid.Empty ? null : parsed;
+                }
+                if (pv is Guid g) return g == Guid.Empty ? null : g;
+                if (pv is string s2 && Guid.TryParse(s2, out var parsed2)) return parsed2 == Guid.Empty ? null : parsed2;
+            }
+            var f = CardRecord?.Fields?.FirstOrDefault(x => x.LabelKey == labelKey);
+            if (f != null && f.ValueId != null && f.ValueId != Guid.Empty) return f.ValueId;
+            return fallback == Guid.Empty ? null : fallback;
+        }
+
+        /// <summary>
         /// Applies in-memory pending field overrides to the supplied <see cref="CardRecord"/> instance.
         /// This mutates the provided record so the UI can render the pending values without persisting them.
         /// </summary>

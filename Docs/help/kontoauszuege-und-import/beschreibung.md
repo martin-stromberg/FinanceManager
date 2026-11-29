@@ -28,6 +28,8 @@ Die mobile Karte zeigt die fachlich relevanten Zuordnungen direkt am Eintrag: ei
 
 Über die Ribbon-Gruppe „Export" in der Detailansicht eines Kontoauszugs können die Entwurfszeilen als CSV- oder Excel-Datei (`.xlsx`) heruntergeladen werden. Der Export enthält alle Einträge des Entwurfs — einschließlich bereits gebuchter und angekündigter Zeilen — in der Reihenfolge des Auszugs. Zugeordnete Kontakte, Sparpläne und Wertpapiere werden dabei zu lesbaren Namen aufgelöst; Verarbeitungsstatus und Wertpapierdetails werden als eigene Spalten ausgegeben. Gesetzte Such- und Datumsfilter der Eintragsliste werden in den Export übernommen.
 
+Die Ribbon-Gruppe „Verknüpfte Informationen" bietet auf den Detailkarten direkte Sprünge zu den zugeordneten Datensätzen: Auf der Kontoauszugs-Karte führt „Bankkonto" zur Karte des zugeordneten Kontos, auf der Karte einer Entwurfszeile führen „Kontakt", „Sparplan" und „Wertpapier" zu den jeweiligen Karten. Die Aktionen folgen dabei der aktuell im jeweiligen Auswahlfeld eingestellten Zuordnung — einschließlich einer gerade geänderten, noch nicht gespeicherten Auswahl. Ohne Zuordnung ist die jeweilige Aktion deaktiviert.
+
 ## Beispiele
 
 - Ein CSV-Kontoauszug wird importiert und automatisch klassifiziert.
