@@ -16,7 +16,7 @@ Issue: #615 (Feature-Bundle)
 | [x] | Planungscommit | `plan: Feature-Bundle …` | – |
 | [x] | Entwicklungsschritte-Tracking | steps.md + status.html | `steps.md`, `status.html` |
 | [x] | Dependabot-Integration | PRs #622/#623/#624 in den Basisbranch mergen | Merge-Commits |
-| [~] | Entwicklungsschleife | Schritte via lifecycle auf Schritt-Branches, Abnahme, Merge — Schritt 1 fertig (Merge `067fedc0`, `acceptance-schritt-1.md`), Schritt 2+3 offen | `steps.md`, `acceptance-schritt-1.md` |
+| [~] | Entwicklungsschleife | Schritte via lifecycle auf Schritt-Branches, Abnahme, Merge — Schritt 1+2 fertig (`acceptance-schritt-1/2.md`), Schritt 3 offen | `steps.md`, `acceptance-schritt-1.md` |
 | [ ] | UI-Nachweis | E2E-Abnahme-Screenshots + Sichtprüfung (für attachmentsPath) | Screenshots |
 | [ ] | PR gegen staging | Gemeinsamer PR mit Closing-Tags, Checks überwachen | PR-Nummer |
 | [ ] | Abschluss | complete.json mit Bericht | – |
