@@ -93,3 +93,17 @@
 - Mehrere gesetzte Referenzen sind zulässig — die Invariante lautet „mindestens eine", nicht „genau eine".
 
 **Umsetzung:** `Posting`-Hauptkonstruktor (Guard), `AppDbContext` (`HasCheckConstraint("CK_Postings_HasReference", ...)`, EF-Migration `AddPostingReferenceCheckConstraint`), `SetupImportService.ImportVersion3` (Skip-Regel im Posting-Import).
+
+## Kreditkartenkonten sind nicht mit Sparplänen verknüpfbar
+
+**Beschreibung:** Für die Verknüpfung eines Kontos mit einem Sparplan sind ausschließlich Konten vom Typ `Savings` (Sparkonto) zulässig; Kreditkartenkonten (`CreditCard`) und Girokonten (`Giro`) sind ausgeschlossen.
+
+**Bedingungen:**
+- Das Konto gehört dem angemeldeten Benutzer.
+- Der Kontotyp ist `Savings`; jeder andere Kontotyp wird abgelehnt.
+
+**Verhalten:**
+- Die Kontoauswahl für die Verknüpfung (`LinkableAccounts`) bietet nur `Savings`-Konten an — `CreditCard`- und `Giro`-Konten erscheinen nicht.
+- Serverseitig lehnt `SavingsPlanAccountLinkService.AddLinkAsync` Nicht-`Savings`-Konten mit `ArgumentException` ab.
+
+**Umsetzung:** `SavingsPlanCardViewModel` (Filter `Type == AccountType.Savings` in `LinkableAccounts`), `SavingsPlanAccountLinkService.AddLinkAsync` (serverseitiger Guard); Details siehe [Sparpläne — Business Rules](../sparplaene/business-rules.md).
