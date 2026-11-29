@@ -113,7 +113,7 @@
         var currentPath = Navigation.ToBaseRelativePath(Navigation.Uri);
         _isHelpSurface = currentPath.Equals("help", StringComparison.OrdinalIgnoreCase)
             || currentPath.StartsWith("help/", StringComparison.OrdinalIgnoreCase);
-        if (_isHelpSurface || HttpContext is null)
+        if (HttpContext is null)
         {
             return;
         }
@@ -124,7 +124,8 @@
         // An antiforgery request token is bound to the claims identity it is issued for, so
         // a token issued to the anonymous principal would never validate for the real user
         // on a later cookie-authenticated POST. Authenticate the bearer scheme explicitly so
-        // the issued token binds to the actual user.
+        // the issued token binds to the actual user. This also runs on the static help
+        // surface so MainLayout sees the authenticated user and renders the nav rail.
         if (HttpContext.User?.Identity?.IsAuthenticated != true)
         {
             var bearerResult = await HttpContext.AuthenticateAsync(JwtBearerDefaults.AuthenticationScheme);
@@ -132,6 +133,11 @@
             {
                 HttpContext.User = bearerResult.Principal;
             }
+        }
+
+        if (_isHelpSurface)
+        {
+            return;
         }
 
         _xsrfToken = Antiforgery.GetAndStoreTokens(HttpContext).RequestToken;

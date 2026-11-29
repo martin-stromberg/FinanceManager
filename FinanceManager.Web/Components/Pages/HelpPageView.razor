@@ -1,5 +1,9 @@
 @page "/help/view/{*HelpPath}"
 @layout HelpLayout
+@* Bewusst KEIN @rendermode InteractiveServer: die Hilfe bleibt statisches SSR ohne
+   Blazor-Circuit (gepinnt durch HelpSecurityMiddlewareTests - kein blazor.web.js,
+   keine Inline-Skripte). Die Ausnahme von der AGENT.md-Render-Mode-Regel ist
+   fachlich begruendet (Issue #628). *@
 @using System.Globalization
 @using FinanceManager.Web.Services.Help
 @inject IHelpContentRenderer HelpContentRenderer

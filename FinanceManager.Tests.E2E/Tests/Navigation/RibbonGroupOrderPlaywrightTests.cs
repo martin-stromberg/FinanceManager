@@ -137,11 +137,11 @@ public sealed class RibbonGroupOrderPlaywrightTests
     }
 
     /// <summary>
-    /// On the users list page (admin) the ribbon renders exactly the "Verwalten" group — the
-    /// missing Reload/ClearSearch actions must not leave behind an empty "Ansicht" group.
+    /// On the users list page (admin) the ribbon renders "Verwalten" then "Ansicht" in this
+    /// order — the uniform view group carrying Reload/ClearSearch (issue #595).
     /// </summary>
     [Fact]
-    public async Task UsersList_RendersNoEmptyViewGroup()
+    public async Task UsersList_RendersManageThenViewGroup()
     {
         await using var session = await _fixture.CreateSessionAsync();
         var page = session.Page;
@@ -151,9 +151,9 @@ public sealed class RibbonGroupOrderPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         var footers = await GetGroupFooterTextsAsync(page);
-        footers.Count.Should().Be(1);
+        footers.Count.Should().Be(2);
         AssertFooter(footers[0], "Verwalten", "Manage");
-        footers.Should().NotContain(t => t == "Ansicht" || t == "View", "no empty view group may render while its actions are missing");
+        AssertFooter(footers[1], "Ansicht", "View");
     }
 
     /// <summary>

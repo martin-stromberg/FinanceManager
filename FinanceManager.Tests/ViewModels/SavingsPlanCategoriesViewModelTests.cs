@@ -78,8 +78,9 @@ public sealed class SavingsPlanCategoriesViewModelTests
     }
 
     /// <summary>
-    /// Verifies that the ribbon exposes both "Back" and "New" actions somewhere across its groups,
-    /// checked in a flattened way so the test does not depend on a specific grouping structure.
+    /// Verifies that the ribbon exposes "Back", "New", "Reload" and "ClearSearch" actions somewhere
+    /// across its groups — including a dedicated "Ansicht" (Ribbon_Group_View) group — checked in a
+    /// flattened way so the test does not depend on a specific grouping structure.
     /// </summary>
     [Fact]
     public void Ribbon_Has_Actions()
@@ -90,9 +91,13 @@ public sealed class SavingsPlanCategoriesViewModelTests
         var groups = regs.ToUiRibbonGroups(loc);
         var actions = groups.First();
         Assert.Contains(actions.Items, i => i.Action == "Back");
+        // PagesStringLocalizer resolves real resx values — compare against the localized group title.
+        Assert.Contains(groups, g => g.Title == loc["Ribbon_Group_View"].Value);
         // Flatten groups to avoid relying on specific grouping order/structure in viewmodels
         var items = groups.SelectMany(g => g.Items).ToList();
         Assert.Contains(items, i => i.Action == "Back");
         Assert.Contains(items, i => i.Action == "New");
+        Assert.Contains(items, i => i.Action == "Reload");
+        Assert.Contains(items, i => i.Action == "ClearSearch");
     }
 }

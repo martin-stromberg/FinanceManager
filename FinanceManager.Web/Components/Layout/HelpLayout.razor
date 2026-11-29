@@ -1,7 +1,8 @@
 @inherits LayoutComponentBase
+@layout MainLayout
 @inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> Localizer
 
-<main class="help-layout">
+<div class="help-layout">
     <a class="visually-hidden-focusable" href="help#helpSearch">@Localizer["Help_SkipToSearch"]</a>
     @Body
-</main>
+</div>

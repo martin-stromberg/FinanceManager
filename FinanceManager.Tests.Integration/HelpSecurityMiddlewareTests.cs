@@ -13,6 +13,7 @@ namespace FinanceManager.Tests.Integration;
 public sealed partial class HelpSecurityMiddlewareTests : IClassFixture<TestWebApplicationFactory>
 {
     private static readonly SemaphoreSlim HelpAssetMutationLock = new(1, 1);
+    private const string JwtKey = "PLEASE_REPLACE_WITH_LONG_RANDOM_256BIT_SECRET_BASE64";
     private readonly TestWebApplicationFactory _factory;
 
     /// <summary>
@@ -77,6 +78,83 @@ public sealed partial class HelpSecurityMiddlewareTests : IClassFixture<TestWebA
         Assert.DoesNotContain("<script type=\"importmap\"", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("_framework/blazor.web.js", html, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(InlineScriptRegex().Matches(html).Where(match => !match.Value.Contains(" src=", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>
+    /// Verifies that the help pages are integrated into the application layout (issue #628): an anonymous
+    /// request to <c>/help</c> renders the shared app shell markup (sidebar, nav-toggle, guest-help
+    /// modifier for the widened guest content area) while still shipping no Blazor circuit assets - the
+    /// layout integration must not reintroduce <c>blazor.web.js</c> onto the static help surface.
+    /// </summary>
+    [Fact]
+    public async Task HelpUi_RendersAppShell()
+    {
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync("/help", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        Assert.Contains("app-shell", html, StringComparison.Ordinal);
+        Assert.Contains("guest-help", html, StringComparison.Ordinal);
+        Assert.Contains("sidebar", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"nav-toggle\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("_framework/blazor.web.js", html, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Verifies that an authenticated user gets the full app chrome on the static help surface - including
+    /// the logout control rendered as a plain HTML form posting to the relative <c>api/auth/logout</c>
+    /// endpoint, so logout keeps working without a Blazor circuit. The Bearer-authentication in
+    /// <c>App.razor</c> must run on help routes for this markup to appear at all.
+    /// </summary>
+    [Fact]
+    public async Task HelpUi_LogoutForm_PostsToRelativeAuthEndpoint()
+    {
+        var token = TestJwtTokens.Create(_factory.Services, JwtKey, includeAdminRole: true);
+        using var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = false
+        });
+        client.DefaultRequestHeaders.Add("Cookie", $"FinanceManager.Auth={token}");
+
+        using var response = await client.GetAsync("/help", TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        Assert.Contains("action=\"api/auth/logout\"", html, StringComparison.Ordinal);
+        Assert.Contains("method=\"post\"", html, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Verifies the two response shapes of <c>POST api/auth/logout</c>: a plain HTML form post
+    /// (<c>application/x-www-form-urlencoded</c>) is answered with a 302 redirect to the login page so the
+    /// statically rendered logout button lands somewhere useful, while non-form callers (fetch /
+    /// <c>fmAuthLogout</c>, JSON clients) keep the previous 200 contract.
+    /// </summary>
+    [Fact]
+    public async Task AuthLogout_FormPost_RedirectsToLogin()
+    {
+        var token = TestJwtTokens.Create(_factory.Services, JwtKey, includeAdminRole: true);
+        using var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = false
+        });
+        client.DefaultRequestHeaders.Add("Cookie", $"FinanceManager.Auth={token}");
+
+        using var formResponse = await client.PostAsync(
+            "/api/auth/logout",
+            new FormUrlEncodedContent([]),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, formResponse.StatusCode);
+        Assert.Equal("/login", formResponse.Headers.Location?.OriginalString);
+
+        using var fetchResponse = await client.PostAsync("/api/auth/logout", null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, fetchResponse.StatusCode);
     }
 
     /// <summary>

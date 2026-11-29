@@ -5,6 +5,9 @@ namespace FinanceManager.Tests.E2E;
 /// page only shows the user-facing topics (internal/API/data-model topics are excluded), that
 /// clicking a topic card navigates to its detail page with the expected content, and that
 /// navigating back to the overview does not leave any loading/error/empty-state messages behind.
+/// Additionally covers the layout integration (issue #628): the help pages render inside the
+/// application chrome - full icon rail for authenticated users (with direct navigation back into
+/// the app) and the widened guest chrome for anonymous visitors.
 /// </summary>
 [Collection(PlaywrightCollection.CollectionName)]
 public sealed class HelpPagePlaywrightTests
@@ -72,5 +75,139 @@ public sealed class HelpPagePlaywrightTests
 
         var errorMessages = await page.GetByText("Hilfeseite nicht verfuegbar").CountAsync();
         errorMessages.Should().Be(0);
+    }
+
+    /// <summary>
+    /// Verifies the layout integration for authenticated users (issue #628): the help hub renders
+    /// inside the app shell with the full icon rail, the help rail entry is marked active, the
+    /// topbar shows the "Hilfe" section title, and a rail click navigates straight back into the
+    /// application - all while the page itself stays a static render without a Blazor circuit.
+    /// </summary>
+    [Fact]
+    public async Task HelpHub_ShowsAppShellWithMenu_WhenAuthenticated()
+    {
+        await using var session = await _fixture.CreateSessionAsync(new()
+        {
+            Locale = "de-DE"
+        });
+        var page = session.Page;
+        await LoginNewUserAsync(page, "help-shell");
+
+        await page.GotoAsync("/help");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        await Assertions.Expect(page.Locator("nav.sidebar .nav-links")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("nav.sidebar .nav-links a[href='help']"))
+            .ToHaveClassAsync(new System.Text.RegularExpressions.Regex("active"));
+        (await page.Locator(".topbar-title").First.TextContentAsync()).Should().Contain("Hilfe");
+
+        // The help surface must still be static: no Blazor circuit assets on the page.
+        (await page.Locator("script[src*='blazor.web.js']").CountAsync()).Should().Be(0);
+
+        await CaptureAsync(page, "s3-help-with-menu");
+
+        // Direct navigation back into the application through the menu rail.
+        await page.Locator("nav.sidebar .nav-links a[href='list/accounts']").ClickAsync();
+        await page.WaitForURLAsync("**/list/accounts");
+    }
+
+    /// <summary>
+    /// Verifies that a help detail page renders inside the app shell as well and that the existing
+    /// help breadcrumb back to the hub keeps working next to the new rail navigation.
+    /// </summary>
+    [Fact]
+    public async Task HelpView_ShowsAppShellWithMenu_WhenAuthenticated()
+    {
+        await using var session = await _fixture.CreateSessionAsync(new()
+        {
+            Locale = "de-DE"
+        });
+        var page = session.Page;
+        await LoginNewUserAsync(page, "help-view-shell");
+
+        await page.GotoAsync("/help/view/konten-und-buchungen");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        await Assertions.Expect(page.Locator("nav.sidebar .nav-links")).ToBeVisibleAsync();
+
+        await page.Locator(".help-breadcrumb a[href='help']").ClickAsync();
+        await page.WaitForURLAsync("**/help");
+        await Assertions.Expect(page.Locator("#featureList .help-topic-card").First).ToBeVisibleAsync();
+    }
+
+    /// <summary>
+    /// Verifies the logout form path end to end (issue #628): the rail logout control is a plain
+    /// HTML form posting to <c>api/auth/logout</c>; submitting it lands the browser on the login
+    /// page. This path is what makes logout work on the circuit-less help pages.
+    /// </summary>
+    [Fact]
+    public async Task LogoutForm_FromHelp_NavigatesToLogin()
+    {
+        await using var session = await _fixture.CreateSessionAsync(new()
+        {
+            Locale = "de-DE"
+        });
+        var page = session.Page;
+        await LoginNewUserAsync(page, "help-logout");
+
+        await page.GotoAsync("/help");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        var logoutButton = page.Locator("nav.sidebar form[action='api/auth/logout'] button[type='submit']");
+        await Assertions.Expect(logoutButton).ToBeVisibleAsync();
+        await logoutButton.ClickAsync();
+
+        await page.WaitForURLAsync("**/login");
+        await Assertions.Expect(page.Locator("#login-user")).ToBeVisibleAsync();
+    }
+
+    /// <summary>
+    /// Verifies the guest chrome for anonymous help visitors (issue #628): the shell carries the
+    /// <c>guest</c>/<c>guest-help</c> classes, the topic list is unchanged, the sidebar stays visible
+    /// so the login link is reachable, and the content column is widened beyond the 440px guest default.
+    /// </summary>
+    [Fact]
+    public async Task HelpHub_GuestShowsGuestChrome()
+    {
+        await using var session = await _fixture.CreateSessionAsync(new()
+        {
+            Locale = "de-DE"
+        });
+        var page = session.Page;
+
+        await page.GotoAsync("/help");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        var shell = page.Locator(".app-shell.guest.guest-help");
+        await Assertions.Expect(shell).ToBeVisibleAsync();
+
+        var featureCards = await page.Locator("#featureList .help-topic-card").CountAsync();
+        featureCards.Should().Be(13);
+
+        // The guest sidebar keeps the login link reachable - anonymous help is not a dead end.
+        var loginLink = page.Locator("nav.sidebar .login-status a[href='login']");
+        await Assertions.Expect(loginLink).ToBeVisibleAsync();
+
+        var helpShellBox = await page.Locator(".help-shell").BoundingBoxAsync();
+        helpShellBox.Should().NotBeNull();
+        helpShellBox!.Width.Should().BeGreaterThan(440, "the guest-help modifier must widen the 440px guest column for help content");
+
+        await CaptureAsync(page, "s3-help-guest-chrome");
+    }
+
+    private async Task LoginNewUserAsync(IPage page, string prefix)
+    {
+        var username = $"{prefix}-{Guid.NewGuid():N}";
+        const string password = "Secret123";
+        var seeder = new TestUserSeeder(_fixture.DatabasePath);
+        await seeder.EnsureUserAsync(username, password, timeZoneId: "UTC");
+        await new AuthGateway(page, _fixture.BaseUrl).LoginAsync(username, password);
+    }
+
+    private static async Task CaptureAsync(IPage page, string name)
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "acceptance-shots");
+        Directory.CreateDirectory(dir);
+        await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{name}.png"), FullPage = true });
     }
 }
