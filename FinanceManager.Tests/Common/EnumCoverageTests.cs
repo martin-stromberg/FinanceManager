@@ -140,7 +140,8 @@ public sealed class EnumCoverageTests
     public void ChartDataKind_Values()
         => AssertValues<FinanceManager.Web.ViewModels.Common.ChartDataKind>(
             nameof(FinanceManager.Web.ViewModels.Common.ChartDataKind.SingleSeries),
-            nameof(FinanceManager.Web.ViewModels.Common.ChartDataKind.MultiSeries));
+            nameof(FinanceManager.Web.ViewModels.Common.ChartDataKind.MultiSeries),
+            nameof(FinanceManager.Web.ViewModels.Common.ChartDataKind.SingleSeriesFromSplit));
 
     /// <summary>
     /// Verifies the declared values of the enum covered by this test.

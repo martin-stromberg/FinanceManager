@@ -140,7 +140,7 @@
 
 ## Kennzahlen der Bankkonto-Karte
 
-**Beschreibung:** Die Info-Box „Kennzahlen" zeigt den aktuellen Saldo, die Veränderung des Buchungssaldos zum Vormonat und die Betragssummen von laufendem und Vormonat — alle Betragswerte stammen aus dem Split-Aggregat (`AggregateSplitSeriesDto`), nicht aus einer Saldenhistorie.
+**Beschreibung:** Die titellose Kennzahl-Box (`TitleResourceKey` leer) zeigt den aktuellen Saldo, die Veränderung des Buchungssaldos zum Vormonat und die Betragssummen von laufendem und Vormonat — alle Betragswerte stammen aus dem Split-Aggregat (`AggregateSplitSeriesDto`), nicht aus einer Saldenhistorie.
 
 **Bedingungen:**
 - Die Buchungssummen sind Netto-Monatsbeträge (`Income + Expense`) aus `Postings`, gruppiert nach `BookingDate`-UTC-Monat.
@@ -149,7 +149,23 @@
 - Hauptwert = `Account.CurrentBalance` (bei negativem Saldo negativ eingefärbt), Label „Aktueller Saldo".
 - Infotext = `„Buchungssaldo {Differenz} gg. Vormonat"` mit `Differenz = Netto(laufender Monat) − Netto(Vormonat)`; Prozentanteil `Differenz ÷ |Netto(Vormonat)| × 100`, gerundet auf eine Nachkommastelle — nur wenn der Vormonatsbetrag ≠ 0 ist.
 - `PreviousMonth*` = `null` (kein Vormonatsdatensatz) oder der Split-Endpunkt liefert gar keine Daten → Infotext „Keine Vergleichsdaten"; fehlende Monatswerte rendern als „–".
-- Jahressummen unter dem Diagramm = `YearToDate*` des laufenden Kalenderjahres (serverseitig bis `DateTime.UtcNow` begrenzt — zukünftig datierte Buchungen verfälschen den Vergleich nicht).
-- Monate ohne Buchungen erzeugen keinen Zeitpunkt (kein Gap-Filling).
+- Der aktuelle Saldo ist ausschließlich Hauptwert dieser Box — er erscheint nicht als Feld des Stammdatenpanels.
 
-**Umsetzung:** `BankAccountCardViewModel.BuildInfoBoxes` (Kennzahlen-Box), `PostingTimeSeriesService.GetMonthlySplitAsync` (Monats-/YTD-Summen), `AggregateBarChartViewModel.LoadMultiSeriesAsync` (Mapping auf `TimeSeriesPoint.Amounts`/`Legend`/`Totals`).
+**Umsetzung:** `BankAccountCardViewModel.BuildInfoBoxes` (Kennzahl-Box), `PostingTimeSeriesService.GetMonthlySplitAsync` (Monats-/YTD-Summen).
+
+## Jahres-Diagramm und Summen-Kacheln der Bankkonto-Karte
+
+**Beschreibung:** Das Diagramm „Ergebnisse" (`ChartDataKind.SingleSeriesFromSplit`) zeigt pro Monat einen vorzeichengefärbten Netto-Balken für alle zwölf Monate eines Kalenderjahres; die zwei Summen-Kacheln darunter tragen die Jahressummen der Einnahmen und Ausgaben des gezeigten Jahres samt Vorjahresvergleich.
+
+**Bedingungen:**
+- Datenquelle bleibt `GET api/accounts/{id}/aggregates/split` mit `take = 36` — die Response muss Fenster- und Vorjahresmonate enthalten.
+- Referenzdatum = `UtcNowProvider()` (produktiv `DateTime.UtcNow`).
+
+**Verhalten:**
+- Referenzjahr = Kalenderjahr des Referenzdatums; liegt das Datum im Januar, ist das Referenzjahr das Vorjahr (kein Fenster mit elf Null-Monaten).
+- Es werden immer zwölf Zeitpunkte erzeugt: `Amount = Income + Expense` des Monats, `0` bei fehlendem oder zukünftigem Monat (Gap-Filling clientseitig — der Server liefert nur bebuchte Monate).
+- `Totals.Value` = Summe der zwölf Fenster-Monate je Seite (Einnahmen/Ausgaben) — nicht die `YearToDate*`-Felder des DTO, da das Fenster im Januar das Vorjahr adressiert; der Jahres-Platzhalter der Titel zeigt das Referenzjahr.
+- `Totals.InfoText` = prozentuale Veränderung gegen die zwölf Monate vor dem Fenster (`Chart_Total_Info_VsPriorYear`), seitenbezogen; entfällt (`null`), wenn keine Vorjahrespunkte vorliegen oder die jeweilige Vorjahressumme `0` ist (kein Prozentwert auf Basis 0).
+- Auf schmalen Containern dünnen `@container`-Regeln Balkenzellen und Labels aus (< 30 rem jede zweite Position, < 18 rem jede dritte — jeweils inklusive des letzten Monats) statt horizontal zu scrollen; ohne `ThinBarsOnNarrow` bleibt der `.bars-scroll`-Fallback aktiv.
+
+**Umsetzung:** `AggregateBarChartViewModel.LoadSingleSeriesFromSplitAsync` (Fenster + Totals), `AggregateBarChart.razor` (Panel-Header, Summen-Karten, `thin-bars`), `app.AggregateBarChart.css` (`@container`-Stufen), `BankAccountCardViewModel.ChartViewModel` (Konfiguration: `SingleSeriesFromSplit`, `RenderAsPanel`, `TitleIcon`, `ThinBarsOnNarrow`, `TotalIconSymbols`, Farben).

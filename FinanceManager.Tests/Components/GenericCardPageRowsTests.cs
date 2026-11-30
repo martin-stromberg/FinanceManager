@@ -13,10 +13,10 @@ namespace FinanceManager.Tests.Components;
 
 /// <summary>
 /// Covers the row-based master-data layout of <see cref="GenericCardPage{TKeyValue}"/>:
-/// when <see cref="CardRecord.Rows"/> is set, fields render as 1–2 cells per table row with a
-/// sprite icon next to the label, an optional info text inside the cell, and field hints in a
-/// full-width row underneath; a <c>null</c> <see cref="CardRecord.Rows"/> keeps the legacy flat
-/// label/value layout.
+/// when <see cref="CardRecord.Rows"/> is set, fields render as 1–2 cells per table row with the
+/// sprite icon inside the field box (<c>.card-field-wrap</c>, Issue #620), an optional info text
+/// inside the cell, and field hints in a full-width row underneath; a <c>null</c>
+/// <see cref="CardRecord.Rows"/> keeps the legacy flat label/value layout.
 /// </summary>
 public sealed class GenericCardPageRowsTests : BunitContext
 {
@@ -58,10 +58,14 @@ public sealed class GenericCardPageRowsTests : BunitContext
         Assert.Contains("width:50%", cells[1].GetAttribute("style"));
         Assert.Contains("width:100%", cells[2].GetAttribute("style"));
 
-        var icons = cut.FindAll("svg.card-field-icon use");
+        // Icons sit inside the field box next to the input, not beside the label (Issue #620).
+        var wraps = cut.FindAll(".card-field-wrap");
+        Assert.Equal(3, wraps.Count);
+        var icons = cut.FindAll(".card-field-wrap svg.card-field-icon use");
         Assert.Equal(2, icons.Count);
         Assert.Equal("icons/sprite.svg#tag", icons[0].GetAttribute("href"));
         Assert.Equal("icons/sprite.svg#key", icons[1].GetAttribute("href"));
+        Assert.Empty(cut.FindAll(".card-cell-label svg.card-field-icon"));
 
         var info = cut.FindAll(".card-cell-info");
         Assert.Single(info);

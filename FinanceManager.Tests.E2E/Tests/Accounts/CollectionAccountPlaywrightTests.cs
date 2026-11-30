@@ -61,15 +61,17 @@ public sealed class CollectionAccountPlaywrightTests
             .Locator("input.card-input")
             .FillAsync("DE50700500000007882999");
 
-        // Select the bank contact via the lookup field on the fixed account-card cell order.
-        var contactInput = page.Locator("td.card-row-cell").Nth(4).Locator("input.card-input");
+        // Select the bank contact via the lookup field on the fixed account-card cell order
+        // (row 3 — the balance field was removed from the master-data panel, Issue #620).
+        var contactInput = page.Locator("td.card-row-cell").Nth(3).Locator("input.card-input");
         await contactInput.FillAsync("UI Spar Bank");
         var lookupItem = page.Locator(".lookup-item").Filter(new() { HasText = "UI Spar Bank" }).First;
         await lookupItem.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });
         await lookupItem.ClickAsync();
 
-        // Enable the "Collection account" checkbox
-        await page.Locator("td.card-row-cell").Nth(7).Locator("input.card-input-checkbox").CheckAsync();
+        // Enable the "Collection account" checkbox (row 5, right cell — after the balance-field
+        // removal the two boolean fields sit in cells 5 and 6, Issue #620).
+        await page.Locator("td.card-row-cell").Nth(6).Locator("input.card-input-checkbox").CheckAsync();
 
         // Click the Save ribbon button
         await page.Locator("button#Save").ClickAsync();

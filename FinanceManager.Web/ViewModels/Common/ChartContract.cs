@@ -1,8 +1,9 @@
 namespace FinanceManager.Web.ViewModels.Common
 {
     /// <summary>
-    /// Data contract kind of the aggregate bar chart: single value per time point (legacy/default)
-    /// or multiple values per time point (multi-series, opt-in).
+    /// Data contract kind of the aggregate bar chart: single value per time point (legacy/default),
+    /// multiple values per time point (multi-series, opt-in) or a single net series derived from a
+    /// split income/expense response.
     /// </summary>
     public enum ChartDataKind
     {
@@ -15,7 +16,15 @@ namespace FinanceManager.Web.ViewModels.Common
         /// Multiple values per time point (<c>TimeSeriesPoint.Amounts</c>) rendered as opposing
         /// positive/negative bars, plus legend and total rows.
         /// </summary>
-        MultiSeries
+        MultiSeries,
+
+        /// <summary>
+        /// Deserializes an <see cref="FinanceManager.Shared.Dtos.Common.AggregateSplitSeriesDto"/>
+        /// response and fills the calendar-year window (the previous year when the current month is
+        /// January) up to twelve monthly points, rendered as single net bars (<c>Amount</c>, no
+        /// <c>Amounts</c>) plus total rows — without a legend.
+        /// </summary>
+        SingleSeriesFromSplit
     }
 
     /// <summary>

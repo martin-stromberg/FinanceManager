@@ -11,7 +11,11 @@
         @foreach (var box in boxes)
         {
             <section class="card-infobox" style="border:1px solid var(--border);border-radius:6px;padding:.75rem;background:var(--panel-bg);">
-                <h5 class="card-infobox-title" style="margin:0 0 .5rem 0;font-size:.9rem;font-weight:600;">@(Localizer?[box.TitleResourceKey] ?? box.TitleResourceKey)</h5>
+                @* Title is optional: the bank-account key-figure box renders without a heading. *@
+                @if (!string.IsNullOrWhiteSpace(box.TitleResourceKey))
+                {
+                    <h5 class="card-infobox-title" style="margin:0 0 .5rem 0;font-size:.9rem;font-weight:600;">@(Localizer?[box.TitleResourceKey] ?? box.TitleResourceKey)</h5>
+                }
                 @switch (box.Kind)
                 {
                     case CardInfoBoxKind.KeyValue when box is KeyValueInfoBox kv:
@@ -21,7 +25,7 @@
                         }
                         @if (!string.IsNullOrWhiteSpace(kv.MainValue))
                         {
-                            <div class="card-infobox-main" style="font-size:1.25rem;font-weight:600;@ToneStyle(kv.MainValueTone)">@kv.MainValue</div>
+                            <div class="card-infobox-main" style="font-size:1.6rem;font-weight:600;@ToneStyle(kv.MainValueTone)">@kv.MainValue</div>
                         }
                         @if (!string.IsNullOrWhiteSpace(kv.InfoText))
                         {
@@ -29,7 +33,7 @@
                         }
                         @if (kv.Entries.Count > 0)
                         {
-                            <ul class="card-infobox-entries" style="list-style:none;margin:.5rem 0 0 0;padding:0;display:flex;flex-direction:column;gap:.25rem;">
+                            <ul class="card-infobox-entries" style="list-style:none;margin:.5rem 0 0 0;padding:.5rem .6rem;display:flex;flex-direction:column;gap:.25rem;background:var(--bg-alt);border:1px solid var(--border);border-radius:6px;">
                                 @foreach (var e in kv.Entries)
                                 {
                                     <li style="display:flex;justify-content:space-between;gap:.75rem;font-size:.8rem;">
@@ -42,8 +46,9 @@
                         break;
                     case CardInfoBoxKind.Symbol when box is SymbolInfoBox sym:
                         @* width:fit-content keeps the relative container hugging the 64px button so the
-                           edit badge and the menu can anchor to the button's corner/edge. *@
-                        <div class="card-infobox-symbol" style="position:relative;width:fit-content;">
+                           edit badge and the menu can anchor to the button's corner/edge; margin:auto
+                           centers the symbol inside the box (Issue #620). *@
+                        <div class="card-infobox-symbol" style="position:relative;width:fit-content;margin:0 auto;">
                             <button type="button" class="symbol-btn" id="@SymbolButtonId(sym)" title="@SymbolButtonTitle(sym)" aria-haspopup="menu"
                                     aria-expanded="@((_openMenu == sym) ? "true" : "false")"
                                     @onclick="() => ToggleMenu(sym)"

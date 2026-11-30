@@ -2,10 +2,20 @@
 @using FinanceManager.Web.ViewModels.Common
 @inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Components.Shared.AggregateBarChart> Localizer
 
-<div class="@($"aggregate-chart-wrapper{(ViewModel?.Compact == true ? " compact" : string.Empty)}")" aria-busy="@_loading">
-    @if (!string.IsNullOrWhiteSpace(TitleToShow))
+<div class="@($"aggregate-chart-wrapper{(ViewModel?.Compact == true ? " compact" : string.Empty)}{(ViewModel?.RenderAsPanel == true ? " panel" : string.Empty)}{(ViewModel?.ThinBarsOnNarrow == true ? " thin-bars" : string.Empty)}")" aria-busy="@_loading">
+    <div class="chart-panel">
+    @if (!string.IsNullOrWhiteSpace(TitleToShow) || !string.IsNullOrWhiteSpace(ViewModel?.TitleIcon))
     {
-        <h4 class="chart-title">@TitleToShow</h4>
+        <div class="chart-panel-header">
+            @if (!string.IsNullOrWhiteSpace(ViewModel?.TitleIcon))
+            {
+                <svg class="icon chart-title-icon" aria-hidden="true"><use href="icons/sprite.svg#@ViewModel!.TitleIcon"></use></svg>
+            }
+            @if (!string.IsNullOrWhiteSpace(TitleToShow))
+            {
+                <h4 class="chart-title">@TitleToShow</h4>
+            }
+        </div>
     }
     @if (!(ViewModel?.HideIntervalSelector ?? false))
     {
@@ -58,11 +68,14 @@
             var barsHeight = (ViewModel?.BarsHeightPx ?? (ViewModel?.Compact == true ? 100 : 180));
             var halfHeight = (decimal)barsHeight / 2m;
             var scale = maxAbs == 0 ? 0 : halfHeight / maxAbs;
+            var thinBars = ViewModel?.ThinBarsOnNarrow == true;
 
-            var barTrackMinWidth = GetBarTrackMinWidth();
-            <div class="bars-scroll">
-                <div class="bars-track" style="min-width:@($"{barTrackMinWidth}px");">
-                    <div class="bars-wrapper" style="height:@(barsHeight)px;">
+            @* Charts without the ThinBarsOnNarrow opt-in keep the horizontal scroll track so all
+               data points stay reachable; thin-bars charts thin out bar cells and labels via
+               container queries instead of scrolling (app.AggregateBarChart.css). *@
+            <div class="@(thinBars ? "bars-track-outer" : "bars-scroll")">
+            <div class="bars-track" style="@(thinBars ? null : $"min-width:{GetBarTrackMinWidth()}px;")">
+                <div class="bars-wrapper" style="height:@(barsHeight)px;">
                         @* The upper (pos) and lower (neg) half-rows share one rendering loop; only the
                            sign filter, height sign and class names differ between them. *@
                         @foreach (var upper in new[] { true, false })
@@ -127,6 +140,7 @@
             }
         }
     </div>
+    </div>
 
     @if (ViewModel?.Totals?.Count > 0)
     {
@@ -136,14 +150,16 @@
                 <div class="chart-total @ToneClass(t.ValueTone)">
                     @if (!string.IsNullOrWhiteSpace(t.IconSymbol))
                     {
-                        <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#@t.IconSymbol"></use></svg>
+                        <svg class="icon total-icon" aria-hidden="true"><use href="icons/sprite.svg#@t.IconSymbol"></use></svg>
                     }
-                    <span class="total-title">@t.Title</span>
-                    <span class="total-value">@t.Value</span>
-                    @if (!string.IsNullOrWhiteSpace(t.InfoText))
-                    {
-                        <span class="total-info">@t.InfoText</span>
-                    }
+                    <div class="total-body">
+                        <span class="total-title">@t.Title</span>
+                        <span class="total-value">@t.Value</span>
+                        @if (!string.IsNullOrWhiteSpace(t.InfoText))
+                        {
+                            <span class="total-info">@t.InfoText</span>
+                        }
+                    </div>
                 </div>
             }
         </div>
@@ -189,6 +205,12 @@
         return index % step == 0;
     }
 
+    /// <summary>
+    /// Minimum width of the bar track for charts that keep their scroll container
+    /// (<see cref="AggregateBarChartViewModel.ThinBarsOnNarrow"/> not set): wide enough that
+    /// every data point gets a readable bar, the rest is reachable via horizontal scroll.
+    /// </summary>
+    /// <returns>The minimum track width in pixels.</returns>
     private int GetBarTrackMinWidth()
     {
         var pointCount = Math.Max(1, _data.Count);

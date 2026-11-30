@@ -72,6 +72,14 @@ namespace FinanceManager.Web.ViewModels.Accounts
         /// </summary>
         public int? NewPostingRuleOrderIndex { get; set; }
 
+        // Name of the persisted bank contact as loaded by BuildCardRecordsAsync — needed by the
+        // stillSameContact rule in ValidateFieldValue (text-commit path of the lookup input).
+        private string _loadedBankContactName = string.Empty;
+
+        // Description of the persisted bank contact — restored when a pending selection returns
+        // to the persisted contact (stillSameContact rule in ValidateFieldValue/ValidateLookupField).
+        private string? _loadedBankContactDescription;
+
         /// <summary>
         /// Restricts the background task status panel to the posting type re-evaluation task of this account.
         /// </summary>
@@ -183,8 +191,14 @@ namespace FinanceManager.Web.ViewModels.Accounts
                 var endpoint = $"api/accounts/{Id}/aggregates/split";
                 return new AggregateBarChartViewModel(ServiceProvider, endpoint, title, take: 36)
                 {
-                    DataKind = ChartDataKind.MultiSeries,
-                    HideIntervalSelector = true
+                    DataKind = ChartDataKind.SingleSeriesFromSplit,
+                    HideIntervalSelector = true,
+                    RenderAsPanel = true,
+                    TitleIcon = "chart",
+                    ThinBarsOnNarrow = true,
+                    TotalIconSymbols = new string?[] { "download", "upload" },
+                    PositiveColor = "#34d399",
+                    NegativeColor = "#f87171"
                 };
             }
         }
@@ -213,7 +227,7 @@ namespace FinanceManager.Web.ViewModels.Accounts
 
             var keyFigures = new KeyValueInfoBox
             {
-                TitleResourceKey = "Card_InfoBox_KeyFigures_Title",
+                TitleResourceKey = string.Empty,
                 MainValueLabel = Localizer?["Card_InfoBox_Balance_Label"].Value ?? "Current balance",
                 MainValue = a.CurrentBalance.ToString("C", culture),
                 MainValueTone = a.CurrentBalance < 0m ? InfoValueTone.Negative : InfoValueTone.Neutral
@@ -329,18 +343,39 @@ namespace FinanceManager.Web.ViewModels.Accounts
         {
             // Build record from authoritative source (Account + contact lookup). Pending values are applied afterwards via ApplyPendingValues.
             var bankContactName = string.Empty;
+            string? bankContactDescription = null;
             if (a.BankContactId != Guid.Empty)
             {
                 try
                 {
                     var api = ServiceProvider.GetRequiredService<IApiClient>();
                     var c = await api.Contacts_GetAsync(a.BankContactId);
-                    if (c != null) bankContactName = c.Name;
+                    if (c != null)
+                    {
+                        bankContactName = c.Name;
+                        bankContactDescription = c.Description;
+                    }
                 }
                 catch
                 {
                     // ignore
                 }
+            }
+            _loadedBankContactName = bankContactName;
+            _loadedBankContactDescription = bankContactDescription;
+
+            // The description belongs to the displayed contact only: when a pending (unsaved)
+            // selection points at a different contact, the loaded description must not render
+            // under the other contact's name.
+            if (_pendingFieldValues.TryGetValue("Card_Caption_Account_Contact", out var pendingContact) && pendingContact != null)
+            {
+                var stillSameContact = pendingContact switch
+                {
+                    LookupItem li => li.Key == a.BankContactId,
+                    string s => string.Equals(s, bankContactName, StringComparison.Ordinal),
+                    _ => false
+                };
+                if (!stillSameContact) { bankContactDescription = null; }
             }
 
             // Effective type including a pending (unsaved) change — drives the rule-bound info text.
@@ -356,23 +391,25 @@ namespace FinanceManager.Web.ViewModels.Accounts
             var ibanField = new CardField("Card_Caption_Account_Iban", CardFieldKind.Text, text: a.Iban ?? string.Empty, editable: true, icon: "key");
             var typeField = new CardField("Card_Caption_Account_Type", CardFieldKind.Text, text: a.Type.ToString(), editable: true, lookupType: "Enum:AccountType", icon: "layers",
                 infoText: RuleBoundAccountTypes.IsRuleBound(effectiveType) ? "Card_FieldInfo_AccountType_RuleBound" : null);
-            var balanceField = new CardField("Card_Caption_Account_Balance", CardFieldKind.Currency, amount: a.CurrentBalance, icon: "chart");
-            var contactField = new CardField("Card_Caption_Account_Contact", CardFieldKind.Text, text: bankContactName ?? "-", editable: true, lookupType: "Contact", lookupField: "Name", valueId: a.BankContactId, lookupFilter: "Type=Bank", icon: "bank");
+            var contactField = new CardField("Card_Caption_Account_Contact", CardFieldKind.Text, text: bankContactName, editable: true, lookupType: "Contact", lookupField: "Name", valueId: a.BankContactId, lookupFilter: "Type=Bank", icon: "bank",
+                infoText: bankContactDescription);
             var expectationField = new CardField("Card_Caption_Account_SavingsPlanExpectation", CardFieldKind.Text, text: a.SavingsPlanExpectation.ToString(), editable: true, lookupType: "Enum:SavingsPlanExpectation", icon: "calendar");
             var securityField = new CardField("Card_Caption_Account_SecurityProcessing", CardFieldKind.Boolean, boolValue: a.SecurityProcessingEnabled, editable: true, icon: "security");
             var collectionField = new CardField("Card_Caption_Account_IsCollectionAccount", CardFieldKind.Boolean, boolValue: a.IsCollectionAccount, editable: true, icon: "groups");
 
             // Symbol field intentionally omitted — replaced by the SymbolInfoBox next to the panel.
+            // The current balance is no master-data field either — it lives in the key-figure box.
             var fields = new List<CardField>
             {
-                nameField, ibanField, typeField, balanceField, contactField, expectationField, securityField, collectionField
+                nameField, typeField, ibanField, contactField, expectationField, securityField, collectionField
             };
 
             var rows = new List<CardRow>
             {
-                new CardRow(new CardField[] { nameField, ibanField }),
-                new CardRow(new CardField[] { typeField, balanceField }),
-                new CardRow(new CardField[] { contactField, expectationField }),
+                new CardRow(new CardField[] { nameField, typeField }),
+                new CardRow(new CardField[] { ibanField }),
+                new CardRow(new CardField[] { contactField }),
+                new CardRow(new CardField[] { expectationField }),
                 new CardRow(new CardField[] { securityField, collectionField })
             };
 
@@ -409,18 +446,48 @@ namespace FinanceManager.Web.ViewModels.Accounts
         /// <summary>
         /// Extends pending-value tracking: switching the account type in the dropdown immediately
         /// re-evaluates the rule-bound-type info text so the hint appears/disappears with the
-        /// selection instead of only after the next save.
+        /// selection instead of only after the next save. Changing the bank contact drops its
+        /// info text — the loaded description belongs to the previously selected contact only.
         /// </summary>
         /// <param name="field">The card field being edited.</param>
         /// <param name="newValue">The new pending value (raw enum name or localized member name).</param>
         public override void ValidateFieldValue(CardField field, object? newValue)
         {
             base.ValidateFieldValue(field, newValue);
+            if (field?.LabelKey == "Card_Caption_Account_Contact")
+            {
+                // Text-commit path of the lookup input: the loaded description only survives when
+                // the committed name still refers to the persisted contact — the same
+                // stillSameContact rule BuildCardRecordsAsync and ValidateLookupField apply.
+                var stillSameContact = field.ValueId == Account?.BankContactId
+                    && string.Equals(newValue as string, _loadedBankContactName, StringComparison.Ordinal);
+                field.InfoText = stillSameContact ? _loadedBankContactDescription : null;
+                return;
+            }
             if (field?.LabelKey != "Card_Caption_Account_Type") { return; }
             var typeText = newValue as string ?? field.Text;
             field.InfoText = TryParseAccountType(typeText, out var effectiveType) && RuleBoundAccountTypes.IsRuleBound(effectiveType)
                 ? "Card_FieldInfo_AccountType_RuleBound"
                 : null;
+        }
+
+        /// <summary>
+        /// Lookup selections bypass <see cref="ValidateFieldValue"/> — picking a different bank
+        /// contact from the dropdown must drop the loaded contact description as well (it belongs
+        /// to the previously selected contact only). Re-selecting the persisted contact keeps the
+        /// info text — the same rule <c>BuildCardRecordsAsync</c> applies to pending values.
+        /// </summary>
+        /// <param name="field">The card field representing the lookup.</param>
+        /// <param name="item">Selected lookup item or <c>null</c> to clear.</param>
+        public override void ValidateLookupField(CardField field, LookupItem? item)
+        {
+            base.ValidateLookupField(field, item);
+            if (field?.LabelKey == "Card_Caption_Account_Contact")
+            {
+                field.InfoText = item != null && item.Key == Account?.BankContactId
+                    ? _loadedBankContactDescription
+                    : null;
+            }
         }
 
         private AccountDto BuildDto(CardRecord? record)

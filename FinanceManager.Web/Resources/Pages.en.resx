@@ -3522,7 +3522,6 @@
   <data name="Budget_Rule_New_SaveFirst" xml:space="preserve">
     <value>Save the budget purpose or category first</value>
   </data>
-  <data name="Card_InfoBox_KeyFigures_Title" xml:space="preserve"><value>Key figures</value></data>
   <data name="Card_InfoBox_Symbol_Title" xml:space="preserve"><value>Symbol</value></data>
   <data name="Card_InfoBox_Symbol_View" xml:space="preserve"><value>View</value></data>
   <data name="Card_InfoBox_Symbol_Upload" xml:space="preserve"><value>Upload image</value></data>
@@ -3545,6 +3544,7 @@
   <data name="Chart_Legend_Expense" xml:space="preserve"><value>Expenses</value></data>
   <data name="Chart_Total_YearIncome" xml:space="preserve"><value>Year total income {0}</value></data>
   <data name="Chart_Total_YearExpense" xml:space="preserve"><value>Year total expenses {0}</value></data>
+  <data name="Chart_Total_Info_VsPriorYear" xml:space="preserve"><value>{0} vs. previous year</value></data>
   <data name="StandardSymbol_Bank" xml:space="preserve"><value>Bank</value></data>
   <data name="StandardSymbol_CreditCard" xml:space="preserve"><value>Credit card</value></data>
   <data name="StandardSymbol_PiggyBank" xml:space="preserve"><value>Piggy bank</value></data>

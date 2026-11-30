@@ -1,3 +1,5 @@
+using FinanceManager.Shared.Dtos.HomeKpi;
+
 namespace FinanceManager.Tests.E2E;
 
 /// <summary>
@@ -26,9 +28,10 @@ public sealed class AccountCardUxPlaywrightTests
 
     /// <summary>
     /// Happy path of acceptance scenario 1: an existing account with seeded postings renders the
-    /// enriched card — 8 attribute cells in 2-per-row layout with sprite icons, both info boxes
-    /// (key figure with balance and month delta, symbol box) and the split chart with legend,
-    /// positive/negative bars and year totals.
+    /// reworked card — 7 attribute cells in the fixed row layout with the sprite icon inside the
+    /// field box, both info boxes (titleless key-figure box with balance and month delta, centered
+    /// symbol box) and the twelve-month single-series chart inside a titled panel with icon and
+    /// total tiles (including a negative net month rendering a red bar below the zero line).
     /// </summary>
     [Fact]
     public async Task AccountCard_ShowsEnrichedLayout()
@@ -39,8 +42,12 @@ public sealed class AccountCardUxPlaywrightTests
         var seeder = new AccountsApiSeedHelper(page, _fixture.DatabasePath, user.Id);
 
         var now = DateTime.UtcNow;
+        // The chart window is the twelve months of the reference year (January -> previous year).
+        var refYear = now.Month == 1 ? now.Year - 1 : now.Year;
         var current = now;
         var previous = new DateTime(now.Year, now.Month, 1, 12, 0, 0, DateTimeKind.Utc).AddMonths(-1);
+        var negativeNetMonth = new DateTime(refYear, now.Month == 1 ? 6 : 1, 15, 12, 0, 0, DateTimeKind.Utc);
+        var priorYear = new DateTime(refYear - 1, 6, 15, 12, 0, 0, DateTimeKind.Utc);
         var account = await seeder.CreateAccountWithBalanceAsync(
             $"UX Konto {Guid.NewGuid():N}", "DE00 1000", AccountType.Giro, 1_234.56m, "UX Bank",
             postings:
@@ -48,33 +55,76 @@ public sealed class AccountCardUxPlaywrightTests
                 new AccountsApiSeedHelper.SeededPosting(current, 100m),
                 new AccountsApiSeedHelper.SeededPosting(current, -40m),
                 new AccountsApiSeedHelper.SeededPosting(previous, 200m),
-                new AccountsApiSeedHelper.SeededPosting(previous, -50m)
+                new AccountsApiSeedHelper.SeededPosting(previous, -50m),
+                // A month whose net sum is negative produces a red bar in the lower half-row.
+                new AccountsApiSeedHelper.SeededPosting(negativeNetMonth, -300m),
+                // Prior-year income activates the "vs. previous year" comparison info on the totals.
+                new AccountsApiSeedHelper.SeededPosting(priorYear, 400m)
             ]);
 
         await page.GotoAsync($"/card/accounts/{account.AccountId}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
-        // Row layout: 8 fields over 4 rows, each cell carries a sprite icon.
+        // Row layout: 7 fields (no balance field — it lives in the key-figure box), each cell's
+        // sprite icon sits inside the .card-field-wrap input box next to the editor.
         var cells = page.Locator("td.card-row-cell");
-        await Microsoft.Playwright.Assertions.Expect(cells).ToHaveCountAsync(8, new() { Timeout = 15_000 });
-        (await page.Locator("svg.card-field-icon").CountAsync()).Should().Be(8);
-        (await page.Locator("td.card-row-cell svg.card-field-icon use").CountAsync()).Should().BeGreaterThanOrEqualTo(8);
+        await Microsoft.Playwright.Assertions.Expect(cells).ToHaveCountAsync(7, new() { Timeout = 15_000 });
+        (await page.Locator(".card-field-wrap svg.card-field-icon").CountAsync()).Should().Be(7);
+        (await page.Locator(".card-cell-label svg.card-field-icon").CountAsync()).Should().Be(0,
+            "the field icon must sit inside the input box, not beside the label");
 
-        // Info boxes: key figure (balance + delta info) and symbol box.
+        // Geometric assertion: the icon is fully contained in its field box.
+        var wrapBox = await page.Locator(".card-field-wrap").First.BoundingBoxAsync();
+        var iconBox = await page.Locator(".card-field-wrap svg.card-field-icon").First.BoundingBoxAsync();
+        wrapBox.Should().NotBeNull();
+        iconBox.Should().NotBeNull();
+        iconBox!.X.Should().BeGreaterThanOrEqualTo(wrapBox!.X);
+        iconBox.Y.Should().BeGreaterThanOrEqualTo(wrapBox.Y);
+        (iconBox.X + iconBox.Width).Should().BeLessThanOrEqualTo(wrapBox.X + wrapBox.Width + 1);
+        (iconBox.Y + iconBox.Height).Should().BeLessThanOrEqualTo(wrapBox.Y + wrapBox.Height + 1);
+
+        // Info boxes: titleless key-figure box (balance + delta info) and centered symbol box.
         var boxes = page.Locator("section.card-infobox");
         await Microsoft.Playwright.Assertions.Expect(boxes).ToHaveCountAsync(2, new() { Timeout = 15_000 });
         await Microsoft.Playwright.Assertions.Expect(page.Locator(".card-infobox-main").First).ToBeVisibleAsync();
         await Microsoft.Playwright.Assertions.Expect(page.Locator("button.symbol-btn").First).ToBeVisibleAsync();
+        (await page.Locator("section.card-infobox h5.card-infobox-title").CountAsync()).Should().Be(1,
+            "only the symbol box keeps a title — the key-figure box is titleless");
 
-        // Split chart: legend (income/expense), opposing bars and year totals.
-        await Microsoft.Playwright.Assertions.Expect(page.Locator(".chart-legend .legend-item")).ToHaveCountAsync(2, new() { Timeout = 15_000 });
-        await Microsoft.Playwright.Assertions.Expect(page.Locator(".chart-totals .chart-total")).ToHaveCountAsync(2);
-        (await page.Locator(".bar-row.pos .bar").CountAsync()).Should().BeGreaterThan(0);
-        (await page.Locator(".bar-row.neg .bar").CountAsync()).Should().BeGreaterThan(0);
+        // Single-series year chart inside a panel: header icon + title, twelve month labels,
+        // no legend, totals rendered as highlighted tiles with icons and prior-year info.
+        await Microsoft.Playwright.Assertions.Expect(page.Locator(".aggregate-chart-wrapper.panel .chart-panel")).ToHaveCountAsync(1, new() { Timeout = 15_000 });
+        (await page.Locator(".chart-panel-header .chart-title-icon use").GetAttributeAsync("href")).Should().Be("icons/sprite.svg#chart");
+        (await page.Locator(".chart-panel-header .chart-title").TextContentAsync()).Should().NotBeNullOrWhiteSpace();
+        (await page.Locator(".chart-legend").CountAsync()).Should().Be(0,
+            "the single-series year chart renders no legend");
+        await Microsoft.Playwright.Assertions.Expect(page.Locator(".labels-row .lbl")).ToHaveCountAsync(12);
+        (await page.Locator(".bar-row.pos .bar").CountAsync()).Should().Be(12);
+        (await page.Locator(".bar-row.neg .bar").CountAsync()).Should().Be(12);
+
+        // The seeded negative-net month must produce exactly one bar with real height in the
+        // lower half-row (red bar below the zero line).
+        var nonZeroNegBars = await page.Locator(".bar-row.neg .bar").EvaluateAllAsync<int>(
+            "els => els.filter(e => !(e.getAttribute('style') || '').includes('height:0px')).length");
+        nonZeroNegBars.Should().Be(1);
+
+        var totals = page.Locator(".chart-totals .chart-total");
+        await Microsoft.Playwright.Assertions.Expect(totals).ToHaveCountAsync(2);
+        (await page.Locator(".chart-total .total-icon use").CountAsync()).Should().Be(2);
+        (await totals.First.Locator(".total-info").TextContentAsync()).Should().Contain("%",
+            "prior-year postings activate the percentage comparison info on the totals");
+
+        // Geometric containment assertions (bounding-box pattern as in the standard-symbol
+        // dialog check): the bar track lies fully inside the chart panel, every totals tile
+        // inside the chart wrapper and every field box inside its own table cell.
+        await AssertAllContainedAsync(page, ".chart-panel", ".bars-track");
+        await AssertAllContainedAsync(page, ".aggregate-chart-wrapper", ".chart-total");
+        await AssertPairwiseContainedAsync(page, "td.card-row-cell", ".card-field-wrap");
 
         await CaptureAsync(page, "s620-account-card-enriched-layout");
 
-        // Mobile viewport: the info-box side column must wrap below the panel (flex-wrap layout).
+        // Mobile viewport: the info-box side column must wrap below the panel (flex-wrap layout),
+        // and the chart must fit the container without a scrollbar (thin-bars instead of scroll).
         await page.SetViewportSizeAsync(480, 900);
         await page.WaitForTimeoutAsync(500);
         var mainPanelBox = await page.Locator("table.card-table, .card-panel").First.BoundingBoxAsync();
@@ -83,6 +133,27 @@ public sealed class AccountCardUxPlaywrightTests
         infoBoxColumn.Should().NotBeNull();
         infoBoxColumn!.Y.Should().BeGreaterThan(mainPanelBox!.Y,
             "on narrow viewports the info boxes must wrap below the master-data panel");
+        (await page.Locator(".bars-scroll").CountAsync()).Should().Be(0,
+            "the scrollable bar track was removed — narrow widths thin the bars instead");
+        var chartOverflow = await page.Locator(".chart").EvaluateAsync<int>("el => el.scrollWidth - el.clientWidth");
+        chartOverflow.Should().BeLessThanOrEqualTo(0,
+            "the twelve-month chart must fit the narrow container without horizontal overflow");
+        var trackOverflow = await page.Locator(".bars-track").EvaluateAsync<int>("el => el.scrollWidth - el.clientWidth");
+        trackOverflow.Should().BeLessThanOrEqualTo(0,
+            "the bar track itself must not overflow its container on narrow widths");
+
+        // Below 30rem container width the thin-bars container query hides every second bar
+        // cell — fewer than the twelve month positions stay visible.
+        var visibleBarCells = await page.Locator(".bar-row.pos .bar-cell").EvaluateAllAsync<int>(
+            "els => els.filter(e => e.getBoundingClientRect().width > 0).length");
+        visibleBarCells.Should().BeLessThan(12,
+            "the container query must thin the month cells on a 480px viewport");
+
+        // The same geometric containment assertions hold on the narrow viewport.
+        await AssertAllContainedAsync(page, ".chart-panel", ".bars-track");
+        await AssertAllContainedAsync(page, ".aggregate-chart-wrapper", ".chart-total");
+        await AssertPairwiseContainedAsync(page, "td.card-row-cell", ".card-field-wrap");
+
         await CaptureAsync(page, "s620-account-card-enriched-layout-mobile");
         await page.SetViewportSizeAsync(1280, 900);
     }
@@ -105,9 +176,9 @@ public sealed class AccountCardUxPlaywrightTests
         await page.GotoAsync($"/card/accounts/{account.AccountId}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
-        // The type field lives in the fixed cell order (row 2, left) — enum option labels are
+        // The type field lives in the fixed cell order (row 1, right) — enum option labels are
         // localized, so select CreditCard (member index 2) by position.
-        var typeSelect = page.Locator("td.card-row-cell").Nth(2).Locator("select.card-input");
+        var typeSelect = page.Locator("td.card-row-cell").Nth(1).Locator("select.card-input");
         await typeSelect.Locator("option").Nth(2).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 15_000 });
         await typeSelect.SelectOptionAsync(new SelectOptionValue { Index = 2 });
 
@@ -149,7 +220,7 @@ public sealed class AccountCardUxPlaywrightTests
         await page.GotoAsync($"/card/accounts/{account.AccountId}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
-        var typeSelect = page.Locator("td.card-row-cell").Nth(2).Locator("select.card-input");
+        var typeSelect = page.Locator("td.card-row-cell").Nth(1).Locator("select.card-input");
         await typeSelect.Locator("option").Nth(2).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 15_000 });
         await typeSelect.SelectOptionAsync(new SelectOptionValue { Index = 2 });
 
@@ -183,7 +254,7 @@ public sealed class AccountCardUxPlaywrightTests
         await page.GotoAsync($"/card/accounts/{account.AccountId}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
-        var typeSelect = page.Locator("td.card-row-cell").Nth(2).Locator("select.card-input");
+        var typeSelect = page.Locator("td.card-row-cell").Nth(1).Locator("select.card-input");
         await typeSelect.Locator("option").Nth(1).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 15_000 });
         await typeSelect.SelectOptionAsync(new SelectOptionValue { Index = 1 });
 
@@ -333,7 +404,7 @@ public sealed class AccountCardUxPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         var cells = page.Locator("td.card-row-cell");
-        await Microsoft.Playwright.Assertions.Expect(cells).ToHaveCountAsync(8, new() { Timeout = 15_000 });
+        await Microsoft.Playwright.Assertions.Expect(cells).ToHaveCountAsync(7, new() { Timeout = 15_000 });
         (await page.Locator("section.card-infobox").CountAsync()).Should().Be(0);
 
         var accountName = $"UX Neu {Guid.NewGuid():N}";
@@ -345,11 +416,11 @@ public sealed class AccountCardUxPlaywrightTests
             .Filter(new() { Has = page.Locator(".card-cell-label").Filter(new() { HasText = "IBAN" }) })
             .Locator("input.card-input")
             .FillAsync("DE50700500000007882999");
-        var typeSelect = cells.Nth(2).Locator("select.card-input");
+        var typeSelect = cells.Nth(1).Locator("select.card-input");
         await typeSelect.Locator("option").Nth(1).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 15_000 });
         await typeSelect.SelectOptionAsync(new SelectOptionValue { Index = 1 });
 
-        var contactInput = cells.Nth(4).Locator("input.card-input");
+        var contactInput = cells.Nth(3).Locator("input.card-input");
         await contactInput.FillAsync("UX Neu Bank");
         var lookupItem = page.Locator(".lookup-item").Filter(new() { HasText = "UX Neu Bank" }).First;
         await lookupItem.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });
@@ -369,7 +440,8 @@ public sealed class AccountCardUxPlaywrightTests
     /// <summary>
     /// Scenario 7: an account without postings shows the defined empty states — the key-figure box
     /// still displays the balance with a "no comparison data" info text (no percentage) and the
-    /// chart renders its <c>nodata</c> placeholder instead of bars.
+    /// year chart renders its fixed twelve-month window with all bars at zero height (the window
+    /// always renders, so the former <c>nodata</c> placeholder does not apply here).
     /// </summary>
     [Fact]
     public async Task AccountCard_NoPostings_ShowsDefinedEmptyStates()
@@ -393,9 +465,15 @@ public sealed class AccountCardUxPlaywrightTests
         (await info.TextContentAsync()).Should().NotBeNullOrWhiteSpace();
         (await info.TextContentAsync()).Should().NotContain("%");
 
-        // Chart: nodata placeholder, no bars.
-        await page.Locator(".nodata").WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
-        (await page.Locator(".bar").CountAsync()).Should().Be(0);
+        // Chart: the twelve-month window still renders (no nodata placeholder), every bar is
+        // zero-height and the totals exist without prior-year comparison info.
+        await Microsoft.Playwright.Assertions.Expect(page.Locator(".labels-row .lbl")).ToHaveCountAsync(12, new() { Timeout = 15_000 });
+        var nonZeroBars = await page.Locator(".bar").EvaluateAllAsync<int>(
+            "els => els.filter(e => !(e.getAttribute('style') || '').includes('height:0px')).length");
+        nonZeroBars.Should().Be(0);
+        await Microsoft.Playwright.Assertions.Expect(page.Locator(".chart-total")).ToHaveCountAsync(2);
+        (await page.Locator(".chart-total .total-info").CountAsync()).Should().Be(0,
+            "without prior-year data the totals must not show a percentage comparison");
 
         await CaptureAsync(page, "s620-account-card-empty-state");
     }
@@ -424,10 +502,74 @@ public sealed class AccountCardUxPlaywrightTests
         (await page.Locator("section.card-infobox").CountAsync()).Should().Be(0,
             "the typed info boxes are account-specific and must not appear on contact cards");
 
+        // A fresh user has no KPI tiles — seed an aggregate chart KPI so the thin-bars
+        // regression assertion has a chart to measure.
+        await BrowserApiHelper.PostJsonAsync<HomeKpiCreateRequest, HomeKpiDto>(
+            page, "/api/home-kpis",
+            new HomeKpiCreateRequest(HomeKpiKind.Predefined, null, HomeKpiPredefined.AccountsAggregates, null, HomeKpiDisplayMode.TotalOnly, 0));
+
         await page.GotoAsync("/");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         // Home.razor wraps HomeKpiGrid in its own .kpi-grid container — two elements match.
         await page.Locator(".kpi-grid").First.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
+
+        // The KPI charts share the thin-bars mode: no scrollable track and no horizontal overflow.
+        (await page.Locator(".bars-scroll").CountAsync()).Should().Be(0);
+        await page.Locator(".kpi-grid .chart").First.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
+        var kpiOverflow = await page.Locator(".kpi-grid .chart").EvaluateAllAsync<int>(
+            "els => els.filter(e => e.scrollWidth > e.clientWidth).length");
+        kpiOverflow.Should().Be(0, "KPI charts must fit their tiles without horizontal overflow");
+    }
+
+    /// <summary>
+    /// Asserts that every element matching <paramref name="innerSelector"/> lies fully inside the
+    /// (single) element matching <paramref name="outerSelector"/> — bounding-box containment in
+    /// the pattern used by the standard-symbol dialog check.
+    /// </summary>
+    /// <param name="page">The Playwright page.</param>
+    /// <param name="outerSelector">Selector of the single containing element.</param>
+    /// <param name="innerSelector">Selector of the elements that must be contained.</param>
+    private static async Task AssertAllContainedAsync(IPage page, string outerSelector, string innerSelector)
+    {
+        var outerBox = await page.Locator(outerSelector).BoundingBoxAsync();
+        var count = await page.Locator(innerSelector).CountAsync();
+        count.Should().BeGreaterThan(0, $"expected at least one '{innerSelector}' inside '{outerSelector}'");
+        for (var i = 0; i < count; i++)
+        {
+            var innerBox = await page.Locator(innerSelector).Nth(i).BoundingBoxAsync();
+            AssertFullyContained(innerBox, outerBox);
+        }
+    }
+
+    /// <summary>
+    /// Asserts pairwise containment: the element matching <paramref name="innerSelector"/> at
+    /// index <c>i</c> lies fully inside the element matching <paramref name="outerSelector"/> at
+    /// the same index (one inner element per outer element, same order).
+    /// </summary>
+    /// <param name="page">The Playwright page.</param>
+    /// <param name="outerSelector">Selector of the containing elements.</param>
+    /// <param name="innerSelector">Selector of the contained elements.</param>
+    private static async Task AssertPairwiseContainedAsync(IPage page, string outerSelector, string innerSelector)
+    {
+        var outerCount = await page.Locator(outerSelector).CountAsync();
+        var innerCount = await page.Locator(innerSelector).CountAsync();
+        innerCount.Should().Be(outerCount, $"expected one '{innerSelector}' per '{outerSelector}'");
+        for (var i = 0; i < outerCount; i++)
+        {
+            var outerBox = await page.Locator(outerSelector).Nth(i).BoundingBoxAsync();
+            var innerBox = await page.Locator(innerSelector).Nth(i).BoundingBoxAsync();
+            AssertFullyContained(innerBox, outerBox);
+        }
+    }
+
+    private static void AssertFullyContained(LocatorBoundingBoxResult? inner, LocatorBoundingBoxResult? outer)
+    {
+        outer.Should().NotBeNull();
+        inner.Should().NotBeNull();
+        inner!.X.Should().BeGreaterThanOrEqualTo(outer!.X);
+        inner.Y.Should().BeGreaterThanOrEqualTo(outer.Y);
+        (inner.X + inner.Width).Should().BeLessThanOrEqualTo(outer.X + outer.Width + 1);
+        (inner.Y + inner.Height).Should().BeLessThanOrEqualTo(outer.Y + outer.Height + 1);
     }
 
     /// <summary>Polls the account API until the persisted type matches or the attempt budget runs out.</summary>

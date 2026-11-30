@@ -91,6 +91,35 @@ public sealed class CardInfoBoxesTests : BunitContext
     }
 
     /// <summary>
+    /// Verifies the title guard (Issue #620): a <see cref="KeyValueInfoBox"/> with an empty
+    /// <see cref="CardInfoBox.TitleResourceKey"/> renders no <c>h5.card-infobox-title</c> heading
+    /// at all while the main value and the entries render unchanged.
+    /// </summary>
+    [Fact]
+    public void CardInfoBoxes_OmitsTitle_WhenTitleResourceKeyEmpty()
+    {
+        var provider = new TestCardViewModel(Services);
+        provider.SetBoxes(new CardInfoBox[]
+        {
+            new KeyValueInfoBox
+            {
+                TitleResourceKey = string.Empty,
+                MainValue = "1,000.00",
+                Entries = new[] { new InfoBoxEntry("L_in", "1,200.00") }
+            }
+        });
+
+        var cut = Render<CardInfoBoxes<(string, string)>>(parameters => parameters
+            .Add(p => p.Provider, provider)
+            .Add(p => p.Localizer, new PassthroughLocalizer<Pages>()));
+
+        var box = cut.Find("section.card-infobox");
+        Assert.Null(box.QuerySelector("h5.card-infobox-title"));
+        Assert.Equal("1,000.00", box.QuerySelector(".card-infobox-main")!.TextContent.Trim());
+        Assert.Single(box.QuerySelectorAll(".card-infobox-entries li"));
+    }
+
+    /// <summary>
     /// Verifies the symbol context menu lifecycle: it is closed initially, opens when the symbol
     /// button is clicked, shows one entry per enabled action (View button, Upload button forwarding
     /// to a hidden InputFile, Choose-standard button), invokes the view model callback of the

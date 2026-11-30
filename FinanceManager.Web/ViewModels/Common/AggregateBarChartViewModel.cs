@@ -105,7 +105,10 @@ namespace FinanceManager.Web.ViewModels.Common
         /// Data contract kind of the chart. <see cref="ChartDataKind.SingleSeries"/> (default) loads a flat
         /// list of aggregate points; <see cref="ChartDataKind.MultiSeries"/> deserializes an
         /// <see cref="FinanceManager.Shared.Dtos.Common.AggregateSplitSeriesDto"/> response and renders
-        /// opposing positive/negative series plus legend and total rows (opt-in).
+        /// opposing positive/negative series plus legend and total rows (opt-in);
+        /// <see cref="ChartDataKind.SingleSeriesFromSplit"/> reads the same split response but renders one
+        /// signed net bar per month of a calendar-year window (January shows the previous year) plus
+        /// totals — without legend and without the opposing series of <see cref="ChartDataKind.MultiSeries"/>.
         /// </summary>
         public ChartDataKind DataKind { get; set; } = ChartDataKind.SingleSeries;
 
@@ -132,6 +135,50 @@ namespace FinanceManager.Web.ViewModels.Common
         /// <c>{0}</c> is replaced by the calendar year. Defaults to year-to-date income/expense.
         /// </summary>
         public IReadOnlyList<string> TotalTitleResourceKeys { get; set; } = new[] { "Chart_Total_YearIncome", "Chart_Total_YearExpense" };
+
+        /// <summary>
+        /// Resource key of the format used for the optional <c>ChartTotalItem.InfoText</c> of
+        /// <see cref="Totals"/>; <c>{0}</c> is replaced by the percent change vs. the comparison
+        /// period. Defaults to the year-over-year format.
+        /// </summary>
+        public string TotalInfoResourceKey { get; set; } = "Chart_Total_Info_VsPriorYear";
+
+        /// <summary>
+        /// Optional sprite symbol id rendered next to the chart title when <see cref="RenderAsPanel"/>
+        /// is enabled (<c>icons/sprite.svg#{TitleIcon}</c>).
+        /// </summary>
+        public string? TitleIcon { get; set; }
+
+        /// <summary>
+        /// When true the chart component wraps its content in a panel container including a header
+        /// row (icon + title).
+        /// </summary>
+        public bool RenderAsPanel { get; set; }
+
+        /// <summary>
+        /// When true the chart opts into container-query based bar thinning on narrow widths instead
+        /// of horizontal scrolling: below 30 rem container width every second bar cell and its label
+        /// is hidden (the last position always stays visible — seven of twelve months), below 18 rem
+        /// only every third position plus the last remains (four of twelve months); gaps, bars and
+        /// the label font additionally shrink. When false the bar track keeps its horizontal
+        /// scroll container so all data points stay reachable.
+        /// </summary>
+        public bool ThinBarsOnNarrow { get; set; }
+
+        /// <summary>
+        /// Optional sprite symbol ids per <see cref="Totals"/> index (e.g. download/upload for
+        /// income/expense totals). Missing or short lists leave the icon empty.
+        /// </summary>
+        public IReadOnlyList<string?> TotalIconSymbols { get; set; } = [];
+
+        /// <summary>
+        /// Time seam used to determine the reference date of the calendar-year window in
+        /// <see cref="ChartDataKind.SingleSeriesFromSplit"/> mode. Defaults to
+        /// <see cref="DateTime.UtcNow"/>; tests may replace it to make the January→previous-year
+        /// branch deterministic.
+        /// </summary>
+        /// <value>Provider returning the reference instant; defaults to <see cref="DateTime.UtcNow"/>.</value>
+        public Func<DateTime> UtcNowProvider { get; set; } = () => DateTime.UtcNow;
 
         // Loading is inherited from BaseViewModel (protected set) - no local redeclaration needed.
 
@@ -194,6 +241,10 @@ namespace FinanceManager.Web.ViewModels.Common
                     if (DataKind == ChartDataKind.MultiSeries)
                     {
                         await LoadMultiSeriesAsync(resp);
+                    }
+                    else if (DataKind == ChartDataKind.SingleSeriesFromSplit)
+                    {
+                        await LoadSingleSeriesFromSplitAsync(resp);
                     }
                     else
                     {
@@ -278,10 +329,102 @@ namespace FinanceManager.Web.ViewModels.Common
             var expenseTotalTitle = FormatYearTitle(TotalTitleResourceKeys, 1, dto.Year);
             Totals = new[]
             {
-                new ChartTotalItem(incomeTotalTitle, null, dto.YearToDateIncome.ToString("N2", culture), InfoValueTone.Positive),
-                new ChartTotalItem(expenseTotalTitle, null, dto.YearToDateExpense.ToString("N2", culture), InfoValueTone.Negative)
+                new ChartTotalItem(incomeTotalTitle, TotalIcon(0), dto.YearToDateIncome.ToString("N2", culture), InfoValueTone.Positive),
+                new ChartTotalItem(expenseTotalTitle, TotalIcon(1), dto.YearToDateExpense.ToString("N2", culture), InfoValueTone.Negative)
             };
         }
+
+        /// <summary>
+        /// Deserializes an <see cref="FinanceManager.Shared.Dtos.Common.AggregateSplitSeriesDto"/> response
+        /// and maps it onto a fixed twelve-month calendar-year window of single-series
+        /// <see cref="TimeSeriesPoint"/>s (net amount <c>Income + Expense</c>, missing months filled
+        /// with 0) plus <see cref="Totals"/> summed from the window points. The reference date comes
+        /// from <see cref="UtcNowProvider"/>; when the current month is January the window covers the
+        /// previous calendar year so the chart never shows eleven empty months. No legend is produced.
+        /// </summary>
+        /// <param name="resp">Successful HTTP response of the split endpoint.</param>
+        /// <returns>A task that completes when the data has been mapped.</returns>
+        private async Task LoadSingleSeriesFromSplitAsync(HttpResponseMessage resp)
+        {
+            var dto = await resp.Content.ReadFromJsonAsync<FinanceManager.Shared.Dtos.Common.AggregateSplitSeriesDto>();
+            if (dto == null)
+            {
+                Data = new List<TimeSeriesPoint>();
+                MultipleYears = false;
+                return;
+            }
+
+            var culture = System.Globalization.CultureInfo.CurrentUICulture;
+            var now = UtcNowProvider();
+            var referenceYear = now.Month == 1 ? now.Year - 1 : now.Year;
+            var incomeTitle = ResolveTitle(SeriesTitleResourceKeys, 0, "Income");
+            var expenseTitle = ResolveTitle(SeriesTitleResourceKeys, 1, "Expense");
+
+            var pts = new List<TimeSeriesPoint>(12);
+            var incomeSum = 0m;
+            var expenseSum = 0m;
+            for (var month = 1; month <= 12; month++)
+            {
+                var periodStart = new DateTime(referenceYear, month, 1, 0, 0, 0, DateTimeKind.Utc);
+                var p = dto.Points.FirstOrDefault(x => x.PeriodStart.Year == referenceYear && x.PeriodStart.Month == month);
+                var income = p?.Income ?? 0m;
+                var expense = p?.Expense ?? 0m;
+                incomeSum += income;
+                expenseSum += expense;
+
+                var monthName = culture.DateTimeFormat.GetAbbreviatedMonthName(month);
+                var shortLabel = month == 1
+                    ? string.Concat(monthName, " ", periodStart.ToString("yy", culture))
+                    : monthName;
+                var longText = string.Format(culture, "{0}: {1} {2} · {3} {4}",
+                    periodStart.ToString("d", culture),
+                    incomeTitle, income.ToString("N2", culture),
+                    expenseTitle, expense.ToString("N2", culture));
+                pts.Add(new TimeSeriesPoint(periodStart, income + expense)
+                {
+                    Amounts = null,
+                    ShortLabel = shortLabel,
+                    LongText = longText
+                });
+            }
+
+            Data = pts;
+            MultipleYears = false;
+            Legend = null;
+
+            // Prior-year comparison basis: the twelve months before the window, taken from the same
+            // response (the take window covers them). A missing prior year or a zero prior sum yields
+            // no info text — no percentage on a zero base (same rule as the key-figure box).
+            var priorYear = referenceYear - 1;
+            var priorPoints = dto.Points.Where(x => x.PeriodStart.Year == priorYear).ToList();
+            var priorIncomeSum = priorPoints.Count > 0 ? priorPoints.Sum(x => x.Income) : 0m;
+            var priorExpenseSum = priorPoints.Count > 0 ? priorPoints.Sum(x => x.Expense) : 0m;
+            var incomeInfo = priorPoints.Count > 0 && priorIncomeSum != 0m
+                ? FormatPriorYearInfo(incomeSum, priorIncomeSum, culture)
+                : null;
+            var expenseInfo = priorPoints.Count > 0 && priorExpenseSum != 0m
+                ? FormatPriorYearInfo(expenseSum, priorExpenseSum, culture)
+                : null;
+
+            Totals = new[]
+            {
+                new ChartTotalItem(FormatYearTitle(TotalTitleResourceKeys, 0, referenceYear),
+                    TotalIcon(0), incomeSum.ToString("N2", culture), InfoValueTone.Positive, incomeInfo),
+                new ChartTotalItem(FormatYearTitle(TotalTitleResourceKeys, 1, referenceYear),
+                    TotalIcon(1), expenseSum.ToString("N2", culture), InfoValueTone.Negative, expenseInfo)
+            };
+        }
+
+        private string FormatPriorYearInfo(decimal windowSum, decimal priorSum, System.Globalization.CultureInfo culture)
+        {
+            var pct = Math.Round((windowSum - priorSum) / Math.Abs(priorSum) * 100m, 1);
+            var pctText = (pct > 0m ? "+" : string.Empty) + pct.ToString("0.0", culture) + " %";
+            var format = ResolveTitle(new[] { TotalInfoResourceKey }, 0, "{0} vs. previous year");
+            return string.Format(culture, format, pctText);
+        }
+
+        private string? TotalIcon(int index)
+            => index < TotalIconSymbols.Count ? TotalIconSymbols[index] : null;
 
         private string ResolveTitle(IReadOnlyList<string> keys, int index, string fallback)
         {

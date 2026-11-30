@@ -4,7 +4,7 @@
 
 ## Voraussetzungen
 
-Der Anwender ist angemeldet und besitzt ein bestehendes Bankkonto. Für die Vergleichswerte in der Box „Kennzahlen" und für das Diagramm müssen Buchungen auf dem Konto vorliegen.
+Der Anwender ist angemeldet und besitzt ein bestehendes Bankkonto. Für die Vergleichswerte in der Kennzahl-Box und für das Diagramm müssen Buchungen auf dem Konto vorliegen.
 
 ## Schritt-für-Schritt-Anleitung
 
@@ -20,7 +20,7 @@ Der Anwender ist angemeldet und besitzt ein bestehendes Bankkonto. Für die Verg
 
 ### 2. Kontobild festlegen oder ändern
 
-1. Die Karte des Kontos öffnen — die Box „Symbol" steht rechts neben dem Stammdatenpanel (nur bei bereits gespeicherten Konten).
+1. Die Karte des Kontos öffnen — die Box „Symbol" steht rechts neben dem Stammdatenpanel (nur bei bereits gespeicherten Konten); das Bild liegt mittig in der Box.
 2. Auf das Bild bzw. den Platzhalter in der Box klicken — ein Menü mit den Aktionen „Anzeigen", „Bild hochladen" und „Standardbild wählen" öffnet sich. Ein kleines Bearbeiten-Symbol an der Ecke des Bildes und der Hinweis „Symbol bearbeiten — Klick für Optionen" (Tooltip) zeigen an, dass sich hinter dem Bild ein Menü verbirgt.
 3. Gewünschte Aktion wählen:
    - „Anzeigen": öffnet das Kontobild vergrößert in einem Dialog (nur sichtbar, wenn bereits ein Bild gesetzt ist).
@@ -32,15 +32,15 @@ Der Anwender ist angemeldet und besitzt ein bestehendes Bankkonto. Für die Verg
 
 ### 3. Kennzahlen und Diagramm lesen
 
-1. Die Box „Kennzahlen" zeigt den „Aktuellen Saldo" groß an; darunter steht die Veränderung des Buchungssaldos zum Vormonat („Buchungssaldo … gg. Vormonat") als Betrag und mit Prozentangabe. Die Zeilen „Buchungssaldo {Monatsname}" listen die Betragssummen (Einnahmen minus Ausgaben) des laufenden und des vergangenen Kalendermonats.
-2. Das Diagramm darunter zeigt je Monat einen Einnahmen-Balken oberhalb und einen Ausgaben-Balken unterhalb der Nulllinie; die Legende darüber ordnet die Farben zu.
-3. Ein Mouse-Over auf einen Balken nennt Datum, Einnahmen und Ausgaben des Monats; unter dem Diagramm stehen die Jahressummen des laufenden Kalenderjahres.
+1. Die titellose Kennzahl-Box zeigt den „Aktuellen Saldo" groß an; darunter steht die Veränderung des Buchungssaldos zum Vormonat („Buchungssaldo … gg. Vormonat") als Betrag und mit Prozentangabe. Die dunkel hinterlegten Zeilen „Buchungssaldo {Monatsname}" listen die Betragssummen (Einnahmen minus Ausgaben) des laufenden und des vergangenen Kalendermonats.
+2. Das Diagramm-Panel „Ergebnisse" darunter zeigt für jeden der zwölf Monate des Kalenderjahres einen einzelnen Balken mit dem Netto-Buchungsergebnis: ein positives Ergebnis als grüner Balken oberhalb, ein negatives als roter Balken unterhalb der Nulllinie. Im Januar zeigt das Diagramm das abgeschlossene Vorjahr.
+3. Ein Mouse-Over auf einen Balken nennt Datum, Einnahmen und Ausgaben des Monats; unter dem Diagramm stehen die Jahressummen der Einnahmen und Ausgaben als zwei Kacheln mit Symbol — jeweils mit der prozentualen Veränderung gegenüber dem Vorjahr, sofern Vorjahresdaten vorliegen.
 
-> **Hinweis:** Ohne Vergleichsdaten aus dem Vormonat steht in der Box „Keine Vergleichsdaten"; einzelne Monatswerte ohne Buchungen erscheinen als „–". Positive und negative Werte sind farblich gekennzeichnet.
+> **Hinweis:** Ohne Vergleichsdaten aus dem Vormonat steht in der Box „Keine Vergleichsdaten"; einzelne Monatswerte ohne Buchungen erscheinen als „–". Monate ohne Buchungen zeigen im Diagramm einen Balken mit dem Wert null; auf schmalen Bildschirmen werden weniger Monatsbalken eingeblendet, damit kein Scrollbalken entsteht. Positive und negative Werte sind farblich gekennzeichnet.
 
 ## Ergebnis
 
-Der Anwender sieht die Kontokarte mit Stammdatenpanel, den Info-Boxen „Kennzahlen" und „Symbol" sowie dem Einnahmen-Ausgaben-Diagramm samt Jahressummen; Typwechsel und Bildzuordnung sind gespeichert und wirken überall, wo das Konto auftaucht.
+Der Anwender sieht die Kontokarte mit Stammdatenpanel, der titellosen Kennzahl-Box und der Box „Symbol" sowie dem Diagramm „Ergebnisse" mit den Jahressummen-Kacheln; Typwechsel und Bildzuordnung sind gespeichert und wirken überall, wo das Konto auftaucht.
 
 ## Barrierefreiheit
 

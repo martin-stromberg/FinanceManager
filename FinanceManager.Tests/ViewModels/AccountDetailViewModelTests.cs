@@ -637,4 +637,236 @@ public sealed class AccountDetailViewModelTests
         apiMock.Verify(a => a.UpdateAccountAsync(accountId, It.Is<AccountUpdateRequest>(r =>
             r.Type == AccountType.Savings && !r.ConfirmRuleBoundTypeChange), It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    /// <summary>
+    /// The bank-contact field carries the linked contact's <c>Description</c> as its info text
+    /// (Issue #620) — and the former balance field no longer exists in the master-data record
+    /// (the balance lives in the key-figure box).
+    /// </summary>
+    [Fact]
+    public async Task Load_SetsContactInfoText_FromDescription()
+    {
+        var accountId = Guid.NewGuid();
+        var bankContactId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, "DE00", 0m, bankContactId, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.Contacts_GetAsync(bankContactId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContactDto(bankContactId, "Bank A", ContactType.Bank, null, "House bank HQ branch", false, null));
+
+        await vm.InitializeAsync(accountId);
+
+        var contactField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Account_Contact");
+        Assert.Equal("House bank HQ branch", contactField.InfoText);
+        Assert.DoesNotContain(vm.CardRecord.Fields, f => f.LabelKey == "Card_Caption_Account_Balance");
+    }
+
+    /// <summary>
+    /// The loaded description belongs to the persisted contact only: selecting a different bank
+    /// contact in the lookup (a pending, unsaved change) must clear the info text instead of
+    /// showing the old contact's description under the new name.
+    /// </summary>
+    [Fact]
+    public async Task Load_ContactInfoText_ClearedOnPendingChange()
+    {
+        var accountId = Guid.NewGuid();
+        var bankContactId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, "DE00", 0m, bankContactId, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.Contacts_GetAsync(bankContactId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContactDto(bankContactId, "Bank A", ContactType.Bank, null, "House bank HQ branch", false, null));
+
+        await vm.InitializeAsync(accountId);
+
+        var contactField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Account_Contact");
+        Assert.Equal("House bank HQ branch", contactField.InfoText);
+
+        vm.ValidateLookupField(contactField, new BaseViewModel.LookupItem(Guid.NewGuid(), "Bank B"));
+
+        Assert.Null(contactField.InfoText);
+    }
+
+    /// <summary>
+    /// A bank contact without a <c>Description</c> produces no info text on the contact field.
+    /// </summary>
+    [Fact]
+    public async Task Load_ContactInfoText_Null_WhenDescriptionMissing()
+    {
+        var accountId = Guid.NewGuid();
+        var bankContactId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, "DE00", 0m, bankContactId, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.Contacts_GetAsync(bankContactId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContactDto(bankContactId, "Bank A", ContactType.Bank, null, null, false, null));
+
+        await vm.InitializeAsync(accountId);
+
+        var contactField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Account_Contact");
+        Assert.Null(contactField.InfoText);
+    }
+
+    /// <summary>
+    /// Re-selecting the persisted bank contact in the lookup must keep the loaded description —
+    /// only an actual contact change drops the info text (the same rule
+    /// <c>BuildCardRecordsAsync</c> applies to pending values).
+    /// </summary>
+    [Fact]
+    public async Task Load_ContactInfoText_Kept_WhenSameContactReselected()
+    {
+        var accountId = Guid.NewGuid();
+        var bankContactId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, "DE00", 0m, bankContactId, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.Contacts_GetAsync(bankContactId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContactDto(bankContactId, "Bank A", ContactType.Bank, null, "House bank HQ branch", false, null));
+
+        await vm.InitializeAsync(accountId);
+
+        var contactField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Account_Contact");
+        vm.ValidateLookupField(contactField, new BaseViewModel.LookupItem(bankContactId, "Bank A"));
+
+        Assert.Equal("House bank HQ branch", contactField.InfoText);
+    }
+
+    /// <summary>
+    /// Re-typing the persisted bank contact's name into the lookup text box (the text-commit path
+    /// via <c>ValidateFieldValue</c>) must keep the loaded description — only an actual contact
+    /// change drops the info text (the same stillSameContact rule <c>ValidateLookupField</c>
+    /// applies to dropdown selections).
+    /// </summary>
+    [Fact]
+    public async Task Load_ContactInfoText_Kept_WhenSameContactNameCommitted()
+    {
+        var accountId = Guid.NewGuid();
+        var bankContactId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, "DE00", 0m, bankContactId, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.Contacts_GetAsync(bankContactId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContactDto(bankContactId, "Bank A", ContactType.Bank, null, "House bank HQ branch", false, null));
+
+        await vm.InitializeAsync(accountId);
+
+        var contactField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Account_Contact");
+        vm.ValidateFieldValue(contactField, "Bank A");
+
+        Assert.Equal("House bank HQ branch", contactField.InfoText);
+    }
+
+    /// <summary>
+    /// Committing a different bank-contact name via the lookup text path drops the loaded
+    /// description — it belongs to the previously persisted contact only.
+    /// </summary>
+    [Fact]
+    public async Task Load_ContactInfoText_Cleared_WhenDifferentContactNameCommitted()
+    {
+        var accountId = Guid.NewGuid();
+        var bankContactId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, "DE00", 0m, bankContactId, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.Contacts_GetAsync(bankContactId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContactDto(bankContactId, "Bank A", ContactType.Bank, null, "House bank HQ branch", false, null));
+
+        await vm.InitializeAsync(accountId);
+
+        var contactField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Account_Contact");
+        vm.ValidateFieldValue(contactField, "Bank B");
+
+        Assert.Null(contactField.InfoText);
+    }
+
+    /// <summary>
+    /// The reworked master-data panel (Issue #620) drops the former balance field (it lives in
+    /// the key-figure box) and arranges the remaining seven fields into the fixed five-row
+    /// layout: [name + type], [IBAN], [bank contact], [savings-plan execution],
+    /// [security processing + collection account].
+    /// </summary>
+    [Fact]
+    public async Task Load_OmitsBalanceField_AndBuildsFiveRows()
+    {
+        var accountId = Guid.NewGuid();
+        var bankContactId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, "DE00", 0m, bankContactId, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.Contacts_GetAsync(bankContactId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContactDto(bankContactId, "Bank A", ContactType.Bank, null, null, false, null));
+        apiMock.Setup(a => a.GetPostingRulesAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<AccountPostingRuleDto>());
+
+        await vm.InitializeAsync(accountId);
+
+        Assert.Equal(7, vm.CardRecord!.Fields.Count);
+        Assert.DoesNotContain(vm.CardRecord.Fields, f => f.LabelKey == "Card_Caption_Account_Balance");
+
+        var rows = vm.CardRecord.Rows!;
+        Assert.Equal(5, rows.Count);
+        Assert.Equal(new[] { "Card_Caption_Account_Name", "Card_Caption_Account_Type" }, rows[0].Fields.Select(f => f.LabelKey));
+        Assert.Equal(new[] { "Card_Caption_Account_Iban" }, rows[1].Fields.Select(f => f.LabelKey));
+        Assert.Equal(new[] { "Card_Caption_Account_Contact" }, rows[2].Fields.Select(f => f.LabelKey));
+        Assert.Equal(new[] { "Card_Caption_Account_SavingsPlanExpectation" }, rows[3].Fields.Select(f => f.LabelKey));
+        Assert.Equal(new[] { "Card_Caption_Account_SecurityProcessing", "Card_Caption_Account_IsCollectionAccount" }, rows[4].Fields.Select(f => f.LabelKey));
+    }
+
+    /// <summary>
+    /// The account chart view model must be configured for the reworked year chart (Issue #620):
+    /// single series projected from the split endpoint, rendered as a titled panel with icon,
+    /// thin-bars narrowing instead of scrolling, no interval selector, a 36-month take window,
+    /// income/expense total icons and the green/red sign colors.
+    /// </summary>
+    [Fact]
+    public void ChartViewModel_UsesSingleSeriesFromSplitWithPanel()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<ICurrentUserService>(new TestCurrentUserService { IsAuthenticated = true });
+        services.AddSingleton(Mock.Of<IApiClient>());
+        services.AddSingleton(new HttpClient());
+        services.AddSingleton(typeof(IStringLocalizer<>).MakeGenericType(typeof(FinanceManager.Web.Pages)), new DummyLocalizerGeneric<FinanceManager.Web.Pages>());
+        var vm = new FinanceManager.Web.ViewModels.Accounts.BankAccountCardViewModel(services.BuildServiceProvider());
+
+        var chart = vm.ChartViewModel;
+
+        Assert.NotNull(chart);
+        Assert.Equal(ChartDataKind.SingleSeriesFromSplit, chart!.DataKind);
+        Assert.True(chart.RenderAsPanel);
+        Assert.Equal("chart", chart.TitleIcon);
+        Assert.True(chart.ThinBarsOnNarrow);
+        Assert.True(chart.HideIntervalSelector);
+        Assert.Equal(36, chart.Take);
+        Assert.Equal(new string?[] { "download", "upload" }, chart.TotalIconSymbols);
+        Assert.Equal("#34d399", chart.PositiveColor);
+        Assert.Equal("#f87171", chart.NegativeColor);
+    }
+
+    /// <summary>
+    /// The key-figure info box renders without a title (Issue #620): the title resource key is
+    /// empty so the renderer suppresses the heading.
+    /// </summary>
+    [Fact]
+    public async Task KeyValueInfoBox_HasEmptyTitle()
+    {
+        var accountId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, null, 100m, Guid.Empty, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.GetPostingRulesAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<AccountPostingRuleDto>());
+
+        await vm.InitializeAsync(accountId);
+
+        var kv = Assert.IsType<KeyValueInfoBox>(Assert.Single(vm.InfoBoxes, b => b.Kind == CardInfoBoxKind.KeyValue));
+        Assert.Equal(string.Empty, kv.TitleResourceKey);
+    }
 }

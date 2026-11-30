@@ -41,13 +41,19 @@ else
                                 {
                                     <td class="card-row-cell" style="padding:.5rem .6rem;vertical-align:top;width:@(row.Fields.Count == 1 ? "100%" : "50%");">
                                         <div class="card-cell-label" style="font-weight:600;display:flex;align-items:center;gap:.35rem;">
-                                            @if (!string.IsNullOrWhiteSpace(f.Icon))
-                                            {
-                                                <svg class="icon card-field-icon" style="width:16px;height:16px;flex:none;" aria-hidden="true"><use href="icons/sprite.svg#@f.Icon"></use></svg>
-                                            }
                                             <span>@(Localizer?[f.LabelKey] ?? f.LabelKey)</span>
                                         </div>
-                                        <div class="card-cell-value" style="margin-top:.25rem;">@RenderEditableField(f)</div>
+                                        <div class="card-cell-value" style="margin-top:.25rem;">
+                                            <div class="card-field-wrap">
+                                                @if (!string.IsNullOrWhiteSpace(f.Icon))
+                                                {
+                                                    <svg class="icon card-field-icon" style="width:16px;height:16px;flex:none;" aria-hidden="true"><use href="icons/sprite.svg#@f.Icon"></use></svg>
+                                                }
+                                                <div class="card-field-control">
+                                                    @RenderEditableField(f)
+                                                </div>
+                                            </div>
+                                        </div>
                                         @if (!string.IsNullOrWhiteSpace(f.InfoText))
                                         {
                                             <div class="card-cell-info" style="margin-top:.15rem;color:var(--muted);font-size:.85rem;">@((Localizer != null) ? LocalizeInline(Localizer?[f.InfoText] ?? f.InfoText) : LocalizeInline(f.InfoText))</div>

@@ -3522,7 +3522,6 @@
   <data name="Budget_Rule_New_SaveFirst" xml:space="preserve">
     <value>Save the budget purpose or category first</value>
   </data>
-  <data name="Card_InfoBox_KeyFigures_Title" xml:space="preserve"><value>Kennzahlen</value></data>
   <data name="Card_InfoBox_Symbol_Title" xml:space="preserve"><value>Symbol</value></data>
   <data name="Card_InfoBox_Symbol_View" xml:space="preserve"><value>Anzeigen</value></data>
   <data name="Card_InfoBox_Symbol_Upload" xml:space="preserve"><value>Bild hochladen</value></data>
@@ -3545,6 +3544,7 @@
   <data name="Chart_Legend_Expense" xml:space="preserve"><value>Ausgaben</value></data>
   <data name="Chart_Total_YearIncome" xml:space="preserve"><value>Jahressumme Einnahmen {0}</value></data>
   <data name="Chart_Total_YearExpense" xml:space="preserve"><value>Jahressumme Ausgaben {0}</value></data>
+  <data name="Chart_Total_Info_VsPriorYear" xml:space="preserve"><value>{0} gg. Vorjahr</value></data>
   <data name="StandardSymbol_Bank" xml:space="preserve"><value>Bank</value></data>
   <data name="StandardSymbol_CreditCard" xml:space="preserve"><value>Kreditkarte</value></data>
   <data name="StandardSymbol_PiggyBank" xml:space="preserve"><value>Sparschwein</value></data>

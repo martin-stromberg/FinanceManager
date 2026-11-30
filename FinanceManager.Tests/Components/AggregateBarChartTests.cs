@@ -98,6 +98,38 @@ public sealed class AggregateBarChartTests : BunitContext
     }
 
     /// <summary>
+    /// Verifies the panel mode (Issue #620): <see cref="AggregateBarChartViewModel.RenderAsPanel"/>
+    /// plus <see cref="AggregateBarChartViewModel.TitleIcon"/> produce the <c>panel</c> wrapper
+    /// class, a <c>.chart-panel</c> container and a header row carrying the configured sprite icon
+    /// and the chart title.
+    /// </summary>
+    [Fact]
+    public void AggregateBarChart_PanelMode_RendersHeaderWithIcon()
+    {
+        Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton(new HttpClient(new SingleSeriesHandler()) { BaseAddress = new Uri("http://localhost") });
+
+        var viewModel = new AggregateBarChartViewModel(Services, "api/test/aggregate", title: "My chart")
+        {
+            HideIntervalSelector = true,
+            InitialPeriod = "Month",
+            RenderAsPanel = true,
+            TitleIcon = "chart"
+        };
+
+        var cut = Render<AggregateBarChart>(parameters => parameters
+            .Add(p => p.ViewModel, viewModel));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("panel", cut.Find(".aggregate-chart-wrapper").ClassList);
+            var header = cut.Find(".chart-panel .chart-panel-header");
+            Assert.Equal("icons/sprite.svg#chart", header.QuerySelector("svg.chart-title-icon use")!.GetAttribute("href"));
+            Assert.Equal("My chart", header.QuerySelector(".chart-title")!.TextContent.Trim());
+        });
+    }
+
+    /// <summary>
     /// Fake <see cref="HttpMessageHandler"/> answering with a two-month
     /// <c>AggregateSplitSeriesDto</c> JSON payload (income 100/150, expense −40/−60, year-to-date
     /// sums 250/−100 for 2026).

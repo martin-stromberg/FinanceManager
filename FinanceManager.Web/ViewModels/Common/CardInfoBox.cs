@@ -60,6 +60,8 @@ namespace FinanceManager.Web.ViewModels.Common
 
         /// <summary>
         /// Resource key of the box title (resolved by the renderer via localization).
+        /// An empty or whitespace value suppresses the title rendering entirely —
+        /// the box then renders without a heading.
         /// </summary>
         public string TitleResourceKey { get; set; } = string.Empty;
     }
