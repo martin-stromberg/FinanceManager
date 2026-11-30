@@ -81,7 +81,7 @@
                                                     var h = (int)Math.Round((double)(Math.Abs(v) * scale));
                                                     <div class="bar @(upper ? "bar-pos" : "bar-neg")"
                                                          role="img"
-                                                         aria-label="@BuildAria(p)"
+                                                         aria-label="@BuildAriaSeries(p, i, v)"
                                                          title="@BuildTooltip(p)"
                                                          style="height:@(h)px;@SeriesColorStyle(i)"></div>
                                                 }
@@ -288,6 +288,23 @@
     }
 
     private string BuildAria(Point p) => Localizer["AriaBar", p.PeriodStart.ToString("yyyy-MM-dd"), p.Amount];
+
+    /// <summary>
+    /// Builds the accessible label for a single series bar: period plus the series title
+    /// (from the legend, when present) and that series' own value — not the net amount.
+    /// </summary>
+    /// <param name="p">The data point.</param>
+    /// <param name="index">The series index inside <see cref="Point.Amounts"/>.</param>
+    /// <param name="value">The series value.</param>
+    /// <returns>The localized aria label.</returns>
+    private string BuildAriaSeries(Point p, int index, decimal value)
+    {
+        var culture = CultureInfo.CurrentUICulture;
+        var title = ViewModel?.Legend != null && index < ViewModel.Legend.Count ? ViewModel.Legend[index].Title : null;
+        var valueText = value.ToString("N2", culture);
+        var amountText = string.IsNullOrWhiteSpace(title) ? valueText : string.Concat(title, " ", valueText);
+        return Localizer["AriaBar", p.PeriodStart.ToString("yyyy-MM-dd"), amountText];
+    }
 
     /// <summary>
     /// Returns an inline background override for series index <paramref name="i"/> based on the legend

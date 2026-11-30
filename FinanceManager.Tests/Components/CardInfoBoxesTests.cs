@@ -92,9 +92,9 @@ public sealed class CardInfoBoxesTests : BunitContext
 
     /// <summary>
     /// Verifies the symbol context menu lifecycle: it is closed initially, opens when the symbol
-    /// button is clicked, shows one entry per enabled action (View button, Upload button hosting the
-    /// InputFile as a full-area overlay, Choose-standard button), invokes the view model callback of
-    /// the clicked entry and closes again afterwards.
+    /// button is clicked, shows one entry per enabled action (View button, Upload button forwarding
+    /// to a hidden InputFile, Choose-standard button), invokes the view model callback of the
+    /// clicked entry and closes again afterwards.
     /// </summary>
     [Fact]
     public void CardInfoBoxes_SymbolMenu_Actions()
@@ -136,9 +136,10 @@ public sealed class CardInfoBoxesTests : BunitContext
 
     /// <summary>
     /// Verifies that a symbol box without an assigned symbol renders the sprite placeholder
-    /// (<c>icons/sprite.svg#{PlaceholderSymbol}</c>) with the "no image" title, and that disabled
-    /// actions (<see cref="SymbolInfoBox.ShowView"/>, <see cref="SymbolInfoBox.AllowUpload"/>) do not
-    /// appear in the menu — only the enabled standard-symbol entry remains.
+    /// (<c>icons/sprite.svg#{PlaceholderSymbol}</c>) with a tooltip combining the "no image" state
+    /// and the action-oriented edit hint, plus the visible edit badge as affordance, and that
+    /// disabled actions (<see cref="SymbolInfoBox.ShowView"/>, <see cref="SymbolInfoBox.AllowUpload"/>)
+    /// do not appear in the menu — only the enabled standard-symbol entry remains.
     /// </summary>
     [Fact]
     public void CardInfoBoxes_SymbolMenu_OmitsDisabledActions()
@@ -160,9 +161,12 @@ public sealed class CardInfoBoxesTests : BunitContext
             .Add(p => p.Localizer, new PassthroughLocalizer<Pages>()));
 
         var btn = cut.Find("button.symbol-btn");
-        Assert.Equal("Card_InfoBox_Symbol_NoImage", btn.GetAttribute("title"));
+        Assert.Equal("Card_InfoBox_Symbol_NoImage — Card_InfoBox_Symbol_EditHint", btn.GetAttribute("title"));
         Assert.Null(btn.QuerySelector("img"));
         Assert.Equal("icons/sprite.svg#bank", btn.QuerySelector("use")!.GetAttribute("href"));
+
+        var badge = cut.Find(".symbol-edit-badge use");
+        Assert.Equal("icons/sprite.svg#edit", badge.GetAttribute("href"));
 
         btn.Click();
         Assert.Single(cut.FindAll(".symbol-menu .menu-item"));
@@ -199,6 +203,93 @@ public sealed class CardInfoBoxesTests : BunitContext
 
         Assert.Empty(cut.FindAll(".symbol-menu"));
         Assert.Empty(cut.FindAll(".symbol-menu-backdrop"));
+    }
+
+    /// <summary>
+    /// Verifies the keyboard/ARIA contract of the symbol context menu: the trigger button carries
+    /// <c>aria-haspopup="menu"</c> plus an <c>aria-expanded</c> state that flips with the menu, the
+    /// menu container is a <c>role="menu"</c> with <c>role="menuitem"</c> entries, and Escape inside
+    /// the menu closes it and hands focus back to the trigger via the shared
+    /// <c>financeManager.focusElementById</c> helper. Escape on the trigger itself also closes an
+    /// open menu.
+    /// </summary>
+    [Fact]
+    public void CardInfoBoxes_SymbolMenu_AriaAndEscape()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        var sym = new SymbolInfoBox
+        {
+            TitleResourceKey = "T_Sym",
+            SymbolAttachmentId = Guid.NewGuid(),
+            ShowView = true,
+            AllowUpload = true,
+            AllowStandard = true
+        };
+        var provider = new TestCardViewModel(Services);
+        provider.SetBoxes(new CardInfoBox[] { sym });
+
+        var cut = Render<CardInfoBoxes<(string, string)>>(parameters => parameters
+            .Add(p => p.Provider, provider)
+            .Add(p => p.Localizer, new PassthroughLocalizer<Pages>()));
+
+        var btn = cut.Find("button.symbol-btn");
+        Assert.Equal("menu", btn.GetAttribute("aria-haspopup"));
+        Assert.Equal("false", btn.GetAttribute("aria-expanded"));
+
+        btn.Click();
+        var menu = cut.Find(".symbol-menu");
+        Assert.Equal("menu", menu.GetAttribute("role"));
+        Assert.All(cut.FindAll(".symbol-menu .menu-item"),
+            item => Assert.Equal("menuitem", item.GetAttribute("role")));
+        Assert.Equal("true", cut.Find("button.symbol-btn").GetAttribute("aria-expanded"));
+
+        // Escape inside the open menu closes it and restores focus to the trigger button.
+        menu.KeyDown("Escape");
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".symbol-menu")));
+        var focusInvocation = JSInterop.Invocations["financeManager.focusElementById"].Single();
+        Assert.Equal(cut.Find("button.symbol-btn").GetAttribute("id"), focusInvocation.Arguments[0]);
+
+        // Escape on the trigger itself also closes an open menu (focus is already on it).
+        cut.Find("button.symbol-btn").Click();
+        cut.Find("button.symbol-btn").KeyDown("Escape");
+        Assert.Empty(cut.FindAll(".symbol-menu"));
+    }
+
+    /// <summary>
+    /// Verifies that the "Upload image" menu entry stays reachable for keyboard users: the visible
+    /// menu item is the single tab stop and forwards its click to the hidden file input through the
+    /// shared <c>financeManager.clickElementById</c> helper, while the <see cref="InputFile"/>
+    /// itself is removed from the tab order (<c>tabindex="-1"</c>) so no invisible focus stop
+    /// remains.
+    /// </summary>
+    [Fact]
+    public void CardInfoBoxes_Upload_MenuItemForwardsClickToHiddenInput()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        var sym = new SymbolInfoBox
+        {
+            TitleResourceKey = "T_Sym",
+            SymbolAttachmentId = Guid.NewGuid(),
+            AllowUpload = true
+        };
+        var provider = new TestCardViewModel(Services);
+        provider.SetBoxes(new CardInfoBox[] { sym });
+
+        var cut = Render<CardInfoBoxes<(string, string)>>(parameters => parameters
+            .Add(p => p.Provider, provider)
+            .Add(p => p.Localizer, new PassthroughLocalizer<Pages>()));
+
+        cut.Find("button.symbol-btn").Click();
+        var fileInput = cut.Find(".symbol-menu input[type='file']");
+        Assert.Equal("-1", fileInput.GetAttribute("tabindex"));
+        Assert.Contains("display:none", fileInput.GetAttribute("style"));
+
+        var uploadItem = cut.FindAll(".symbol-menu .menu-item")
+            .Single(i => i.QuerySelector("use[href='icons/sprite.svg#upload']") != null);
+        uploadItem.Click();
+
+        var invocation = JSInterop.Invocations["financeManager.clickElementById"].Single();
+        Assert.Equal(fileInput.GetAttribute("id"), invocation.Arguments[0]);
     }
 
     /// <summary>

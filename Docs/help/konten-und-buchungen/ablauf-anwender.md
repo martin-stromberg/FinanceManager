@@ -21,7 +21,7 @@ Der Anwender ist angemeldet und besitzt ein bestehendes Bankkonto. Für die Verg
 ### 2. Kontobild festlegen oder ändern
 
 1. Die Karte des Kontos öffnen — die Box „Symbol" steht rechts neben dem Stammdatenpanel (nur bei bereits gespeicherten Konten).
-2. Auf das Bild bzw. den Platzhalter in der Box klicken — ein Menü mit den Aktionen „Anzeigen", „Bild hochladen" und „Standardbild wählen" öffnet sich.
+2. Auf das Bild bzw. den Platzhalter in der Box klicken — ein Menü mit den Aktionen „Anzeigen", „Bild hochladen" und „Standardbild wählen" öffnet sich. Ein kleines Bearbeiten-Symbol an der Ecke des Bildes und der Hinweis „Symbol bearbeiten — Klick für Optionen" (Tooltip) zeigen an, dass sich hinter dem Bild ein Menü verbirgt.
 3. Gewünschte Aktion wählen:
    - „Anzeigen": öffnet das Kontobild vergrößert in einem Dialog (nur sichtbar, wenn bereits ein Bild gesetzt ist).
    - „Bild hochladen": eine eigene Bilddatei auswählen; sie ersetzt das bisherige Bild.
@@ -32,7 +32,7 @@ Der Anwender ist angemeldet und besitzt ein bestehendes Bankkonto. Für die Verg
 
 ### 3. Kennzahlen und Diagramm lesen
 
-1. Die Box „Kennzahlen" zeigt den „Aktuellen Saldo" groß an; darunter steht die Veränderung des Buchungssaldos zum Vormonat („Buchungssaldo … gg. Vormonat") als Betrag und mit Prozentangabe. Die Zeilen „Buchungen {Monatsname}" listen die Betragssummen des laufenden und des vergangenen Kalendermonats.
+1. Die Box „Kennzahlen" zeigt den „Aktuellen Saldo" groß an; darunter steht die Veränderung des Buchungssaldos zum Vormonat („Buchungssaldo … gg. Vormonat") als Betrag und mit Prozentangabe. Die Zeilen „Buchungssaldo {Monatsname}" listen die Betragssummen (Einnahmen minus Ausgaben) des laufenden und des vergangenen Kalendermonats.
 2. Das Diagramm darunter zeigt je Monat einen Einnahmen-Balken oberhalb und einen Ausgaben-Balken unterhalb der Nulllinie; die Legende darüber ordnet die Farben zu.
 3. Ein Mouse-Over auf einen Balken nennt Datum, Einnahmen und Ausgaben des Monats; unter dem Diagramm stehen die Jahressummen des laufenden Kalenderjahres.
 

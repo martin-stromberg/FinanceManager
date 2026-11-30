@@ -245,7 +245,7 @@ namespace FinanceManager.Web.ViewModels.Accounts
             var now = DateTime.UtcNow;
             var currentMonthStart = new DateTime(now.Year, now.Month, 1);
             var previousMonthStart = currentMonthStart.AddMonths(-1);
-            var monthLabelFormat = Localizer?["Card_InfoBox_MonthSum_Label"].Value ?? "Postings {0}";
+            var monthLabelFormat = Localizer?["Card_InfoBox_MonthSum_Label"].Value ?? "Net bookings {0}";
             keyFigures.Entries = new[]
             {
                 new InfoBoxEntry(

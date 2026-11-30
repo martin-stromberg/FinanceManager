@@ -3528,18 +3528,19 @@
   <data name="Card_InfoBox_Symbol_Upload" xml:space="preserve"><value>Bild hochladen</value></data>
   <data name="Card_InfoBox_Symbol_ChooseStandard" xml:space="preserve"><value>Standardbild wählen</value></data>
   <data name="Card_InfoBox_Symbol_NoImage" xml:space="preserve"><value>Kein Bild gewählt</value></data>
+  <data name="Card_InfoBox_Symbol_EditHint" xml:space="preserve"><value>Symbol bearbeiten — Klick für Optionen</value></data>
   <data name="Card_InfoBox_NoComparison" xml:space="preserve"><value>Keine Vergleichsdaten</value></data>
   <data name="Card_InfoBox_ChangeVsPreviousMonth" xml:space="preserve"><value>Buchungssaldo {0} gg. Vormonat</value></data>
   <data name="Card_InfoBox_Balance_Label" xml:space="preserve"><value>Aktueller Saldo</value></data>
   <data name="Err_Symbol_UploadFailed" xml:space="preserve"><value>Das Symbolbild konnte nicht hochgeladen werden.</value></data>
   <data name="Err_Symbol_AssignFailed" xml:space="preserve"><value>Das Symbol konnte nicht zugewiesen werden.</value></data>
-  <data name="Card_InfoBox_MonthSum_Label" xml:space="preserve"><value>Buchungen {0}</value></data>
+  <data name="Card_InfoBox_MonthSum_Label" xml:space="preserve"><value>Buchungssaldo {0}</value></data>
   <data name="SymbolPicker_Title" xml:space="preserve"><value>Standardbild wählen</value></data>
   <data name="SymbolPreview_Title" xml:space="preserve"><value>Symbol</value></data>
   <data name="Confirmation_AccountTypeChange_Title" xml:space="preserve"><value>Kontotyp ändern</value></data>
   <data name="Confirmation_AccountTypeChange_ToRuleBound_Message" xml:space="preserve"><value>Der Kontotyp wird von „{0}“ zu „{1}“ geändert. „{1}“ hat besondere Buchungsregeln: Offene Auszugsentwürfe auf diesem Konto lassen sich danach nur noch gemeinsam mit einem übergeordneten Auszugseintrag eines Girokontos buchen. Fortfahren?</value></data>
   <data name="Confirmation_AccountTypeChange_FromRuleBound_Message" xml:space="preserve"><value>Der Kontotyp wird von „{0}“ zu „{1}“ geändert. Bestehende Buchungen und deren Verknüpfungen bleiben unverändert bestehen. Fortfahren?</value></data>
-  <data name="Card_FieldInfo_AccountType_RuleBound" xml:space="preserve"><value>Regelgebundener Typ: Auszugsentwürfe sind nur als Split eines Elterneintrags eines Girokontos buchbar</value></data>
+  <data name="Card_FieldInfo_AccountType_RuleBound" xml:space="preserve"><value>Dieser Kontotyp hat besondere Buchungsregeln: Auszugsentwürfe lassen sich nur gemeinsam mit einem übergeordneten Auszugseintrag eines Girokontos buchen</value></data>
   <data name="Chart_Legend_Income" xml:space="preserve"><value>Einnahmen</value></data>
   <data name="Chart_Legend_Expense" xml:space="preserve"><value>Ausgaben</value></data>
   <data name="Chart_Total_YearIncome" xml:space="preserve"><value>Jahressumme Einnahmen {0}</value></data>
