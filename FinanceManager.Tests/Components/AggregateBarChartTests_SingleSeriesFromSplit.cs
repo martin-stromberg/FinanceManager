@@ -233,15 +233,11 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
 
     /// <summary>
     /// Fake <see cref="HttpMessageHandler"/> answering with an
-    /// <c>AggregateSplitSeriesDto</c> JSON payload: twelve months of <paramref name="year"/>
+    /// <c>AggregateSplitSeriesDto</c> JSON payload: twelve months of the configured window year
     /// (income 100+month, expense -20, June expense -500 producing a negative net month)
     /// plus twelve months of the previous year (income 50, expense -10) as the prior-year
     /// comparison basis.
     /// </summary>
-    /// <param name="year">The window year the payload covers.</param>
-    /// <param name="skipMonth">Optional month (1–12) omitted from the window-year points.</param>
-    /// <param name="zeroPriorIncome">When true the prior-year points carry income 0 so the
-    /// prior income sum is zero.</param>
     private sealed class SplitSeriesHandler : HttpMessageHandler
     {
         private readonly int _year;
