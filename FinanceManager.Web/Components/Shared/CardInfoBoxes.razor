@@ -1,0 +1,157 @@
+@typeparam TKeyValue
+@using FinanceManager.Web.ViewModels.Common
+@using Microsoft.AspNetCore.Components.Forms
+
+@* Generic renderer for the typed system info boxes of a card view model.
+   The view model owns data and interaction callbacks; this component has no entity knowledge. *@
+@if (Provider?.InfoBoxes is { Count: > 0 } boxes)
+{
+    <div class="card-infoboxes" style="display:flex;flex-direction:column;gap:.75rem;">
+        @foreach (var box in boxes)
+        {
+            <section class="card-infobox" style="border:1px solid var(--border);border-radius:6px;padding:.75rem;background:var(--panel-bg);">
+                <h5 class="card-infobox-title" style="margin:0 0 .5rem 0;font-size:.9rem;font-weight:600;">@(Localizer?[box.TitleResourceKey] ?? box.TitleResourceKey)</h5>
+                @switch (box.Kind)
+                {
+                    case CardInfoBoxKind.KeyValue when box is KeyValueInfoBox kv:
+                        @if (!string.IsNullOrWhiteSpace(kv.MainValueLabel))
+                        {
+                            <div class="card-infobox-main-label" style="font-size:.75rem;color:var(--muted);margin-bottom:.15rem;">@kv.MainValueLabel</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(kv.MainValue))
+                        {
+                            <div class="card-infobox-main" style="font-size:1.25rem;font-weight:600;@ToneStyle(kv.MainValueTone)">@kv.MainValue</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(kv.InfoText))
+                        {
+                            <div class="card-infobox-info" style="font-size:.8rem;margin-top:.15rem;@ToneStyle(kv.InfoTextTone)">@kv.InfoText</div>
+                        }
+                        @if (kv.Entries.Count > 0)
+                        {
+                            <ul class="card-infobox-entries" style="list-style:none;margin:.5rem 0 0 0;padding:0;display:flex;flex-direction:column;gap:.25rem;">
+                                @foreach (var e in kv.Entries)
+                                {
+                                    <li style="display:flex;justify-content:space-between;gap:.75rem;font-size:.8rem;">
+                                        <span class="entry-label" style="color:var(--muted);">@e.Label</span>
+                                        <span class="entry-value" style="font-weight:500;@ToneStyle(e.Tone)">@e.Value</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        break;
+                    case CardInfoBoxKind.Symbol when box is SymbolInfoBox sym:
+                        <div class="card-infobox-symbol" style="position:relative;">
+                            <button type="button" class="symbol-btn" title="@(sym.SymbolAttachmentId.HasValue ? (Localizer?["Card_InfoBox_Symbol_Title"].Value ?? "Symbol") : (Localizer?["Card_InfoBox_Symbol_NoImage"].Value ?? "No image"))"
+                                    @onclick="() => ToggleMenu(sym)"
+                                    style="width:64px;height:64px;padding:0;border:1px solid var(--border);border-radius:8px;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;">
+                                @if (sym.SymbolAttachmentId.HasValue)
+                                {
+                                    <img src="api/attachments/@sym.SymbolAttachmentId/download" alt="symbol" style="max-width:100%;max-height:100%;display:block;" />
+                                }
+                                else
+                                {
+                                    <svg class="icon" style="width:24px;height:24px;opacity:.6;" aria-hidden="true"><use href="icons/sprite.svg#@sym.PlaceholderSymbol"></use></svg>
+                                }
+                            </button>
+                            @if (_openMenu == sym)
+                            {
+                                @* Click-catcher under the menu (same pattern as the lookup overlays):
+                                   closes the menu on any outside click. *@
+                                <div class="symbol-menu-backdrop" @onclick="() => CloseMenu(sym)"
+                                     style="position:fixed;inset:0;z-index:20;"></div>
+                                <div class="symbol-menu"
+                                     style="position:absolute;left:0;top:calc(100% + .25rem);z-index:30;min-width:11rem;background:var(--panel-bg);border:1px solid var(--border);border-radius:6px;padding:.25rem;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:.1rem;">
+                                    @if (sym.ShowView)
+                                    {
+                                        <button type="button" class="menu-item" style="@MenuItemStyle" @onclick="() => InvokeViewAsync(sym)">
+                                            <svg class="icon" style="width:14px;height:14px;"><use href="icons/sprite.svg#search" /></svg>
+                                            <span>@(Localizer?["Card_InfoBox_Symbol_View"].Value ?? "View")</span>
+                                        </button>
+                                    }
+                                    @if (sym.AllowUpload)
+                                    {
+                                        @* Keyboard-accessible upload entry: a real <button> whose whole area is
+                                           covered by the transparent InputFile (same overlay pattern as the
+                                           ribbon file actions) so mouse, touch and keyboard all reach it. *@
+                                        <button type="button" class="menu-item" style="@MenuItemStyle position:relative;">
+                                            <InputFile OnChange="(InputFileChangeEventArgs e) => OnSymbolFileAsync(e, sym)" accept="image/*" style="@FileOverlayInputStyle" />
+                                            <svg class="icon" style="width:14px;height:14px;"><use href="icons/sprite.svg#upload" /></svg>
+                                            <span>@(Localizer?["Card_InfoBox_Symbol_Upload"].Value ?? "Upload image")</span>
+                                        </button>
+                                    }
+                                    @if (sym.AllowStandard)
+                                    {
+                                        <button type="button" class="menu-item" style="@MenuItemStyle" @onclick="() => InvokeStandardAsync(sym)">
+                                            <svg class="icon" style="width:14px;height:14px;"><use href="icons/sprite.svg#image" /></svg>
+                                            <span>@(Localizer?["Card_InfoBox_Symbol_ChooseStandard"].Value ?? "Choose standard symbol")</span>
+                                        </button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        break;
+                }
+            </section>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public BaseCardViewModel<TKeyValue>? Provider { get; set; }
+    [Parameter] public Microsoft.Extensions.Localization.IStringLocalizer? Localizer { get; set; }
+
+    private const string MenuItemStyle = "display:flex;align-items:center;gap:.4rem;padding:.35rem .5rem;border:0;background:transparent;color:inherit;font-size:.8rem;text-align:left;border-radius:4px;cursor:pointer;width:100%;";
+    private const string FileOverlayInputStyle = "position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;z-index:2;cursor:pointer;";
+
+    private SymbolInfoBox? _openMenu;
+
+    private void ToggleMenu(SymbolInfoBox sym)
+        => _openMenu = ReferenceEquals(_openMenu, sym) ? null : sym;
+
+    private void CloseMenu(SymbolInfoBox sym)
+    {
+        if (ReferenceEquals(_openMenu, sym)) { _openMenu = null; }
+    }
+
+    private async Task InvokeViewAsync(SymbolInfoBox sym)
+    {
+        CloseMenu(sym);
+        if (sym.OnViewRequested != null) { await sym.OnViewRequested(); }
+    }
+
+    private async Task InvokeStandardAsync(SymbolInfoBox sym)
+    {
+        CloseMenu(sym);
+        if (sym.OnChooseStandardRequested != null) { await sym.OnChooseStandardRequested(); }
+    }
+
+    private async Task OnSymbolFileAsync(InputFileChangeEventArgs e, SymbolInfoBox sym)
+    {
+        CloseMenu(sym);
+        try
+        {
+            var file = e.File;
+            if (file == null || sym.OnUploadAsync == null) { return; }
+            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024); // 10MB
+            await sym.OnUploadAsync(stream, file.Name, file.ContentType ?? "application/octet-stream");
+        }
+        catch (Exception ex)
+        {
+            if (sym.OnUploadFailedAsync != null)
+            {
+                await sym.OnUploadFailedAsync(ex);
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine(ex);
+            }
+        }
+    }
+
+    private static string ToneStyle(InfoValueTone tone) => tone switch
+    {
+        InfoValueTone.Positive => "color:var(--success,#34d399);",
+        InfoValueTone.Negative => "color:var(--danger,#f87171);",
+        _ => string.Empty
+    };
+}

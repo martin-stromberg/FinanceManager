@@ -4,6 +4,7 @@ using FinanceManager.Domain.Attachments;
 using FinanceManager.Web.Controllers;
 using FinanceManager.Web.Infrastructure.Attachments;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +13,8 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -43,11 +46,26 @@ public sealed class AttachmentsControllerTests
         public long? MaxRequestBodySize { get; set; }
     }
 
+    /// <summary>
+    /// Minimal <see cref="IWebHostEnvironment"/> fake whose <see cref="IWebHostEnvironment.WebRootPath"/>
+    /// can point at a temporary directory so tests can seed standard-symbol catalog assets.
+    /// </summary>
+    private sealed class TestWebHostEnvironment : IWebHostEnvironment
+    {
+        public string WebRootPath { get; set; } = Path.Combine(Path.GetTempPath(), "fm-tests-webroot");
+        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+        public string ApplicationName { get; set; } = "tests";
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+        public string ContentRootPath { get; set; } = Path.GetTempPath();
+        public string EnvironmentName { get; set; } = Environments.Development;
+    }
+
     private static (
         AttachmentsController controller,
         Mock<IAttachmentService> service,
         Mock<IAttachmentCategoryService> cats,
-        TestCurrentUser current
+        TestCurrentUser current,
+        TestWebHostEnvironment env
     ) Create(AttachmentUploadOptions? options = null)
     {
         var svc = new Mock<IAttachmentService>(MockBehavior.Strict);
@@ -75,14 +93,15 @@ public sealed class AttachmentsControllerTests
 
         var dp = DataProtectionProvider.Create("tests");
         var policy = new AttachmentContentPolicy(opts);
-        var controller = new AttachmentsController(svc.Object, cats.Object, current, NullLogger<AttachmentsController>.Instance, opts, policy, loc.Object, dp)
+        var env = new TestWebHostEnvironment();
+        var controller = new AttachmentsController(svc.Object, cats.Object, current, NullLogger<AttachmentsController>.Instance, opts, policy, loc.Object, dp, env)
         {
             ControllerContext = new ControllerContext
             {
                 HttpContext = new DefaultHttpContext()
             }
         };
-        return (controller, svc, cats, current);
+        return (controller, svc, cats, current, env);
     }
 
     /// <summary>
@@ -91,7 +110,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task UploadAsync_ShouldReject_EmptyFile()
     {
-        var (controller, _, _, _) = Create();
+        var (controller, _, _, _, _) = Create();
         var stream = new MemoryStream(Array.Empty<byte>());
         var formFile = new FormFile(stream, 0, 0, "file", "a.pdf") { Headers = new HeaderDictionary(), ContentType = "application/pdf" };
 
@@ -110,7 +129,7 @@ public sealed class AttachmentsControllerTests
     public async Task UploadAsync_ShouldReject_TooLarge()
     {
         var opts = new AttachmentUploadOptions { MaxSizeBytes = 5, AllowedMimeTypes = new[] { "application/pdf" } };
-        var (controller, _, _, _) = Create(opts);
+        var (controller, _, _, _, _) = Create(opts);
         var data = new byte[6];
         var formFile = new FormFile(new MemoryStream(data), 0, data.Length, "file", "a.pdf") { Headers = new HeaderDictionary(), ContentType = "application/pdf" };
 
@@ -129,7 +148,7 @@ public sealed class AttachmentsControllerTests
     public async Task UploadAsync_ShouldReject_UnsupportedContentType()
     {
         var opts = new AttachmentUploadOptions { MaxSizeBytes = 1024, AllowedMimeTypes = new[] { "application/pdf" } };
-        var (controller, _, _, _) = Create(opts);
+        var (controller, _, _, _, _) = Create(opts);
         var data = new byte[10];
         var formFile = new FormFile(new MemoryStream(data), 0, data.Length, "file", "a.bin") { Headers = new HeaderDictionary(), ContentType = "application/octet-stream" };
 
@@ -149,7 +168,7 @@ public sealed class AttachmentsControllerTests
     public async Task UploadAsync_ShouldAccept_ValidPdf()
     {
         var opts = new AttachmentUploadOptions { MaxSizeBytes = 1024, AllowedMimeTypes = new[] { "application/pdf" } };
-        var (controller, service, _, current) = Create(opts);
+        var (controller, service, _, current, _) = Create(opts);
         var data = "%PDF-1.7 test"u8.ToArray();
         var formFile = new FormFile(new MemoryStream(data), 0, data.Length, "file", "doc.pdf") { Headers = new HeaderDictionary(), ContentType = "application/pdf" };
         var dto = new AttachmentDto(
@@ -181,7 +200,7 @@ public sealed class AttachmentsControllerTests
     public async Task UploadAsync_ShouldAccept_SafeSvg()
     {
         var opts = new AttachmentUploadOptions { MaxSizeBytes = 1024, AllowedMimeTypes = new[] { "image/svg+xml" } };
-        var (controller, service, _, current) = Create(opts);
+        var (controller, service, _, current, _) = Create(opts);
         var entityId = Guid.NewGuid();
         var data = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1H0z"/></svg>"""u8.ToArray();
         var formFile = new FormFile(new MemoryStream(data), 0, data.Length, "file", "symbol.svg") { Headers = new HeaderDictionary(), ContentType = "image/svg+xml" };
@@ -215,7 +234,7 @@ public sealed class AttachmentsControllerTests
     public async Task UploadAsync_ShouldReject_UnsafeSvg()
     {
         var opts = new AttachmentUploadOptions { MaxSizeBytes = 1024, AllowedMimeTypes = new[] { "image/svg+xml" } };
-        var (controller, _, _, _) = Create(opts);
+        var (controller, _, _, _, _) = Create(opts);
         var data = """<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script></svg>"""u8.ToArray();
         var formFile = new FormFile(new MemoryStream(data), 0, data.Length, "file", "symbol.svg") { Headers = new HeaderDictionary(), ContentType = "image/svg+xml" };
 
@@ -235,7 +254,7 @@ public sealed class AttachmentsControllerTests
     public async Task UploadAsync_ShouldReject_HeaderBytesMismatch()
     {
         var opts = new AttachmentUploadOptions { MaxSizeBytes = 1024, AllowedMimeTypes = new[] { "application/pdf", "image/png" } };
-        var (controller, _, _, _) = Create(opts);
+        var (controller, _, _, _, _) = Create(opts);
         var data = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2 };
         var formFile = new FormFile(new MemoryStream(data), 0, data.Length, "file", "doc.pdf") { Headers = new HeaderDictionary(), ContentType = "application/pdf" };
 
@@ -255,7 +274,7 @@ public sealed class AttachmentsControllerTests
     public async Task UploadAsync_ShouldNormalize_EmptyClientContentType_FromBytes()
     {
         var opts = new AttachmentUploadOptions { MaxSizeBytes = 1024, AllowedMimeTypes = new[] { "image/png" } };
-        var (controller, service, _, current) = Create(opts);
+        var (controller, service, _, current, _) = Create(opts);
         var entityId = Guid.NewGuid();
         var data = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2 };
         var formFile = new FormFile(new MemoryStream(data), 0, data.Length, "file", "image.bin") { Headers = new HeaderDictionary(), ContentType = "" };
@@ -277,7 +296,7 @@ public sealed class AttachmentsControllerTests
     public async Task UploadAsync_ShouldReject_TextWithNulByte()
     {
         var opts = new AttachmentUploadOptions { MaxSizeBytes = 1024, AllowedMimeTypes = new[] { "text/plain" } };
-        var (controller, _, _, _) = Create(opts);
+        var (controller, _, _, _, _) = Create(opts);
         var data = new byte[] { (byte)'a', 0, (byte)'b' };
         var formFile = new FormFile(new MemoryStream(data), 0, data.Length, "file", "notes.txt") { Headers = new HeaderDictionary(), ContentType = "text/plain" };
 
@@ -378,7 +397,7 @@ public sealed class AttachmentsControllerTests
         Assert.Single(form.Files);
 
         var opts = new AttachmentUploadOptions { MaxSizeBytes = configuredLimit, AllowedMimeTypes = new[] { "application/pdf" } };
-        var (controller, service, _, current) = Create(opts);
+        var (controller, service, _, current, _) = Create(opts);
         var entityId = Guid.NewGuid();
         var data = "%PDF-1.7 test"u8.ToArray();
         var formFile = new FormFile(new MemoryStream(data), 0, data.Length, "file", "doc.pdf") { Headers = new HeaderDictionary(), ContentType = "application/pdf" };
@@ -398,7 +417,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task UploadAsync_ShouldCreateUrl_WhenUrlProvided()
     {
-        var (controller, service, _, current) = Create();
+        var (controller, service, _, current, _) = Create();
         var entityId = Guid.NewGuid();
         var dto = new AttachmentDto(
             Id: Guid.NewGuid(),
@@ -428,7 +447,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task UploadAsync_ShouldReject_WhenNeitherFileNorUrlProvided()
     {
-        var (controller, _, _, _) = Create();
+        var (controller, _, _, _, _) = Create();
 
         var resp = await controller.UploadAsync((short)AttachmentEntityKind.Contact, Guid.NewGuid(), null, null, null, CancellationToken.None);
 
@@ -444,7 +463,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task UploadAsync_ShouldReject_InvalidEntityKind()
     {
-        var (controller, _, _, _) = Create();
+        var (controller, _, _, _, _) = Create();
         var resp = await controller.UploadAsync(short.MaxValue, Guid.NewGuid(), null, null, "http://example", CancellationToken.None);
         var bad = Assert.IsType<BadRequestObjectResult>(resp);
         var err = Assert.IsType<ApiErrorDto>(bad.Value);
@@ -459,7 +478,7 @@ public sealed class AttachmentsControllerTests
     public async Task UploadAsync_ShouldPass_CategoryId_ToService_OnUpload()
     {
         var opts = new AttachmentUploadOptions { MaxSizeBytes = 1024, AllowedMimeTypes = new[] { "application/pdf" } };
-        var (controller, service, _, current) = Create(opts);
+        var (controller, service, _, current, _) = Create(opts);
         var entityId = Guid.NewGuid();
         var categoryId = Guid.NewGuid();
         var data = "%PDF-1.7 test"u8.ToArray();
@@ -480,7 +499,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task UploadAsync_ShouldPass_CategoryId_ToService_OnCreateUrl()
     {
-        var (controller, service, _, current) = Create();
+        var (controller, service, _, current, _) = Create();
         var entityId = Guid.NewGuid();
         var categoryId = Guid.NewGuid();
 
@@ -497,7 +516,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task DownloadAsync_ShouldReturn_NotFound_WhenMissing()
     {
-        var (controller, service, _, current) = Create();
+        var (controller, service, _, current, _) = Create();
         var id = Guid.NewGuid();
         service.Setup(s => s.DownloadAsync(current.UserId, id, It.IsAny<CancellationToken>()))
                .ReturnsAsync(((Stream, string, string)?)null);
@@ -515,7 +534,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task DownloadAsync_ShouldReturn_FileContentResult()
     {
-        var (controller, service, _, current) = Create();
+        var (controller, service, _, current, _) = Create();
         var id = Guid.NewGuid();
         var content = new MemoryStream(new byte[] { 1, 2, 3 });
         service.Setup(s => s.DownloadAsync(current.UserId, id, It.IsAny<CancellationToken>()))
@@ -537,7 +556,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task DownloadAsync_ShouldFallback_RiskyContentType_ToOctetStream()
     {
-        var (controller, service, _, current) = Create();
+        var (controller, service, _, current, _) = Create();
         var id = Guid.NewGuid();
         var content = new MemoryStream(new byte[] { 1, 2, 3 });
         service.Setup(s => s.DownloadAsync(current.UserId, id, It.IsAny<CancellationToken>()))
@@ -560,7 +579,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task DownloadAsync_ShouldReturnSvgContentType_ForStoredSvg()
     {
-        var (controller, service, _, current) = Create();
+        var (controller, service, _, current, _) = Create();
         var id = Guid.NewGuid();
         var content = new MemoryStream("""<svg xmlns="http://www.w3.org/2000/svg"></svg>"""u8.ToArray());
         service.Setup(s => s.DownloadAsync(current.UserId, id, It.IsAny<CancellationToken>()))
@@ -576,12 +595,60 @@ public sealed class AttachmentsControllerTests
     }
 
     /// <summary>
+    /// Verifies the standard-symbol catalog short-circuit of <see cref="AttachmentsController.DownloadAsync"/>:
+    /// a catalog id resolves to the static asset under <c>WebRootPath</c> without any attachment record,
+    /// authentication, or token — the catalog is the documented cross-user data pool. Uses the test
+    /// <see cref="IWebHostEnvironment"/> to seed the asset in a temporary webroot.
+    /// </summary>
+    [Fact]
+    public async Task DownloadAsync_ShouldServe_CatalogSymbol_FromWebRoot()
+    {
+        var (controller, service, _, _, env) = Create();
+        var entry = global::FinanceManager.Shared.StandardSymbolCatalog.Entries[0];
+        var assetPath = Path.Combine(env.WebRootPath, entry.AssetPath.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(assetPath)!);
+        await File.WriteAllTextAsync(assetPath, """<svg xmlns="http://www.w3.org/2000/svg"></svg>""", TestContext.Current.CancellationToken);
+        try
+        {
+            var resp = await controller.DownloadAsync(entry.Id, null, CancellationToken.None);
+
+            var file = Assert.IsType<PhysicalFileResult>(resp);
+            Assert.Equal("image/svg+xml", file.ContentType);
+            Assert.Equal(assetPath, file.FileName);
+            // The attachment service must not be consulted for catalog ids.
+            service.Verify(s => s.DownloadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+        finally
+        {
+            if (File.Exists(assetPath)) { File.Delete(assetPath); }
+        }
+    }
+
+    /// <summary>
+    /// Verifies that a catalog id whose asset file is missing on disk returns 404 rather than an error —
+    /// keeps the endpoint honest when a wwwroot deployment drops a symbol asset.
+    /// </summary>
+    [Fact]
+    public async Task DownloadAsync_ShouldReturn_NotFound_WhenCatalogAssetMissing()
+    {
+        var (controller, service, _, _, env) = Create();
+        var entry = global::FinanceManager.Shared.StandardSymbolCatalog.Entries[0];
+        var assetPath = Path.Combine(env.WebRootPath, entry.AssetPath.Replace('/', Path.DirectorySeparatorChar));
+        if (File.Exists(assetPath)) { File.Delete(assetPath); }
+
+        var resp = await controller.DownloadAsync(entry.Id, null, CancellationToken.None);
+
+        Assert.IsType<NotFoundResult>(resp);
+        service.Verify(s => s.DownloadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
     /// Verifies that a successful delete returns 204 No Content.
     /// </summary>
     [Fact]
     public async Task DeleteAsync_ShouldReturn_NoContent_WhenDeleted()
     {
-        var (controller, service, _, current) = Create();
+        var (controller, service, _, current, _) = Create();
         var id = Guid.NewGuid();
         service.Setup(s => s.DeleteAsync(current.UserId, id, It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
@@ -596,7 +663,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task DeleteAsync_ShouldReturn_NotFound_WhenMissing()
     {
-        var (controller, service, _, current) = Create();
+        var (controller, service, _, current, _) = Create();
         var id = Guid.NewGuid();
         service.Setup(s => s.DeleteAsync(current.UserId, id, It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
@@ -611,7 +678,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task UpdateAsync_ShouldReturn_NoContent_WhenUpdated()
     {
-        var (controller, service, _, current) = Create();
+        var (controller, service, _, current, _) = Create();
         var id = Guid.NewGuid();
         service.Setup(s => s.UpdateCoreAsync(current.UserId, id, "name.pdf", null, It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
@@ -626,7 +693,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task UpdateAsync_ShouldReturn_NotFound_WhenMissing()
     {
-        var (controller, service, _, current) = Create();
+        var (controller, service, _, current, _) = Create();
         var id = Guid.NewGuid();
         service.Setup(s => s.UpdateCoreAsync(current.UserId, id, null, null, It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
@@ -641,7 +708,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task UpdateCategoryAsync_ShouldReturn_NoContent_WhenUpdated()
     {
-        var (controller, service, _, current) = Create();
+        var (controller, service, _, current, _) = Create();
         var id = Guid.NewGuid();
         var cat = Guid.NewGuid();
         service.Setup(s => s.UpdateCategoryAsync(current.UserId, id, cat, It.IsAny<CancellationToken>())).ReturnsAsync(true);
@@ -657,7 +724,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task UpdateCategoryAsync_ShouldReturn_NotFound_WhenMissing()
     {
-        var (controller, service, _, current) = Create();
+        var (controller, service, _, current, _) = Create();
         var id = Guid.NewGuid();
         service.Setup(s => s.UpdateCategoryAsync(current.UserId, id, null, It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
@@ -673,7 +740,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task ListAsync_ShouldReject_InvalidEntityKind()
     {
-        var (controller, _, _, _) = Create();
+        var (controller, _, _, _, _) = Create();
         var resp = await controller.ListAsync(short.MaxValue, Guid.NewGuid(), 0, 50, null, null, null, CancellationToken.None);
         var bad = Assert.IsType<BadRequestObjectResult>(resp);
         var err = Assert.IsType<ApiErrorDto>(bad.Value);
@@ -687,7 +754,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task ListAsync_ShouldReturn_EnvelopeWithItems()
     {
-        var (controller, service, _, current) = Create();
+        var (controller, service, _, current, _) = Create();
         var entityId = Guid.NewGuid();
         var list = new[] { new AttachmentDto(Guid.NewGuid(), (short)AttachmentEntityKind.Contact, entityId, "a.pdf", "application/pdf", 1, null, DateTime.UtcNow, false) } as IReadOnlyList<AttachmentDto>;
         service.Setup(s => s.ListAsync(current.UserId, AttachmentEntityKind.Contact, entityId, 0, 50, null, null, null, It.IsAny<CancellationToken>())).ReturnsAsync(list);
@@ -709,7 +776,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task ListCategoriesAsync_ShouldReturn_ListFromService()
     {
-        var (controller, _, cats, current) = Create();
+        var (controller, _, cats, current, _) = Create();
         var list = new[] { new AttachmentCategoryDto(Guid.NewGuid(), "Docs", false, false) } as IReadOnlyList<AttachmentCategoryDto>;
         cats.Setup(s => s.ListAsync(current.UserId, It.IsAny<CancellationToken>())).ReturnsAsync(list);
 
@@ -725,7 +792,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task CreateCategoryAsync_ShouldReturn_CreatedDto()
     {
-        var (controller, _, cats, current) = Create();
+        var (controller, _, cats, current, _) = Create();
         var catId = Guid.NewGuid();
         var dto = new AttachmentCategoryDto(catId, "Docs", false, true);
         cats.Setup(s => s.CreateAsync(current.UserId, "Docs", It.IsAny<CancellationToken>())).ReturnsAsync(dto);
@@ -743,7 +810,7 @@ public sealed class AttachmentsControllerTests
     [Fact]
     public async Task CreateCategoryAsync_ShouldReturn_BadRequest_WhenInvalid()
     {
-        var (controller, _, cats, current) = Create();
+        var (controller, _, cats, current, _) = Create();
         var req = new AttachmentCreateCategoryRequest("");
 
         cats.Setup(s => s.CreateAsync(current.UserId, "", It.IsAny<CancellationToken>()))

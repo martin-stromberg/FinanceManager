@@ -21,6 +21,16 @@
         </div>
     }
 
+    @if (ViewModel?.Legend?.Count > 0)
+    {
+        <div class="chart-legend">
+            @foreach (var l in ViewModel.Legend)
+            {
+                <span class="legend-item"><span class="legend-swatch" style="background:@l.Color;"></span>@l.Title</span>
+            }
+        </div>
+    }
+
     <div class="chart" style="--bar-color:@(ViewModel?.PositiveColor ?? "#2d6cdf");--bar-neg:@(ViewModel?.NegativeColor ?? "#c94");--axis:@(ViewModel?.AxisColor ?? "#555");">
         @if (_loading && _data.Count == 0)
         {
@@ -44,7 +54,7 @@
         }
         else
         {
-            var maxAbs = _data.Select(p => Math.Abs(p.Amount)).DefaultIfEmpty(0m).Max();
+            var maxAbs = _data.SelectMany(p => p.Amounts ?? (IReadOnlyList<decimal>)new[] { p.Amount }).Select(Math.Abs).DefaultIfEmpty(0m).Max();
             var barsHeight = (ViewModel?.BarsHeightPx ?? (ViewModel?.Compact == true ? 100 : 180));
             var halfHeight = (decimal)barsHeight / 2m;
             var scale = maxAbs == 0 ? 0 : halfHeight / maxAbs;
@@ -53,33 +63,52 @@
             <div class="bars-scroll">
                 <div class="bars-track" style="min-width:@($"{barTrackMinWidth}px");">
                     <div class="bars-wrapper" style="height:@(barsHeight)px;">
-                        <div class="bar-row pos">
-                            @foreach (var p in _data)
+                        @* The upper (pos) and lower (neg) half-rows share one rendering loop; only the
+                           sign filter, height sign and class names differ between them. *@
+                        @foreach (var upper in new[] { true, false })
+                        {
+                            <div class="bar-row @(upper ? "pos" : "neg")">
+                                @foreach (var p in _data)
+                                {
+                                    <div class="bar-cell">
+                                        @if (p.Amounts != null)
+                                        {
+                                            @for (int i = 0; i < p.Amounts.Count; i++)
+                                            {
+                                                var v = p.Amounts[i];
+                                                if (upper == (v > 0))
+                                                {
+                                                    var h = (int)Math.Round((double)(Math.Abs(v) * scale));
+                                                    <div class="bar @(upper ? "bar-pos" : "bar-neg")"
+                                                         role="img"
+                                                         aria-label="@BuildAria(p)"
+                                                         title="@BuildTooltip(p)"
+                                                         style="height:@(h)px;@SeriesColorStyle(i)"></div>
+                                                }
+                                            }
+                                        }
+                                        else
+                                        {
+                                            var v = upper ? p.Amount : -p.Amount;
+                                            var h = v > 0 ? (int)Math.Round((double)(v * scale)) : 0;
+                                            <div class="bar @(upper ? "bar-pos" : "bar-neg")"
+                                                 role="img"
+                                                 aria-label="@BuildAria(p)"
+                                                 title="@BuildTooltip(p)"
+                                                 style="height:@(h)px;"></div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            @if (upper)
                             {
-                                var h = p.Amount > 0 ? (int)Math.Round((double)(p.Amount * scale)) : 0;
-                                <div class="bar bar-pos"
-                                     role="img"
-                                     aria-label="@BuildAria(p)"
-                                     title="@BuildTooltip(p)"
-                                     style="height:@(h)px;"></div>
+                                <div class="zero-line"></div>
                             }
-                        </div>
-                        <div class="zero-line"></div>
-                        <div class="bar-row neg">
-                            @foreach (var p in _data)
-                            {
-                                var h = p.Amount < 0 ? (int)Math.Round((double)(-p.Amount * scale)) : 0;
-                                <div class="bar bar-neg"
-                                     role="img"
-                                     aria-label="@BuildAria(p)"
-                                     title="@BuildTooltip(p)"
-                                     style="height:@(h)px;"></div>
-                            }
-                        </div>
+                        }
                     </div>
 
                     <div class="labels-row">
-                        @{ int idx=0; foreach (var p in _data) { bool show = ShouldShowLabel(idx, _data.Count); <div class="lbl @(show?string.Empty:"skip")" aria-hidden="@(show? "false":"true")">@FormatLabel(p.PeriodStart)</div>; idx++; } }
+                        @{ int idx=0; foreach (var p in _data) { bool show = ShouldShowLabel(idx, _data.Count); <div class="lbl @(show?string.Empty:"skip")" aria-hidden="@(show? "false":"true")">@(p.ShortLabel ?? FormatLabel(p.PeriodStart))</div>; idx++; } }
                     </div>
                 </div>
             </div>
@@ -98,6 +127,27 @@
             }
         }
     </div>
+
+    @if (ViewModel?.Totals?.Count > 0)
+    {
+        <div class="chart-totals">
+            @foreach (var t in ViewModel.Totals)
+            {
+                <div class="chart-total @ToneClass(t.ValueTone)">
+                    @if (!string.IsNullOrWhiteSpace(t.IconSymbol))
+                    {
+                        <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#@t.IconSymbol"></use></svg>
+                    }
+                    <span class="total-title">@t.Title</span>
+                    <span class="total-value">@t.Value</span>
+                    @if (!string.IsNullOrWhiteSpace(t.InfoText))
+                    {
+                        <span class="total-info">@t.InfoText</span>
+                    }
+                </div>
+            }
+        </div>
+    }
 </div>
 
 @code {
@@ -109,7 +159,7 @@
     private readonly List<Point> _data = new();
     private string? TitleToShow => ViewModel?.Title;
 
-    private sealed record Point(DateTime PeriodStart, decimal Amount);
+    private sealed record Point(DateTime PeriodStart, decimal Amount, IReadOnlyList<decimal>? Amounts, string? ShortLabel, string? LongText);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -152,7 +202,7 @@
         {
             foreach (var p in ViewModel.Data)
             {
-                _data.Add(new Point(p.PeriodStart, p.Amount));
+                _data.Add(new Point(p.PeriodStart, p.Amount, p.Amounts, p.ShortLabel, p.LongText));
             }
             _multipleYears = ViewModel.MultipleYears;
             _loading = ViewModel.Loading;
@@ -202,6 +252,22 @@
     private string BuildTooltip(Point p)
     {
         var culture = CultureInfo.CurrentUICulture;
+        if (!string.IsNullOrWhiteSpace(p.LongText))
+        {
+            return p.LongText!;
+        }
+        if (p.Amounts != null)
+        {
+            // Compose a tooltip from the series values and the legend titles.
+            var parts = new List<string>();
+            for (int i = 0; i < p.Amounts.Count; i++)
+            {
+                var title = ViewModel?.Legend != null && i < ViewModel.Legend.Count ? ViewModel.Legend[i].Title : null;
+                var val = p.Amounts[i].ToString("N2", culture);
+                parts.Add(string.IsNullOrWhiteSpace(title) ? val : string.Concat(title, " ", val));
+            }
+            return string.Format(culture, "{0}: {1}", p.PeriodStart.ToString("d", culture), string.Join(" · ", parts));
+        }
         if (string.Equals(_period, "Quarter", StringComparison.OrdinalIgnoreCase))
         {
             var q = ((p.PeriodStart.Month - 1) / 3) + 1;
@@ -223,5 +289,37 @@
 
     private string BuildAria(Point p) => Localizer["AriaBar", p.PeriodStart.ToString("yyyy-MM-dd"), p.Amount];
 
-    private sealed class TimeSeriesResponse { public DateTime PeriodStart { get; set; } public decimal Amount { get; set; } }
+    /// <summary>
+    /// Returns an inline background override for series index <paramref name="i"/> based on the legend
+    /// colors (falls back to the theme colors for index 0/1, empty for unknown indexes).
+    /// </summary>
+    /// <param name="i">Series index inside <c>TimeSeriesPoint.Amounts</c>.</param>
+    /// <returns>An inline style fragment or <see cref="string.Empty"/>.</returns>
+    private string SeriesColorStyle(int i)
+    {
+        var legend = ViewModel?.Legend;
+        if (legend != null && i < legend.Count)
+        {
+            return $"background:{legend[i].Color};";
+        }
+        return i switch
+        {
+            0 => $"background:{ViewModel?.PositiveColor ?? "#2d6cdf"};",
+            1 => $"background:{ViewModel?.NegativeColor ?? "#c94"};",
+            _ => string.Empty
+        };
+    }
+
+    /// <summary>
+    /// Maps an <see cref="InfoValueTone"/> onto the CSS tone class used by the totals row.
+    /// </summary>
+    /// <param name="tone">The semantic tone.</param>
+    /// <returns>The CSS class name.</returns>
+    private static string ToneClass(InfoValueTone tone)
+        => tone switch
+        {
+            InfoValueTone.Positive => "tone-pos",
+            InfoValueTone.Negative => "tone-neg",
+            _ => "tone-neutral"
+        };
 }

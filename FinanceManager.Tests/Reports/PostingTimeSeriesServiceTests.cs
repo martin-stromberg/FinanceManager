@@ -180,4 +180,166 @@ public sealed class PostingTimeSeriesServiceTests
         Assert.Equal(300m + 310m, planSeries.Select(p => p.Amount).Sum());
         Assert.Equal(400m + 410m, securitySeries.Select(p => p.Amount).Sum());
     }
+
+    /// <summary>
+    /// <see cref="PostingTimeSeriesService.GetMonthlySplitAsync"/> must group postings by UTC booking-date
+    /// month, split the sums by amount sign (Income ≥ 0, Expense ≤ 0), return points ascending, and supply
+    /// current/previous calendar month plus year-to-date sums in the same response.
+    /// </summary>
+    [Fact]
+    public async Task GetMonthlySplitAsync_ShouldSplitBySign_AndComputeMonthAndYtd()
+    {
+        using var db = CreateDb();
+        var user = new FinanceManager.Domain.Users.User("u1", "pw", false);
+        db.Users.Add(user);
+        var bankContact = new FinanceManager.Domain.Contacts.Contact(user.Id, "Bank", ContactType.Bank, null, null);
+        db.Contacts.Add(bankContact);
+        var acc = new Account(user.Id, AccountType.Giro, "Konto", null, bankContact.Id);
+        var other = new Account(user.Id, AccountType.Giro, "Andere", null, bankContact.Id);
+        db.Accounts.AddRange(acc, other);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var now = DateTime.UtcNow;
+        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var prevMonthStart = monthStart.AddMonths(-1);
+        var olderStart = monthStart.AddMonths(-3);
+
+        var seeded = new List<(DateTime Date, decimal Amount)>();
+        void AddPosting(Guid accountId, DateTime date, decimal amount)
+        {
+            db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Bank, accountId, null, null, null, date, amount));
+            seeded.Add((date, amount));
+        }
+
+        // Current-month seeds use 'now' itself: monthStart.AddDays(n) would be future-dated on
+        // the first days of a month, and future postings are excluded from the summaries.
+        AddPosting(acc.Id, now, 100m);
+        AddPosting(acc.Id, now, 20m);
+        AddPosting(acc.Id, now, -30m);
+        AddPosting(acc.Id, prevMonthStart.AddDays(1), 50m);
+        AddPosting(acc.Id, prevMonthStart.AddDays(2), -80m);
+        AddPosting(acc.Id, olderStart.AddDays(1), 10m);
+        AddPosting(acc.Id, olderStart.AddDays(2), -5m);
+        // noise: other account of same owner + non-bank posting on the same account id space
+        db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Bank, other.Id, null, null, null, monthStart.AddDays(1), 999m));
+        db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Contact, null, bankContact.Id, null, null, monthStart.AddDays(1), 777m));
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var svc = new PostingTimeSeriesService(db);
+        var res = await svc.GetMonthlySplitAsync(user.Id, PostingKind.Bank, acc.Id, 36, null, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(res);
+        // Points: chronological, sign-split per month
+        Assert.Equal(new[] { olderStart, prevMonthStart, monthStart }, res!.Points.Select(p => p.PeriodStart).ToArray());
+        var older = res.Points[0];
+        Assert.Equal(10m, older.Income);
+        Assert.Equal(-5m, older.Expense);
+        var prev = res.Points[1];
+        Assert.Equal(50m, prev.Income);
+        Assert.Equal(-80m, prev.Expense);
+        var cur = res.Points[2];
+        Assert.Equal(120m, cur.Income);
+        Assert.Equal(-30m, cur.Expense);
+
+        // Month summaries
+        Assert.Equal(120m, res.CurrentMonthIncome);
+        Assert.Equal(-30m, res.CurrentMonthExpense);
+        Assert.Equal(50m, res.PreviousMonthIncome);
+        Assert.Equal(-80m, res.PreviousMonthExpense);
+
+        // YTD: only postings of the current calendar year
+        var yearStart = new DateTime(now.Year, 1, 1);
+        var ytdIncome = seeded.Where(s => s.Date >= yearStart && s.Amount > 0).Sum(s => s.Amount);
+        var ytdExpense = seeded.Where(s => s.Date >= yearStart && s.Amount < 0).Sum(s => s.Amount);
+        Assert.Equal(ytdIncome, res.YearToDateIncome);
+        Assert.Equal(ytdExpense, res.YearToDateExpense);
+        Assert.Equal(now.Year, res.Year);
+    }
+
+    /// <summary>
+    /// Without any postings in the previous calendar month, <c>PreviousMonth*</c> must be
+    /// <c>null</c> — the null semantics drive the defined "no comparison data" state of the UI.
+    /// </summary>
+    [Fact]
+    public async Task GetMonthlySplitAsync_ShouldReturnNullPreviousMonth_WhenNoData()
+    {
+        using var db = CreateDb();
+        var user = new FinanceManager.Domain.Users.User("u1", "pw", false);
+        db.Users.Add(user);
+        var bankContact = new FinanceManager.Domain.Contacts.Contact(user.Id, "Bank", ContactType.Bank, null, null);
+        db.Contacts.Add(bankContact);
+        var acc = new Account(user.Id, AccountType.Giro, "Konto", null, bankContact.Id);
+        db.Accounts.Add(acc);
+        var now = DateTime.UtcNow;
+        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        // Current-month seed uses 'now' itself: monthStart.AddDays(1) would be future-dated on
+        // the first of a month, and future postings are excluded from the summaries.
+        db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Bank, acc.Id, null, null, null, now, 42m));
+        db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Bank, acc.Id, null, null, null, monthStart.AddMonths(-4), 7m));
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var svc = new PostingTimeSeriesService(db);
+        var res = await svc.GetMonthlySplitAsync(user.Id, PostingKind.Bank, acc.Id, 36, null, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(res);
+        Assert.Null(res!.PreviousMonthIncome);
+        Assert.Null(res.PreviousMonthExpense);
+        Assert.Equal(42m, res.CurrentMonthIncome);
+    }
+
+    /// <summary>
+    /// The ownership check must reject the split series for an entity owned by a different user.
+    /// </summary>
+    [Fact]
+    public async Task GetMonthlySplitAsync_ShouldReturnNull_WhenForeignOwned()
+    {
+        using var db = CreateDb();
+        var userA = new FinanceManager.Domain.Users.User("u1", "pw", false);
+        var userB = new FinanceManager.Domain.Users.User("u2", "pw", false);
+        db.Users.AddRange(userA, userB);
+        var acc = new Account(userB.Id, AccountType.Giro, "Fremd", null, Guid.NewGuid());
+        db.Accounts.Add(acc);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var svc = new PostingTimeSeriesService(db);
+        var res = await svc.GetMonthlySplitAsync(userA.Id, PostingKind.Bank, acc.Id, 36, null, TestContext.Current.CancellationToken);
+
+        Assert.Null(res);
+    }
+
+    /// <summary>
+    /// A posting booked in the future (e.g. a planned posting dated ahead within the same year)
+    /// must not inflate the current-month or year-to-date summaries — the window is bounded at
+    /// 'now'. It still appears in the monthly point series, which is not time-bounded.
+    /// </summary>
+    [Fact]
+    public async Task GetMonthlySplitAsync_ShouldExcludeFuturePostings_FromSummaries()
+    {
+        using var db = CreateDb();
+        var user = new FinanceManager.Domain.Users.User("u1", "pw", false);
+        db.Users.Add(user);
+        var bankContact = new FinanceManager.Domain.Contacts.Contact(user.Id, "Bank", ContactType.Bank, null, null);
+        db.Contacts.Add(bankContact);
+        var acc = new Account(user.Id, AccountType.Giro, "Konto", null, bankContact.Id);
+        db.Accounts.Add(acc);
+        var now = DateTime.UtcNow;
+        // Past/current-month postings — 'now' always lands in the current month and year.
+        db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Bank, acc.Id, null, null, null, now, 40m));
+        db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Bank, acc.Id, null, null, null, now, -10m));
+        // Future posting: excluded by the 'now' bound while same-month, by the year filter otherwise.
+        var future = now.AddDays(3);
+        db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Bank, acc.Id, null, null, null, future, 500m));
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var svc = new PostingTimeSeriesService(db);
+        var res = await svc.GetMonthlySplitAsync(user.Id, PostingKind.Bank, acc.Id, 36, null, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(res);
+        Assert.Equal(40m, res!.CurrentMonthIncome);
+        Assert.Equal(-10m, res.CurrentMonthExpense);
+        Assert.Equal(40m, res.YearToDateIncome);
+        Assert.Equal(-10m, res.YearToDateExpense);
+        var futureMonth = new DateTime(future.Year, future.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        Assert.Contains(res.Points, p => p.PeriodStart == futureMonth && p.Income == 500m);
+    }
 }

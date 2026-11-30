@@ -10,7 +10,14 @@ Der Bereich verwaltet Bankkonten und die daraus entstehenden Buchungen. Anwender
 
 Konten werden als Stammdaten gepflegt und bilden die Grundlage für Buchungslisten, Exporte und Auswertungen. Die Bankübersicht zeigt zusätzlich Summen und Verteilungen für die aktuell sichtbaren Konten, darunter Gesamtwert sowie Veränderungen im laufenden Jahr und Monat. Buchungen können nach Konten, Kontakten, Sparplänen und Wertpapieren betrachtet werden. Sammelkonten können zusätzlich mehrere verknüpfte IBANs verwalten, etwa für Sparpläne oder Sparbriefe. Stornierungen erzeugen nachvollziehbare Gegenbuchungen.
 
-Jedes Konto trägt einen von drei Kontotypen (`AccountType`): `Giro` für Giro-/Kontokorrentkonten, `Savings` für Sparkonten und `CreditCard` für das Abrechnungskonto einer Kreditkarte. Der Typ wird bei der Neuanlage gewählt und ist danach schreibgeschützt. Auszugsentwürfe eines Kreditkartenkontos werden niemals eigenständig gebucht, sondern ausschließlich indirekt als Aufteilung (Split) einer Eltern-Auszugszeile — typischerweise der Abbuchungszeile der Kartenabrechnung auf dem Girokonto (siehe [Kontoauszüge und Import](../kontoauszuege-und-import/beschreibung.md)).
+Jedes Konto trägt einen von drei Kontotypen (`AccountType`): `Giro` für Giro-/Kontokorrentkonten, `Savings` für Sparkonten und `CreditCard` für das Abrechnungskonto einer Kreditkarte. Der Typ wird bei der Neuanlage gewählt und kann auch nachträglich geändert werden. Wechselt der Typ von oder zu einem Typ mit besonderen Buchungsregeln — aktuell ist das ausschließlich das Kreditkartenkonto — erscheint vor dem Speichern die Sicherheitsabfrage „Kontotyp ändern", die den bisherigen und den neuen Typ beim Namen nennt und die Folgen erklärt; wird ein Kreditkartenkonto gewählt, weist außerdem ein Hinweistext unter dem Feld „Typ" auf die besonderen Buchungsregeln hin. Auszugsentwürfe eines Kreditkartenkontos werden niemals eigenständig gebucht, sondern ausschließlich indirekt als Aufteilung (Split) einer Eltern-Auszugszeile — typischerweise der Abbuchungszeile der Kartenabrechnung auf dem Girokonto (siehe [Kontoauszüge und Import](../kontoauszuege-und-import/beschreibung.md)).
+
+Die Karte eines Bankkontos gliedert sich in drei Bereiche. Links steht das Stammdatenpanel, das die Felder in Zeilen mit ein bis zwei Angaben anordnet; jede Angabe trägt ein erklärendes Symbol und kann einen kurzen Zusatztext unter dem Wert zeigen. Rechts daneben stehen zwei Info-Boxen:
+
+- „Kennzahlen" zeigt den aktuellen Saldo, darunter die Veränderung des Buchungssaldos zum Vormonat als Betrag und — wenn vergleichbar — mit Prozentangabe, sowie die Buchungssummen des laufenden und des vergangenen Kalendermonats.
+- „Symbol" zeigt das Kontobild oder, solange kein Bild gewählt ist, einen Platzhalter. Ein Klick auf das Bild öffnet ein kleines Menü mit den Aktionen „Anzeigen" (vergrößerte Ansicht in einem Dialog), „Bild hochladen" (eigene Bilddatei) und „Standardbild wählen" (Auswahl aus einem festen Katalog mit Motiven wie Bank, Kreditkarte oder Sparschwein).
+
+Darunter zeigt ein Diagramm Einnahmen und Ausgaben je Monat als gegenläufige Balken — Einnahmen oberhalb, Ausgaben unterhalb der Nulllinie — mit Legende. Ein Mouse-Over auf einen Balken nennt das Datum und beide Einzelwerte; unterhalb des Diagramms stehen die Jahressummen der Einnahmen und Ausgaben des laufenden Kalenderjahres. Bei einem neuen, noch nicht gespeicherten Konto entfallen die Info-Boxen; auf kleinen Bildschirmen stehen Panel, Info-Boxen und Diagramm untereinander.
 
 Jede Bankbuchung trägt eine Postenart: Eingang, Ausgang, Zinsen oder Steuer. Die Postenart wird beim Import des Kontoauszugs automatisch bestimmt und kann auf der Karte der Entwurfszeile korrigiert werden; sie erscheint in der Postenliste als eigene Spalte.
 
@@ -30,13 +37,19 @@ Auf der Bankkonto-Karte führt die Aktion „Bankkontakt" in derselben Gruppe zu
 - Eine Kontierungsregel „Verwendungszweck enthält ‚Zins' → Zinsen" ordnet Zinsgutschriften automatisch der Postenart Zinsen zu; eine zweite Regel „Kapitalertragssteuer → Steuer" erkennt Steuerbuchungen.
 - Nach dem Anlegen dieser Regeln bewertet die Aktion „Postenarten neu bewerten" alle bereits gebuchten Buchungen des Kontos neu, sodass auch der Altbestand Zinsen und Steuer als Postenart trägt.
 - Ein Kreditkartenkonto wird angelegt; seine Abrechnung wird über die Abbuchungszeile des Girokontos als Aufteilung gebucht.
+- Ein versehentlich als Sparkonto angelegtes Konto wird nachträglich in ein Girokonto umgewandelt — ohne Sicherheitsabfrage, da beide Typen regelfrei sind; beim Wechsel zu einem Kreditkartenkonto wird die Abfrage bestätigt.
+- Auf der Kontokarte wird über „Standardbild wählen" das Motiv „Sparschwein" als Symbol zugeordnet; später wird es über „Bild hochladen" durch ein eigenes Bild ersetzt.
 - Für ein Konto wird eine Buchungsliste als CSV exportiert.
 - Eine fehlerhafte Buchung wird storniert und als Reversal nachvollziehbar markiert.
 
 ## Einschränkungen
 
 - Kontobezogene Aktionen sind benutzergebunden.
-- Der Kontotyp kann nach der Anlage nicht mehr geändert werden.
+- Der Kontotyp lässt sich bei Bestandskonten ändern; ein Wechsel von oder zu einem regelgebundenen Typ (Kreditkartenkonto) erfordert eine ausdrückliche Bestätigung — in der Oberfläche über die Sicherheitsabfrage, bei direkten Aufrufen der Schnittstellen (etwa durch KI-Werkzeuge) über ein eigenes Bestätigungsfeld, ohne das die Änderung abgelehnt wird. Bestehende Buchungen und Auszugsentwürfe bleiben beim Wechsel unverändert; die Buchungsregeln des neuen Typs gelten erst für künftige Buchungsvorgänge.
+- Das Kontobild kann erst nach dem ersten Speichern festgelegt werden; bei der Neuanlage erscheint die Box „Symbol" nicht.
+- Ohne Buchungen im Vormonat zeigt die Box „Kennzahlen" statt einer Veränderung den Hinweis „Keine Vergleichsdaten"; war das Buchungssaldo des Vormonats null, erscheint die Veränderung ohne Prozentangabe. Fehlende Monatswerte werden mit „–" dargestellt.
+- Das Diagramm der Kontokarte zeigt fest die Monate mit Buchungen (bis zu 36); eine Zeitraumauswahl gibt es dort nicht. Monate ohne Buchungen erzeugen keinen Balken.
+- Der Standardbild-Katalog ist fest vorgegeben und kann nicht erweitert werden; Standardbilder werden nicht als eigene Anhänge geführt und erscheinen nicht in der Anhangsliste des Kontos.
 - Kreditkartenkonten (`CreditCard`) sind von der Sparplan-Verknüpfung ausgeschlossen — verknüpfbar sind ausschließlich Konten vom Typ `Savings` (siehe [Sparpläne](../sparplaene/business-rules.md)).
 - Stornierung ist nur möglich, wenn keine fachlichen Sperrgründe vorliegen.
 - Kontierungsregeln gelten nur für Bankkonten und prüfen ausschließlich die Felder Verwendungszweck und Buchungsbeschreibung; eine Regel ist genau „Feld enthält Suchtext" — komplexe Bedingungen wie Platzhalter, Betragsgrenzen oder Kombinationen werden nicht unterstützt.

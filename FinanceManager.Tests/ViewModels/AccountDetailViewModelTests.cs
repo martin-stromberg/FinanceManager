@@ -1,10 +1,12 @@
 using FinanceManager.Application;
 using FinanceManager.Shared;
+using FinanceManager.Shared.Dtos.Accounts;
+using FinanceManager.Shared.Dtos.Common;
+using FinanceManager.Web.Services;
 using FinanceManager.Web.ViewModels.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
-using System.Reflection;
 
 namespace FinanceManager.Tests.ViewModels;
 
@@ -32,24 +34,40 @@ public sealed class AccountDetailViewModelTests
 
     private sealed class DummyLocalizerGeneric<T> : IStringLocalizer<T>
     {
-        public LocalizedString this[string name] => new(name, name);
+        public LocalizedString this[string name] => new(name,
+            // Composite formats the view model applies string.Format to must not echo the key —
+            // the formatted payload (e.g. the computed month delta) would otherwise be swallowed.
+            name == "Card_InfoBox_ChangeVsPreviousMonth" ? "Net bookings {0} vs. previous month" : name);
         public LocalizedString this[string name, params object[] arguments] => new(name, string.Format(name, arguments));
         public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => Array.Empty<LocalizedString>();
         public IStringLocalizer WithCulture(System.Globalization.CultureInfo culture) => (IStringLocalizer)this;
     }
 
-    private static (FinanceManager.Web.ViewModels.Accounts.BankAccountCardViewModel vm, Mock<IApiClient> apiMock) CreateVm()
+    private static (FinanceManager.Web.ViewModels.Accounts.BankAccountCardViewModel vm, Mock<IApiClient> apiMock) CreateVm(Mock<IConfirmationService>? confirmationMock = null)
     {
         var services = new ServiceCollection();
         var currentUser = new TestCurrentUserService { IsAuthenticated = true };
         services.AddSingleton<ICurrentUserService>(currentUser);
         var apiMock = new Mock<IApiClient>();
         services.AddSingleton(apiMock.Object);
+        if (confirmationMock != null)
+        {
+            services.AddSingleton<IConfirmationService>(confirmationMock.Object);
+        }
         // register a generic IStringLocalizer<Pages> required by BaseViewModel
         services.AddSingleton(typeof(IStringLocalizer<>).MakeGenericType(typeof(FinanceManager.Web.Pages)), new DummyLocalizerGeneric<FinanceManager.Web.Pages>());
         var sp = services.BuildServiceProvider();
         var vm = new FinanceManager.Web.ViewModels.Accounts.BankAccountCardViewModel(sp);
         return (vm, apiMock);
+    }
+
+    /// <summary>Invokes the ribbon "Save" action — the same public entry point the UI uses.</summary>
+    /// <param name="vm">The view model under test.</param>
+    private static Task InvokeSaveAsync(FinanceManager.Web.ViewModels.Accounts.BankAccountCardViewModel vm)
+    {
+        var action = FindRibbonAction(vm, new DummyLocalizer(), "Save");
+        Assert.NotNull(action.Callback);
+        return action.Callback!();
     }
 
     /// <summary>
@@ -117,10 +135,7 @@ public sealed class AccountDetailViewModelTests
         var nameField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_Account_Name");
         vm.ValidateFieldValue(nameField, "New");
 
-        // call private SavePendingAsync via reflection
-        var mi = typeof(FinanceManager.Web.ViewModels.Accounts.BankAccountCardViewModel).GetMethod("SavePendingAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        var task = (Task)mi.Invoke(vm, Array.Empty<object>())!;
-        await task;
+        await InvokeSaveAsync(vm);
 
         Assert.Equal(createdId, vm.Id);
         Assert.NotNull(vm.Account);
@@ -148,9 +163,7 @@ public sealed class AccountDetailViewModelTests
         var nameField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_Account_Name");
         vm.ValidateFieldValue(nameField, "ExistingUpdated");
 
-        var mi = typeof(FinanceManager.Web.ViewModels.Accounts.BankAccountCardViewModel).GetMethod("SavePendingAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        var task = (Task)mi.Invoke(vm, Array.Empty<object>())!;
-        await task;
+        await InvokeSaveAsync(vm);
 
         apiMock.Verify(a => a.UpdateAccountAsync(accountId, It.IsAny<FinanceManager.Shared.Dtos.Accounts.AccountUpdateRequest>(), It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal(accountId, vm.Id);
@@ -384,5 +397,244 @@ public sealed class AccountDetailViewModelTests
             .SelectMany(r => r.Tabs ?? Enumerable.Empty<UiRibbonTab>())
             .SelectMany(t => t.Items)
             .Single(a => a.Id == actionId);
+    }
+
+    /// <summary>
+    /// Loading an existing account must produce the row-based master-data panel (1–2 fields per row,
+    /// each field carrying an icon) and the two typed info boxes (key figures + symbol).
+    /// </summary>
+    [Fact]
+    public async Task Load_ShouldBuildRowsAndInfoBoxes()
+    {
+        var accountId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, "DE00", 100m, Guid.NewGuid(), null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.GetPostingRulesAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<AccountPostingRuleDto>());
+
+        await vm.InitializeAsync(accountId);
+
+        Assert.NotNull(vm.CardRecord!.Rows);
+        Assert.NotEmpty(vm.CardRecord.Rows!);
+        foreach (var row in vm.CardRecord.Rows!)
+        {
+            Assert.InRange(row.Fields.Count, 1, 2);
+            foreach (var field in row.Fields)
+            {
+                Assert.Contains(field, vm.CardRecord.Fields);
+                Assert.False(string.IsNullOrWhiteSpace(field.Icon));
+            }
+        }
+
+        // The old master-data symbol field was replaced by the symbol info box.
+        Assert.DoesNotContain(vm.CardRecord.Fields, f => f.LabelKey == "Card_Caption_Account_Symbol");
+
+        Assert.Equal(2, vm.InfoBoxes.Count);
+        Assert.IsType<KeyValueInfoBox>(vm.InfoBoxes[0]);
+        var symbolBox = Assert.IsType<SymbolInfoBox>(vm.InfoBoxes[1]);
+        Assert.True(symbolBox.AllowUpload);
+        Assert.True(symbolBox.AllowStandard);
+    }
+
+    /// <summary>
+    /// A new, unsaved account must not produce any info boxes (no postings can exist and symbol
+    /// uploads are disallowed before the account is persisted).
+    /// </summary>
+    [Fact]
+    public async Task Load_NewAccount_ProducesNoInfoBoxes()
+    {
+        var (vm, _) = CreateVm();
+
+        await vm.InitializeAsync(Guid.Empty);
+
+        Assert.Empty(vm.InfoBoxes);
+        Assert.NotNull(vm.CardRecord!.Rows);
+    }
+
+    /// <summary>
+    /// The key-figure box must compute the month-over-month change of the net posting sum:
+    /// difference plus percentage (1 decimal) vs. the previous month.
+    /// </summary>
+    [Fact]
+    public async Task KeyValueInfoBox_ComputesMonthDelta()
+    {
+        var accountId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, null, 1000m, Guid.Empty, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.Accounts_GetAggregateSplitAsync(accountId, It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AggregateSplitSeriesDto(
+                Points: Array.Empty<AggregateSplitPointDto>(),
+                CurrentMonthIncome: 120m,
+                CurrentMonthExpense: -30m,
+                PreviousMonthIncome: 50m,
+                PreviousMonthExpense: -80m,
+                YearToDateIncome: 200m,
+                YearToDateExpense: -100m,
+                Year: 2026));
+
+        await vm.InitializeAsync(accountId);
+
+        var kv = Assert.IsType<KeyValueInfoBox>(Assert.Single(vm.InfoBoxes, b => b.Kind == CardInfoBoxKind.KeyValue));
+        // currentNet = 90, prevNet = -30 → diff = +120 → 120 / |-30| * 100 = +400,0 %
+        Assert.NotNull(kv.InfoText);
+        Assert.Contains("120", kv.InfoText);
+        Assert.Contains("400", kv.InfoText);
+        Assert.Equal(InfoValueTone.Positive, kv.InfoTextTone);
+        Assert.Equal(2, kv.Entries.Count);
+    }
+
+    /// <summary>
+    /// Without previous-month data the key-figure box must render the defined empty state
+    /// (no fabricated percentage).
+    /// </summary>
+    [Fact]
+    public async Task KeyValueInfoBox_NoPreviousMonth_ShowsNoComparison()
+    {
+        var accountId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, null, 500m, Guid.Empty, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.Accounts_GetAggregateSplitAsync(accountId, It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AggregateSplitSeriesDto(
+                Points: Array.Empty<AggregateSplitPointDto>(),
+                CurrentMonthIncome: 42m,
+                CurrentMonthExpense: 0m,
+                PreviousMonthIncome: null,
+                PreviousMonthExpense: null,
+                YearToDateIncome: 42m,
+                YearToDateExpense: 0m,
+                Year: 2026));
+
+        await vm.InitializeAsync(accountId);
+
+        var kv = Assert.IsType<KeyValueInfoBox>(Assert.Single(vm.InfoBoxes, b => b.Kind == CardInfoBoxKind.KeyValue));
+        Assert.Equal("Card_InfoBox_NoComparison", kv.InfoText);
+        Assert.Equal(InfoValueTone.Neutral, kv.InfoTextTone);
+    }
+
+    /// <summary>
+    /// A previous-month net sum of zero must still show the difference but suppress the percentage
+    /// (no division by zero).
+    /// </summary>
+    [Fact]
+    public async Task KeyValueInfoBox_ZeroPreviousMonth_HidesPercent()
+    {
+        var accountId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, null, 0m, Guid.Empty, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.Accounts_GetAggregateSplitAsync(accountId, It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AggregateSplitSeriesDto(
+                Points: Array.Empty<AggregateSplitPointDto>(),
+                CurrentMonthIncome: 50m,
+                CurrentMonthExpense: 0m,
+                PreviousMonthIncome: 10m,
+                PreviousMonthExpense: -10m, // prevNet = 0
+                YearToDateIncome: 60m,
+                YearToDateExpense: -10m,
+                Year: 2026));
+
+        await vm.InitializeAsync(accountId);
+
+        var kv = Assert.IsType<KeyValueInfoBox>(Assert.Single(vm.InfoBoxes, b => b.Kind == CardInfoBoxKind.KeyValue));
+        Assert.NotNull(kv.InfoText);
+        Assert.Contains("50", kv.InfoText);   // diff = 50 - 0 = +50
+        Assert.DoesNotContain("(", kv.InfoText); // no percentage
+    }
+
+    /// <summary>
+    /// Changing the account type of an existing account to a rule-bound type (Giro→CreditCard) must
+    /// trigger the warning confirmation and pass <c>ConfirmRuleBoundTypeChange</c> in the update request.
+    /// </summary>
+    [Fact]
+    public async Task Save_TypeChangeToCreditCard_ShowsConfirmation()
+    {
+        var accountId = Guid.NewGuid();
+        var confirmMock = new Mock<IConfirmationService>();
+        confirmMock.Setup(c => c.ConfirmAsync(It.IsAny<ConfirmationRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var (vm, apiMock) = CreateVm(confirmMock);
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, null, 0m, Guid.Empty, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.UpdateAccountAsync(accountId, It.IsAny<AccountUpdateRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.CreditCard, null, 0m, Guid.Empty, null, SavingsPlanExpectation.Optional, true));
+
+        await vm.InitializeAsync(accountId);
+
+        var typeField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Account_Type");
+        Assert.True(typeField.Editable);
+        // Mirror the UI edit path: the component mutates f.Text, then registers the pending value.
+        typeField.Text = AccountType.CreditCard.ToString();
+        vm.ValidateFieldValue(typeField, AccountType.CreditCard.ToString());
+
+        await InvokeSaveAsync(vm);
+
+        confirmMock.Verify(c => c.ConfirmAsync(It.Is<ConfirmationRequest>(r =>
+            r.TitleResourceKey == "Confirmation_AccountTypeChange_Title"
+            && r.MessageResourceKey == "Confirmation_AccountTypeChange_ToRuleBound_Message"
+            && r.Severity == ConfirmationSeverity.Warning), It.IsAny<CancellationToken>()), Times.Once);
+        apiMock.Verify(a => a.UpdateAccountAsync(accountId, It.Is<AccountUpdateRequest>(r =>
+            r.Type == AccountType.CreditCard && r.ConfirmRuleBoundTypeChange), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Cancelling the rule-bound type-change confirmation must abort the save without any API call;
+    /// the pending field values stay intact so the user can reset or adjust.
+    /// </summary>
+    [Fact]
+    public async Task Save_TypeChangeToCreditCard_Cancelled_SkipsUpdate()
+    {
+        var accountId = Guid.NewGuid();
+        var confirmMock = new Mock<IConfirmationService>();
+        confirmMock.Setup(c => c.ConfirmAsync(It.IsAny<ConfirmationRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var (vm, apiMock) = CreateVm(confirmMock);
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, null, 0m, Guid.Empty, null, SavingsPlanExpectation.Optional, true));
+
+        await vm.InitializeAsync(accountId);
+        var typeField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Account_Type");
+        typeField.Text = AccountType.CreditCard.ToString();
+        vm.ValidateFieldValue(typeField, AccountType.CreditCard.ToString());
+
+        await InvokeSaveAsync(vm);
+
+        confirmMock.Verify(c => c.ConfirmAsync(It.IsAny<ConfirmationRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+        apiMock.Verify(a => a.UpdateAccountAsync(It.IsAny<Guid>(), It.IsAny<AccountUpdateRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.True(vm.HasPendingChanges);
+    }
+
+    /// <summary>
+    /// A type change between non rule-bound types (Giro→Savings) must save without any confirmation
+    /// and send <c>ConfirmRuleBoundTypeChange = false</c>.
+    /// </summary>
+    [Fact]
+    public async Task Save_TypeChangeToSavings_NoConfirmation()
+    {
+        var accountId = Guid.NewGuid();
+        var confirmMock = new Mock<IConfirmationService>();
+        var (vm, apiMock) = CreateVm(confirmMock);
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, null, 0m, Guid.Empty, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.UpdateAccountAsync(accountId, It.IsAny<AccountUpdateRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Savings, null, 0m, Guid.Empty, null, SavingsPlanExpectation.Optional, true));
+
+        await vm.InitializeAsync(accountId);
+        var typeField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Account_Type");
+        typeField.Text = AccountType.Savings.ToString();
+        vm.ValidateFieldValue(typeField, AccountType.Savings.ToString());
+
+        await InvokeSaveAsync(vm);
+
+        confirmMock.Verify(c => c.ConfirmAsync(It.IsAny<ConfirmationRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+        apiMock.Verify(a => a.UpdateAccountAsync(accountId, It.Is<AccountUpdateRequest>(r =>
+            r.Type == AccountType.Savings && !r.ConfirmRuleBoundTypeChange), It.IsAny<CancellationToken>()), Times.Once);
     }
 }

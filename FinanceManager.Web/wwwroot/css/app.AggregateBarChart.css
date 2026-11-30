@@ -82,6 +82,20 @@
     align-items: flex-start;
 }
 
+/* One cell per data point; holds the bars of the point's series side by side. */
+.bar-cell {
+    flex: 1 1 0;
+    display: flex;
+    align-items: inherit;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+}
+
+.bar-row.neg .bar-cell {
+    align-items: flex-start;
+}
+
 .bar {
     flex: 1 1 0;
     border-radius: 2px;
@@ -118,6 +132,62 @@
 
 .labels-row .lbl.skip {
     visibility: hidden;
+}
+
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-bottom: .35rem;
+    font-size: .7rem;
+}
+
+.chart-legend .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+}
+
+.chart-legend .legend-swatch {
+    display: inline-block;
+    width: .65rem;
+    height: .65rem;
+    border-radius: 2px;
+}
+
+.chart-totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: .4rem;
+    font-size: .75rem;
+}
+
+.chart-totals .chart-total {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .35rem;
+}
+
+.chart-totals .total-title {
+    opacity: .8;
+}
+
+.chart-totals .total-value {
+    font-weight: 600;
+}
+
+.chart-totals .total-info {
+    opacity: .7;
+    font-size: .65rem;
+}
+
+.chart-totals .tone-pos .total-value {
+    color: var(--success, #34d399);
+}
+
+.chart-totals .tone-neg .total-value {
+    color: var(--danger, #f87171);
 }
 
 .nodata {

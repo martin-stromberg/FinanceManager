@@ -202,7 +202,7 @@ public sealed class AccountsController : ControllerBase
             if (bankContactId is null)
                 return BadRequest(new { error = "Bank contact required (existing or new)" });
 
-            var updated = await _accounts.UpdateAsync(id, _current.UserId, req.Name.Trim(), req.Iban?.Trim(), bankContactId.Value, req.SavingsPlanExpectation, req.SecurityProcessingEnabled, req.IsCollectionAccount, ct);
+            var updated = await _accounts.UpdateAsync(id, _current.UserId, req.Name.Trim(), req.Type, req.Iban?.Trim(), bankContactId.Value, req.SavingsPlanExpectation, req.SecurityProcessingEnabled, req.IsCollectionAccount, req.ConfirmRuleBoundTypeChange, ct);
             if (updated is null) return NotFound();
             if (req.SymbolAttachmentId.HasValue)
             {
@@ -215,6 +215,10 @@ public sealed class AccountsController : ControllerBase
         {
             var code = !string.IsNullOrWhiteSpace(ex.ParamName) ? $"Err_Invalid_{ex.ParamName}" : "Err_InvalidArgument";
             return BadRequest(new { error = code, message = ex.Message });
+        }
+        catch (InvalidOperationException ex) when (ex.Message == RuleBoundAccountTypes.TypeChangeRequiresConfirmationErrorCode)
+        {
+            return BadRequest(new { error = RuleBoundAccountTypes.TypeChangeRequiresConfirmationErrorCode, message = ex.Message });
         }
         catch (Exception ex)
         {

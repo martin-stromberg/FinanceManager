@@ -28,6 +28,7 @@ public static class HelpContentCatalog
     private static readonly IReadOnlyList<HelpTopicDocument> AccountsDocuments =
     [
         new("beschreibung", "beschreibung.md", "Uebersicht"),
+        new("ablauf-anwender", "ablauf-anwender.md", "Bedienablauf"),
         new("vorlaeufige-buchungen", "vorlaeufige-buchungen.md", "Vorlaeufige Buchungen")
     ];
 

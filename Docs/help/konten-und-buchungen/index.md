@@ -5,6 +5,9 @@ Dieser Bereich bildet die Kernbuchhaltung der Anwendung ab: Konten, Sammelkonten
 ## Inhalt
 
 - [Beschreibung](beschreibung.md)
+- [Ablauf für Anwender](ablauf-anwender.md)
+- [Technischer Ablauf](ablauf-technisch.md)
+- [Vorläufige Buchungen](vorlaeufige-buchungen.md)
 - [API](api.md)
 - [Datenmodell](datenmodell.md)
 - [Business Rules](business-rules.md)

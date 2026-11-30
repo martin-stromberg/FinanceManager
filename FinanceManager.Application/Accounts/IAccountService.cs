@@ -26,14 +26,17 @@ public interface IAccountService
     /// <param name="id">Account identifier.</param>
     /// <param name="ownerUserId">Owner user identifier.</param>
     /// <param name="name">New display name.</param>
+    /// <param name="type">New account type, or <see langword="null"/> to keep the stored type. A change to or from a rule-bound type (<see cref="RuleBoundAccountTypes"/>) requires <paramref name="confirmRuleBoundTypeChange"/>.</param>
     /// <param name="iban">New IBAN or null to clear.</param>
     /// <param name="bankContactId">Bank contact identifier.</param>
     /// <param name="expectation">Savings plan expectation.</param>
     /// <param name="securityProcessingEnabled">Whether security processing is enabled.</param>
     /// <param name="isCollectionAccount">Whether the account is a collection account.</param>
+    /// <param name="confirmRuleBoundTypeChange">Explicit confirmation required when changing the account type to or from a rule-bound type.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Updated <see cref="AccountDto"/> or null when not found.</returns>
-    Task<AccountDto?> UpdateAsync(Guid id, Guid ownerUserId, string name, string? iban, Guid bankContactId, SavingsPlanExpectation expectation, bool securityProcessingEnabled, bool isCollectionAccount, CancellationToken ct);
+    /// <exception cref="InvalidOperationException">Thrown when the account type changes to or from a rule-bound type without confirmation.</exception>
+    Task<AccountDto?> UpdateAsync(Guid id, Guid ownerUserId, string name, AccountType? type, string? iban, Guid bankContactId, SavingsPlanExpectation expectation, bool securityProcessingEnabled, bool isCollectionAccount, bool confirmRuleBoundTypeChange, CancellationToken ct);
 
     /// <summary>
     /// Deletes an account. Returns true when deleted.

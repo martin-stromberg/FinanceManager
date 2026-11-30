@@ -107,3 +107,49 @@
 - Serverseitig lehnt `SavingsPlanAccountLinkService.AddLinkAsync` Nicht-`Savings`-Konten mit `ArgumentException` ab.
 
 **Umsetzung:** `SavingsPlanCardViewModel` (Filter `Type == AccountType.Savings` in `LinkableAccounts`), `SavingsPlanAccountLinkService.AddLinkAsync` (serverseitiger Guard); Details siehe [Sparpläne — Business Rules](../sparplaene/business-rules.md).
+
+## Kontotypwechsel von/zu regelgebundenen Typen erfordert Bestätigung
+
+**Beschreibung:** Der `AccountType` eines Bestandskontos ist änderbar. Ein Wechsel, bei dem Quell- oder Zieltyp regelgebunden ist, verlangt eine explizite Bestätigung — die Regelgebundenheit definiert zentral `RuleBoundAccountTypes` (aktuell nur `CreditCard`, dessen Auszugsentwürfe ausschließlich als Split eines Giro-Elterneintrags buchbar sind).
+
+**Bedingungen:**
+- Das Konto existiert und gehört dem angemeldeten Benutzer.
+- Der neue Typ unterscheidet sich vom gespeicherten **und** `RuleBoundAccountTypes.IsRuleBound(alt) || IsRuleBound(neu)` trifft zu.
+
+**Verhalten:**
+- UI: `BankAccountCardViewModel.SavePendingAsync` zeigt vor dem Update-Call `IConfirmationService.ConfirmAsync` (`ConfirmationSeverity.Warning`, richtungsabhängige Nachricht mit den konkreten Typnamen via `ConfirmationRequest.MessageArgs`). Abbruch → kein API-Call; Bestätigen → `AccountUpdateRequest.ConfirmRuleBoundTypeChange = true`. Bei deaktivierten Bestätigungsdialogen liefert `ConfirmAsync` sofort `true` (das Flag wird trotzdem gesendet).
+- Server: `AccountService.UpdateAsync` wirft `InvalidOperationException(RuleBoundAccountTypes.TypeChangeRequiresConfirmationErrorCode)`, wenn Regelbeteiligung ohne Flag vorliegt → `AccountsController` → HTTP 400 `Err_AccountTypeChangeRequiresConfirmation`. Mit Flag ruft der Service `Account.SetType(type)` atomar im selben Update.
+- MCP (`fm_accounts_manage`): `accountType` ist bei `update` setzbar; `confirmAccountTypeChange` spiegelt das Flag. Zusätzlich muss der Record-Scope des Zieltyps schreibbar sein (`RequireRecordWritableAsync`); Ablehnung → `Err_Mcp_InvalidArguments`.
+- Fachlich unverändert bleiben bestehende Buchungen, Auszugsentwürfe und Split-Verknüpfungen — die Typregeln greifen erst zum nächsten Buchungs-/Validierungszeitpunkt auf Basis des dann aktuellen Typs (offene Entwürfe auf einem Konto, das `CreditCard` wird, scheitern danach an der Eltern-Split-Pflicht).
+
+**Umsetzung:** `RuleBoundAccountTypes` (Shared; `All`, `IsRuleBound`, `TypeChangeRequiresConfirmationErrorCode`), `BankAccountCardViewModel.SavePendingAsync` (UI-Abfrage), `AccountService.UpdateAsync` (Guard) + `AccountsController.UpdateAsync` (400-Mapping), `FmAccountsManageHandler.UpdateAsync` (MCP-Durchreichung + Ziel-Scope-Prüfung).
+
+## Standardsymbole kommen aus einem globalen Katalog
+
+**Beschreibung:** Statt eines hochgeladenen Symbols kann einem Konto ein Standardbild aus dem eingebetteten `StandardSymbolCatalog` zugeordnet werden — ein benutzerübergreifender, fester Katalog statischer Assets unter `wwwroot/icons/symbols/` (aktuell sechs Motive). Dieser Katalog ist der einzige definierte globale, benutzerübergreifende Datenpool der Anwendung (in `StandardSymbolCatalog` und `Docs/development.md` dokumentiert).
+
+**Bedingungen:**
+- Symbolwahl nur an gespeicherten Konten (`IsSymbolUploadAllowed()` ⇒ `Id != Guid.Empty`; die Symbol-Infobox wird bei Neuanlage nicht gerendert).
+
+**Verhalten:**
+- Die Auswahl speichert die fest kodierte Katalog-GUID direkt als `Account.SymbolAttachmentId` — es entsteht kein `Attachment`-Datensatz und keine Dateikopie.
+- `AttachmentsController.DownloadAsync` löst Katalog-GUIDs vor jeder Authentifizierung über `StandardSymbolCatalog.TryGetEntry` auf die statische Datei unter `WebRootPath` auf (Content-Type aus der Dateiendung) — jeder bestehende Renderpfad `api/attachments/{id}/download` funktioniert unverändert.
+- Katalog-Symbole erscheinen nicht in der Anhangsliste/`AttachmentsPanel` und erfordern kein Aufräumen beim Löschen des Kontos.
+
+**Umsetzung:** `StandardSymbolCatalog`/`StandardSymbolEntry` (Shared), `StandardSymbolPickerPanel.razor` (Auswahl-Overlay), `AttachmentsController.DownloadAsync` (Katalog-Short-Circuit), `FinanceManager.Web.csproj` (`CopyToOutputDirectory` für `wwwroot/icons/symbols/*.svg`).
+
+## Kennzahlen der Bankkonto-Karte
+
+**Beschreibung:** Die Info-Box „Kennzahlen" zeigt den aktuellen Saldo, die Veränderung des Buchungssaldos zum Vormonat und die Betragssummen von laufendem und Vormonat — alle Betragswerte stammen aus dem Split-Aggregat (`AggregateSplitSeriesDto`), nicht aus einer Saldenhistorie.
+
+**Bedingungen:**
+- Die Buchungssummen sind Netto-Monatsbeträge (`Income + Expense`) aus `Postings`, gruppiert nach `BookingDate`-UTC-Monat.
+
+**Verhalten:**
+- Hauptwert = `Account.CurrentBalance` (bei negativem Saldo negativ eingefärbt), Label „Aktueller Saldo".
+- Infotext = `„Buchungssaldo {Differenz} gg. Vormonat"` mit `Differenz = Netto(laufender Monat) − Netto(Vormonat)`; Prozentanteil `Differenz ÷ |Netto(Vormonat)| × 100`, gerundet auf eine Nachkommastelle — nur wenn der Vormonatsbetrag ≠ 0 ist.
+- `PreviousMonth*` = `null` (kein Vormonatsdatensatz) oder der Split-Endpunkt liefert gar keine Daten → Infotext „Keine Vergleichsdaten"; fehlende Monatswerte rendern als „–".
+- Jahressummen unter dem Diagramm = `YearToDate*` des laufenden Kalenderjahres (serverseitig bis `DateTime.UtcNow` begrenzt — zukünftig datierte Buchungen verfälschen den Vergleich nicht).
+- Monate ohne Buchungen erzeugen keinen Zeitpunkt (kein Gap-Filling).
+
+**Umsetzung:** `BankAccountCardViewModel.BuildInfoBoxes` (Kennzahlen-Box), `PostingTimeSeriesService.GetMonthlySplitAsync` (Monats-/YTD-Summen), `AggregateBarChartViewModel.LoadMultiSeriesAsync` (Mapping auf `TimeSeriesPoint.Amounts`/`Legend`/`Totals`).

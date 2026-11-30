@@ -49,27 +49,27 @@ public sealed class CollectionAccountPlaywrightTests
 
         var accountName = $"UI Sammelkonto {Guid.NewGuid():N}";
 
-        // Fill the Name field (label "Name" in the table row header)
-        await page.Locator("tr")
-            .Filter(new() { Has = page.Locator("th").Filter(new() { HasText = "Name" }) })
+        // Fill the Name field (label "Name" in the card cell)
+        await page.Locator("td.card-row-cell")
+            .Filter(new() { Has = page.Locator(".card-cell-label").Filter(new() { HasText = "Name" }) })
             .Locator("input.card-input")
             .FillAsync(accountName);
 
         // Fill the IBAN field
-        await page.Locator("tr")
-            .Filter(new() { Has = page.Locator("th").Filter(new() { HasText = "IBAN" }) })
+        await page.Locator("td.card-row-cell")
+            .Filter(new() { Has = page.Locator(".card-cell-label").Filter(new() { HasText = "IBAN" }) })
             .Locator("input.card-input")
             .FillAsync("DE50700500000007882999");
 
-        // Select the bank contact via the lookup field on the fixed account-card row order.
-        var contactInput = page.Locator("table.fm-table tbody tr").Nth(5).Locator("input.card-input");
+        // Select the bank contact via the lookup field on the fixed account-card cell order.
+        var contactInput = page.Locator("td.card-row-cell").Nth(4).Locator("input.card-input");
         await contactInput.FillAsync("UI Spar Bank");
         var lookupItem = page.Locator(".lookup-item").Filter(new() { HasText = "UI Spar Bank" }).First;
         await lookupItem.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });
         await lookupItem.ClickAsync();
 
         // Enable the "Collection account" checkbox
-        await page.Locator("table.fm-table tbody tr").Nth(8).Locator("input.card-input-checkbox").CheckAsync();
+        await page.Locator("td.card-row-cell").Nth(7).Locator("input.card-input-checkbox").CheckAsync();
 
         // Click the Save ribbon button
         await page.Locator("button#Save").ClickAsync();

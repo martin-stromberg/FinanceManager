@@ -18,7 +18,37 @@ Die API für diesen Bereich wird primär über `AccountsController` und `Posting
 
 ### `PUT /api/accounts/{id}`
 
-**Beschreibung:** Aktualisiert ein Konto inklusive Sammelkonto-Flag.
+**Beschreibung:** Aktualisiert ein Konto inklusive Sammelkonto-Flag und Kontotyp. Request `AccountUpdateRequest`; relevante Felder:
+
+| Name | Typ | Pflicht | Beschreibung |
+|------|-----|---------|--------------|
+| `type` | `AccountType?` | Nein | Neuer Kontotyp; fehlend/`null` lässt den gespeicherten Typ unverändert |
+| `confirmRuleBoundTypeChange` | `bool` | Nein | Explizite Bestätigung, wenn der Typ von oder zu einem regelgebundenen Typ wechselt (`RuleBoundAccountTypes`, aktuell nur `CreditCard`); ohne `true` wird der Update abgelehnt |
+
+**Fehler:**
+
+| Code | Ursache |
+|------|---------|
+| 400 `Err_AccountTypeChangeRequiresConfirmation` | Typwechsel mit Regelbeteiligung ohne `confirmRuleBoundTypeChange: true` |
+| 400 `Err_Invalid_type` | `type` enthält einen undefinierten Enum-Wert |
+| 404 | Konto existiert nicht oder gehört nicht zum Benutzer |
+
+### `GET /api/accounts/{id}/aggregates/split`
+
+**Beschreibung:** Liefert die monatliche Einnahmen/Ausgaben-Splitserie des Kontos als `AggregateSplitSeriesDto`, berechnet aus den `Postings` (Monatsgruppierung nach `BookingDate` in UTC): `points` (aufsteigend, je Punkt `periodStart`, `income` ≥ 0 als Summe der positiven und `expense` ≤ 0 als Summe der negativen Beträge), `currentMonthIncome`/`currentMonthExpense` (laufender Kalendermonat), `previousMonthIncome`/`previousMonthExpense` (`null`, wenn der Vormonat keine Daten hat), `yearToDateIncome`/`yearToDateExpense` und `year` (laufendes Kalenderjahr, jeweils bis heute). Implementiert in `PostingTimeSeriesService.GetMonthlySplitAsync`.
+
+**Parameter (Query):**
+
+| Name | Typ | Pflicht | Beschreibung |
+|------|-----|---------|--------------|
+| `take` | `int` | Nein | Maximale Anzahl Monate (Default 36, Clamp 1–200) |
+| `maxYearsBack` | `int?` | Nein | Begrenzung der Serie auf die letzten n Jahre (Clamp 1–10) |
+
+**Fehler:**
+
+| Code | Ursache |
+|------|---------|
+| 404 | Konto existiert nicht oder gehört nicht zum Benutzer |
 
 ### `GET /api/accounts/{id}/linked-ibans`
 

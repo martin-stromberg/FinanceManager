@@ -3522,4 +3522,32 @@
   <data name="Budget_Rule_New_SaveFirst" xml:space="preserve">
     <value>Save the budget purpose or category first</value>
   </data>
+  <data name="Card_InfoBox_KeyFigures_Title" xml:space="preserve"><value>Key figures</value></data>
+  <data name="Card_InfoBox_Symbol_Title" xml:space="preserve"><value>Symbol</value></data>
+  <data name="Card_InfoBox_Symbol_View" xml:space="preserve"><value>View</value></data>
+  <data name="Card_InfoBox_Symbol_Upload" xml:space="preserve"><value>Upload image</value></data>
+  <data name="Card_InfoBox_Symbol_ChooseStandard" xml:space="preserve"><value>Choose standard symbol</value></data>
+  <data name="Card_InfoBox_Symbol_NoImage" xml:space="preserve"><value>No image selected</value></data>
+  <data name="Card_InfoBox_NoComparison" xml:space="preserve"><value>No comparison data</value></data>
+  <data name="Card_InfoBox_MonthSum_Label" xml:space="preserve"><value>Postings {0}</value></data>
+  <data name="SymbolPicker_Title" xml:space="preserve"><value>Choose standard symbol</value></data>
+  <data name="SymbolPreview_Title" xml:space="preserve"><value>Symbol</value></data>
+  <data name="Confirmation_AccountTypeChange_Title" xml:space="preserve"><value>Change account type</value></data>
+  <data name="Confirmation_AccountTypeChange_ToRuleBound_Message" xml:space="preserve"><value>The account type will change from "{0}" to "{1}". "{1}" has special booking rules: open statement drafts on this account can then only be booked together with a parent statement entry of a giro account. Continue?</value></data>
+  <data name="Confirmation_AccountTypeChange_FromRuleBound_Message" xml:space="preserve"><value>The account type will change from "{0}" to "{1}". Existing bookings and their links remain unchanged. Continue?</value></data>
+  <data name="Card_FieldInfo_AccountType_RuleBound" xml:space="preserve"><value>Rule-bound type: statement drafts can only be booked as a split of a parent entry of a giro account</value></data>
+  <data name="Card_InfoBox_ChangeVsPreviousMonth" xml:space="preserve"><value>Net bookings {0} vs. previous month</value></data>
+  <data name="Card_InfoBox_Balance_Label" xml:space="preserve"><value>Current balance</value></data>
+  <data name="Err_Symbol_UploadFailed" xml:space="preserve"><value>The symbol image could not be uploaded.</value></data>
+  <data name="Err_Symbol_AssignFailed" xml:space="preserve"><value>The symbol could not be assigned.</value></data>
+  <data name="Chart_Legend_Income" xml:space="preserve"><value>Income</value></data>
+  <data name="Chart_Legend_Expense" xml:space="preserve"><value>Expenses</value></data>
+  <data name="Chart_Total_YearIncome" xml:space="preserve"><value>Year total income {0}</value></data>
+  <data name="Chart_Total_YearExpense" xml:space="preserve"><value>Year total expenses {0}</value></data>
+  <data name="StandardSymbol_Bank" xml:space="preserve"><value>Bank</value></data>
+  <data name="StandardSymbol_CreditCard" xml:space="preserve"><value>Credit card</value></data>
+  <data name="StandardSymbol_PiggyBank" xml:space="preserve"><value>Piggy bank</value></data>
+  <data name="StandardSymbol_Wallet" xml:space="preserve"><value>Wallet</value></data>
+  <data name="StandardSymbol_Coins" xml:space="preserve"><value>Coins</value></data>
+  <data name="StandardSymbol_Safe" xml:space="preserve"><value>Safe</value></data>
 </root>
