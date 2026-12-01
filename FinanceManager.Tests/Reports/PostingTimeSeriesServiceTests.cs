@@ -326,8 +326,10 @@ public sealed class PostingTimeSeriesServiceTests
         // Past/current-month postings — 'now' always lands in the current month and year.
         db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Bank, acc.Id, null, null, null, now, 40m));
         db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Bank, acc.Id, null, null, null, now, -10m));
-        // Future posting: excluded by the 'now' bound while same-month, by the year filter otherwise.
-        var future = now.AddDays(3);
+        // Future posting in the next month: excluded by the 'now' bound and the year filter.
+        // AddMonths keeps it in a different calendar month on every run date (a fixed +3 days
+        // offset lands in the same month early in the month).
+        var future = now.AddMonths(1);
         db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Bank, acc.Id, null, null, null, future, 500m));
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
