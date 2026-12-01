@@ -290,6 +290,13 @@ window.financeManager = window.financeManager || {};
     } catch { }
   };
 
+  fm.focusElementById = function (id) {
+    try {
+      var el = document.getElementById(id);
+      if (el && typeof el.focus === "function") el.focus();
+    } catch { }
+  };
+
   fm.downloadFromUrl = function (url) {
     try {
       var a = document.createElement("a");

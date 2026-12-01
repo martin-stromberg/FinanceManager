@@ -17,6 +17,7 @@
 | `BankContactId` | `Guid` | Referenz auf Bankkontakt |
 | `SecurityProcessingEnabled` | `bool` | Aktiviert Wertpapierverarbeitung |
 | `IsCollectionAccount` | `bool` | Markiert ein Konto als Sammelkonto |
+| `SymbolAttachmentId` | `Guid?` | Symbol des Kontos: entweder eine echte `Attachment`-Id (hochgeladenes Bild, `AttachmentRole.Symbol`) oder eine fest kodierte Katalog-GUID des `StandardSymbolCatalog` — Katalog-GUIDs besitzen keinen Anhangs-Datensatz; `AttachmentsController.DownloadAsync` löst sie auf die statische Datei unter `wwwroot/icons/symbols/` auf |
 
 ### `AccountLinkedIban`
 

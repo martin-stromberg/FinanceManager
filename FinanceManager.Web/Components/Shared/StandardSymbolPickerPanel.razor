@@ -1,0 +1,45 @@
+@using FinanceManager.Shared
+@using FinanceManager.Web.ViewModels.Common
+@inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> Localizer
+
+@* Standard symbol picker: renders the fixed StandardSymbolCatalog as a grid; picking an
+   entry invokes OnPickAsync with the fixed catalog id and closes the overlay. *@
+<div class="standard-symbol-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr));gap:.75rem;padding:.25rem;">
+    @foreach (var entry in StandardSymbolCatalog.Entries)
+    {
+        <button type="button" class="standard-symbol-item" @onclick="() => PickAsync(entry.Id)"
+                title="@(Localizer[entry.TitleResourceKey].Value)"
+                style="display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:.6rem .4rem;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;cursor:pointer;">
+            <img src="api/attachments/@entry.Id/download" alt="@entry.Key" style="width:40px;height:40px;object-fit:contain;" />
+            <span style="font-size:.7rem;opacity:.85;text-align:center;">@Localizer[entry.TitleResourceKey]</span>
+        </button>
+    }
+</div>
+
+@code {
+    /// <summary>
+    /// Callback invoked with the picked catalog id. Supplied by the requesting view model
+    /// via the <c>UiOverlaySpec</c> parameters.
+    /// </summary>
+    [Parameter] public Func<Guid, Task>? OnPickAsync { get; set; }
+
+    /// <summary>
+    /// Overlay host supplies this cascading action to close the overlay.
+    /// </summary>
+    [CascadingParameter(Name = "OverlayClose")] public Action? OverlayClose { get; set; }
+
+    private async Task PickAsync(Guid id)
+    {
+        try
+        {
+            if (OnPickAsync != null)
+            {
+                await OnPickAsync(id);
+            }
+        }
+        finally
+        {
+            OverlayClose?.Invoke();
+        }
+    }
+}

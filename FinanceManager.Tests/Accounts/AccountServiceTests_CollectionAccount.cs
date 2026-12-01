@@ -66,7 +66,7 @@ public sealed class AccountServiceTests_CollectionAccount
         var created = await sut.CreateAsync(owner, "Konto", AccountType.Giro, null, bankContactId, SavingsPlanExpectation.Optional, true, false, CancellationToken.None);
         Assert.False(created.IsCollectionAccount);
 
-        var updated = await sut.UpdateAsync(created.Id, owner, "Konto", null, bankContactId, SavingsPlanExpectation.Optional, true, true, CancellationToken.None);
+        var updated = await sut.UpdateAsync(created.Id, owner, "Konto", AccountType.Giro, null, bankContactId, SavingsPlanExpectation.Optional, true, true, false, CancellationToken.None);
 
         Assert.NotNull(updated);
         Assert.True(updated!.IsCollectionAccount);

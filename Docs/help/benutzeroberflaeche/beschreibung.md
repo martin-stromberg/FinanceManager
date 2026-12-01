@@ -24,6 +24,8 @@ Auf der Kontenübersicht und im Budgetbericht erscheint die Gruppe „Navigieren
 
 Übersichtsseiten besitzen wie die Detailansichten ein eigenes Inhaltspanel, sodass Listen und Karten beim Wechsel zwischen Übersicht und Detailansicht an derselben Stelle mit denselben Abständen stehen und kein Layout-Sprung auftritt.
 
+Karten-Detailansichten können ihre Felder in Zeilen mit ein bis zwei Angaben gruppieren; jede Angabe kann ein erklärendes Symbol am Anfang des Eingabefeldes und einen kurzen Zusatztext unter dem Wert tragen. Rechts neben dem Stammdatenpanel können außerdem Info-Boxen weitere Kennzahlen oder das Symbol des Eintrags zeigen — auf der Bankkonto-Karte sind das eine titellose Kennzahl-Box mit dem aktuellen Saldo und die Box „Symbol". Auf schmalen Bildschirmen rücken Panel, Info-Boxen und ein eventuelles Diagramm untereinander.
+
 Auf der Einstellungsseite heißen die Ribbon-Gruppen „Programmversion" (bisher „Aktualisierungen", gleichzeitig Titel des zugehörigen Abschnitts) und „Sicherungen" (bisher „Datensicherungen"). Weitere Gruppen sind „Daten" (Aggregatposten neu berechnen, Cache zurücksetzen), „Profil" (Zeitzone neu ermitteln) und „KI" (Genehmigungen, Protokoll, Sicherheit). In der Sicherungs-Tabelle wird das Löschen-Symbol lesbar dargestellt — schwarz auf dem roten Button, im Hover-Zustand in dunklem Rot.
 
 Als Programmsymbol (Favicon) verwendet die Anwendung ein F-Monogramm mit Chart-Trendlinie im Teal-Violett-Verlauf auf dunkler Kachel — passend zur Farbgestaltung der Oberfläche.

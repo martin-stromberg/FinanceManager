@@ -165,6 +165,17 @@
 
 **Umsetzung:** `AccountType.CreditCard`, `StatementDraftService` (Split-Exemption + `CARD_REQUIRES_PARENT`), `FmStatementDraft*Handler`. Die vollständige Beschreibung des Split-Mechanismus in der Oberfläche steht in [Kontoauszüge und Import — Business Rules](../kontoauszuege-und-import/business-rules.md).
 
+## Regelgebundene Kontotypwechsel erfordern Bestätigungsflag
+
+**Beschreibung:** Bei `fm_accounts_manage` (`update`) ist `accountType` änderbar. Wechselt der Typ von oder zu einem regelgebundenen Typ (zentrale Menge `RuleBoundAccountTypes`, aktuell nur `CreditCard`), muss der Aufruf zusätzlich `confirmAccountTypeChange: true` tragen.
+
+**Verhalten:**
+- Ohne das Flag lehnt der Service den Update ab → `Err_Mcp_InvalidArguments` (Meldung nennt die Bestätigungspflicht).
+- Da der Update den Datensatz in einen anderen Kontotyp-Scope verschieben kann, muss neben dem Schreibrecht auf den Bestandstyp auch der Record-Scope des Zieltyps schreibbar sein (`RequireRecordWritableAsync`).
+- Die Typänderung erscheint als `AccountType`-Eintrag in den Audit-`changedFields`; bestehende Buchungen und Entwürfe bleiben unverändert — die Typregeln greifen erst zum nächsten Buchungs-/Validierungszeitpunkt.
+
+**Umsetzung:** `FmAccountsManageHandler.UpdateAsync` (Parameter `accountType`/`confirmAccountTypeChange`, Ziel-Scope-Prüfung, `McpAuditFieldChange`), `AccountService.UpdateAsync` (Guard), `RuleBoundAccountTypes` (Shared — gemeinsame Quelle für UI-Abfrage, Server-Guard und Tool-Schema). Fachlicher Kontext: [Konten und Buchungen — Business Rules](../konten-und-buchungen/business-rules.md).
+
 ## Mehrjahres-Aggregate deklarieren ihre Zeitabdeckung
 
 **Beschreibung:** `fm_reporting_aggregate` kann Ergebnismengen über viele Kalenderjahre liefern; das Result macht die tatsächlich abgedeckte Spanne ausdrücklich sichtbar, statt sie aus den Punkten erraten zu lassen.

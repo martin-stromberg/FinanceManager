@@ -62,6 +62,17 @@ public interface IApiClient
     Task<AccountDto?> GetAccountAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
+    /// Gets the monthly income/expense split series of a single account including current/previous
+    /// month sums and year-to-date sums of the current calendar year.
+    /// </summary>
+    /// <param name="accountId">Account identifier.</param>
+    /// <param name="take">Maximum number of months to return.</param>
+    /// <param name="maxYearsBack">Optional maximum number of years to include.</param>
+    /// <param name="ct">Cancellation token to cancel the request.</param>
+    /// <returns>The split series DTO when found; otherwise <c>null</c> (e.g. when the account is not owned).</returns>
+    Task<AggregateSplitSeriesDto?> Accounts_GetAggregateSplitAsync(Guid accountId, int take = 36, int? maxYearsBack = null, CancellationToken ct = default);
+
+    /// <summary>
     /// Creates a new account.
     /// </summary>
     /// <param name="request">Account creation request.</param>

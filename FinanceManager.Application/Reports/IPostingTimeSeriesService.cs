@@ -47,4 +47,25 @@ public interface IPostingTimeSeriesService
         int take,
         int? maxYearsBack,
         CancellationToken ct);
+
+    /// <summary>
+    /// Returns a monthly income/expense split series of a single entity, computed directly from the
+    /// postings (grouped by the UTC month of <c>BookingDate</c>, split by amount sign), plus the
+    /// current/previous UTC calendar month sums and the year-to-date sums of the current calendar year.
+    /// Returns <c>null</c> when the entity is not owned by the specified user.
+    /// </summary>
+    /// <param name="ownerUserId">The owner user id.</param>
+    /// <param name="kind">The kind.</param>
+    /// <param name="entityId">The entity id.</param>
+    /// <param name="take">Number of months to return; when &lt;= 0 a default of 36 is used. The value is clamped to [1,200].</param>
+    /// <param name="maxYearsBack">Optional maximum number of years to include in the series.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The <see cref="AggregateSplitSeriesDto"/> or <c>null</c> when the entity is not owned by the user.</returns>
+    Task<AggregateSplitSeriesDto?> GetMonthlySplitAsync(
+        Guid ownerUserId,
+        PostingKind kind,
+        Guid entityId,
+        int take,
+        int? maxYearsBack,
+        CancellationToken ct);
 }

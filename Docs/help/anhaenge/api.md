@@ -18,7 +18,7 @@ Die Schnittstelle wird über `AttachmentsController` bereitgestellt.
 
 ### `GET /api/attachments/{id}/download`
 
-**Beschreibung:** Lädt Anhang herunter.
+**Beschreibung:** Lädt Anhang herunter. Sonderfall: Gehört `{id}` zum `StandardSymbolCatalog` (fest kodierte GUIDs der mitgelieferten Standard-Symbilder unter `wwwroot/icons/symbols/`), wird die statische Datei ohne Authentifizierung und ohne Download-Token ausgeliefert — zu Katalog-IDs existiert kein Anhangs-Datensatz, sodass der gleiche URL-Pfad Symbole unabhängig von ihrer Herkunft (Upload oder Katalog) auflöst.
 
 ### `PUT /api/attachments/{id}`
 

@@ -69,6 +69,12 @@ namespace FinanceManager.Web.ViewModels.Common
         public virtual CardRecord? CardRecord { get; protected set; }
 
         /// <summary>
+        /// Typed system info boxes rendered next to the card master-data panel (e.g. key figures, symbol).
+        /// Derived classes populate this during load; the default is an empty list (no side column).
+        /// </summary>
+        public virtual IReadOnlyList<CardInfoBox> InfoBoxes { get; protected set; } = [];
+
+        /// <summary>
         /// Pending field values stored by label key. These values are kept in-memory until saved and applied on top of the authoritative CardRecord.
         /// </summary>
         /// <returns>The result.</returns>

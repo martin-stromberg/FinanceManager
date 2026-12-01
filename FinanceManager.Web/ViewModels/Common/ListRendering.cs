@@ -217,6 +217,20 @@ namespace FinanceManager.Web.ViewModels.Common
         public string? RecordCreationNameSuggestion { get; set; }
 
         /// <summary>
+        /// Optional sprite symbol id (for example <c>"bank"</c> or <c>"key"</c>) rendered as
+        /// <c>&lt;use href="icons/sprite.svg#{Icon}"&gt;</c> as a leading icon inside the field
+        /// box (the bordered container around the editor), not next to the field label.
+        /// Only used by the row-based layout of <c>GenericCardPage</c>.
+        /// </summary>
+        public string? Icon { get; set; }
+
+        /// <summary>
+        /// Optional short info text rendered inside the field cell under the value.
+        /// Unlike <see cref="Hint"/> (a full-width row below the field) this text belongs to the field value.
+        /// </summary>
+        public string? InfoText { get; set; }
+
+        /// <summary>
         /// Creates a new instance of <see cref="CardField"/>.
         /// </summary>
         /// <param name="labelKey">Label resource key.</param>
@@ -233,7 +247,9 @@ namespace FinanceManager.Web.ViewModels.Common
         /// <param name="hint">Optional hint text displayed under the field.</param>
         /// <param name="allowAdd">Whether to show an Add/New control for lookup fields.</param>
         /// <param name="recordCreationNameSuggestion">Optional suggestion used when creating new records from this lookup.</param>
-        public CardField(string labelKey, CardFieldKind kind, string? text = null, System.Guid? symbolId = null, decimal? amount = null, bool? boolValue = null, bool editable = false, string? lookupType = null, string? lookupField = null, System.Guid? valueId = null, string? lookupFilter = null, string? hint = null, bool allowAdd = false, string? recordCreationNameSuggestion = null)
+        /// <param name="icon">Optional sprite symbol id rendered as leading icon inside the field box.</param>
+        /// <param name="infoText">Optional short info text rendered inside the field cell under the value.</param>
+        public CardField(string labelKey, CardFieldKind kind, string? text = null, System.Guid? symbolId = null, decimal? amount = null, bool? boolValue = null, bool editable = false, string? lookupType = null, string? lookupField = null, System.Guid? valueId = null, string? lookupFilter = null, string? hint = null, bool allowAdd = false, string? recordCreationNameSuggestion = null, string? icon = null, string? infoText = null)
         {
             LabelKey = labelKey;
             Kind = kind;
@@ -249,14 +265,25 @@ namespace FinanceManager.Web.ViewModels.Common
             Hint = hint;
             AllowAdd = allowAdd;
             RecordCreationNameSuggestion = recordCreationNameSuggestion;
+            Icon = icon;
+            InfoText = infoText;
         }
     }
+
+    /// <summary>
+    /// A row of the card master-data panel containing one or two <see cref="CardField"/> references
+    /// (the same instances as in <see cref="CardRecord.Fields"/>).
+    /// </summary>
+    /// <param name="Fields">Fields rendered side by side in this row (1–2 entries).</param>
+    /// <returns>The result.</returns>
+    public sealed record CardRow(IReadOnlyList<CardField> Fields);
 
     /// <summary>
     /// Represents the model used to render a card composed of multiple card fields.
     /// </summary>
     /// <param name="Fields">Fields to render on the card in display order.</param>
     /// <param name="Item">Optional underlying item payload associated with the card.</param>
+    /// <param name="Rows">Optional row structure grouping <see cref="CardField"/> references into rows of one or two cells. When <c>null</c> the fields are rendered as a flat list (legacy layout).</param>
     /// <returns>The result.</returns>
-    public sealed record CardRecord(IReadOnlyList<CardField> Fields, object? Item = null);
+    public sealed record CardRecord(IReadOnlyList<CardField> Fields, object? Item = null, IReadOnlyList<CardRow>? Rows = null);
 }
