@@ -65,16 +65,55 @@ public sealed class ApiClientAccountAggregateSplitTests : IClassFixture<TestWebA
         return account.Id;
     }
 
+    /// <summary>Returns the id of the owner's Self contact, creating it when absent.</summary>
+    /// <param name="ownerId">The user that owns the contact.</param>
+    /// <returns>The id of the Self contact.</returns>
+    private async Task<Guid> GetOrCreateSelfContactAsync(Guid ownerId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var existing = await db.Contacts
+            .Where(c => c.OwnerUserId == ownerId && c.Type == ContactType.Self)
+            .Select(c => (Guid?)c.Id)
+            .FirstOrDefaultAsync(TestContext.Current.CancellationToken);
+        if (existing.HasValue) { return existing.Value; }
+        var self = new Contact(ownerId, "Self", ContactType.Self, null);
+        db.Contacts.Add(self);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return self.Id;
+    }
+
+    /// <summary>Seeds a person contact for the owner and returns its id.</summary>
+    /// <param name="ownerId">The user that owns the contact.</param>
+    /// <param name="name">The contact name.</param>
+    /// <returns>The id of the created contact.</returns>
+    private async Task<Guid> CreateContactAsync(Guid ownerId, string name)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var contact = new Contact(ownerId, name, ContactType.Person, null);
+        db.Contacts.Add(contact);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return contact.Id;
+    }
+
     /// <summary>Seeds a bank posting for the account.</summary>
     /// <param name="ownerId">The user that owns the account.</param>
     /// <param name="accountId">The account the posting belongs to.</param>
     /// <param name="bookingDate">The booking date of the posting.</param>
     /// <param name="amount">The posting amount (positive = income, negative = expense).</param>
-    private async Task AddPostingAsync(Guid ownerId, Guid accountId, DateTime bookingDate, decimal amount)
+    /// <param name="contactId">Optional contact the posting is attributed to.</param>
+    /// <param name="groupId">Optional group identifier marking the posting as part of a transfer pair.</param>
+    private async Task AddPostingAsync(Guid ownerId, Guid accountId, DateTime bookingDate, decimal amount, Guid? contactId = null, Guid? groupId = null)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Bank, accountId, null, null, null, bookingDate, amount));
+        var posting = new Posting(Guid.NewGuid(), PostingKind.Bank, accountId, contactId, null, null, bookingDate, amount);
+        if (groupId.HasValue)
+        {
+            posting.SetGroup(groupId.Value);
+        }
+        db.Postings.Add(posting);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
@@ -118,6 +157,40 @@ public sealed class ApiClientAccountAggregateSplitTests : IClassFixture<TestWebA
         var ytdExpense = now.Month == 1 ? -40m : -90m;
         split.YearToDateIncome.Should().Be(ytdIncome);
         split.YearToDateExpense.Should().Be(ytdExpense);
+    }
+
+    /// <summary>
+    /// Grouped postings attributed to the Self contact (value-neutral internal transfers) must be
+    /// exposed as neutral sums per point while staying inside the regular income/expense sums; the
+    /// month summaries keep counting them unchanged.
+    /// </summary>
+    [Fact]
+    public async Task Split_ReportsNeutralPostingsPerPoint()
+    {
+        var (api, ownerId) = await CreateUserAsync();
+        var accountId = await CreateAccountAsync(ownerId, "Neutral Acc");
+        var selfContactId = await GetOrCreateSelfContactAsync(ownerId);
+
+        var now = DateTime.UtcNow;
+        var groupId = Guid.NewGuid();
+        await AddPostingAsync(ownerId, accountId, now, 100m);
+        await AddPostingAsync(ownerId, accountId, now, -40m);
+        await AddPostingAsync(ownerId, accountId, now, 70m, selfContactId, groupId);
+        await AddPostingAsync(ownerId, accountId, now, -30m, selfContactId, groupId);
+        // A grouped posting attributed to a different contact is not neutral.
+        var otherContactId = await CreateContactAsync(ownerId, "Other Person");
+        await AddPostingAsync(ownerId, accountId, now, 20m, otherContactId, groupId);
+
+        var split = await api.Accounts_GetAggregateSplitAsync(accountId, take: 36, ct: TestContext.Current.CancellationToken);
+
+        split.Should().NotBeNull();
+        var point = split!.Points.Single(p => p.PeriodStart.Year == now.Year && p.PeriodStart.Month == now.Month);
+        point.Income.Should().Be(190m);
+        point.Expense.Should().Be(-70m);
+        point.NeutralIncome.Should().Be(70m);
+        point.NeutralExpense.Should().Be(-30m);
+        split.CurrentMonthIncome.Should().Be(190m);
+        split.CurrentMonthExpense.Should().Be(-70m);
     }
 
     /// <summary>

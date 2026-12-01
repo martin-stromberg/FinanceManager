@@ -369,8 +369,10 @@ namespace FinanceManager.Web.ViewModels.Common
                 var p = dto.Points.FirstOrDefault(x => x.PeriodStart.Year == referenceYear && x.PeriodStart.Month == month);
                 var income = p?.Income ?? 0m;
                 var expense = p?.Expense ?? 0m;
-                incomeSum += income;
-                expenseSum += expense;
+                // Value-neutral postings (internal transfers via the Self contact) are part of the
+                // bar sums but excluded from the year totals.
+                incomeSum += income - (p?.NeutralIncome ?? 0m);
+                expenseSum += expense - (p?.NeutralExpense ?? 0m);
 
                 var monthName = culture.DateTimeFormat.GetAbbreviatedMonthName(month);
                 var shortLabel = month == 1
@@ -397,8 +399,8 @@ namespace FinanceManager.Web.ViewModels.Common
             // no info text — no percentage on a zero base (same rule as the key-figure box).
             var priorYear = referenceYear - 1;
             var priorPoints = dto.Points.Where(x => x.PeriodStart.Year == priorYear).ToList();
-            var priorIncomeSum = priorPoints.Count > 0 ? priorPoints.Sum(x => x.Income) : 0m;
-            var priorExpenseSum = priorPoints.Count > 0 ? priorPoints.Sum(x => x.Expense) : 0m;
+            var priorIncomeSum = priorPoints.Count > 0 ? priorPoints.Sum(x => x.Income - x.NeutralIncome) : 0m;
+            var priorExpenseSum = priorPoints.Count > 0 ? priorPoints.Sum(x => x.Expense - x.NeutralExpense) : 0m;
             var incomeInfo = priorPoints.Count > 0 && priorIncomeSum != 0m
                 ? FormatPriorYearInfo(incomeSum, priorIncomeSum, culture)
                 : null;

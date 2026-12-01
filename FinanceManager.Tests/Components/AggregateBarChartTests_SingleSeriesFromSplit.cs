@@ -232,6 +232,40 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
     }
 
     /// <summary>
+    /// Value-neutral amounts reported per point must be excluded from the two year totals while
+    /// the bars keep showing the full income/expense sums (neutral postings stay inside them).
+    /// </summary>
+    [Fact]
+    public void AggregateBarChart_SingleSeriesFromSplit_TotalsExcludeNeutralPostings()
+    {
+        Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton<IStringLocalizer<Pages>>(new PagesStringLocalizer());
+        Services.AddSingleton(new HttpClient(new SplitSeriesHandler(year: 2026, neutrals: true)) { BaseAddress = new Uri("http://localhost") });
+
+        var viewModel = new AggregateBarChartViewModel(Services, "api/test/split", take: 36)
+        {
+            DataKind = ChartDataKind.SingleSeriesFromSplit,
+            HideIntervalSelector = true,
+            InitialPeriod = "Month",
+            UtcNowProvider = () => new DateTime(2026, 6, 15, 0, 0, 0, DateTimeKind.Utc)
+        };
+
+        var cut = Render<AggregateBarChart>(parameters => parameters
+            .Add(p => p.ViewModel, viewModel));
+
+        cut.WaitForAssertion(() =>
+        {
+            var totals = cut.FindAll(".chart-totals .chart-total");
+            Assert.Equal(2, totals.Count);
+
+            // Window sums of 2026 minus the neutral parts (12 x 10 income, 12 x -5 expense):
+            // income 1278 - 120 = 1158, expense -720 + 60 = -660.
+            Assert.Equal("1,158.00", totals[0].QuerySelector(".total-value")!.TextContent.Trim());
+            Assert.Equal("-660.00", totals[1].QuerySelector(".total-value")!.TextContent.Trim());
+        });
+    }
+
+    /// <summary>
     /// Fake <see cref="HttpMessageHandler"/> answering with an
     /// <c>AggregateSplitSeriesDto</c> JSON payload: twelve months of the configured window year
     /// (income 100+month, expense -20, June expense -500 producing a negative net month)
@@ -243,6 +277,7 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
         private readonly int _year;
         private readonly int _skipMonth;
         private readonly bool _zeroPriorIncome;
+        private readonly bool _neutrals;
 
         /// <summary>
         /// Initializes the handler with the payload parameters.
@@ -251,23 +286,27 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
         /// <param name="skipMonth">Optional month (1–12) omitted from the window-year points.</param>
         /// <param name="zeroPriorIncome">When true the prior-year points carry income 0 so the
         /// prior income sum is zero.</param>
-        public SplitSeriesHandler(int year = 2025, int skipMonth = 0, bool zeroPriorIncome = false)
+        /// <param name="neutrals">When true every window-year point carries a neutral income of 10
+        /// and a neutral expense of -5 (parts of the regular income/expense sums).</param>
+        public SplitSeriesHandler(int year = 2025, int skipMonth = 0, bool zeroPriorIncome = false, bool neutrals = false)
         {
             _year = year;
             _skipMonth = skipMonth;
             _zeroPriorIncome = zeroPriorIncome;
+            _neutrals = neutrals;
         }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var priorIncome = _zeroPriorIncome ? 0 : 50;
+            var neutralFields = _neutrals ? ",\"neutralIncome\":10,\"neutralExpense\":-5" : string.Empty;
             var points = new List<string>();
             for (var month = 1; month <= 12; month++)
             {
                 if (month == _skipMonth) { continue; }
                 var income = 100 + month;
                 var expense = month == 6 ? -500 : -20;
-                points.Add($$"""{"periodStart":"{{_year}}-{{month:D2}}-01T00:00:00Z","income":{{income}},"expense":{{expense}}}""");
+                points.Add($$"""{"periodStart":"{{_year}}-{{month:D2}}-01T00:00:00Z","income":{{income}},"expense":{{expense}}{{neutralFields}}}""");
             }
             for (var month = 1; month <= 12; month++)
             {

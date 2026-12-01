@@ -1,5 +1,6 @@
 using FinanceManager.Application.Reports;
 using FinanceManager.Domain.Postings;
+using FinanceManager.Shared.Dtos.Contacts;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceManager.Infrastructure.Reports;
@@ -206,7 +207,15 @@ public sealed class PostingTimeSeriesService : IPostingTimeSeriesService
             seriesQuery = seriesQuery.Where(p => p.BookingDate >= minDate.Value);
         }
 
-        var latestDesc = await GroupByMonth(seriesQuery)
+        // Value-neutral postings (grouped postings attributed to the Self contact, e.g. internal
+        // transfers) stay inside the income/expense sums but are additionally exposed per point so
+        // consumers can derive value-effective totals.
+        var selfContactId = await _db.Contacts.AsNoTracking()
+            .Where(c => c.OwnerUserId == ownerUserId && c.Type == ContactType.Self)
+            .Select(c => (Guid?)c.Id)
+            .FirstOrDefaultAsync(ct);
+
+        var latestDesc = await GroupByMonth(seriesQuery, selfContactId)
             .OrderByDescending(x => x.Year)
             .ThenByDescending(x => x.Month)
             .Take(take)
@@ -214,7 +223,7 @@ public sealed class PostingTimeSeriesService : IPostingTimeSeriesService
 
         var points = latestDesc
             .OrderBy(x => x.Year).ThenBy(x => x.Month)
-            .Select(x => new AggregateSplitPointDto(new DateTime(x.Year, x.Month, 1, 0, 0, 0, DateTimeKind.Utc), x.Income, x.Expense))
+            .Select(x => new AggregateSplitPointDto(new DateTime(x.Year, x.Month, 1, 0, 0, 0, DateTimeKind.Utc), x.Income, x.Expense, x.NeutralIncome, x.NeutralExpense))
             .ToList();
 
         // Current / previous UTC calendar month sums and year-to-date sums of the current calendar year.
@@ -227,7 +236,8 @@ public sealed class PostingTimeSeriesService : IPostingTimeSeriesService
         // Bound the window at 'now': future-dated postings must not inflate the
         // current-month / year-to-date comparisons.
         var summaryGroups = await GroupByMonth(
-                baseQuery.Where(p => p.BookingDate >= summaryMin && p.BookingDate <= now))
+                baseQuery.Where(p => p.BookingDate >= summaryMin && p.BookingDate <= now),
+                selfContactId)
             .ToListAsync(ct);
 
         var currentMonth = summaryGroups.Where(x => x.Year == monthStart.Year && x.Month == monthStart.Month).ToList();
@@ -252,8 +262,10 @@ public sealed class PostingTimeSeriesService : IPostingTimeSeriesService
     /// month/year-to-date summary so both stay consistent.
     /// </summary>
     /// <param name="query">Filtered postings query.</param>
+    /// <param name="selfContactId">Identifier of the owner's Self contact used to mark value-neutral
+    /// postings (grouped postings attributed to it), or <c>null</c> when none exists.</param>
     /// <returns>An <see cref="IQueryable{T}"/> still translatable by the EF provider.</returns>
-    private static IQueryable<MonthlySplitRow> GroupByMonth(IQueryable<Posting> query)
+    private static IQueryable<MonthlySplitRow> GroupByMonth(IQueryable<Posting> query, Guid? selfContactId)
         => query
             .GroupBy(p => new { p.BookingDate.Year, p.BookingDate.Month })
             .Select(g => new MonthlySplitRow
@@ -261,7 +273,9 @@ public sealed class PostingTimeSeriesService : IPostingTimeSeriesService
                 Year = g.Key.Year,
                 Month = g.Key.Month,
                 Income = g.Sum(x => x.Amount > 0 ? x.Amount : 0m),
-                Expense = g.Sum(x => x.Amount < 0 ? x.Amount : 0m)
+                Expense = g.Sum(x => x.Amount < 0 ? x.Amount : 0m),
+                NeutralIncome = g.Sum(x => x.Amount > 0 && x.GroupId != Guid.Empty && x.ContactId == selfContactId ? x.Amount : 0m),
+                NeutralExpense = g.Sum(x => x.Amount < 0 && x.GroupId != Guid.Empty && x.ContactId == selfContactId ? x.Amount : 0m)
             });
 
     /// <summary>One month of income/expense sums produced by <see cref="GroupByMonth"/>.</summary>
@@ -271,5 +285,7 @@ public sealed class PostingTimeSeriesService : IPostingTimeSeriesService
         public int Month { get; set; }
         public decimal Income { get; set; }
         public decimal Expense { get; set; }
+        public decimal NeutralIncome { get; set; }
+        public decimal NeutralExpense { get; set; }
     }
 }
