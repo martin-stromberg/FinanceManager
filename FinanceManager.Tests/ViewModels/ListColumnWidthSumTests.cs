@@ -79,7 +79,7 @@ public sealed class ListColumnWidthSumTests
 
         var specifiedSum = columns
             .Where(c => !string.IsNullOrWhiteSpace(c.Width) && c.Width.Trim().EndsWith("%", StringComparison.Ordinal))
-            .Sum(c => decimal.Parse(c.Width.Trim().TrimEnd('%'), CultureInfo.InvariantCulture));
+            .Sum(c => decimal.Parse(c.Width!.Trim().TrimEnd('%'), CultureInfo.InvariantCulture));
 
         Assert.True(specifiedSum <= 100m, $"{viewModelName}: specified % column widths sum to {specifiedSum}%, leaving no share for width-less columns");
     }
