@@ -10,7 +10,7 @@ Die Anwendung stellt zentrale Seiten auf kleinen Displays (z. B. Smartphone-Brei
 
 Die Anwendung nutzt auf dem Desktop eine schmale Symbol-Leiste am linken Rand als Hauptnavigation. Die Leiste enthält die Bereiche in fester Reihenfolge (Start, Konten, Kontakte, Sparpläne, Wertpapiere, Kontoauszüge, Budget, Berichte sowie – für Administratoren – Benutzerverwaltung, KI-Zugänge, Einrichtung, Hilfe und Abmelden); die Beschriftung erscheint als Tooltip, wenn der Mauszeiger auf einem Symbol ruht. Oberhalb des Inhalts zeigt eine Leiste den Titel des aktuellen Bereichs.
 Auf kleinen Displays ersetzt eine mobile Leiste mit Menü-Schalter die Symbol-Leiste; das Menü klappt dann als einblendbares Seitenmenü mit sichtbaren Beschriftungen auf und lässt sich über eine abdeckende Fläche wieder schließen.
-Listen, Karten und tabellarische Bereiche sind so eingebettet, dass bei Bedarf nur der Tabellenbereich horizontal scrollt.
+Die Datentabellen der Übersichts- und eingebetteten Listen (z. B. Konten, Kontakte, Sparpläne, Wertpapiere, Kontoauszüge, Budget, Buchungen, Benutzerverwaltung, KI-Zugänge sowie die Regel-Tabelle auf der Budgetzweck-Karte) passen sich in der Desktop-Ansicht immer vollständig der verfügbaren Breite an — sie erzeugen keine horizontale Scrollleiste. Beim Verkleinern des Fensters werden die Spalten proportional schmaler; Spalten mit fester Breite (z. B. schmale Symbol- und Statusspalten) behalten ihre Festbreite. Passt ein Zellinhalt nicht mehr in seine Spalte, wird er einzeilig abgeschnitten und mit „…“ ergänzt; der vollständige Inhalt erscheint dann als Mouse-Over-Text (Tooltip) der Zelle — ebenso der vollständige Text der Spaltenüberschriften. Auf kleinen Displays (bis 900 px) zeigt sich statt der Tabelle unverändert die mobile Kartenansicht. Lediglich Eingabetabellen (z. B. die Schnellerfassung von Kontoauszugsposten) und wenige Sonderbereiche dürfen bei Bedarf weiterhin horizontal scrollen.
 Zusätzlich gibt es seitenbezogene Anpassungen für Startseite, Berichte, Budgetreport, Einrichtung und Wertpapier-Auswertung auf schmalen Bildschirmen.
 Das Ribbon wird auf mobilen Breiten als Gruppe dargestellt. Geschlossene Gruppen können rechts im Gruppen-Header kompakte Symbol-Shortcuts anzeigen, wenn eine Aktion als mobiler Shortcut vorgesehen ist oder die Gruppe genau eine sichtbare und aktivierte Aktion enthält. Diese Shortcuts führen dieselbe Aktion wie der normale Ribbon-Eintrag aus, ohne die Gruppe zu öffnen. Sobald die Gruppe geöffnet ist, werden die Header-Shortcuts ausgeblendet.
 
@@ -43,7 +43,7 @@ Ob solche Nachfragen erscheinen, steuert die Einstellung „Bestätigungsdialoge
 
 ## Beispiele
 
-- Auf Listen-Seiten bleiben Tabellen bedienbar, da nur der Tabellenbereich horizontal scrollt.
+- Auf Listen-Seiten füllt die Tabelle die verfügbare Breite ohne Scrollleiste; ein zu langer Kontaktname erscheint gekürzt mit „…“, und der vollständige Name wird sichtbar, wenn der Mauszeiger auf der Zelle ruht.
 - Auf Karten-Seiten werden Feldtitel und Feldwerte bei kleinen Breiten untereinander dargestellt.
 - Auf der Berichtsseite werden Filtergruppen und Dialogaktionen auf mobile Breiten gestapelt.
 - In der Wertpapier-Performance bleiben Tabs nutzbar, da die Tab-Leiste horizontal scrollbar ist.
@@ -58,6 +58,6 @@ Ob solche Nachfragen erscheinen, steuert die Einstellung „Bestätigungsdialoge
 
 ## Einschränkungen
 
-- Bei datenreichen Tabellen kann auf kleinen Displays weiterhin horizontales Scrollen im Tabellenbereich erforderlich sein.
+- In der Desktop-Ansicht werden zu breite Zellinhalte mit „…“ gekürzt (Volltext per Mouse-Over); bei sehr schmalen Fenstern können dadurch in spaltenreichen Tabellen auch kurze Inhalte wie Datumsangaben gekürzt erscheinen. Eingabetabellen (Schnellerfassung von Kontoauszugsposten) und die Anhangs-Tabellen behalten eine Mindestbreite und können bei Bedarf horizontal scrollen.
 - Einige Visualisierungen setzen auf eine Mindestbreite (z. B. 540–560px) und verwenden dafür interne Scroll-Container.
 - Ist „Bestätigungsdialoge anzeigen" deaktiviert, erfolgt keine Nachfrage; kritische Aktionen werden sofort ausgeführt.
