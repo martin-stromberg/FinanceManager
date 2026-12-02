@@ -41,7 +41,18 @@ else
         <ConfirmationDialogHost />
 
         <EmbeddedPanelHost TKeyValue="(string,string)" Provider="_vm" Position="EmbeddedPanelPosition.AfterRibbon" />
-        <GenericCardPage TKeyValue="(string, string)" Provider="_vm" Localizer="Localizer" LoadingText="@Localizer["General_Loading"]" />
+
+        <div class="card-layout" style="display:flex;flex-wrap:wrap;gap:1.25rem;align-items:flex-start;">
+            <div class="card-layout-main" style="flex:2 1 28rem;min-width:min(28rem,100%);">
+                <GenericCardPage TKeyValue="(string, string)" Provider="_vm" Localizer="Localizer" LoadingText="@Localizer["General_Loading"]" />
+            </div>
+            @if (_vm.InfoBoxes is { Count: > 0 })
+            {
+                <div class="card-layout-side" style="flex:1 1 16rem;min-width:min(16rem,100%);margin-top:1.25rem;">
+                    <CardInfoBoxes TKeyValue="(string,string)" Provider="_vm" Localizer="Localizer" />
+                </div>
+            }
+        </div>
 
         @if (_vm is BankAccountCardViewModel bankVm && bankVm.Account?.Id != Guid.Empty)
         {

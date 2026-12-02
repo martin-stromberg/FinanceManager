@@ -110,21 +110,35 @@ public sealed class AccountService : IAccountService
     /// <param name="id">Identifier of the account to update.</param>
     /// <param name="ownerUserId">Owner user identifier.</param>
     /// <param name="name">New display name. Must not be null or whitespace.</param>
+    /// <param name="type">New account type, or <see langword="null"/> to keep the stored type (an update request without <c>type</c> must not reset it to the enum default). A change to or from a rule-bound type (<see cref="RuleBoundAccountTypes"/>) requires <paramref name="confirmRuleBoundTypeChange"/>.</param>
     /// <param name="iban">Optional new IBAN; when provided it must be unique for the user (excluding this account).</param>
     /// <param name="bankContactId">Contact id of the bank (must exist and be of type <see cref="ContactType.Bank"/>).</param>
     /// <param name="expectation">Savings plan expectation.</param>
     /// <param name="securityProcessingEnabled">Whether postings on this account are eligible for automatic security detection/processing.</param>
     /// <param name="isCollectionAccount">Whether this account acts as a collection account (aggregating postings from linked IBANs).</param>
+    /// <param name="confirmRuleBoundTypeChange">Explicit confirmation required when changing the account type to or from a rule-bound type.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The updated <see cref="AccountDto"/>, or <c>null</c> when the account was not found.</returns>
     /// <exception cref="ArgumentException">Thrown when the bank contact is invalid, the name is missing or already exists, or the IBAN already exists for the user.</exception>
-    public async Task<AccountDto?> UpdateAsync(Guid id, Guid ownerUserId, string name, string? iban, Guid bankContactId, SavingsPlanExpectation expectation, bool securityProcessingEnabled, bool isCollectionAccount, CancellationToken ct)
+    /// <exception cref="InvalidOperationException">Thrown when the account type changes to or from a rule-bound type without confirmation.</exception>
+    public async Task<AccountDto?> UpdateAsync(Guid id, Guid ownerUserId, string name, AccountType? type, string? iban, Guid bankContactId, SavingsPlanExpectation expectation, bool securityProcessingEnabled, bool isCollectionAccount, bool confirmRuleBoundTypeChange, CancellationToken ct)
     {
         var account = await _db.Accounts.FirstOrDefaultAsync(a => a.Id == id && a.OwnerUserId == ownerUserId, ct);
         if (account == null) return null;
+        if (type.HasValue && !Enum.IsDefined(type.Value))
+        {
+            throw new ArgumentException("Unknown account type", nameof(type));
+        }
         if (!await _db.Contacts.AsNoTracking().AnyAsync(c => c.Id == bankContactId && c.OwnerUserId == ownerUserId && c.Type == ContactType.Bank, ct))
         {
             throw new ArgumentException("Bank contact invalid", nameof(bankContactId));
+        }
+
+        if (type.HasValue && type.Value != account.Type
+            && (RuleBoundAccountTypes.IsRuleBound(account.Type) || RuleBoundAccountTypes.IsRuleBound(type.Value))
+            && !confirmRuleBoundTypeChange)
+        {
+            throw new InvalidOperationException(RuleBoundAccountTypes.TypeChangeRequiresConfirmationErrorCode);
         }
 
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Name required", nameof(name));
@@ -143,6 +157,10 @@ public sealed class AccountService : IAccountService
             if (exists) throw new ArgumentException("IBAN already exists for user", nameof(iban));
         }
         account.Rename(name);
+        if (type.HasValue && type.Value != account.Type)
+        {
+            account.SetType(type.Value);
+        }
         account.SetIban(iban);
         account.SetBankContact(bankContactId);
         account.SetSavingsPlanExpectation(expectation);

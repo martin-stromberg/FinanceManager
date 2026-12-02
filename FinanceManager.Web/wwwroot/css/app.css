@@ -402,6 +402,69 @@ html, body { margin: 0; padding: 0; }
     max-width: 100%;
 }
 
+/* -----------------------------------------------------
+   Card field box (Issue #620): the field icon and the input
+   share one bordered container — the icon sits inside the
+   box on the left instead of beside the label above it.
+   ----------------------------------------------------- */
+.card-field-wrap {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    background: var(--bg-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0 .55rem;
+    min-height: 2.35rem;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.card-field-wrap:focus-within {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+}
+
+.card-field-wrap .card-field-icon {
+    color: var(--muted);
+    flex: none;
+}
+
+/* The real input/select inside the box loses its own chrome — the wrap is the box.
+   width:100% also covers the nested lookup input inside the inline-block wrapper. */
+.card-field-wrap input.card-input,
+.card-field-wrap select.card-input {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding-left: 0;
+    padding-right: 0;
+    box-sizing: border-box;
+}
+
+.card-field-wrap input.card-input:focus-visible,
+.card-field-wrap select.card-input:focus-visible {
+    outline: none;
+    border: 0;
+    box-shadow: none;
+}
+
+/* The control container fills the remaining width inside the field box and is a flex
+   container itself so the editor stretches across the full box width (lookup editors
+   nest their own relative-positioned overlay anchor inside it). */
+.card-field-wrap .card-field-control {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+}
+
+.card-field-wrap input.card-input-checkbox {
+    flex: none;
+}
+
 .accounts-statistics {
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
@@ -961,6 +1024,38 @@ form {
     margin-top: .5rem;
     color: var(--muted);
     font-size: .85rem;
+}
+
+/* Generic list tables (GenericListPage): fixed layout so columns scale with the
+   container instead of forcing a horizontal scrollbar. The .wide in the selector
+   raises specificity to (0,3,0), which overrides the global
+   .fm-table.wide { min-width: 1100px; } rule even though this file loads earlier
+   than app.StatementDraftDetail.css. Other .fm-table.wide tables (QuickEditTable,
+   AttachmentsPanel, SetupAttachmentCategoriesTab) keep the minimum width. */
+.generic-list-table-wrap .fm-table.wide {
+    table-layout: fixed;
+    min-width: 0;
+}
+
+.generic-list-table-wrap .fm-table th,
+.generic-list-table-wrap .fm-table td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Symbol cells wrap image + text in a flex container; ellipsis inside flex items
+   only works when the items themselves may shrink below their content width. */
+.generic-list-table-wrap .fm-table td .cell-symbol {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.generic-list-table-wrap .fm-table td .cell-symbol > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* -----------------------------------------------------

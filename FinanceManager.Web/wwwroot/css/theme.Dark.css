@@ -163,6 +163,13 @@ textarea:focus-visible {
     box-shadow: var(--focus-ring);
 }
 
+/* Native dropdown popups ignore color-scheme in some browsers and render on a
+   white background — keep option text and background on the dark palette. */
+select option {
+    background: var(--bg-alt);
+    color: var(--text);
+}
+
 /* Error Theme */
 .error {
     background: rgba(248, 113, 113, .14);

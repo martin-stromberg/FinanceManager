@@ -31,17 +31,66 @@ else
         <div class="card-view card-view-responsive" style="margin-top:1.25rem;width:100%;">
             <table class="fm-table card card-table" style="width:100%;">
                 <tbody>
-                    @foreach (var f in Provider.CardRecord.Fields)
+                    @if (Provider.CardRecord.Rows != null)
                     {
-                        <tr>
-                            <th style="width:30%;text-align:left;vertical-align:top;padding:.5rem .6rem;font-weight:600;">@(Localizer?[f.LabelKey] ?? f.LabelKey)</th>
-                            <td style="padding:.5rem .6rem;">@RenderEditableField(f)</td>
-                        </tr>
-                        @if (!string.IsNullOrWhiteSpace(f.Hint))
+                        @* Row-based layout: 1–2 attribute cells per row; cell = icon + label + field + info text. *@
+                        @foreach (var row in Provider.CardRecord.Rows)
                         {
                             <tr>
-                                <td colspan="2" style="padding:.25rem .6rem .75rem .6rem;color:var(--muted);font-size:.9rem;">@((Localizer != null) ? LocalizeInline(Localizer?[f.Hint] ?? f.Hint) : LocalizeInline(f.Hint))</td>
+                                @foreach (var f in row.Fields)
+                                {
+                                    <td class="card-row-cell" style="padding:.5rem .6rem;vertical-align:top;width:@(row.Fields.Count == 1 ? "100%" : "50%");">
+                                        <div class="card-cell-label" style="font-weight:600;display:flex;align-items:center;gap:.35rem;">
+                                            <span>@(Localizer?[f.LabelKey] ?? f.LabelKey)</span>
+                                        </div>
+                                        <div class="card-cell-value" style="margin-top:.25rem;">
+                                            <div class="card-field-wrap">
+                                                @if (!string.IsNullOrWhiteSpace(f.Icon))
+                                                {
+                                                    <svg class="icon card-field-icon" style="width:16px;height:16px;flex:none;" aria-hidden="true"><use href="icons/sprite.svg#@f.Icon"></use></svg>
+                                                }
+                                                <div class="card-field-control">
+                                                    @RenderEditableField(f)
+                                                </div>
+                                            </div>
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(f.InfoText))
+                                        {
+                                            <div class="card-cell-info" style="margin-top:.15rem;color:var(--muted);font-size:.85rem;">@((Localizer != null) ? LocalizeInline(Localizer?[f.InfoText] ?? f.InfoText) : LocalizeInline(f.InfoText))</div>
+                                        }
+                                    </td>
+                                }
                             </tr>
+                            @if (row.Fields.Any(f => !string.IsNullOrWhiteSpace(f.Hint)))
+                            {
+                                <tr>
+                                    <td colspan="@row.Fields.Count" style="padding:.25rem .6rem .75rem .6rem;color:var(--muted);font-size:.9rem;">
+                                        @foreach (var f in row.Fields)
+                                        {
+                                            @if (!string.IsNullOrWhiteSpace(f.Hint))
+                                            {
+                                                <div>@((Localizer != null) ? LocalizeInline(Localizer?[f.Hint] ?? f.Hint) : LocalizeInline(f.Hint))</div>
+                                            }
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    }
+                    else
+                    {
+                        @foreach (var f in Provider.CardRecord.Fields)
+                        {
+                            <tr>
+                                <th style="width:30%;text-align:left;vertical-align:top;padding:.5rem .6rem;font-weight:600;">@(Localizer?[f.LabelKey] ?? f.LabelKey)</th>
+                                <td style="padding:.5rem .6rem;">@RenderEditableField(f)</td>
+                            </tr>
+                            @if (!string.IsNullOrWhiteSpace(f.Hint))
+                            {
+                                <tr>
+                                    <td colspan="2" style="padding:.25rem .6rem .75rem .6rem;color:var(--muted);font-size:.9rem;">@((Localizer != null) ? LocalizeInline(Localizer?[f.Hint] ?? f.Hint) : LocalizeInline(f.Hint))</td>
+                                </tr>
+                            }
                         }
                     }
                 </tbody>

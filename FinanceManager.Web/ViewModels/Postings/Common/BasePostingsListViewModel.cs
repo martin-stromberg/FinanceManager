@@ -28,17 +28,17 @@ namespace FinanceManager.Web.ViewModels.Postings.Common
             var postingTypeLabel = Localizer?["List_Th_PostingType"].Value ?? "PostingType";
 
             Columns = new[] {
-                new ListColumn("date", dateLabel, Align: ListColumnAlign.Left, Width: "8rem"),
-                new ListColumn("valuta", valutaLabel, Align: ListColumnAlign.Left, Width: "8rem"),
-                new ListColumn("amount", amountLabel, Align: ListColumnAlign.Right, Width: "10rem"),
-                new ListColumn("kind", kindLabel, Align: ListColumnAlign.Left, Width: "9rem"),
-                new ListColumn("postingtype", postingTypeLabel, Align: ListColumnAlign.Left, Width: "9rem"),
+                new ListColumn("date", dateLabel, Align: ListColumnAlign.Left, Width: "8%"),
+                new ListColumn("valuta", valutaLabel, Align: ListColumnAlign.Left, Width: "8%"),
+                new ListColumn("amount", amountLabel, Align: ListColumnAlign.Right, Width: "10%"),
+                new ListColumn("kind", kindLabel, Align: ListColumnAlign.Left, Width: "9%"),
+                new ListColumn("postingtype", postingTypeLabel, Align: ListColumnAlign.Left, Width: "9%"),
                 new ListColumn("recipient", recipientLabel),
                 new ListColumn("subject", subjectLabel, Width: "22%"),
                 new ListColumn("description", descriptionLabel),
-                new ListColumn("marks", marksLabel, Align: ListColumnAlign.Left, Width: "8rem"),
-                new ListColumn("preliminary", preliminaryLabel, Align: ListColumnAlign.Left, Width: "5rem"),
-                new ListColumn("storno", stornoLabel, Align: ListColumnAlign.Left, Width: "5rem")
+                new ListColumn("marks", marksLabel, Align: ListColumnAlign.Left, Width: "8%"),
+                new ListColumn("preliminary", preliminaryLabel, Align: ListColumnAlign.Left, Width: "5%"),
+                new ListColumn("storno", stornoLabel, Align: ListColumnAlign.Left, Width: "5%")
             };
             _take = 50;
         }

@@ -26,9 +26,9 @@ Auch beim Absenden eines Formulars oder bei länger laufenden Aktionen innerhalb
 ### 3. Seite auswählen und Inhalte bedienen
 
 Nach dem Seitenwechsel stehen Listen, Karten und Berichte in mobiler Darstellung bereit.  
-Tabellen sind so eingebettet, dass bei Bedarf nur der Tabellenbereich horizontal scrollt.
+Datentabellen in Listen-Übersichten passen sich der verfügbaren Breite vollständig an und erzeugen in der Desktop-Ansicht keine horizontale Scrollleiste. Zu breite Zellinhalte werden einzeilig mit „…“ gekürzt; der vollständige Inhalt erscheint als Mouse-Over-Text der Zelle.
 
-> **Hinweis:** Auf sehr schmalen Displays können breite Tabellen weiterhin horizontales Scrollen innerhalb des Tabellencontainers erfordern.
+> **Hinweis:** Auf sehr schmalen Displays werden Inhalte spaltenreicher Tabellen mit „…“ gekürzt — der Volltext bleibt per Mouse-Over abrufbar. Eingabetabellen (z. B. die Schnellerfassung von Kontoauszugsposten) können weiterhin horizontales Scrollen innerhalb des Tabellencontainers erfordern.
 
 ### 4. Aktionen ausführen
 

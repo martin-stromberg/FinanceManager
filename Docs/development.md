@@ -161,6 +161,10 @@ Eine Auswahl konkreter, im Repository vorhandener Einstiegspunkte:
 
 Die Controller liegen unter `FinanceManager.Web/Controllers/`.
 
+## Standardsymbole (globaler Datenpool)
+
+Der `StandardSymbolCatalog` (`FinanceManager.Shared`) ist ein eingebetteter, **benutzerübergreifender** Katalog statischer Symbol-Assets unter `FinanceManager.Web/wwwroot/icons/symbols/`. Jeder Eintrag besitzt eine fest kodierte `Guid`, die direkt als `SymbolAttachmentId` an Entitäten (z. B. Konten) gespeichert werden kann. `GET api/attachments/{id}/download` löst Katalog-GUIDs vor dem Attachment-Service auf die statische Datei auf — es entstehen keine Anhangs-Datensätze oder Dateikopien, und sämtliche Renderpfade funktionieren unverändert. Der Katalog ist damit der einzige definierte globale Datenpool der Anwendung (siehe AGENT.md, „Benutzerbezug der Datensätze" — explizit gefordert und hier dokumentiert).
+
 ## Tests
 
 Die Session-Ablauftests laufen mit echtem Formularlogin und unveränderter Uhr standardmäßig mit **3 Minuten** Tokenlaufzeit. Nur ihr isolierter Webhost setzt `Jwt:MinimumRenewalWindowMinutes=1`; dadurch beträgt das effektive Fenster 1,5 Minuten. Der unveränderte Browser-Throttle von 60 Sekunden lässt innerhalb dieses Fensters eine Erneuerung zu. Navigation, Idle und beide Quick-Edit-Fälle überschreiten weiterhin das ursprüngliche `exp` samt zehn Sekunden ClockSkew. Die vier Pflichtfälle benötigen zusammen ungefähr 14 Minuten statt über 40 Minuten; weitere Tests und Hoststarts kommen hinzu.

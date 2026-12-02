@@ -75,7 +75,9 @@ internal static class McpWriteAudit
         {
             return;
         }
-        foreach (var change in staged.Changes)
+        // Iterate a snapshot: detaching a change removes it from staged.Changes via
+        // relationship fixup, which would invalidate the enumeration mid-flight.
+        foreach (var change in staged.Changes.ToList())
         {
             if (db.Entry(change).State != EntityState.Detached)
             {

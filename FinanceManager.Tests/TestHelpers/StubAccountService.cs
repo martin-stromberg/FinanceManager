@@ -16,7 +16,7 @@ internal sealed class StubAccountService : IAccountService
         => Task.FromException<AccountDto>(new NotSupportedException("StubAccountService is not configured for this test scenario."));
 
     /// <inheritdoc/>
-    public Task<AccountDto?> UpdateAsync(Guid id, Guid ownerUserId, string name, string? iban, Guid bankContactId, SavingsPlanExpectation expectation, bool securityProcessingEnabled, bool isCollectionAccount, CancellationToken ct)
+    public Task<AccountDto?> UpdateAsync(Guid id, Guid ownerUserId, string name, AccountType? type, string? iban, Guid bankContactId, SavingsPlanExpectation expectation, bool securityProcessingEnabled, bool isCollectionAccount, bool confirmRuleBoundTypeChange, CancellationToken ct)
         => Task.FromException<AccountDto?>(new NotSupportedException("StubAccountService is not configured for this test scenario."));
 
     /// <inheritdoc/>

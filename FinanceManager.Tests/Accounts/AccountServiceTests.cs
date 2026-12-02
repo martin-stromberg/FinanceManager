@@ -536,4 +536,122 @@ public sealed class AccountServiceTests
         Assert.Equal(rule.OrderIndex, updated.OrderIndex);
         Assert.Equal("Steuer", updated.Pattern);
     }
+
+    /// <summary>
+    /// A type change between non rule-bound types (Giro→Savings) must be applied and persisted
+    /// without requiring the confirmation flag.
+    /// </summary>
+    [Fact]
+    public async Task UpdateAsync_ShouldApplyType_WhenUnbound()
+    {
+        var (sut, db) = Create();
+        var owner = Guid.NewGuid();
+        var account = await CreateGiroAccountAsync(sut, db, owner);
+
+        var updated = await sut.UpdateAsync(account.Id, owner, account.Name, AccountType.Savings, account.Iban, account.BankContactId, account.SavingsPlanExpectation, account.SecurityProcessingEnabled, account.IsCollectionAccount, false, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(updated);
+        Assert.Equal(AccountType.Savings, updated!.Type);
+        Assert.Equal(AccountType.Savings, db.Accounts.Single(a => a.Id == account.Id).Type);
+    }
+
+    /// <summary>
+    /// A type change to a rule-bound type (Giro→CreditCard) without the confirmation flag must be
+    /// rejected with <see cref="InvalidOperationException"/> naming the confirmation error code, and
+    /// the persisted type must remain unchanged.
+    /// </summary>
+    [Fact]
+    public async Task UpdateAsync_ShouldRejectRuleBoundTypeChange_WithoutConfirmation()
+    {
+        var (sut, db) = Create();
+        var owner = Guid.NewGuid();
+        var account = await CreateGiroAccountAsync(sut, db, owner);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            sut.UpdateAsync(account.Id, owner, account.Name, AccountType.CreditCard, account.Iban, account.BankContactId, account.SavingsPlanExpectation, account.SecurityProcessingEnabled, account.IsCollectionAccount, false, TestContext.Current.CancellationToken));
+
+        Assert.Contains("Err_AccountTypeChangeRequiresConfirmation", ex.Message);
+        Assert.Equal(AccountType.Giro, db.Accounts.Single(a => a.Id == account.Id).Type);
+    }
+
+    /// <summary>
+    /// A type change away from a rule-bound type (CreditCard→Giro) without the confirmation flag must
+    /// likewise be rejected — the guard applies to both directions.
+    /// </summary>
+    [Fact]
+    public async Task UpdateAsync_ShouldRejectRuleBoundTypeChange_FromRuleBound_WithoutConfirmation()
+    {
+        var (sut, db) = Create();
+        var owner = Guid.NewGuid();
+        var bankContact = new Contact(owner, "Bank CC", ContactType.Bank, null);
+        db.Contacts.Add(bankContact);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var account = await sut.CreateAsync(owner, "Kreditkarte", AccountType.CreditCard, null, bankContact.Id, SavingsPlanExpectation.Optional, true, false, TestContext.Current.CancellationToken);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            sut.UpdateAsync(account.Id, owner, account.Name, AccountType.Giro, account.Iban, account.BankContactId, account.SavingsPlanExpectation, account.SecurityProcessingEnabled, account.IsCollectionAccount, false, TestContext.Current.CancellationToken));
+
+        Assert.Contains("Err_AccountTypeChangeRequiresConfirmation", ex.Message);
+        Assert.Equal(AccountType.CreditCard, db.Accounts.Single(a => a.Id == account.Id).Type);
+    }
+
+    /// <summary>
+    /// A rule-bound type change confirmed by the caller must be applied and persisted.
+    /// </summary>
+    [Fact]
+    public async Task UpdateAsync_ShouldApplyRuleBoundTypeChange_WithConfirmation()
+    {
+        var (sut, db) = Create();
+        var owner = Guid.NewGuid();
+        var account = await CreateGiroAccountAsync(sut, db, owner);
+
+        var updated = await sut.UpdateAsync(account.Id, owner, account.Name, AccountType.CreditCard, account.Iban, account.BankContactId, account.SavingsPlanExpectation, account.SecurityProcessingEnabled, account.IsCollectionAccount, true, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(updated);
+        Assert.Equal(AccountType.CreditCard, updated!.Type);
+        Assert.Equal(AccountType.CreditCard, db.Accounts.Single(a => a.Id == account.Id).Type);
+    }
+
+    /// <summary>
+    /// An <see cref="AccountType"/> value outside the enum definition (e.g. an unchecked numeric cast
+    /// from a caller) must be rejected with <see cref="ArgumentException"/> naming the parameter,
+    /// before any other validation or persistence effect runs.
+    /// </summary>
+    [Fact]
+    public async Task UpdateAsync_ShouldReject_UndefinedAccountType()
+    {
+        var (sut, db) = Create();
+        var owner = Guid.NewGuid();
+        var account = await CreateGiroAccountAsync(sut, db, owner);
+        var invalid = (AccountType)99;
+
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() =>
+            sut.UpdateAsync(account.Id, owner, account.Name, invalid, account.Iban, account.BankContactId, account.SavingsPlanExpectation, account.SecurityProcessingEnabled, account.IsCollectionAccount, false, TestContext.Current.CancellationToken));
+
+        Assert.Equal("type", ex.ParamName);
+        Assert.Equal(AccountType.Giro, db.Accounts.Single(a => a.Id == account.Id).Type);
+    }
+
+    /// <summary>
+    /// A <see langword="null"/> type (an update request that does not carry <c>type</c> at all) must
+    /// keep the stored type — the enum default <see cref="AccountType.Giro"/> must not silently
+    /// overwrite a different stored type such as <see cref="AccountType.Savings"/>.
+    /// </summary>
+    [Fact]
+    public async Task UpdateAsync_ShouldKeepType_WhenTypeIsNull()
+    {
+        var (sut, db) = Create();
+        var owner = Guid.NewGuid();
+        var bankContact = new Contact(owner, "Bank Savings", ContactType.Bank, null);
+        db.Contacts.Add(bankContact);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var account = await sut.CreateAsync(owner, "Sparkonto", AccountType.Savings, null, bankContact.Id, SavingsPlanExpectation.Optional, true, false, TestContext.Current.CancellationToken);
+
+        var updated = await sut.UpdateAsync(account.Id, owner, "Sparkonto Neu", null, account.Iban, account.BankContactId, account.SavingsPlanExpectation, account.SecurityProcessingEnabled, account.IsCollectionAccount, false, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(updated);
+        Assert.Equal(AccountType.Savings, updated!.Type);
+        Assert.Equal(AccountType.Savings, db.Accounts.Single(a => a.Id == account.Id).Type);
+        Assert.Equal("Sparkonto Neu", db.Accounts.Single(a => a.Id == account.Id).Name);
+    }
 }

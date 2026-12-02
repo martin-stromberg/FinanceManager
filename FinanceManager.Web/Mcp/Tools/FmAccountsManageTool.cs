@@ -21,9 +21,11 @@ public sealed class FmAccountsManageDescriptor : McpToolDescriptorBase
     /// <summary>Tool name.</summary>
     public const string ToolName = "fm_accounts_manage";
 
+    private const string InputSchemaJson =
+        "{\"type\":\"object\",\"properties\":{\"operation\":{\"type\":\"string\",\"enum\":[\"create\",\"update\",\"addLinkedIban\",\"removeLinkedIban\",\"delete\"],\"description\":\"Master-data operation (required); delete requires approval and has no effect until EP-09.\"},\"accountId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"Target account (required for update/addLinkedIban/removeLinkedIban/delete).\"},\"name\":{\"type\":\"string\",\"description\":\"Account name (required for create; optional overwrite for update).\"},\"accountType\":{\"type\":\"string\",\"enum\":[\"Giro\",\"Savings\",\"CreditCard\"],\"description\":\"Account type (required for create; optional overwrite for update). CreditCard marks a credit-card settlement account — its statement drafts can only be booked indirectly as a split of a parent giro statement entry, never standalone. Changing the type to or from a rule-bound type (CreditCard) on update requires confirmAccountTypeChange: true.\"},\"confirmAccountTypeChange\":{\"type\":\"boolean\",\"description\":\"Explicit confirmation required when accountType on update changes to or from a rule-bound type (CreditCard); without it the update is rejected with Err_Mcp_InvalidArguments.\"},\"iban\":{\"type\":\"string\",\"description\":\"Primary IBAN; explicit null clears it on update.\"},\"bankContactId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"Bank contact reference (required for create; optional overwrite for update).\"},\"savingsPlanExpectation\":{\"type\":\"string\",\"enum\":[\"None\",\"Optional\",\"Required\"],\"description\":\"Savings-plan expectation flag.\"},\"securityProcessingEnabled\":{\"type\":\"boolean\",\"description\":\"Security-processing flag.\"},\"isCollectionAccount\":{\"type\":\"boolean\",\"description\":\"Collection-account flag.\"}},\"required\":[\"operation\"],\"additionalProperties\":false}";
+
     /// <summary>Creates the descriptor.</summary>
-    public FmAccountsManageDescriptor() : base(
-        "{\"type\":\"object\",\"properties\":{\"operation\":{\"type\":\"string\",\"enum\":[\"create\",\"update\",\"addLinkedIban\",\"removeLinkedIban\",\"delete\"],\"description\":\"Master-data operation (required); delete requires approval and has no effect until EP-09.\"},\"accountId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"Target account (required for update/addLinkedIban/removeLinkedIban/delete).\"},\"name\":{\"type\":\"string\",\"description\":\"Account name (required for create; optional overwrite for update).\"},\"accountType\":{\"type\":\"string\",\"enum\":[\"Giro\",\"Savings\",\"CreditCard\"],\"description\":\"Account type (required for create; the type cannot be changed afterwards). CreditCard marks a credit-card settlement account — its statement drafts can only be booked indirectly as a split of a parent giro statement entry, never standalone.\"},\"iban\":{\"type\":\"string\",\"description\":\"Primary IBAN; explicit null clears it on update.\"},\"bankContactId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"Bank contact reference (required for create; optional overwrite for update).\"},\"savingsPlanExpectation\":{\"type\":\"string\",\"enum\":[\"None\",\"Optional\",\"Required\"],\"description\":\"Savings-plan expectation flag.\"},\"securityProcessingEnabled\":{\"type\":\"boolean\",\"description\":\"Security-processing flag.\"},\"isCollectionAccount\":{\"type\":\"boolean\",\"description\":\"Collection-account flag.\"}},\"required\":[\"operation\"],\"additionalProperties\":false}")
+    public FmAccountsManageDescriptor() : base(InputSchemaJson)
     { }
 
     /// <inheritdoc />
@@ -48,10 +50,12 @@ public sealed class FmAccountsManageDescriptor : McpToolDescriptorBase
 /// <summary>
 /// Handler of <c>fm_accounts_manage</c> (F-0802): adapts <see cref="IAccountService"/>.
 /// Update merges the provided fields over the current state so unspecified fields are
-/// preserved (the account type is immutable after creation — the service contract has no
-/// type parameter). The bank-contact reference and (owner,name)/IBAN uniqueness are
-/// validated by the service and surface as <c>Err_Mcp_InvalidArguments</c>. The
-/// record-level scope filter binds the account type dimension. Each effect commits
+/// preserved. The account type is changeable via <c>accountType</c>; a change to or from
+/// a rule-bound type (<see cref="RuleBoundAccountTypes"/>) additionally requires
+/// <c>confirmAccountTypeChange: true</c> — the service rejects it otherwise
+/// (<c>Err_Mcp_InvalidArguments</c>). The bank-contact reference and (owner,name)/IBAN
+/// uniqueness are validated by the service and surface as <c>Err_Mcp_InvalidArguments</c>.
+/// The record-level scope filter binds the account type dimension. Each effect commits
 /// atomically with its staged <c>DataChange</c> record (F-0301); delete answers the
 /// structured approval-required result without any service call.
 /// </summary>
@@ -65,6 +69,10 @@ public sealed class FmAccountsManageHandler : IMcpToolHandler
     private readonly McpRecordScopeFilter _recordFilter;
 
     /// <summary>Creates the handler.</summary>
+    /// <param name="accounts">Account service used for master-data operations.</param>
+    /// <param name="scopeEvaluator">Evaluator for tool-level scope rights.</param>
+    /// <param name="auditWriter">Writer for staged <c>DataChange</c> audit records.</param>
+    /// <param name="recordFilter">Record-level scope filter (binds the account-type dimension).</param>
     public FmAccountsManageHandler(
         IAccountService accounts,
         IMcpScopeEvaluator scopeEvaluator,
@@ -154,6 +162,19 @@ public sealed class FmAccountsManageHandler : IMcpToolHandler
         var effName = McpToolArguments.Has(arguments, "name")
             ? McpMasterDataGuards.RequiredName(arguments)
             : existing.Name;
+        var effType = McpToolArguments.Has(arguments, "accountType")
+            ? McpToolArguments.OptionalEnum<AccountType>(arguments, "accountType")
+                ?? throw new McpToolException("Err_Mcp_InvalidArguments", "Argument 'accountType' must not be null.")
+            : existing.Type;
+        var confirmTypeChange = McpToolArguments.OptionalBool(arguments, "confirmAccountTypeChange") ?? false;
+        if (effType != existing.Type)
+        {
+            // The record-level scope check above validated the stored type; when the update moves
+            // the record into a different account-type scope, that target scope must be writable too.
+            await McpMasterDataGuards.RequireRecordWritableAsync(
+                _recordFilter, context.Access, McpDataType.Accounts, McpRightKind.Modify,
+                new McpRecordContext { AccountTypeValue = (short)effType }, ct);
+        }
         var effIban = McpToolArguments.Has(arguments, "iban")
             ? (arguments.GetProperty("iban").ValueKind == JsonValueKind.Null
                 ? null
@@ -177,6 +198,7 @@ public sealed class FmAccountsManageHandler : IMcpToolHandler
 
         var changes = new List<McpAuditFieldChange>();
         McpMasterDataGuards.AddChange(changes, EntityType, accountId, "Name", existing.Name, effName);
+        McpMasterDataGuards.AddChange(changes, EntityType, accountId, "AccountType", existing.Type, effType);
         McpMasterDataGuards.AddChange(changes, EntityType, accountId, "Iban", existing.Iban, effIban);
         McpMasterDataGuards.AddChange(changes, EntityType, accountId, "BankContactId", existing.BankContactId, effBankContact);
         McpMasterDataGuards.AddChange(changes, EntityType, accountId, "SavingsPlanExpectation", existing.SavingsPlanExpectation, effExpectation);
@@ -193,7 +215,7 @@ public sealed class FmAccountsManageHandler : IMcpToolHandler
         AccountDto? updated;
         try
         {
-            updated = await _accounts.UpdateAsync(accountId, owner, effName, effIban, effBankContact, effExpectation, effSecurities, effCollection, ct);
+            updated = await _accounts.UpdateAsync(accountId, owner, effName, effType, effIban, effBankContact, effExpectation, effSecurities, effCollection, confirmTypeChange, ct);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {

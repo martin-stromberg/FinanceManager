@@ -146,9 +146,19 @@ public sealed class LinkedActionsEffectiveValuePlaywrightTests
 
     private static async Task SelectInLookupRowAsync(IPage page, Regex labelPattern, string itemName)
     {
-        var input = page.Locator("table.fm-table tbody tr")
-            .Filter(new() { Has = page.Locator("th").Filter(new() { HasTextRegex = labelPattern }) })
+        // Wait for the card table to render before probing the layout (it is async-loaded).
+        await page.Locator("table.card-table").WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 15_000 });
+        // Row layout (issue #620): label lives in .card-cell-label inside td.card-row-cell.
+        var input = page.Locator("td.card-row-cell")
+            .Filter(new() { Has = page.Locator(".card-cell-label").Filter(new() { HasTextRegex = labelPattern }) })
             .Locator("input.card-input");
+        if (await input.CountAsync() == 0)
+        {
+            // Legacy flat layout: label in <th>, input in the sibling <td> of the same row.
+            input = page.Locator("table.fm-table tbody tr")
+                .Filter(new() { Has = page.Locator("th").Filter(new() { HasTextRegex = labelPattern }) })
+                .Locator("input.card-input");
+        }
         await input.FillAsync(itemName);
         var lookupItem = page.Locator(".lookup-item").Filter(new() { HasText = itemName }).First;
         await lookupItem.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });

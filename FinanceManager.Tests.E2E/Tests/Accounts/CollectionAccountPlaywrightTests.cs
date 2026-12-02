@@ -49,27 +49,29 @@ public sealed class CollectionAccountPlaywrightTests
 
         var accountName = $"UI Sammelkonto {Guid.NewGuid():N}";
 
-        // Fill the Name field (label "Name" in the table row header)
-        await page.Locator("tr")
-            .Filter(new() { Has = page.Locator("th").Filter(new() { HasText = "Name" }) })
+        // Fill the Name field (label "Name" in the card cell)
+        await page.Locator("td.card-row-cell")
+            .Filter(new() { Has = page.Locator(".card-cell-label").Filter(new() { HasText = "Name" }) })
             .Locator("input.card-input")
             .FillAsync(accountName);
 
         // Fill the IBAN field
-        await page.Locator("tr")
-            .Filter(new() { Has = page.Locator("th").Filter(new() { HasText = "IBAN" }) })
+        await page.Locator("td.card-row-cell")
+            .Filter(new() { Has = page.Locator(".card-cell-label").Filter(new() { HasText = "IBAN" }) })
             .Locator("input.card-input")
             .FillAsync("DE50700500000007882999");
 
-        // Select the bank contact via the lookup field on the fixed account-card row order.
-        var contactInput = page.Locator("table.fm-table tbody tr").Nth(5).Locator("input.card-input");
+        // Select the bank contact via the lookup field on the fixed account-card cell order
+        // (row 3 — the balance field was removed from the master-data panel, Issue #620).
+        var contactInput = page.Locator("td.card-row-cell").Nth(3).Locator("input.card-input");
         await contactInput.FillAsync("UI Spar Bank");
         var lookupItem = page.Locator(".lookup-item").Filter(new() { HasText = "UI Spar Bank" }).First;
         await lookupItem.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });
         await lookupItem.ClickAsync();
 
-        // Enable the "Collection account" checkbox
-        await page.Locator("table.fm-table tbody tr").Nth(8).Locator("input.card-input-checkbox").CheckAsync();
+        // Enable the "Collection account" checkbox (row 5, right cell — after the balance-field
+        // removal the two boolean fields sit in cells 5 and 6, Issue #620).
+        await page.Locator("td.card-row-cell").Nth(6).Locator("input.card-input-checkbox").CheckAsync();
 
         // Click the Save ribbon button
         await page.Locator("button#Save").ClickAsync();

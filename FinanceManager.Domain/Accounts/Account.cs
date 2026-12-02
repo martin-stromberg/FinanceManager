@@ -56,7 +56,11 @@ public sealed class Account : Entity, IAggregateRoot
     public Guid BankContactId { get; private set; }
 
     /// <summary>
-    /// Optional symbol attachment id assigned to the account.
+    /// Optional symbol attachment id assigned to the account. Besides real attachment ids the value
+    /// may hold a fixed <see cref="FinanceManager.Shared.StandardSymbolCatalog"/> id: catalog ids are
+    /// stored directly here (no attachment record exists) and the attachment download endpoint
+    /// resolves them to the static, cross-user wwwroot assets — see <c>Docs/development.md</c>
+    /// ("Standardsymbole", global data pool).
     /// </summary>
     public Guid? SymbolAttachmentId { get; private set; }
 

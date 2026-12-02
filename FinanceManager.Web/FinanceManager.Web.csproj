@@ -25,6 +25,11 @@
   <ItemGroup>
     <Content Remove="wwwroot\help\**\*.*" />
     <Content Include="wwwroot\help\css\**\*.css;wwwroot\help\js\**\*.js;wwwroot\help\**\*.html" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Standard-symbol catalog assets: the attachment download endpoint resolves catalog ids
+         to physical files under WebRootPath, so they must exist in the built web root as well
+         (test factories copy the built wwwroot; publish covers them via static web assets). -->
+    <Content Update="wwwroot\icons\symbols\*.svg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="wwwroot\icons\sprite.svg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

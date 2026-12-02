@@ -12,7 +12,7 @@
                     <svg><use href="icons/sprite.svg#clear" /></svg>
                 </button>
             </div>
-            <p id="confirm-message">@Localizer[Request.MessageResourceKey]</p>
+            <p id="confirm-message">@(Request.MessageArgs is { Length: > 0 } args ? Localizer[Request.MessageResourceKey, args] : Localizer[Request.MessageResourceKey])</p>
             <div class="confirm-dialog-actions" style="display:flex;justify-content:flex-end;gap:.5rem;margin-top:1rem;">
                 <button class="btn secondary" @ref="_cancelButtonRef" @onclick="OnCancel">@Localizer["Btn_Cancel"]</button>
                 <button class="btn btn-primary" @onclick="OnConfirm">@(Request.ConfirmButtonResourceKey is null ? Localizer["Btn_Confirm"] : Localizer[Request.ConfirmButtonResourceKey])</button>

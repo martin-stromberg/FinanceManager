@@ -72,6 +72,14 @@ namespace FinanceManager.Web.ViewModels.Accounts
         /// </summary>
         public int? NewPostingRuleOrderIndex { get; set; }
 
+        // Name of the persisted bank contact as loaded by BuildCardRecordsAsync — needed by the
+        // stillSameContact rule in ValidateFieldValue (text-commit path of the lookup input).
+        private string _loadedBankContactName = string.Empty;
+
+        // Description of the persisted bank contact — restored when a pending selection returns
+        // to the persisted contact (stillSameContact rule in ValidateFieldValue/ValidateLookupField).
+        private string? _loadedBankContactDescription;
+
         /// <summary>
         /// Restricts the background task status panel to the posting type re-evaluation task of this account.
         /// </summary>
@@ -107,6 +115,7 @@ namespace FinanceManager.Web.ViewModels.Accounts
                 if (id == Guid.Empty)
                 {
                     Account = new AccountDto(Guid.Empty, string.Empty, AccountType.Giro, null, 0m, Guid.Empty, null, SavingsPlanExpectation.Optional, true);
+                    InfoBoxes = Array.Empty<CardInfoBox>();
                     CardRecord = await BuildCardRecordsAsync(Account);
                     return;
                 }
@@ -116,15 +125,27 @@ namespace FinanceManager.Web.ViewModels.Accounts
                 {
                     SetError(api.LastErrorCode ?? null, api.LastError ?? "Account not found");
                     CardRecord = new CardRecord(new List<CardField>());
+                    InfoBoxes = Array.Empty<CardInfoBox>();
                     return;
                 }
                 LinkedIbans = Account.LinkedIbans;
                 await LoadPostingRulesAsync();
+                AggregateSplitSeriesDto? split = null;
+                try
+                {
+                    split = await api.Accounts_GetAggregateSplitAsync(id);
+                }
+                catch
+                {
+                    // split data is optional — the key-figure box renders defined empty states
+                }
+                InfoBoxes = BuildInfoBoxes(Account, split);
                 CardRecord = await BuildCardRecordsAsync(Account);
             }
             catch (Exception ex)
             {
                 CardRecord = new CardRecord(new List<CardField>());
+                InfoBoxes = Array.Empty<CardInfoBox>();
                 SetError(api.LastErrorCode ?? null, api.LastError ?? ex.Message);
             }
             finally { Loading = false; RaiseStateChanged(); }
@@ -167,45 +188,306 @@ namespace FinanceManager.Web.ViewModels.Accounts
             get
             {
                 var title = Localizer?["Chart_Title_Account_Aggregates"] ?? "Account";
-                var endpoint = $"api/accounts/{Id}/aggregates";
-                return new AggregateBarChartViewModel(ServiceProvider, endpoint, title);
+                var endpoint = $"api/accounts/{Id}/aggregates/split";
+                return new AggregateBarChartViewModel(ServiceProvider, endpoint, title, take: 36)
+                {
+                    DataKind = ChartDataKind.SingleSeriesFromSplit,
+                    HideIntervalSelector = true,
+                    RenderAsPanel = true,
+                    TitleIcon = "chart",
+                    ThinBarsOnNarrow = true,
+                    TotalIconSymbols = new string?[] { "download", "upload" },
+                    PositiveColor = "#34d399",
+                    NegativeColor = "#f87171"
+                };
             }
+        }
+
+        /// <summary>
+        /// Builds the typed system info boxes of the account card: the key-figure box (balance,
+        /// month-over-month change, monthly booking sums) and — only for existing accounts — the
+        /// symbol box with its context-menu callbacks.
+        /// </summary>
+        /// <param name="a">Currently loaded account DTO.</param>
+        /// <param name="split">Split aggregate series or <c>null</c> when the endpoint returned no data.</param>
+        /// <returns>The populated info boxes (empty when only the placeholder account exists).</returns>
+        private IReadOnlyList<CardInfoBox> BuildInfoBoxes(AccountDto a, AggregateSplitSeriesDto? split)
+        {
+            var boxes = new List<CardInfoBox>();
+            var culture = System.Globalization.CultureInfo.CurrentUICulture;
+
+            // No split data at all (endpoint failure) means "no figure", not "0,00 €" — the
+            // current-month entry then renders the same "–" empty state as the previous month.
+            decimal? currentNet = split == null ? null : split.CurrentMonthIncome + split.CurrentMonthExpense;
+            decimal? previousNet = null;
+            if (split != null && (split.PreviousMonthIncome != null || split.PreviousMonthExpense != null))
+            {
+                previousNet = (split.PreviousMonthIncome ?? 0m) + (split.PreviousMonthExpense ?? 0m);
+            }
+
+            var keyFigures = new KeyValueInfoBox
+            {
+                TitleResourceKey = string.Empty,
+                MainValueLabel = Localizer?["Card_InfoBox_Balance_Label"].Value ?? "Current balance",
+                MainValue = a.CurrentBalance.ToString("C", culture),
+                MainValueTone = a.CurrentBalance < 0m ? InfoValueTone.Negative : InfoValueTone.Neutral
+            };
+
+            // Month-over-month change of the net posting sum: difference plus percentage vs. the
+            // previous month (percent hidden when the previous month sum is zero or missing).
+            if (previousNet.HasValue)
+            {
+                var diff = (currentNet ?? 0m) - previousNet.Value;
+                var diffText = (diff > 0m ? "+" : string.Empty) + diff.ToString("C", culture);
+                if (previousNet.Value != 0m)
+                {
+                    var pct = Math.Round(diff / Math.Abs(previousNet.Value) * 100m, 1);
+                    diffText += $" ({(pct > 0m ? "+" : string.Empty)}{pct.ToString("0.0", culture)} %)";
+                }
+                // Name the comparison basis (net posting sums, not the balance) so the delta is
+                // not mistaken for a balance change.
+                var changeFormat = Localizer?["Card_InfoBox_ChangeVsPreviousMonth"].Value ?? "Net bookings {0} vs. previous month";
+                keyFigures.InfoText = string.Format(culture, changeFormat, diffText);
+                keyFigures.InfoTextTone = diff > 0m ? InfoValueTone.Positive : diff < 0m ? InfoValueTone.Negative : InfoValueTone.Neutral;
+            }
+            else
+            {
+                keyFigures.InfoText = Localizer?["Card_InfoBox_NoComparison"].Value ?? "No comparison data";
+                keyFigures.InfoTextTone = InfoValueTone.Neutral;
+            }
+
+            var now = DateTime.UtcNow;
+            var currentMonthStart = new DateTime(now.Year, now.Month, 1);
+            var previousMonthStart = currentMonthStart.AddMonths(-1);
+            var monthLabelFormat = Localizer?["Card_InfoBox_MonthSum_Label"].Value ?? "Net bookings {0}";
+            keyFigures.Entries = new[]
+            {
+                new InfoBoxEntry(
+                    string.Format(culture, monthLabelFormat, currentMonthStart.ToString("MMMM", culture)),
+                    currentNet?.ToString("C", culture) ?? "–",
+                    currentNet.HasValue
+                        ? (currentNet.Value > 0m ? InfoValueTone.Positive : currentNet.Value < 0m ? InfoValueTone.Negative : InfoValueTone.Neutral)
+                        : InfoValueTone.Neutral),
+                new InfoBoxEntry(
+                    string.Format(culture, monthLabelFormat, previousMonthStart.ToString("MMMM", culture)),
+                    previousNet?.ToString("C", culture) ?? "\u2013",
+                    previousNet.HasValue
+                        ? (previousNet.Value > 0m ? InfoValueTone.Positive : previousNet.Value < 0m ? InfoValueTone.Negative : InfoValueTone.Neutral)
+                        : InfoValueTone.Neutral)
+            };
+            boxes.Add(keyFigures);
+
+            // Symbol box — not rendered for a new, unsaved account.
+            if (a.Id != Guid.Empty)
+            {
+                var symbolId = a.SymbolAttachmentId;
+                var uploadAllowed = IsSymbolUploadAllowed();
+                boxes.Add(new SymbolInfoBox
+                {
+                    TitleResourceKey = "Card_InfoBox_Symbol_Title",
+                    SymbolAttachmentId = symbolId,
+                    PlaceholderSymbol = "image",
+                    ShowView = symbolId.HasValue,
+                    AllowUpload = uploadAllowed,
+                    AllowStandard = uploadAllowed,
+                    OnViewRequested = () =>
+                    {
+                        if (!symbolId.HasValue) { return Task.CompletedTask; }
+                        var spec = new UiOverlaySpec(
+                            typeof(FinanceManager.Web.Components.Shared.SymbolPreviewPanel),
+                            new Dictionary<string, object?>
+                            {
+                                ["SymbolAttachmentId"] = symbolId.Value,
+                                ["OverlayTitle"] = Localizer?["SymbolPreview_Title"].Value ?? "Symbol"
+                            });
+                        RaiseUiActionRequested("ViewSymbol", spec);
+                        return Task.CompletedTask;
+                    },
+                    OnUploadAsync = async (stream, fileName, contentType) =>
+                    {
+                        var assignedId = await ValidateSymbolAsync(stream, fileName, contentType);
+                        if (!assignedId.HasValue)
+                        {
+                            // Upload or assignment failed inside ValidateSymbolAsync — surface it
+                            // via the card error banner instead of failing silently.
+                            SetError("Err_Symbol_UploadFailed", ApiClient.LastError);
+                            RaiseStateChanged();
+                        }
+                    },
+                    OnUploadFailedAsync = ex =>
+                    {
+                        // Failure before the upload even reached the view model (e.g. oversize file).
+                        SetError("Err_Symbol_UploadFailed", ApiClient.LastError ?? ex.Message);
+                        RaiseStateChanged();
+                        return Task.CompletedTask;
+                    },
+                    OnChooseStandardRequested = () =>
+                    {
+                        var spec = new UiOverlaySpec(
+                            typeof(FinanceManager.Web.Components.Shared.StandardSymbolPickerPanel),
+                            new Dictionary<string, object?>
+                            {
+                                ["OnPickAsync"] = (Func<Guid, Task>)(pickedId => AssignNewSymbolAsync(pickedId)),
+                                ["OverlayTitle"] = Localizer?["SymbolPicker_Title"].Value ?? "Choose symbol"
+                            });
+                        RaiseUiActionRequested("ChooseStandardSymbol", spec);
+                        return Task.CompletedTask;
+                    }
+                });
+            }
+
+            return boxes;
         }
 
         private async Task<CardRecord> BuildCardRecordsAsync(AccountDto a)
         {
             // Build record from authoritative source (Account + contact lookup). Pending values are applied afterwards via ApplyPendingValues.
             var bankContactName = string.Empty;
+            string? bankContactDescription = null;
             if (a.BankContactId != Guid.Empty)
             {
                 try
                 {
                     var api = ServiceProvider.GetRequiredService<IApiClient>();
                     var c = await api.Contacts_GetAsync(a.BankContactId);
-                    if (c != null) bankContactName = c.Name;
+                    if (c != null)
+                    {
+                        bankContactName = c.Name;
+                        bankContactDescription = c.Description;
+                    }
                 }
                 catch
                 {
                     // ignore
                 }
             }
+            _loadedBankContactName = bankContactName;
+            _loadedBankContactDescription = bankContactDescription;
 
+            // The description belongs to the displayed contact only: when a pending (unsaved)
+            // selection points at a different contact, the loaded description must not render
+            // under the other contact's name.
+            if (_pendingFieldValues.TryGetValue("Card_Caption_Account_Contact", out var pendingContact) && pendingContact != null)
+            {
+                var stillSameContact = pendingContact switch
+                {
+                    LookupItem li => li.Key == a.BankContactId,
+                    string s => string.Equals(s, bankContactName, StringComparison.Ordinal),
+                    _ => false
+                };
+                if (!stillSameContact) { bankContactDescription = null; }
+            }
+
+            // Effective type including a pending (unsaved) change — drives the rule-bound info text.
+            var effectiveType = a.Type;
+            if (_pendingFieldValues.TryGetValue("Card_Caption_Account_Type", out var pendingType)
+                && pendingType is string pendingTypeText
+                && TryParseAccountType(pendingTypeText, out var parsedPendingType))
+            {
+                effectiveType = parsedPendingType;
+            }
+
+            var nameField = new CardField("Card_Caption_Account_Name", CardFieldKind.Text, text: a.Name ?? string.Empty, editable: true, icon: "tag");
+            var ibanField = new CardField("Card_Caption_Account_Iban", CardFieldKind.Text, text: a.Iban ?? string.Empty, editable: true, icon: "key");
+            var typeField = new CardField("Card_Caption_Account_Type", CardFieldKind.Text, text: a.Type.ToString(), editable: true, lookupType: "Enum:AccountType", icon: "layers",
+                infoText: RuleBoundAccountTypes.IsRuleBound(effectiveType) ? "Card_FieldInfo_AccountType_RuleBound" : null);
+            var contactField = new CardField("Card_Caption_Account_Contact", CardFieldKind.Text, text: bankContactName, editable: true, lookupType: "Contact", lookupField: "Name", valueId: a.BankContactId, lookupFilter: "Type=Bank", icon: "bank",
+                infoText: bankContactDescription);
+            var expectationField = new CardField("Card_Caption_Account_SavingsPlanExpectation", CardFieldKind.Text, text: a.SavingsPlanExpectation.ToString(), editable: true, lookupType: "Enum:SavingsPlanExpectation", icon: "calendar");
+            var securityField = new CardField("Card_Caption_Account_SecurityProcessing", CardFieldKind.Boolean, boolValue: a.SecurityProcessingEnabled, editable: true, icon: "security");
+            var collectionField = new CardField("Card_Caption_Account_IsCollectionAccount", CardFieldKind.Boolean, boolValue: a.IsCollectionAccount, editable: true, icon: "groups");
+
+            // Symbol field intentionally omitted — replaced by the SymbolInfoBox next to the panel.
+            // The current balance is no master-data field either — it lives in the key-figure box.
             var fields = new List<CardField>
             {
-                new CardField("Card_Caption_Account_Name", CardFieldKind.Text, text: a.Name ?? string.Empty, editable: true),
-                new CardField("Card_Caption_Account_Iban", CardFieldKind.Text, text: a.Iban ?? string.Empty, symbolId: null, editable: true),
-                new CardField("Card_Caption_Account_Type", CardFieldKind.Text, text: a.Type.ToString(), editable: (a.Id == Guid.Empty), lookupType: "Enum:AccountType"),
-                new CardField("Card_Caption_Account_Balance", CardFieldKind.Currency, amount: a.CurrentBalance),
-                new CardField("Card_Caption_Account_Symbol", CardFieldKind.Symbol, symbolId: a.SymbolAttachmentId, editable: a.Id != Guid.Empty),
-                new CardField("Card_Caption_Account_Contact", CardFieldKind.Text, text: bankContactName ?? "-", editable: true, lookupType: "Contact", lookupField: "Name", valueId: a.BankContactId, lookupFilter: "Type=Bank"),
-                new CardField("Card_Caption_Account_SavingsPlanExpectation", CardFieldKind.Text, text: a.SavingsPlanExpectation.ToString(), editable: true, lookupType: "Enum:SavingsPlanExpectation"),
-                new CardField("Card_Caption_Account_SecurityProcessing", CardFieldKind.Boolean, boolValue: a.SecurityProcessingEnabled, editable: true),
-                new CardField("Card_Caption_Account_IsCollectionAccount", CardFieldKind.Boolean, boolValue: a.IsCollectionAccount, editable: true)
+                nameField, typeField, ibanField, contactField, expectationField, securityField, collectionField
             };
 
-            var record = new CardRecord(fields, a);
+            var rows = new List<CardRow>
+            {
+                new CardRow(new CardField[] { nameField, typeField }),
+                new CardRow(new CardField[] { ibanField }),
+                new CardRow(new CardField[] { contactField }),
+                new CardRow(new CardField[] { expectationField }),
+                new CardRow(new CardField[] { securityField, collectionField })
+            };
+
+            var record = new CardRecord(fields, a, rows);
             record = ApplyEnumTranslations(record);
             return ApplyPendingValues(record);
+        }
+
+        /// <summary>
+        /// Parses an <see cref="AccountType"/> from either the raw enum member name or the localized
+        /// member name produced by the enum select (<c>EnumType_AccountType_*</c> resources).
+        /// </summary>
+        /// <param name="text">Raw or localized member name.</param>
+        /// <param name="type">Parsed account type when successful.</param>
+        /// <returns><c>true</c> when the text could be resolved to a member.</returns>
+        private bool TryParseAccountType(string? text, out AccountType type)
+        {
+            type = Account?.Type ?? AccountType.Giro;
+            if (string.IsNullOrWhiteSpace(text)) { return false; }
+            if (Enum.TryParse<AccountType>(text, ignoreCase: true, out var parsed)) { type = parsed; return true; }
+            foreach (var v in Enum.GetValues<AccountType>())
+            {
+                var key = $"EnumType_AccountType_{v}";
+                var val = Localizer?[key];
+                if (val != null && !string.IsNullOrWhiteSpace(val.Value) && string.Equals(val.Value, text, StringComparison.OrdinalIgnoreCase))
+                {
+                    type = v;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Extends pending-value tracking: switching the account type in the dropdown immediately
+        /// re-evaluates the rule-bound-type info text so the hint appears/disappears with the
+        /// selection instead of only after the next save. Changing the bank contact drops its
+        /// info text — the loaded description belongs to the previously selected contact only.
+        /// </summary>
+        /// <param name="field">The card field being edited.</param>
+        /// <param name="newValue">The new pending value (raw enum name or localized member name).</param>
+        public override void ValidateFieldValue(CardField field, object? newValue)
+        {
+            base.ValidateFieldValue(field, newValue);
+            if (field?.LabelKey == "Card_Caption_Account_Contact")
+            {
+                // Text-commit path of the lookup input: the loaded description only survives when
+                // the committed name still refers to the persisted contact — the same
+                // stillSameContact rule BuildCardRecordsAsync and ValidateLookupField apply.
+                var stillSameContact = field.ValueId == Account?.BankContactId
+                    && string.Equals(newValue as string, _loadedBankContactName, StringComparison.Ordinal);
+                field.InfoText = stillSameContact ? _loadedBankContactDescription : null;
+                return;
+            }
+            if (field?.LabelKey != "Card_Caption_Account_Type") { return; }
+            var typeText = newValue as string ?? field.Text;
+            field.InfoText = TryParseAccountType(typeText, out var effectiveType) && RuleBoundAccountTypes.IsRuleBound(effectiveType)
+                ? "Card_FieldInfo_AccountType_RuleBound"
+                : null;
+        }
+
+        /// <summary>
+        /// Lookup selections bypass <see cref="ValidateFieldValue"/> — picking a different bank
+        /// contact from the dropdown must drop the loaded contact description as well (it belongs
+        /// to the previously selected contact only). Re-selecting the persisted contact keeps the
+        /// info text — the same rule <c>BuildCardRecordsAsync</c> applies to pending values.
+        /// </summary>
+        /// <param name="field">The card field representing the lookup.</param>
+        /// <param name="item">Selected lookup item or <c>null</c> to clear.</param>
+        public override void ValidateLookupField(CardField field, LookupItem? item)
+        {
+            base.ValidateLookupField(field, item);
+            if (field?.LabelKey == "Card_Caption_Account_Contact")
+            {
+                field.InfoText = item != null && item.Key == Account?.BankContactId
+                    ? _loadedBankContactDescription
+                    : null;
+            }
         }
 
         private AccountDto BuildDto(CardRecord? record)
@@ -214,7 +496,7 @@ namespace FinanceManager.Web.ViewModels.Accounts
             var iban = record?.Fields.FirstOrDefault(f => f.LabelKey == "Card_Caption_Account_Iban")?.Text ?? Account?.Iban ?? string.Empty;
             var typeText = record?.Fields.FirstOrDefault(f => f.LabelKey == "Card_Caption_Account_Type")?.Text;
             AccountType type = Account?.Type ?? AccountType.Giro;
-            if (!string.IsNullOrWhiteSpace(typeText) && Enum.TryParse<AccountType>(typeText, ignoreCase: true, out var parsedType))
+            if (TryParseAccountType(typeText, out var parsedType))
             {
                 type = parsedType;
             }
@@ -373,6 +655,15 @@ namespace FinanceManager.Web.ViewModels.Accounts
             return new List<UiRibbonRegister> { new UiRibbonRegister(UiRibbonRegisterKind.Actions, tabs) };
         }
 
+        /// <summary>
+        /// Returns the localized display name of an <see cref="AccountType"/> member
+        /// (<c>EnumType_AccountType_*</c> resources), falling back to the member name.
+        /// </summary>
+        /// <param name="type">Account type to localize.</param>
+        /// <returns>The localized type name.</returns>
+        private string LocalizedAccountTypeName(AccountType type)
+            => Localizer?[$"EnumType_AccountType_{type}"].Value ?? type.ToString();
+
         private async Task ResetPendingAsync()
         {
             // discard pending changes and restore card from authoritative Account
@@ -406,6 +697,32 @@ namespace FinanceManager.Web.ViewModels.Accounts
                 if (_pendingFieldValues.Count == 0) return;
 
                 var newDto = BuildDto(CardRecord);
+
+                // Safety prompt for a type change involving a rule-bound account type
+                // (either direction). Abort leaves the pending values untouched so the
+                // user can reset or adjust instead.
+                var confirmTypeChange = false;
+                if (Id != Guid.Empty && Account != null && newDto.Type != Account.Type
+                    && (RuleBoundAccountTypes.IsRuleBound(Account.Type) || RuleBoundAccountTypes.IsRuleBound(newDto.Type)))
+                {
+                    var toRuleBound = RuleBoundAccountTypes.IsRuleBound(newDto.Type);
+                    // Name the concrete source/target types in the dialog so a lay user does not
+                    // have to map "rule-bound type" to the dropdown entry they picked.
+                    var fromTypeName = LocalizedAccountTypeName(Account.Type);
+                    var toTypeName = LocalizedAccountTypeName(newDto.Type);
+                    var confirmed = await ConfirmationService.ConfirmAsync(new(
+                        TitleResourceKey: "Confirmation_AccountTypeChange_Title",
+                        MessageResourceKey: toRuleBound
+                            ? "Confirmation_AccountTypeChange_ToRuleBound_Message"
+                            : "Confirmation_AccountTypeChange_FromRuleBound_Message",
+                        Severity: FinanceManager.Web.Services.ConfirmationSeverity.Warning,
+                        MessageArgs: new object[] { fromTypeName, toTypeName }));
+                    if (!confirmed)
+                    {
+                        return;
+                    }
+                    confirmTypeChange = true;
+                }
 
                 if (Id == Guid.Empty)
                 {
@@ -451,7 +768,8 @@ namespace FinanceManager.Web.ViewModels.Accounts
                     newDto.SavingsPlanExpectation,
                     newDto.SecurityProcessingEnabled,
                     false,
-                    newDto.IsCollectionAccount);
+                    newDto.IsCollectionAccount,
+                    confirmTypeChange);
 
                 var updated = await api.UpdateAccountAsync(Id, req);
 
@@ -553,12 +871,15 @@ namespace FinanceManager.Web.ViewModels.Accounts
                 {
                     await api.ClearAccountSymbolAsync(Id);
                 }
-                await InitializeAsync(Id);
             }
-            catch
+            catch (Exception ex)
             {
-                // ignore
+                // Surface the failure via the card error banner instead of failing silently.
+                SetError("Err_Symbol_AssignFailed", ApiClient.LastError ?? ex.Message);
+                RaiseStateChanged();
+                return;
             }
+            await InitializeAsync(Id);
         }
 
         /// <summary>

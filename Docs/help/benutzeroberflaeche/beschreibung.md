@@ -10,7 +10,7 @@ Die Anwendung stellt zentrale Seiten auf kleinen Displays (z. B. Smartphone-Brei
 
 Die Anwendung nutzt auf dem Desktop eine schmale Symbol-Leiste am linken Rand als Hauptnavigation. Die Leiste enthält die Bereiche in fester Reihenfolge (Start, Konten, Kontakte, Sparpläne, Wertpapiere, Kontoauszüge, Budget, Berichte sowie – für Administratoren – Benutzerverwaltung, KI-Zugänge, Einrichtung, Hilfe und Abmelden); die Beschriftung erscheint als Tooltip, wenn der Mauszeiger auf einem Symbol ruht. Oberhalb des Inhalts zeigt eine Leiste den Titel des aktuellen Bereichs.
 Auf kleinen Displays ersetzt eine mobile Leiste mit Menü-Schalter die Symbol-Leiste; das Menü klappt dann als einblendbares Seitenmenü mit sichtbaren Beschriftungen auf und lässt sich über eine abdeckende Fläche wieder schließen.
-Listen, Karten und tabellarische Bereiche sind so eingebettet, dass bei Bedarf nur der Tabellenbereich horizontal scrollt.
+Die Datentabellen der Übersichts- und eingebetteten Listen (z. B. Konten, Kontakte, Sparpläne, Wertpapiere, Kontoauszüge, Budget, Buchungen, Benutzerverwaltung, KI-Zugänge sowie die Regel-Tabelle auf der Budgetzweck-Karte) passen sich in der Desktop-Ansicht immer vollständig der verfügbaren Breite an — sie erzeugen keine horizontale Scrollleiste. Beim Verkleinern des Fensters werden die Spalten proportional schmaler; Spalten mit fester Breite (z. B. schmale Symbol- und Statusspalten) behalten ihre Festbreite. Passt ein Zellinhalt nicht mehr in seine Spalte, wird er einzeilig abgeschnitten und mit „…“ ergänzt; der vollständige Inhalt erscheint dann als Mouse-Over-Text (Tooltip) der Zelle — ebenso der vollständige Text der Spaltenüberschriften. Auf kleinen Displays (bis 900 px) zeigt sich statt der Tabelle unverändert die mobile Kartenansicht. Lediglich Eingabetabellen (z. B. die Schnellerfassung von Kontoauszugsposten) und wenige Sonderbereiche dürfen bei Bedarf weiterhin horizontal scrollen.
 Zusätzlich gibt es seitenbezogene Anpassungen für Startseite, Berichte, Budgetreport, Einrichtung und Wertpapier-Auswertung auf schmalen Bildschirmen.
 Das Ribbon wird auf mobilen Breiten als Gruppe dargestellt. Geschlossene Gruppen können rechts im Gruppen-Header kompakte Symbol-Shortcuts anzeigen, wenn eine Aktion als mobiler Shortcut vorgesehen ist oder die Gruppe genau eine sichtbare und aktivierte Aktion enthält. Diese Shortcuts führen dieselbe Aktion wie der normale Ribbon-Eintrag aus, ohne die Gruppe zu öffnen. Sobald die Gruppe geöffnet ist, werden die Header-Shortcuts ausgeblendet.
 
@@ -23,6 +23,8 @@ Die Aktionen der Gruppe „Verknüpfte Informationen" auf den Karten-Detailansic
 Auf der Kontenübersicht und im Budgetbericht erscheint die Gruppe „Navigieren" mit der Zurück-Aktion nur, wenn die Ansicht aus einem Kontext heraus geöffnet wurde, der eine Rückkehr vorsieht — beim regulären Öffnen über die Hauptnavigation entfällt sie. In allen Fällen führt „Zurück" ausschließlich zu Zielen innerhalb der Anwendung. Die Aktion „Suche zurücksetzen" ist auf Übersichtsseiten nur aktiviert, solange ein Suchbegriff eingegeben ist.
 
 Übersichtsseiten besitzen wie die Detailansichten ein eigenes Inhaltspanel, sodass Listen und Karten beim Wechsel zwischen Übersicht und Detailansicht an derselben Stelle mit denselben Abständen stehen und kein Layout-Sprung auftritt.
+
+Karten-Detailansichten können ihre Felder in Zeilen mit ein bis zwei Angaben gruppieren; jede Angabe kann ein erklärendes Symbol am Anfang des Eingabefeldes und einen kurzen Zusatztext unter dem Wert tragen. Rechts neben dem Stammdatenpanel können außerdem Info-Boxen weitere Kennzahlen oder das Symbol des Eintrags zeigen — auf der Bankkonto-Karte sind das eine titellose Kennzahl-Box mit dem aktuellen Saldo und die Box „Symbol". Auf schmalen Bildschirmen rücken Panel, Info-Boxen und ein eventuelles Diagramm untereinander.
 
 Auf der Einstellungsseite heißen die Ribbon-Gruppen „Programmversion" (bisher „Aktualisierungen", gleichzeitig Titel des zugehörigen Abschnitts) und „Sicherungen" (bisher „Datensicherungen"). Weitere Gruppen sind „Daten" (Aggregatposten neu berechnen, Cache zurücksetzen), „Profil" (Zeitzone neu ermitteln) und „KI" (Genehmigungen, Protokoll, Sicherheit). In der Sicherungs-Tabelle wird das Löschen-Symbol lesbar dargestellt — schwarz auf dem roten Button, im Hover-Zustand in dunklem Rot.
 
@@ -41,7 +43,7 @@ Ob solche Nachfragen erscheinen, steuert die Einstellung „Bestätigungsdialoge
 
 ## Beispiele
 
-- Auf Listen-Seiten bleiben Tabellen bedienbar, da nur der Tabellenbereich horizontal scrollt.
+- Auf Listen-Seiten füllt die Tabelle die verfügbare Breite ohne Scrollleiste; ein zu langer Kontaktname erscheint gekürzt mit „…“, und der vollständige Name wird sichtbar, wenn der Mauszeiger auf der Zelle ruht.
 - Auf Karten-Seiten werden Feldtitel und Feldwerte bei kleinen Breiten untereinander dargestellt.
 - Auf der Berichtsseite werden Filtergruppen und Dialogaktionen auf mobile Breiten gestapelt.
 - In der Wertpapier-Performance bleiben Tabs nutzbar, da die Tab-Leiste horizontal scrollbar ist.
@@ -56,6 +58,6 @@ Ob solche Nachfragen erscheinen, steuert die Einstellung „Bestätigungsdialoge
 
 ## Einschränkungen
 
-- Bei datenreichen Tabellen kann auf kleinen Displays weiterhin horizontales Scrollen im Tabellenbereich erforderlich sein.
+- In der Desktop-Ansicht werden zu breite Zellinhalte mit „…“ gekürzt (Volltext per Mouse-Over); bei sehr schmalen Fenstern können dadurch in spaltenreichen Tabellen auch kurze Inhalte wie Datumsangaben gekürzt erscheinen. Eingabetabellen (Schnellerfassung von Kontoauszugsposten) und die Anhangs-Tabellen behalten eine Mindestbreite und können bei Bedarf horizontal scrollen.
 - Einige Visualisierungen setzen auf eine Mindestbreite (z. B. 540–560px) und verwenden dafür interne Scroll-Container.
 - Ist „Bestätigungsdialoge anzeigen" deaktiviert, erfolgt keine Nachfrage; kritische Aktionen werden sofort ausgeführt.
