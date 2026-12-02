@@ -1011,6 +1011,35 @@ public sealed class McpAccessServiceTests
         Assert.Equal(AiActionRequestStatus.Rejected, reloaded.Status);
     }
 
+    /// <summary>
+    /// Derived scopes of a standard-level access are runtime descriptors, not persisted rows —
+    /// the detail DTO must mark them with <see cref="Guid.Empty"/> ids so the UI does not
+    /// offer per-row filter editing for them (the filter endpoints require a persisted row).
+    /// Persisted rows of an individually configured access keep their real ids.
+    /// </summary>
+    [Fact]
+    public async Task GetAsync_StandardLevel_DerivedScopesHaveEmptyId()
+    {
+        var (svc, db, _) = Create();
+        var owner = Guid.NewGuid();
+
+        var standard = await svc.CreateAsync(owner, NewRequest(level: (short)McpAccessLevel.Analyse), CancellationToken.None);
+        var standardDetail = await svc.GetAsync(owner, standard.Access.Id, CancellationToken.None);
+
+        Assert.NotNull(standardDetail);
+        Assert.NotEmpty(standardDetail!.EffectiveScopes);
+        Assert.All(standardDetail.EffectiveScopes, s => Assert.Equal(Guid.Empty, s.Id));
+
+        var individual = await svc.CreateAsync(owner, new McpAccessCreateRequest(
+            "client-individual", null, (short)McpAccessLevel.Individuell, (short)McpApprovalMode.PerAction,
+            null, null, new[] { ScopeDto(McpDataType.Postings, McpRightKind.Read) }), CancellationToken.None);
+        var individualDetail = await svc.GetAsync(owner, individual.Access.Id, CancellationToken.None);
+
+        Assert.NotNull(individualDetail);
+        Assert.NotEmpty(individualDetail!.EffectiveScopes);
+        Assert.All(individualDetail.EffectiveScopes, s => Assert.NotEqual(Guid.Empty, s.Id));
+    }
+
     /// <summary>Minimal options monitor stub.</summary>
     private sealed class TestOptionsMonitor : IOptionsMonitor<McpOptions>
     {

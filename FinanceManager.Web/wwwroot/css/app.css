@@ -1313,3 +1313,16 @@ h1:focus {
 .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+
+/* Dirty badge: marks unsaved draft changes per area (card, matrix, filters, grants). */
+.dirty-badge {
+    display: inline-block;
+    padding: .1rem .5rem;
+    border: 1px solid rgba(230, 160, 60, .6);
+    background: rgba(230, 160, 60, .12);
+    color: #e6a03c;
+    border-radius: 10px;
+    font-size: .78rem;
+    line-height: 1.3;
+    white-space: nowrap;
+}

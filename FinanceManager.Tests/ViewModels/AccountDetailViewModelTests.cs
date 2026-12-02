@@ -736,6 +736,41 @@ public sealed class AccountDetailViewModelTests
     }
 
     /// <summary>
+    /// Regression: re-selecting exactly the persisted contact id removes the pending entry even
+    /// when the display text deviates (stale, unresolved or externally renamed) — the persisted
+    /// fachliche value of a lookup is the id, so the dirty comparison must not depend on the
+    /// display text.
+    /// </summary>
+    /// <param name="deviatingName">Display text differing from the persisted contact name.</param>
+    [Theory]
+    [InlineData("Renamed externally")]
+    [InlineData("")]
+    public async Task ValidateLookupField_SameIdWithDeviatingDisplayText_RemovesPendingEntry(string deviatingName)
+    {
+        var accountId = Guid.NewGuid();
+        var bankContactId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(accountId, "Main", AccountType.Giro, "DE00", 0m, bankContactId, null, SavingsPlanExpectation.Optional, true));
+        apiMock.Setup(a => a.Contacts_GetAsync(bankContactId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContactDto(bankContactId, "Bank A", ContactType.Bank, null, null, false, null));
+
+        await vm.InitializeAsync(accountId);
+        var contactField = vm.CardRecord!.Fields.Single(f => f.LabelKey == "Card_Caption_Account_Contact");
+
+        // First select a different contact so the field becomes dirty, then return to the
+        // persisted record — carrying a deviating display text.
+        vm.ValidateLookupField(contactField, new BaseViewModel.LookupItem(Guid.NewGuid(), "Bank B"));
+        Assert.True(vm.HasPendingChanges);
+
+        vm.ValidateLookupField(contactField, new BaseViewModel.LookupItem(bankContactId, deviatingName));
+
+        Assert.False(vm.HasPendingChanges);
+        Assert.DoesNotContain("Card_Caption_Account_Contact", vm.PendingFieldValues.Keys);
+    }
+
+    /// <summary>
     /// Re-typing the persisted bank contact's name into the lookup text box (the text-commit path
     /// via <c>ValidateFieldValue</c>) must keep the loaded description — only an actual contact
     /// change drops the info text (the same stillSameContact rule <c>ValidateLookupField</c>

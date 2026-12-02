@@ -6,22 +6,33 @@
 @inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> L
 
 @* Scope-Matrix-Editor + Filterverwaltung + Genehmigungsmodus-Klartext (F-0502/F-0503/F-0504).
-   Zeilen = 18 Datentypen, Spalten = 7 Rechtearten; Zellen nur dort aktivierbar, wo die
-   serverseitige F3-Matrix (Options.DataTypes[].AllowedRights) die Kombination erlaubt.
-   Bei Stufe != Individuell nur lesend; "Von Vorlage anpassen" wechselt zu Individuell. *@
+   Reine Eingabe-/Darstellungskomponente: alle Entwürfe und Dirty-Zustände liegen im zentralen
+   Draft-State des Providers (McpAccessCardViewModel.Drafts); persistiert wird ausschließlich
+   über die Ribbon-Aktion "Speichern". Zeilen = Datentypen, Spalten = Rechtearten; Zellen nur
+   dort aktivierbar, wo die serverseitige F3-Matrix (Options.DataTypes[].AllowedRights) die
+   Kombination erlaubt. Bei Stufe != Individuell nur lesend; "Von Vorlage anpassen" wechselt
+   sofort zu Individuell (dokumentierter Sonderfall). *@
 
 @if (Provider?.Access is { } access)
 {
     var opts = Provider.Options;
     var revoked = (McpAccessStatus)access.Status == McpAccessStatus.Revoked;
-    var editable = Provider.IsIndividualLevel && !revoked;
+    var editable = Provider.IsResultingIndividualLevel && !revoked && !Provider.IsSaving;
+    var canCustomize = !Provider.IsIndividualLevel && !revoked && !Provider.IsSaving;
+    var hasLevelConflict = !Provider.IsResultingIndividualLevel
+        && (Provider.IsMatrixDirty || Provider.IsFiltersDirty);
+    var resultingApprovalMode = (McpApprovalMode)Provider.ResultingApprovalMode;
+    var grantModeConflict = Provider.IsGrantsDirty && resultingApprovalMode != McpApprovalMode.Granular;
+    var grantsVisible = opts is not null
+        && (resultingApprovalMode == McpApprovalMode.Granular || Provider.IsGrantsDirty);
+    var grantsEditable = resultingApprovalMode == McpApprovalMode.Granular && !revoked && !Provider.IsSaving;
 
     @* ---- Genehmigungsmodus (Klartext + Kill-Switch-Bezug, F-0504) ---- *@
     <div style="margin-bottom:.6rem;">
         <span style="color:var(--muted);">@L["Mcp_Rights_ApprovalMode"]</span>
-        <strong> @McpAccessText.ApprovalMode(L, access.ApprovalMode)</strong>
+        <strong> @McpAccessText.ApprovalMode(L, Provider.ResultingApprovalMode)</strong>
         <div style="color:var(--muted);font-size:.85rem;margin-top:.15rem;">
-            @L[ApprovalModeDescKey(access.ApprovalMode)]
+            @L[ApprovalModeDescKey(Provider.ResultingApprovalMode)]
         </div>
         <div style="color:var(--muted);font-size:.85rem;margin-top:.15rem;">
             @L["Mcp_Approval_KillSwitchHint"]
@@ -29,16 +40,28 @@
     </div>
 
     @* ---- Vorab-Freigaben (Expertenmodus, granulare Genehmigung) ---- *@
-    @if ((McpApprovalMode)access.ApprovalMode == McpApprovalMode.Granular && opts is not null)
+    @if (grantsVisible)
     {
-        <div style="margin-bottom:1rem;border:1px solid var(--border,#444);border-radius:6px;padding:.6rem .75rem;">
-            <h5 style="margin:0 0 .4rem 0;">@L["Mcp_Grants_Title"]</h5>
+        <div class="mcp-grants-section" style="margin-bottom:1rem;border:1px solid var(--border,#444);border-radius:6px;padding:.6rem .75rem;">
+            <h5 style="margin:0 0 .4rem 0;">
+                @L["Mcp_Grants_Title"]
+                @if (Provider.IsGrantsDirty)
+                {
+                    <DirtyBadge Area="grants" />
+                }
+            </h5>
             <div style="color:var(--muted);font-size:.85rem;margin-bottom:.4rem;">
                 @L["Mcp_Grants_Hint"]
             </div>
             <div style="color:var(--muted);font-size:.85rem;margin-bottom:.5rem;">
                 @L["Mcp_Grants_FinalHint"]
             </div>
+            @if (grantModeConflict)
+            {
+                <div class="mcp-grants-mode-conflict" style="color:var(--warning,#b58900);font-size:.85rem;margin-bottom:.5rem;">
+                    @L["Mcp_Grants_ModeConflictHint"]
+                </div>
+            }
             <div style="overflow-x:auto;">
                 <table class="fm-table" style="font-size:.85rem;border-collapse:collapse;">
                     <thead>
@@ -51,7 +74,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var dt in opts.DataTypes)
+                        @foreach (var dt in opts!.DataTypes)
                         {
                             var grantableForType = dt.AllowedRights.Where(r => GrantableRights.Contains(r)).ToList();
                             @if (grantableForType.Count == 0)
@@ -66,9 +89,11 @@
                                         @if (dt.AllowedRights.Contains(r))
                                         {
                                             <input type="checkbox"
-                                                   checked="@_grantDraft.Contains((dt.DataType, r))"
-                                                   disabled="@(revoked || _grantBusy)"
-                                                   @onchange="_ => ToggleGrantCell(dt.DataType, r)" />
+                                                   data-mcp-grant-datatype="@(((McpDataType)dt.DataType).ToString())"
+                                                   data-mcp-grant-right="@(((McpRightKind)r).ToString())"
+                                                   checked="@Provider.Drafts.GrantDraft.Contains(((McpDataType)dt.DataType, (McpRightKind)r))"
+                                                   disabled="@(!grantsEditable)"
+                                                   @onchange="_ => Provider.ToggleGrantCell((McpDataType)dt.DataType, (McpRightKind)r)" />
                                         }
                                         else
                                         {
@@ -81,97 +106,97 @@
                     </tbody>
                 </table>
             </div>
-            <div style="margin-top:.5rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;">
-                @if (_grantDirty && !revoked)
-                {
-                    <button type="button" class="btn btn-primary" disabled="@_grantBusy" @onclick="SaveGrantsAsync">
-                        @L["Btn_Save"]
-                    </button>
-                    <button type="button" class="btn" disabled="@_grantBusy" @onclick="ResetGrantDraft">
-                        @L["Mcp_Matrix_Reset"]
-                    </button>
-                }
-                else if (!revoked)
-                {
-                    <span style="color:var(--muted);font-size:.85rem;">@L["Mcp_Grants_EditHint"]</span>
-                }
-            </div>
+            @if (!Provider.IsGrantsDirty && !revoked)
+            {
+                <div style="margin-top:.5rem;color:var(--muted);font-size:.85rem;">@L["Mcp_Grants_EditHint"]</div>
+            }
         </div>
     }
 
     @* ---- Scope-Matrix (F-0502) ---- *@
     @if (opts is not null)
     {
-        <div style="overflow-x:auto;">
-            <table class="fm-table" style="font-size:.85rem;border-collapse:collapse;">
-                <thead>
-                    <tr>
-                        <th style="text-align:left;padding:.25rem .4rem;">@L["Mcp_Rights_DataType"]</th>
-                        @foreach (var r in opts.RightKinds)
-                        {
-                            <th style="text-align:center;padding:.25rem .4rem;">
-                                @McpAccessText.RightKind(L, r)<span class="icon-btn" role="img" aria-label="@McpAccessText.RightKind(L, r)" title="@McpAccessText.RightKindInfo(L, r)" style="display:inline-block;vertical-align:text-bottom;margin-left:.2rem;cursor:help;opacity:.55;"><svg style="width:.85rem;height:.85rem;"><use href="icons/sprite.svg#info" /></svg></span>
-                            </th>
-                        }
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var dt in opts.DataTypes)
-                    {
+        <div class="mcp-matrix-section">
+            @if (Provider.IsMatrixDirty)
+            {
+                <div style="margin-bottom:.35rem;">
+                    <DirtyBadge Area="matrix" />
+                </div>
+            }
+            <div style="overflow-x:auto;">
+                <table class="fm-table" style="font-size:.85rem;border-collapse:collapse;">
+                    <thead>
                         <tr>
-                            <td style="padding:.25rem .4rem;">@McpAccessText.DataType(L, dt.DataType)</td>
+                            <th style="text-align:left;padding:.25rem .4rem;">@L["Mcp_Rights_DataType"]</th>
                             @foreach (var r in opts.RightKinds)
                             {
-                                var allowed = dt.AllowedRights.Contains(r);
-                                <td style="text-align:center;padding:.15rem .3rem;">
-                                    @if (allowed)
-                                    {
-                                        <input type="checkbox"
-                                               checked="@IsCellChecked(dt.DataType, r)"
-                                               disabled="@(!editable)"
-                                               @onchange="_ => ToggleCell(dt.DataType, r)" />
-                                    }
-                                    else
-                                    {
-                                        <span title="@L[LockedReasonKey(dt.DataType, r)]" style="opacity:.35;">—</span>
-                                    }
-                                </td>
+                                <th style="text-align:center;padding:.25rem .4rem;">
+                                    @McpAccessText.RightKind(L, r)<span class="icon-btn" role="img" aria-label="@McpAccessText.RightKind(L, r)" title="@McpAccessText.RightKindInfo(L, r)" style="display:inline-block;vertical-align:text-bottom;margin-left:.2rem;cursor:help;opacity:.55;"><svg style="width:.85rem;height:.85rem;"><use href="icons/sprite.svg#info" /></svg></span>
+                                </th>
                             }
                         </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+                    </thead>
+                    <tbody>
+                        @foreach (var dt in opts!.DataTypes)
+                        {
+                            <tr>
+                                <td style="padding:.25rem .4rem;">@McpAccessText.DataType(L, dt.DataType)</td>
+                                @foreach (var r in opts.RightKinds)
+                                {
+                                    var allowed = dt.AllowedRights.Contains(r);
+                                    <td style="text-align:center;padding:.15rem .3rem;">
+                                        @if (allowed)
+                                        {
+                                            <input type="checkbox"
+                                                   data-mcp-datatype="@(((McpDataType)dt.DataType).ToString())"
+                                                   data-mcp-right="@(((McpRightKind)r).ToString())"
+                                                   checked="@Provider.Drafts.MatrixDraft.Contains(((McpDataType)dt.DataType, (McpRightKind)r))"
+                                                   disabled="@(!editable)"
+                                                   @onchange="_ => Provider.ToggleScopeCell((McpDataType)dt.DataType, (McpRightKind)r)" />
+                                        }
+                                        else
+                                        {
+                                            <span title="@L[LockedReasonKey(dt.DataType, r)]" style="opacity:.35;">—</span>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
 
-        <div style="margin-top:.5rem;color:var(--muted);font-size:.85rem;">
-            @L["Mcp_Matrix_ReadImplication"]
-        </div>
-        <div style="margin-top:.25rem;color:var(--muted);font-size:.85rem;">
-            @L["Mcp_Rights_CapHint"]
-        </div>
+            <div style="margin-top:.5rem;color:var(--muted);font-size:.85rem;">
+                @L["Mcp_Matrix_ReadImplication"]
+            </div>
+            <div style="margin-top:.25rem;color:var(--muted);font-size:.85rem;">
+                @L["Mcp_Rights_CapHint"]
+            </div>
 
-        <div style="margin-top:.6rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;">
-            @if (!editable && !revoked)
+            @if (hasLevelConflict)
             {
-                <button type="button" class="btn" disabled="@_busy" @onclick="StartIndividualEditAsync">
-                    @L["Mcp_Matrix_Customize"]
-                </button>
-                <span style="color:var(--muted);font-size:.85rem;">@L["Mcp_Matrix_ReadOnly"]</span>
+                <div class="mcp-matrix-level-conflict" style="margin-top:.5rem;color:var(--warning,#b58900);font-size:.85rem;">
+                    @L["Mcp_Matrix_LevelConflictHint"]
+                </div>
             }
-            @if (editable && _dirty)
-            {
-                <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="SaveScopesAsync">
-                    @L["Btn_Save"]
-                </button>
-                <button type="button" class="btn" disabled="@_busy" @onclick="ResetDraft">
-                    @L["Mcp_Matrix_Reset"]
-                </button>
-                <span style="color:var(--muted);font-size:.85rem;">@L["Mcp_Matrix_Dirty"]</span>
-            }
-            else if (editable)
-            {
-                <span style="color:var(--muted);font-size:.85rem;">@L["Mcp_Matrix_EditHint"]</span>
-            }
+
+            <div style="margin-top:.6rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;">
+                @if (canCustomize && !editable)
+                {
+                    <button type="button" class="btn" disabled="@_busy" @onclick="StartIndividualEditAsync">
+                        @L["Mcp_Matrix_Customize"]
+                    </button>
+                    <span style="color:var(--muted);font-size:.85rem;">@L["Mcp_Matrix_ReadOnly"]</span>
+                }
+                else if (editable && !Provider.IsMatrixDirty)
+                {
+                    <span style="color:var(--muted);font-size:.85rem;">@L["Mcp_Matrix_EditHint"]</span>
+                }
+                else if (!editable && !canCustomize && !revoked)
+                {
+                    <span style="color:var(--muted);font-size:.85rem;">@L["Mcp_Matrix_ReadOnly"]</span>
+                }
+            </div>
         </div>
     }
     else
@@ -205,14 +230,26 @@
     }
 
     @* ---- Einschränkungen / Filterverwaltung (F-0503) ---- *@
-    <div style="margin-top:1rem;">
-        <h5 style="margin:0 0 .4rem 0;">@L["Mcp_Section_Filters"]</h5>
+    <div class="mcp-filters-section" style="margin-top:1rem;">
+        <h5 style="margin:0 0 .4rem 0;">
+            @L["Mcp_Section_Filters"]
+            @if (Provider.IsFiltersDirty)
+            {
+                <DirtyBadge Area="filters" />
+            }
+        </h5>
         <div style="color:var(--muted);font-size:.85rem;margin-bottom:.4rem;">
             @L["Mcp_Filters_Hint"]
         </div>
         <div style="color:var(--muted);font-size:.85rem;margin-bottom:.5rem;">
             @L["Mcp_Filters_Indirect"]
         </div>
+        @if (Provider.Drafts.HasUnpersistedNewTuples)
+        {
+            <div class="mcp-filters-newscopes-hint" style="color:var(--muted);font-size:.85rem;margin-bottom:.5rem;">
+                @L["Mcp_Filters_NewScopesAfterSave"]
+            </div>
+        }
 
         @{
             var persistedRows = access.EffectiveScopes.Where(s => s.Id != Guid.Empty).ToList();
@@ -223,17 +260,23 @@
         }
         else if (opts is not null)
         {
-            @if (_dirty)
-            {
-                <div style="color:var(--muted);font-size:.85rem;margin-bottom:.4rem;">@L["Mcp_Filters_PendingMatrix"]</div>
-            }
             @foreach (var scope in persistedRows)
             {
                 var filterCount = CountSetFilters(scope);
-                <details style="border:1px solid var(--border,#444);border-radius:6px;padding:.5rem .75rem;margin-bottom:.4rem;">
+                var rowRemoved = !Provider.Drafts.MatrixDraftContains(scope.DataType, scope.Right);
+                var rowEditable = editable && !rowRemoved;
+                var rowOpacity = rowRemoved ? "0.65" : "1";
+                var rowRemovedText = rowRemoved ? "true" : "false";
+                <details data-mcp-removed-row="@rowRemovedText" style="border:1px solid var(--border,#444);border-radius:6px;padding:.5rem .75rem;margin-bottom:.4rem;opacity:@rowOpacity;">
                     <summary style="cursor:pointer;">
                         @McpAccessText.DataType(L, scope.DataType) — @McpAccessText.RightKind(L, scope.Right)
                         <span style="color:var(--muted);font-size:.85rem;">(@filterCount @L["Mcp_Filters_Set"])</span>
+                        @if (rowRemoved)
+                        {
+                            <span class="mcp-filter-row-removed" style="color:var(--warning,#b58900);font-size:.85rem;margin-left:.4rem;">
+                                @L["Mcp_Filters_RemovedWithSave"]
+                            </span>
+                        }
                     </summary>
                     <div style="display:flex;flex-direction:column;gap:.5rem;margin-top:.5rem;">
                         @foreach (var dim in opts.FilterDimensions)
@@ -247,9 +290,12 @@
                                     {
                                         <label style="display:flex;gap:.3rem;align-items:center;font-size:.9rem;color:@(opt.Known ? "inherit" : "var(--muted)");">
                                             <input type="checkbox"
+                                                   data-mcp-scope-id="@scope.Id"
+                                                   data-mcp-dimension="@dim"
+                                                   data-mcp-value="@opt.Value"
                                                    checked="@IsFilterSelected(scope.Id, dim, opt.Value)"
-                                                   disabled="@(!editable || _dirty || _busy)"
-                                                   @onchange="e => ToggleFilter(scope.Id, dim, opt.Value, e)" />
+                                                   disabled="@(!rowEditable)"
+                                                   @onchange="_ => Provider.ToggleScopeFilter(scope.Id, dim, opt.Value)" />
                                             @opt.Label
                                         </label>
                                     }
@@ -257,15 +303,6 @@
                             </fieldset>
                         }
                         <div style="color:var(--muted);font-size:.8rem;">@L["Mcp_Filters_Unclassified"]</div>
-                        @if (editable && IsFilterDirty(scope.Id))
-                        {
-                            <div>
-                                <button type="button" class="btn btn-primary" disabled="@(_busy || _dirty)"
-                                        @onclick="() => SaveFiltersAsync(scope)">
-                                    @L["Btn_Save"]
-                                </button>
-                            </div>
-                        }
                     </div>
                 </details>
             }
@@ -280,16 +317,6 @@
     private McpAccessCardViewModel? _subscribed;
     private bool _busy;
 
-    /// <summary>Checked matrix cells in edit mode — (DataType, Right).</summary>
-    private readonly HashSet<(short DataType, short Right)> _draft = new();
-    private bool _dirty;
-    private (Guid Id, DateTime? ModifiedUtc)? _seededKey;
-    private HashSet<(short DataType, short Right)> _effectiveCells = new();
-
-    /// <summary>Per persisted scope row: dimension → selected values.</summary>
-    private readonly Dictionary<Guid, Dictionary<string, SortedSet<string>>> _filterDrafts = new();
-    private (Guid Id, DateTime? ModifiedUtc)? _filterSeededKey;
-
     /// <summary>Grant cells offered in the expert-mode matrix — Suggest/Book/Delete are
     /// never grantable (final effects stay approval-bound).</summary>
     private static readonly HashSet<short> GrantableRights = new()
@@ -297,12 +324,6 @@
         (short)McpRightKind.Read, (short)McpRightKind.Complete,
         (short)McpRightKind.Modify, (short)McpRightKind.Create
     };
-
-    /// <summary>Checked grant cells of the expert-mode draft — (DataType, Right).</summary>
-    private readonly HashSet<(short DataType, short Right)> _grantDraft = new();
-    private bool _grantDirty;
-    private bool _grantBusy;
-    private (Guid Id, DateTime? ModifiedUtc)? _grantSeededKey;
 
     protected override void OnParametersSet()
     {
@@ -318,134 +339,20 @@
                 _subscribed.StateChanged += OnStateChanged;
             }
         }
-
-        ReseedIfChanged();
     }
 
     private void OnStateChanged(object? sender, EventArgs e)
     {
-        ReseedIfChanged();
         InvokeAsync(StateHasChanged);
     }
 
-    /// <summary>
-    /// Re-seeds the matrix draft and filter drafts whenever the loaded access changed
-    /// (load/reload). A dirty matrix draft survives until the server state actually moves.
-    /// </summary>
-    private void ReseedIfChanged()
-    {
-        var access = Provider?.Access;
-        if (access is null)
-        {
-            return;
-        }
-        var key = (access.Id, access.ModifiedUtc);
-        if (key != _seededKey)
-        {
-            SeedDraft(access);
-            _seededKey = key;
-            _dirty = false;
-        }
-        if (key != _filterSeededKey)
-        {
-            SeedFilterDrafts(access);
-            _filterSeededKey = key;
-        }
-        if (key != _grantSeededKey)
-        {
-            SeedGrantDraft(access);
-            _grantSeededKey = key;
-            _grantDirty = false;
-        }
-        _effectiveCells = access.EffectiveScopes
-            .Select(s => (s.DataType, s.Right))
-            .ToHashSet();
-    }
-
     // ---------- Matrix ----------
-
-    private void SeedDraft(McpAccessDetailDto access)
-    {
-        _draft.Clear();
-        foreach (var s in access.EffectiveScopes)
-        {
-            _draft.Add((s.DataType, s.Right));
-        }
-    }
-
-    private bool IsCellChecked(short dataType, short right)
-        => Provider is { IsIndividualLevel: true } ? _draft.Contains((dataType, right))
-            : _effectiveCells.Contains((dataType, right));
-
-    private void ToggleCell(short dataType, short right)
-    {
-        if (Provider is not { IsIndividualLevel: true }) return;
-        if (_draft.Remove((dataType, right)))
-        {
-            // Removing Read cascades: every other right on the data type requires it.
-            if (right == (short)McpRightKind.Read)
-            {
-                _draft.RemoveWhere(k => k.DataType == dataType && k.Right != right);
-            }
-        }
-        else
-        {
-            _draft.Add((dataType, right));
-            // Implikationshilfe: a non-Read right implies Read on the same data type —
-            // select it automatically (ui-konzept.md §4.3.2; the API enforces it too).
-            if (right != (short)McpRightKind.Read)
-            {
-                _draft.Add((dataType, (short)McpRightKind.Read));
-            }
-        }
-        _dirty = !_draft.SetEquals(_effectiveCells);
-    }
-
-    private void ResetDraft()
-    {
-        if (Provider?.Access is { } a)
-        {
-            SeedDraft(a);
-        }
-        _dirty = false;
-    }
-
-    private List<McpAccessScopeDto> BuildScopeRows()
-    {
-        var existing = Provider?.Access?.EffectiveScopes ?? (IReadOnlyList<McpAccessScopeDto>)Array.Empty<McpAccessScopeDto>();
-        var rows = new List<McpAccessScopeDto>();
-        foreach (var (dt, r) in _draft.OrderBy(k => k.DataType).ThenBy(k => k.Right))
-        {
-            // Preserve the filter sets of existing persisted rows of the tuple verbatim —
-            // a matrix save must never silently widen or narrow filters.
-            var rowsForTuple = existing.Where(s => s.DataType == dt && s.Right == r).ToList();
-            if (rowsForTuple.Count == 0)
-            {
-                rows.Add(new McpAccessScopeDto(Guid.Empty, dt, r, null, null, null, null, null));
-            }
-            else
-            {
-                rows.AddRange(rowsForTuple.Select(s => new McpAccessScopeDto(Guid.Empty, dt, r,
-                    s.AccountTypesCsv, s.ContactCategoryIdsCsv, s.SecurityCategoryIdsCsv,
-                    s.SavingsPlanCategoryIdsCsv, s.AttachmentCategoryIdsCsv)));
-            }
-        }
-        return rows;
-    }
 
     private async Task StartIndividualEditAsync()
     {
         if (Provider is null) return;
         _busy = true;
         try { await Provider.StartIndividualEditAsync(); }
-        finally { _busy = false; }
-    }
-
-    private async Task SaveScopesAsync()
-    {
-        if (Provider is null) return;
-        _busy = true;
-        try { await Provider.SaveScopesAsync(BuildScopeRows()); }
         finally { _busy = false; }
     }
 
@@ -471,52 +378,6 @@
         return "Mcp_Matrix_Lock_Generic";
     }
 
-    // ---------- Vorab-Freigaben (Expertenmodus) ----------
-
-    private void SeedGrantDraft(McpAccessDetailDto access)
-    {
-        _grantDraft.Clear();
-        foreach (var g in access.ApprovalGrants)
-        {
-            _grantDraft.Add((g.DataType, g.Right));
-        }
-    }
-
-    private void ToggleGrantCell(short dataType, short right)
-    {
-        if (!_grantDraft.Remove((dataType, right)))
-        {
-            _grantDraft.Add((dataType, right));
-        }
-        var persisted = Provider?.Access?.ApprovalGrants
-            .Select(g => (g.DataType, g.Right)) ?? Enumerable.Empty<(short, short)>();
-        _grantDirty = !_grantDraft.SetEquals(persisted);
-    }
-
-    private void ResetGrantDraft()
-    {
-        if (Provider?.Access is { } a)
-        {
-            SeedGrantDraft(a);
-        }
-        _grantDirty = false;
-    }
-
-    private async Task SaveGrantsAsync()
-    {
-        if (Provider is null) return;
-        _grantBusy = true;
-        try
-        {
-            var rows = _grantDraft
-                .OrderBy(k => k.DataType).ThenBy(k => k.Right)
-                .Select(k => new McpAccessApprovalGrantDto(Guid.Empty, k.DataType, k.Right))
-                .ToList();
-            await Provider.SaveApprovalGrantsAsync(rows);
-        }
-        finally { _grantBusy = false; }
-    }
-
     // ---------- Genehmigungsmodus ----------
 
     private static string ApprovalModeDescKey(short approvalMode)
@@ -527,87 +388,15 @@
 
     // ---------- Filter ----------
 
-    private static SortedSet<string> ParseCsv(string? csv)
-        => new((csv ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-            StringComparer.Ordinal);
-
-    private void SeedFilterDrafts(McpAccessDetailDto access)
-    {
-        _filterDrafts.Clear();
-        foreach (var s in access.EffectiveScopes.Where(s => s.Id != Guid.Empty))
-        {
-            _filterDrafts[s.Id] = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal)
-            {
-                ["AccountTypes"] = ParseCsv(s.AccountTypesCsv),
-                ["ContactCategories"] = ParseCsv(s.ContactCategoryIdsCsv),
-                ["SecurityCategories"] = ParseCsv(s.SecurityCategoryIdsCsv),
-                ["SavingsPlanCategories"] = ParseCsv(s.SavingsPlanCategoryIdsCsv),
-                ["AttachmentCategories"] = ParseCsv(s.AttachmentCategoryIdsCsv)
-            };
-        }
-    }
-
-    private SortedSet<string> FilterSet(Guid scopeId, string dimension)
-    {
-        if (_filterDrafts.TryGetValue(scopeId, out var dims)
-            && dims.TryGetValue(dimension, out var set))
-        {
-            return set;
-        }
-        return new SortedSet<string>(StringComparer.Ordinal);
-    }
-
     private bool IsFilterSelected(Guid scopeId, string dimension, string value)
-        => FilterSet(scopeId, dimension).Contains(value);
+        => Provider?.Drafts.GetFilterValues(scopeId, dimension).Contains(value) == true;
 
-    private void ToggleFilter(Guid scopeId, string dimension, string value, ChangeEventArgs e)
+    private int CountSetFilters(McpAccessScopeDto s)
     {
-        if (_dirty || Provider is not { IsIndividualLevel: true }) return;
-        var set = FilterSet(scopeId, dimension);
-        if (e.Value is bool on && on)
-        {
-            set.Add(value);
-        }
-        else
-        {
-            set.Remove(value);
-        }
+        if (Provider is null) return 0;
+        return McpRightsDraftState.Dimensions
+            .Count(dim => Provider.Drafts.GetFilterValues(s.Id, dim).Count > 0);
     }
-
-    private bool IsFilterDirty(Guid scopeId)
-    {
-        var scope = Provider?.Access?.EffectiveScopes.FirstOrDefault(s => s.Id == scopeId);
-        if (scope is null || !_filterDrafts.TryGetValue(scopeId, out var dims)) return false;
-        return !dims["AccountTypes"].SetEquals(ParseCsv(scope.AccountTypesCsv))
-            || !dims["ContactCategories"].SetEquals(ParseCsv(scope.ContactCategoryIdsCsv))
-            || !dims["SecurityCategories"].SetEquals(ParseCsv(scope.SecurityCategoryIdsCsv))
-            || !dims["SavingsPlanCategories"].SetEquals(ParseCsv(scope.SavingsPlanCategoryIdsCsv))
-            || !dims["AttachmentCategories"].SetEquals(ParseCsv(scope.AttachmentCategoryIdsCsv));
-    }
-
-    private async Task SaveFiltersAsync(McpAccessScopeDto scope)
-    {
-        if (Provider is null || !_filterDrafts.TryGetValue(scope.Id, out var dims)) return;
-        _busy = true;
-        try
-        {
-            await Provider.SaveScopeFiltersAsync(scope.Id, new McpFilterSetRequest(
-                CsvOrNull(dims["AccountTypes"]),
-                CsvOrNull(dims["ContactCategories"]),
-                CsvOrNull(dims["SecurityCategories"]),
-                CsvOrNull(dims["SavingsPlanCategories"]),
-                CsvOrNull(dims["AttachmentCategories"])));
-        }
-        finally { _busy = false; }
-    }
-
-    private static string? CsvOrNull(SortedSet<string> values)
-        => values.Count == 0 ? null : string.Join(",", values);
-
-    private static int CountSetFilters(McpAccessScopeDto s)
-        => new[] { s.AccountTypesCsv, s.ContactCategoryIdsCsv, s.SecurityCategoryIdsCsv,
-            s.SavingsPlanCategoryIdsCsv, s.AttachmentCategoryIdsCsv }
-            .Count(c => !string.IsNullOrWhiteSpace(c));
 
     private short DimensionDataType(string dimension)
         => Enum.TryParse<McpDataType>(dimension, out var dt) ? (short)dt : (short)-1;
@@ -637,7 +426,7 @@
         };
         var list = known.Select(o => (o.Value, o.Label, Known: true)).ToList();
         var knownValues = list.Select(o => o.Value).ToHashSet(StringComparer.Ordinal);
-        list.AddRange(FilterSet(scope.Id, dimension)
+        list.AddRange((Provider?.Drafts.GetFilterValues(scope.Id, dimension) ?? new SortedSet<string>(StringComparer.Ordinal))
             .Where(v => !knownValues.Contains(v))
             .Select(v => (v, v, false)));
         return list;
