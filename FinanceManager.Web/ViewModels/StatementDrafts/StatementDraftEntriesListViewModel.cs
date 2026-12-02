@@ -579,15 +579,15 @@ internal sealed class StatementDraftEntriesListViewModel : BaseListViewModel<Sta
     {
         var L = ServiceProvider.GetRequiredService<IStringLocalizer<Pages>>();
         Columns = new ListColumn[] {
-            new ListColumn("symbol", string.Empty, "2.5rem", ListColumnAlign.Left),
-            new ListColumn("date", L["List_Th_Date"].Value ?? "Date", "8rem", ListColumnAlign.Left),
-            new ListColumn("amount", L["List_Th_Amount"].Value ?? "Amount", "10rem", ListColumnAlign.Right),
+            new ListColumn("symbol", string.Empty, "2.5%", ListColumnAlign.Left),
+            new ListColumn("date", L["List_Th_Date"].Value ?? "Date", "8%", ListColumnAlign.Left),
+            new ListColumn("amount", L["List_Th_Amount"].Value ?? "Amount", "10%", ListColumnAlign.Right),
             new ListColumn("recipient", L["List_Th_Recipient"].Value ?? "Recipient", "", ListColumnAlign.Left),
             new ListColumn("subject", L["List_Th_Subject"].Value ?? "Subject", "", ListColumnAlign.Left),
-            new ListColumn("savingsplan", L["List_Th_SavingsPlan"].Value ?? "SavingsPlan", "12rem", ListColumnAlign.Left),
-            new ListColumn("security", L["List_Th_Security"].Value ?? "Security", "12rem", ListColumnAlign.Left),
-            new ListColumn("postingtype", L["List_Th_PostingType"].Value ?? "PostingType", "9rem", ListColumnAlign.Left),
-            new ListColumn("status", L["List_Th_Status"].Value ?? "Status", "8rem", ListColumnAlign.Left)
+            new ListColumn("savingsplan", L["List_Th_SavingsPlan"].Value ?? "SavingsPlan", "12%", ListColumnAlign.Left),
+            new ListColumn("security", L["List_Th_Security"].Value ?? "Security", "12%", ListColumnAlign.Left),
+            new ListColumn("postingtype", L["List_Th_PostingType"].Value ?? "PostingType", "9%", ListColumnAlign.Left),
+            new ListColumn("status", L["List_Th_Status"].Value ?? "Status", "8%", ListColumnAlign.Left)
         };
 
         Records = Items.Select(i =>

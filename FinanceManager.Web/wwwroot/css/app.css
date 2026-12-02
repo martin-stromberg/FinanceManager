@@ -1026,6 +1026,38 @@ form {
     font-size: .85rem;
 }
 
+/* Generic list tables (GenericListPage): fixed layout so columns scale with the
+   container instead of forcing a horizontal scrollbar. The .wide in the selector
+   raises specificity to (0,3,0), which overrides the global
+   .fm-table.wide { min-width: 1100px; } rule even though this file loads earlier
+   than app.StatementDraftDetail.css. Other .fm-table.wide tables (QuickEditTable,
+   AttachmentsPanel, SetupAttachmentCategoriesTab) keep the minimum width. */
+.generic-list-table-wrap .fm-table.wide {
+    table-layout: fixed;
+    min-width: 0;
+}
+
+.generic-list-table-wrap .fm-table th,
+.generic-list-table-wrap .fm-table td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Symbol cells wrap image + text in a flex container; ellipsis inside flex items
+   only works when the items themselves may shrink below their content width. */
+.generic-list-table-wrap .fm-table td .cell-symbol {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.generic-list-table-wrap .fm-table td .cell-symbol > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* -----------------------------------------------------
    Mobile (< 900 px): Rail -> Drawer mit Labels
    ----------------------------------------------------- */

@@ -25,7 +25,7 @@ Beteiligte Komponenten:
 Listen- und Kartenkomponenten verwenden responsive Wrapper für Tabellen, Eingaben und eingebettete Inhalte.
 
 Beteiligte Komponenten:
-- `GenericListPage<TItem>` — rendert Liste in `.table-responsive.generic-list-table-wrap`.
+- `GenericListPage<TItem>` — rendert Liste in `.table-responsive.generic-list-table-wrap`. Die Tabelle nutzt in der Desktop-Ansicht ein festes Spaltenlayout (`table-layout: fixed` per `.generic-list-table-wrap .fm-table.wide` in `app.css`, Spezifität (0,3,0) — überschreibt gezielt die globale Mindestbreite aus `app.StatementDraftDetail.css` nur für diesen Renderer): Spalten mit `px`-Breite bleiben fix, `%`- und breitenlose Spalten teilen die Restbreite proportional, Zellinhalte werden einzeilig per `text-overflow: ellipsis` gekürzt und tragen den Volltext im nativen `title`-Tooltip (`GetCellTitle` je `ListCellKind`; `AllowHtml`-Zellen und leere Texte ohne Tooltip; Symbol-Zellen über die `cell-symbol`-Klasse flex-kompatibel). Eingabetabellen (`QuickEditTable`) und die Anhangs-Tabellen behalten die globale Mindestbreite mit Scroll-Fallback.
 - `GenericCardPage<TKeyValue>.RenderEditableField(CardField)` — rendert bearbeitbare Felder mit mobilem Kartenlayout.
 - `ListPage` / `CardPage` — hosten Ribbon, Status/Overlay und die generischen Komponenten.
 
