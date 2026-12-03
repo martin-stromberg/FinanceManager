@@ -274,7 +274,9 @@ public sealed class EnumCoverageTests
             nameof(FinanceManager.Shared.Dtos.Statements.ImportFormat.Csv),
             nameof(FinanceManager.Shared.Dtos.Statements.ImportFormat.Pdf),
             nameof(FinanceManager.Shared.Dtos.Statements.ImportFormat.Backup),
-            nameof(FinanceManager.Shared.Dtos.Statements.ImportFormat.Reversal));
+            nameof(FinanceManager.Shared.Dtos.Statements.ImportFormat.Reversal),
+            nameof(FinanceManager.Shared.Dtos.Statements.ImportFormat.Mt940),
+            nameof(FinanceManager.Shared.Dtos.Statements.ImportFormat.Camt));
 
     /// <summary>
     /// Verifies the declared values of the enum covered by this test.

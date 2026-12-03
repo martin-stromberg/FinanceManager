@@ -10,6 +10,8 @@ Der Bereich importiert Kontoauszugsdateien, erstellt daraus Entwürfe und verbuc
 
 Dateien werden hochgeladen und als Entwürfe vorbereitet. Danach folgen Klassifizierung, Validierung und optionale Nachbearbeitung pro Zeile, zum Beispiel Kontakt, Sparplan, Wertpapier, Split oder Kostenneutralität. Abschließend werden einzelne oder mehrere geprüfte Entwurfszeilen verbucht.
 
+Als Kontoauszugsdateien werden unter anderem die Umsatz-CSV-Exporte der Sparkasse erkannt — die Varianten „CSV", „camt.052 als CSV" und „MT940 als CSV" können unverändert hochgeladen werden; Format, Bank und Konto werden automatisch zugeordnet. Enthält eine solche Datei Umsätze mehrerer Konten, entsteht je Konto ein eigener Entwurf. Ebenso wird die MT940-Textdatei der Sparkasse (SWIFT-Tag-Format, `.TXT`) erkannt; ihre Tagesblöcke werden zu einem einzigen Entwurf zusammengeführt. Auch der camt.052-Export der Sparkasse wird erkannt — ein ZIP-Archiv, das je Buchungstag ein ISO-20022-XML-Dokument enthält (Exporte `camt52v2Booked`/`camt52v8Booked`); das Archiv wird unverändert hochgeladen, und je im Archiv enthaltenem Konto entsteht ein eigener Entwurf.
+
 Eine Entwurfszeile kann als Eltern-Zeile einen anderen Entwurf als Aufteilung (Split) referenzieren, der dann nicht eigenständig, sondern indirekt über diese Zeile mitgebucht wird. Voraussetzung ist ein als Zahlungsvermittler gekennzeichneter Kontakt auf der Zeile; die Zuordnung erfolgt über die Ribbon-Aktion „Aufteilungsaufzug zuordnen", die ein Auswahl-Overlay mit den geeigneten Kandidaten öffnet. Typischer Fall ist die Kreditkartenabrechnung als Split der Abbuchungszeile auf dem Girokonto — die Buchungen des Kind-Entwurfs landen dabei auf dem Konto des Eltern-Entwurfs.
 
 Bei der Klassifizierung erhält jede Entwurfszeile außerdem eine Postenart: Eingang, Ausgang, Zinsen oder Steuer. Die Postenart wird zuerst über die am zugeordneten Bankkonto hinterlegten Kontierungsregeln bestimmt (siehe [Konten und Buchungen](../konten-und-buchungen/beschreibung.md)); trifft keine Regel zu, entscheidet das Betragsvorzeichen — negative Beträge gelten als Ausgang, alle anderen als Eingang. Die ermittelte Postenart steht als eigene Spalte in der Eintragsliste und ist auf der Karte der Entwurfszeile über das Feld „Postenart" vor dem Buchen manuell korrigierbar. Eine manuell gewählte Postenart bleibt bei späteren Klassifizierungsläufen erhalten und wird nicht überschrieben. Beim Buchen wird die Postenart der Zeile auf den entstehenden Bankposten übertragen.
@@ -35,6 +37,9 @@ Die Ribbon-Gruppe „Verknüpfte Informationen" bietet auf den Detailkarten dire
 ## Beispiele
 
 - Ein CSV-Kontoauszug wird importiert und automatisch klassifiziert.
+- Ein Sparkasse-Umsatzexport wird hochgeladen; je enthaltenem Konto entsteht ein eigener Entwurf, nur die gebuchten Umsätze werden übernommen.
+- Eine MT940-Textdatei der Sparkasse wird hochgeladen; alle Tagesblöcke der Datei werden zu einem Entwurf zusammengeführt.
+- Ein camt.052-ZIP-Archiv der Sparkasse wird hochgeladen; je enthaltenem Konto entsteht ein eigener Entwurf, nur die gebuchten Umsätze werden übernommen.
 - Ein unbekannter Händler wird anhand der bekannten Kontakte automatisch als Benutzerkontakt angelegt.
 - Ein Sammelauszug erzeugt mehrere Entwürfe, die später einzeln zugeordnet werden können.
 - Einzelne Entwurfszeilen werden vor der Verbuchung manuell korrigiert.
@@ -53,5 +58,11 @@ Die Ribbon-Gruppe „Verknüpfte Informationen" bietet auf den Detailkarten dire
 - Mehrdeutige Treffer in der bekannten-Kontakte-Liste erzeugen keine automatische Kontaktanlage.
 - Validierungswarnungen können das Buchen blockieren, wenn nicht explizit freigegeben.
 - Die Postenart ist in der Schnellbearbeitung und im Massenänderungsmodus nur lesend sichtbar; die manuelle Korrektur erfolgt ausschließlich über die Karte der Entwurfszeile. Bereits gebuchte Zeilen lassen sich dort nicht mehr ändern.
+- Aus den Sparkasse-CSV-Exporten werden ausschließlich gebuchte Umsätze übernommen; vorgemerkte Umsätze bleiben unberücksichtigt. Enthält eine solche Datei keinen einzigen gebuchten Umsatz, entsteht kein Entwurf.
+- Aus der MT940-Textdatei der Sparkasse werden ausschließlich gebuchte Umsätze (Transaktionscodes mit `N`-Kennung) übernommen; vorgemerkte Umsätze sowie Salden- und Metazeilen erzeugen keine Einträge. Enthält die Datei keinen einzigen gebuchten Umsatz, entsteht kein Entwurf.
+- Aus dem camt.052-ZIP-Archiv der Sparkasse werden ausschließlich gebuchte Umsätze (Einträge mit dem Status `BOOK`) übernommen; vorgemerkte Umsätze sowie Salden- und Metainformationen erzeugen keine Einträge. Enthält das Archiv keinen einzigen gebuchten Umsatz, entsteht kein Entwurf. Enthält das Archiv Umsätze mehrerer Konten, entsteht je Konto ein eigener Entwurf.
+- camt.052-Archive unterliegen beim Entpacken Schutzlimits (Archivgröße, Anzahl und Größe der Einträge, Kompressionsverhältnis); ein Archiv, das eine Grenze verletzt oder beschädigt ist, gilt als nicht erkannt.
+- Andere Sparkasse-Exportformate — lose XML-Dateien und andere ZIP-Archive — werden derzeit nicht erkannt; für den Import sind die CSV-Umsatzexporte, die MT940-Textdatei oder das camt.052-ZIP-Archiv zu verwenden.
+- In Sparkasse-CSV- und MT940-Exporten stehen die Jahreszahlen zweistellig in der Datei; Buchungstage ab dem Jahr 2050 würden der festen Interpretationsregel folgend ins 20. Jahrhundert gelegt.
 - Die Anzahl exportierbarer Entwurfszeilen ist serverseitig begrenzt (Konfigurationsschlüssel `Exports:MaxRows`, Standard 50.000 Zeilen); bei Überschreitung wird der Export abgelehnt.
 - Im CSV-Export werden Zellwerte, die Tabellenprogramme als Formel interpretieren würden (z. B. führendes `=`, `+`, `-`, `@`), mit einem führenden Apostroph entschärft; der Text bleibt lesbar.
