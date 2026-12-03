@@ -1,0 +1,8 @@
+@inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> L
+
+<form method="post" action="api/auth/logout" class="nav-action-form">
+    <button type="submit" class="nav-action" title="@L["Nav_Logout"]" aria-label="@L["Nav_Logout"]">
+        <svg aria-hidden="true"><use href="icons/sprite.svg#unlock" /></svg>
+        <span class="nav-label">@L["Nav_Logout"]</span>
+    </button>
+</form>

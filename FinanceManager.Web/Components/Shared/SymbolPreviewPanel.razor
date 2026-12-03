@@ -1,0 +1,15 @@
+@using FinanceManager.Web.ViewModels.Common
+
+@* Full-size preview of an entity symbol. Rendered via UiOverlaySpec; the surrounding
+   overlay host supplies title and close button. *@
+<div class="symbol-preview" style="display:flex;align-items:center;justify-content:center;padding:.5rem;">
+    <img src="api/attachments/@SymbolAttachmentId/download" alt="symbol"
+         style="max-width:min(60vw,32rem);max-height:60vh;object-fit:contain;border-radius:8px;" />
+</div>
+
+@code {
+    /// <summary>
+    /// Attachment id of the symbol — a real attachment id or a <c>StandardSymbolCatalog</c> id.
+    /// </summary>
+    [Parameter, EditorRequired] public Guid SymbolAttachmentId { get; set; }
+}

@@ -11,22 +11,64 @@ using System.Text;
 namespace FinanceManager.Tests.Components;
 
 /// <summary>
-/// Covers the mobile/narrow-viewport layout of <see cref="AggregateBarChart"/>, specifically the
-/// horizontally scrollable bar track that keeps individual bars readable when the chart has to
-/// display many data points (e.g. two years of monthly aggregates) on a small screen instead of
-/// squeezing them all into the visible width.
+/// Covers the narrow-container layout of <see cref="AggregateBarChart"/>: with
+/// <see cref="AggregateBarChartViewModel.ThinBarsOnNarrow"/> enabled the chart drops the
+/// ".bars-scroll" container and lets container queries thin out bar cells and their labels
+/// (Issue #620); without the opt-in the scrollable ".bars-scroll" track with its data-driven
+/// min-width is preserved so all data points stay reachable.
 /// </summary>
 public sealed class AggregateBarChartTests_MobileScroll : BunitContext
 {
     /// <summary>
-    /// Verifies that when the chart is fed a large number of monthly data points (24 months), it
-    /// renders a dedicated ".bars-scroll" scroll container around a ".bars-track" element whose
-    /// inline style sets an explicit "min-width", i.e. the bars are laid out at their natural width
-    /// and made scrollable rather than being compressed to fit the container - the mechanism that
-    /// keeps bars usable on narrow/mobile screens.
+    /// Verifies that a chart with many monthly data points (24 months) and
+    /// <see cref="AggregateBarChartViewModel.ThinBarsOnNarrow"/> enabled renders no
+    /// ".bars-scroll" container and no explicit "min-width" on ".bars-track" — the
+    /// "thin-bars" class on the wrapper activates the container-query rules that hide bar
+    /// cells and labels on narrow widths.
     /// </summary>
     [Fact]
-    public void Chart_RendersScrollableBarTrack_WhenManyBarsExist()
+    public void Chart_ThinBars_RendersTrackWithoutScrollContainer()
+    {
+        Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton(new HttpClient(new AggregateChartHandler()) { BaseAddress = new Uri("http://localhost") });
+
+        var viewModel = new AggregateBarChartViewModel(Services, "/api/test/aggregate")
+        {
+            HideIntervalSelector = true,
+            InitialPeriod = "Month",
+            ThinBarsOnNarrow = true
+        };
+
+        RenderFragment fragment = builder =>
+        {
+            builder.OpenComponent(0, typeof(AggregateBarChart));
+            builder.AddAttribute(1, "ViewModel", viewModel);
+            builder.CloseComponent();
+        };
+
+        var cut = Render(fragment);
+
+        cut.WaitForAssertion(() =>
+        {
+            var wrapper = cut.Find(".aggregate-chart-wrapper");
+            Assert.Contains("thin-bars", wrapper.ClassList);
+            Assert.Empty(cut.FindAll(".bars-scroll"));
+            var barsTrack = cut.Find(".bars-track");
+            Assert.DoesNotContain("min-width", barsTrack.GetAttribute("style") ?? string.Empty);
+            // All 24 bars stay in the DOM — the CSS container queries hide cell positions on
+            // narrow containers; bUnit cannot evaluate them, so the markup keeps every point.
+            Assert.Equal(24, cut.FindAll(".bar-row.pos .bar").Count);
+        });
+    }
+
+    /// <summary>
+    /// Verifies the opposite mode: without <see cref="AggregateBarChartViewModel.ThinBarsOnNarrow"/>
+    /// the chart keeps its scrollable ".bars-scroll" container and the data-driven "min-width"
+    /// on ".bars-track" (24 points × 28px = 672px) — charts outside the bank-card/home-KPI scope
+    /// stay reachable by scrolling instead of dropping data points.
+    /// </summary>
+    [Fact]
+    public void Chart_RendersScrollContainer_WhenThinBarsNotSet()
     {
         Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
         Services.AddSingleton(new HttpClient(new AggregateChartHandler()) { BaseAddress = new Uri("http://localhost") });
@@ -48,17 +90,19 @@ public sealed class AggregateBarChartTests_MobileScroll : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            var barsScroll = cut.Find(".bars-scroll");
+            var wrapper = cut.Find(".aggregate-chart-wrapper");
+            Assert.DoesNotContain("thin-bars", wrapper.ClassList);
+            Assert.Single(cut.FindAll(".bars-scroll"));
             var barsTrack = cut.Find(".bars-track");
-            Assert.NotNull(barsScroll);
-            Assert.Contains("min-width:", barsTrack.GetAttribute("style"));
+            Assert.Contains("min-width:672px", barsTrack.GetAttribute("style"));
+            Assert.Equal(24, cut.FindAll(".bar-row.pos .bar").Count);
         });
     }
 
     /// <summary>
     /// Fake <see cref="HttpMessageHandler"/> that answers any request with 24 synthetic monthly
     /// aggregate data points (one per month starting January 2024, with increasing amounts) as JSON,
-    /// so the chart under test always has enough bars to require the scrollable mobile layout
+    /// so the chart under test always has enough bars to exercise the narrow-container layout
     /// without depending on a real API or database.
     /// </summary>
     private sealed class AggregateChartHandler : HttpMessageHandler

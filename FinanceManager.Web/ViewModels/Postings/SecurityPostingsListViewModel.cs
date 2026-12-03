@@ -31,11 +31,11 @@ namespace FinanceManager.Web.ViewModels.Postings
             // Recipient is omitted as it is not meaningful for security postings.
             Columns = new[]
             {
-                new ListColumn("date",        "Datum",              Align: ListColumnAlign.Left,  Width: "8rem"),
-                new ListColumn("valuta",      "Valuta",             Align: ListColumnAlign.Left,  Width: "8rem"),
-                new ListColumn("kind",        "Art",                Align: ListColumnAlign.Left,  Width: "9rem"),
-                new ListColumn("quantity",    "Anzahl",             Align: ListColumnAlign.Right, Width: "7rem"),
-                new ListColumn("amount",      "Betrag",             Align: ListColumnAlign.Right, Width: "10rem"),
+                new ListColumn("date",        "Datum",              Align: ListColumnAlign.Left,  Width: "8%"),
+                new ListColumn("valuta",      "Valuta",             Align: ListColumnAlign.Left,  Width: "8%"),
+                new ListColumn("kind",        "Art",                Align: ListColumnAlign.Left,  Width: "9%"),
+                new ListColumn("quantity",    "Anzahl",             Align: ListColumnAlign.Right, Width: "7%"),
+                new ListColumn("amount",      "Betrag",             Align: ListColumnAlign.Right, Width: "10%"),
                 new ListColumn("subject",     "Verwendungszweck",   Width: "22%"),
                 new ListColumn("description", "Beschreibung")
             };

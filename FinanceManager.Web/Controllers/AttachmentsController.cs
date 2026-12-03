@@ -38,6 +38,7 @@ public sealed class AttachmentsController : ControllerBase
     private readonly IAttachmentContentPolicy _contentPolicy;
     private readonly IStringLocalizer<AttachmentsController> _localizer;
     private readonly IDataProtector _protector;
+    private readonly IWebHostEnvironment _env;
 
     // API page size safety cap
     private const int MaxTake = 200;
@@ -55,6 +56,7 @@ public sealed class AttachmentsController : ControllerBase
     /// <param name="contentPolicy">The server-side attachment content policy.</param>
     /// <param name="localizer">The localizer.</param>
     /// <param name="dp">The data protection provider.</param>
+    /// <param name="env">The web host environment used to resolve standard-symbol catalog assets under <c>wwwroot</c>.</param>
     public AttachmentsController(
         IAttachmentService service,
         IAttachmentCategoryService cats,
@@ -63,7 +65,8 @@ public sealed class AttachmentsController : ControllerBase
         IOptions<AttachmentUploadOptions> options,
         IAttachmentContentPolicy contentPolicy,
         IStringLocalizer<AttachmentsController> localizer,
-        IDataProtectionProvider dp)
+        IDataProtectionProvider dp,
+        IWebHostEnvironment env)
     {
         _service = service;
         _cats = cats;
@@ -73,6 +76,7 @@ public sealed class AttachmentsController : ControllerBase
         _contentPolicy = contentPolicy;
         _localizer = localizer;
         _protector = dp.CreateProtector(ProtectorPurpose);
+        _env = env;
     }
 
     /// <summary>
@@ -275,6 +279,27 @@ public sealed class AttachmentsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DownloadAsync(Guid id, [FromQuery] string? token, CancellationToken ct)
     {
+        // Standard-symbol catalog ids resolve to static, non user-specific assets shipped under
+        // wwwroot — no attachment record exists and no authentication/token is required. The
+        // catalog is the single documented global, cross-user data pool (see StandardSymbolCatalog
+        // and Docs/development.md). Checked BEFORE the user/token logic so every existing render
+        // path (api/attachments/{id}/download) works for catalog symbols too.
+        if (global::FinanceManager.Shared.StandardSymbolCatalog.TryGetEntry(id, out var catalogEntry) && catalogEntry != null)
+        {
+            var path = Path.Combine(_env.WebRootPath, catalogEntry.AssetPath.Replace('/', Path.DirectorySeparatorChar));
+            if (!System.IO.File.Exists(path)) { return NotFound(); }
+            var contentType = Path.GetExtension(path).ToLowerInvariant() switch
+            {
+                ".svg" => "image/svg+xml",
+                ".png" => MediaTypeNames.Image.Png,
+                ".jpg" or ".jpeg" => MediaTypeNames.Image.Jpeg,
+                ".gif" => MediaTypeNames.Image.Gif,
+                ".webp" => "image/webp",
+                _ => MediaTypeNames.Application.Octet
+            };
+            return PhysicalFile(path, contentType);
+        }
+
         // Prefer authenticated current user indicator over HttpContext principal to support unit tests
         if (_current.IsAuthenticated)
         {

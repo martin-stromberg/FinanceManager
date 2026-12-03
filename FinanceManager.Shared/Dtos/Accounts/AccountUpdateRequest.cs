@@ -6,7 +6,7 @@ namespace FinanceManager.Shared.Dtos.Accounts;
 /// Request payload to update an existing bank account.
 /// </summary>
 /// <param name="Name">The name.</param>
-/// <param name="Type">The type.</param>
+/// <param name="Type">The new account type, or <c>null</c> to keep the stored type — a PUT body without <c>type</c> must not reset the type to the enum default.</param>
 /// <param name="Iban">The iban.</param>
 /// <param name="BankContactId">The bank contact id.</param>
 /// <param name="NewBankContactName">The new bank contact name.</param>
@@ -15,10 +15,11 @@ namespace FinanceManager.Shared.Dtos.Accounts;
 /// <param name="SecurityProcessingEnabled">The security processing enabled.</param>
 /// <param name="Archived">The archived.</param>
 /// <param name="IsCollectionAccount">The is collection account.</param>
+/// <param name="ConfirmRuleBoundTypeChange">Explicit confirmation required when changing the account type to or from a rule-bound type (<see cref="RuleBoundAccountTypes"/>); without it the server rejects the update with HTTP 400.</param>
 /// <returns>The result.</returns>
 public sealed record AccountUpdateRequest(
     [Required, MinLength(2)] string Name,
-    AccountType Type,
+    AccountType? Type,
     string? Iban,
     Guid? BankContactId,
     string? NewBankContactName,
@@ -26,4 +27,5 @@ public sealed record AccountUpdateRequest(
     SavingsPlanExpectation SavingsPlanExpectation,
     bool SecurityProcessingEnabled = true,
     bool Archived = false,
-    bool IsCollectionAccount = false);
+    bool IsCollectionAccount = false,
+    bool ConfirmRuleBoundTypeChange = false);

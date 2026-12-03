@@ -164,6 +164,54 @@ public sealed class ListPageGateway
         hasOverflow.Should().BeFalse(diagnostics);
     }
 
+    /// <summary>
+    /// Asserts that a generic list table fits horizontally inside its scroll container: the
+    /// <c>.generic-list-table-wrap</c> wrapper must not gain a horizontal scrollbar
+    /// (<c>scrollWidth</c> within <c>clientWidth</c>) and the table's bounding box must stay
+    /// inside the wrapper's bounding box. On failure the assertion message carries the measured
+    /// widths and the first overflowing cells as an offender diagnosis, mirroring
+    /// <see cref="AssertNoHorizontalOverflowAsync"/>.
+    /// </summary>
+    public async Task AssertNoTableHorizontalOverflowAsync()
+    {
+        var wrap = _page.Locator(".generic-list-table-wrap").First;
+        await wrap.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30000 });
+
+        // Verdict and diagnostics are captured in a single evaluation so a layout shift between
+        // two separate measurements cannot produce a contradiction (verdict without offender).
+        var result = await _page.EvaluateAsync<string>(
+            @"() => {
+                const wrap = document.querySelector('.generic-list-table-wrap');
+                if (!wrap) { return JSON.stringify({ overflow: true, diagnostics: 'no .generic-list-table-wrap element found' }); }
+                const table = wrap.querySelector('table');
+                const wrapRect = wrap.getBoundingClientRect();
+                const tableRect = table ? table.getBoundingClientRect() : null;
+                const offenders = table ? [...table.querySelectorAll('th, td')]
+                    .map(el => {
+                        const rect = el.getBoundingClientRect();
+                        return {
+                            tag: el.tagName.toLowerCase(),
+                            className: String(el.className || ''),
+                            right: Math.round(rect.right * 100) / 100,
+                            width: Math.round(rect.width * 100) / 100,
+                            text: (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80)
+                        };
+                    })
+                    .filter(x => x.width > 0 && x.right > wrapRect.right + 1)
+                    .slice(0, 8) : [];
+                let overflow = wrap.scrollWidth > wrap.clientWidth + 1;
+                if (tableRect) {
+                    overflow = overflow || tableRect.right > wrapRect.right + 1 || tableRect.left < wrapRect.left - 1;
+                }
+                const diagnostics = `wrapClient=${wrap.clientWidth}; wrapScroll=${wrap.scrollWidth}; wrapRight=${Math.round(wrapRect.right * 100) / 100}; tableRight=${tableRect ? Math.round(tableRect.right * 100) / 100 : 'n/a'}; offenders=${JSON.stringify(offenders)}`;
+                return JSON.stringify({ overflow, diagnostics });
+            }");
+        var payload = System.Text.Json.JsonDocument.Parse(result).RootElement;
+        var hasOverflow = payload.GetProperty("overflow").GetBoolean();
+        var diagnostics = payload.GetProperty("diagnostics").GetString();
+        hasOverflow.Should().BeFalse(diagnostics);
+    }
+
     private ILocator GetAccountRowLocator(string text)
         => _page.Locator(".generic-list-mobile-card:visible, tbody tr:visible").Filter(new() { HasText = text }).First;
 }

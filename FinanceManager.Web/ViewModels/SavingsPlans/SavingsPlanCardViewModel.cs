@@ -152,6 +152,8 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
             var dto = await ApiClient.SavingsPlans_GetAsync(id);
             if (dto == null)
             {
+                // drop the stale baseline so a later reset does not rebuild the card from a different entity
+                _loadedDto = null;
                 SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? "Savings plan not found");
                 CardRecord = new CardRecord(new List<CardField>());
                 return;
@@ -766,6 +768,34 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
     }
 
     /// <summary>
+    /// Discards all pending field changes and rebuilds the card from the last loaded or saved
+    /// <see cref="SavingsPlanDto"/>. The edit model is re-derived as well because it is mutated
+    /// during input and therefore is not a reliable baseline.
+    /// </summary>
+    private async Task ResetPendingAsync()
+    {
+        try
+        {
+            ClearPendingChanges();
+            if (_loadedDto is { } dto)
+            {
+                Model = new SavingsPlanCreateRequest(dto.Name, dto.Type, dto.TargetAmount, dto.TargetDate, dto.Interval, dto.CategoryId, dto.ContractNumber);
+            }
+            else
+            {
+                var initialName = !string.IsNullOrWhiteSpace(InitPrefill) ? InitPrefill : string.Empty;
+                Model = new SavingsPlanCreateRequest(initialName, SavingsPlanType.OneTime, null, null, null, null, null);
+            }
+            CardRecord = await BuildCardRecordAsync(_loadedDto);
+        }
+        catch
+        {
+            // ignore
+        }
+        RaiseStateChanged();
+    }
+
+    /// <summary>
     /// Stores pending lookup field values and updates the in-memory model for fields that impact save enablement.
     /// </summary>
     /// <param name="field">Card field containing the lookup.</param>
@@ -820,7 +850,7 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
                 Tooltip: null,
                 Callback: new Func<Task>(() => { RaiseUiActionRequested("Back"); return Task.CompletedTask; })
             )
-        });
+        }, Sort: 0);
 
         // Manage group (Save, Archive, Delete)
         var manage = new UiRibbonTab(localizer["Ribbon_Group_Manage"].Value, new List<UiRibbonAction>
@@ -833,15 +863,15 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
                 Disabled: !canSave,
                 Tooltip: null,
                 Callback: new Func<Task>(async () => { await SaveAsync(); })
-            ),
+            ) { MobileShortcut = true },
             new UiRibbonAction(
-                Id: "Archive",
-                Label: localizer["Ribbon_Archive"].Value,
-                IconSvg: "<svg><use href='icons/sprite.svg#archive'/></svg>",
+                Id: "Reset",
+                Label: localizer["Ribbon_Reset"].Value,
+                IconSvg: "<svg><use href='icons/sprite.svg#undo'/></svg>",
                 Size: UiRibbonItemSize.Small,
-                Disabled: !IsEdit,
+                Disabled: !HasPendingChanges,
                 Tooltip: null,
-                Callback: new Func<Task>(async () => { await ArchiveAsync(); })
+                Callback: new Func<Task>(async () => { await ResetPendingAsync(); })
             ),
             new UiRibbonAction(
                 Id: "Delete",
@@ -851,8 +881,17 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
                 Disabled: !IsEdit,
                 Tooltip: null,
                 Callback: new Func<Task>(async () => { await DeleteAsync(); })
+            ),
+            new UiRibbonAction(
+                Id: "Archive",
+                Label: localizer["Ribbon_Archive"].Value,
+                IconSvg: "<svg><use href='icons/sprite.svg#archive'/></svg>",
+                Size: UiRibbonItemSize.Small,
+                Disabled: !IsEdit,
+                Tooltip: null,
+                Callback: new Func<Task>(async () => { await ArchiveAsync(); })
             )
-        });
+        }, Sort: 10);
 
         // Linked information group
         var linked = new UiRibbonTab(localizer["Ribbon_Group_Linked"].Value, new List<UiRibbonAction>
@@ -860,7 +899,7 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
             new UiRibbonAction("Category", localizer["Ribbon_Category"].Value, "<svg><use href='icons/sprite.svg#groups'/></svg>", UiRibbonItemSize.Small, Model.CategoryId is null, null, new Func<Task>(() => { var url = $"card/savings-plans/categories/{Model.CategoryId}"; RaiseUiActionRequested("OpenCategory", url); return Task.CompletedTask; })),
             new UiRibbonAction("OpenPostings", localizer["Ribbon_Postings"].Value, "<svg><use href='icons/sprite.svg#postings'/></svg>", UiRibbonItemSize.Small, !IsEdit, null, new Func<Task>(() => { var url = $"list/postings/savings-plan/{Id}"; RaiseUiActionRequested("OpenPostings", url); return Task.CompletedTask; })),
             new UiRibbonAction("OpenAttachments", localizer["Ribbon_Attachments"].Value, "<svg><use href='icons/sprite.svg#attachment'/></svg>", UiRibbonItemSize.Small, !IsEdit, null, new Func<Task>(() => { RequestOpenAttachments(AttachmentEntityKind.SavingsPlan, Id); return Task.CompletedTask; }))
-        });
+        }, Sort: 55);
 
         // Analysis group
         var analysis = new UiRibbonTab(localizer["Ribbon_Group_Analysis"].Value, new List<UiRibbonAction>
@@ -869,12 +908,12 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
                 Id: "Recalculate",
                 Label: localizer["Ribbon_Recalculate"].Value,
                 IconSvg: "<svg><use href='icons/sprite.svg#refresh'/></svg>",
-                Size: UiRibbonItemSize.Small,
+                Size: UiRibbonItemSize.Large,
                 Disabled: !IsEdit,
                 Tooltip: null,
                 Callback: new Func<Task>(async () => { await LoadAnalysisAsync(); })
             )
-        });
+        }, Sort: 40);
 
         // Bookings group (Istmeldung): only for plans WITHOUT linked accounts — a
         // linked plan's account balance is the single source of truth, so the action is
@@ -885,12 +924,12 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
                 Id: "ActualReport",
                 Label: localizer["Ribbon_SavingsPlan_ActualReport"].Value,
                 IconSvg: "<svg><use href='icons/sprite.svg#edit'/></svg>",
-                Size: UiRibbonItemSize.Small,
+                Size: UiRibbonItemSize.Large,
                 Disabled: !CanReportActualBalance,
                 Tooltip: HasLinkedAccounts ? localizer["ActualReport_Disabled_Linked"].Value : null,
                 Callback: new Func<Task>(() => { RequestActualReport(); return Task.CompletedTask; })
             )
-        });
+        }, Sort: 45);
 
         var tabs = new List<UiRibbonTab> { nav, manage, analysis, bookings, linked };
         var registers = new List<UiRibbonRegister> { new UiRibbonRegister(UiRibbonRegisterKind.Actions, tabs) };

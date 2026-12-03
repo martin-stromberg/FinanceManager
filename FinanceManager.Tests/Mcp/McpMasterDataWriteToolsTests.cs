@@ -573,8 +573,8 @@ public sealed class McpMasterDataWriteToolsTests : McpToolTestBase
         var accounts = new Mock<IAccountService>();
         accounts.Setup(a => a.GetAsync(id, owner, It.IsAny<CancellationToken>()))
             .ReturnsAsync(NewAccount(id));
-        accounts.Setup(a => a.UpdateAsync(id, owner, "new", "DE001", It.IsAny<Guid>(),
-                SavingsPlanExpectation.Optional, true, false, It.IsAny<CancellationToken>()))
+        accounts.Setup(a => a.UpdateAsync(id, owner, "new", AccountType.Giro, "DE001", It.IsAny<Guid>(),
+                SavingsPlanExpectation.Optional, true, false, false, It.IsAny<CancellationToken>()))
             .ReturnsAsync(NewAccount(id));
         var audit = CapturingAudit(out var staged);
         var handler = AccountsHandler(accounts, audit: audit);
@@ -596,8 +596,8 @@ public sealed class McpMasterDataWriteToolsTests : McpToolTestBase
         var accounts = new Mock<IAccountService>();
         accounts.Setup(a => a.GetAsync(id, owner, It.IsAny<CancellationToken>()))
             .ReturnsAsync(NewAccount(id, bankContactId));
-        accounts.Setup(a => a.UpdateAsync(id, owner, "giro", null, bankContactId,
-                SavingsPlanExpectation.Optional, true, false, It.IsAny<CancellationToken>()))
+        accounts.Setup(a => a.UpdateAsync(id, owner, "giro", AccountType.Giro, null, bankContactId,
+                SavingsPlanExpectation.Optional, true, false, false, It.IsAny<CancellationToken>()))
             .ReturnsAsync(NewAccount(id, bankContactId));
         var audit = CapturingAudit(out var staged);
         var handler = AccountsHandler(accounts, audit: audit);
@@ -605,8 +605,8 @@ public sealed class McpMasterDataWriteToolsTests : McpToolTestBase
             Args($"{{\"operation\":\"update\",\"accountId\":\"{id}\",\"iban\":null}}"),
             NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
         Assert.True(doc.RootElement.GetProperty("applied").GetBoolean());
-        accounts.Verify(a => a.UpdateAsync(id, owner, "giro", null, bankContactId,
-            SavingsPlanExpectation.Optional, true, false, It.IsAny<CancellationToken>()), Times.Once);
+        accounts.Verify(a => a.UpdateAsync(id, owner, "giro", AccountType.Giro, null, bankContactId,
+            SavingsPlanExpectation.Optional, true, false, false, It.IsAny<CancellationToken>()), Times.Once);
         Assert.Contains(staged()!.Changes!, c => c.Field == "Iban" && c.NewValue is null);
     }
 
@@ -640,6 +640,66 @@ public sealed class McpMasterDataWriteToolsTests : McpToolTestBase
             call, CancellationToken.None));
         Assert.Equal("DE999", linked.RootElement.GetProperty("untrusted_data").GetProperty("iban").GetString());
         Assert.False(linked.RootElement.TryGetProperty("iban", out _));
+    }
+
+    /// <summary>
+    /// Test case: an update carrying <c>accountType</c> and <c>confirmAccountTypeChange: true</c>
+    /// forwards both to <see cref="IAccountService.UpdateAsync"/> — the service-side rule-bound
+    /// guard relies on the confirmation flag reaching it — and reports the changed field.
+    /// </summary>
+    [Fact]
+    public async Task Accounts_Update_PassesTypeAndConfirm()
+    {
+        var owner = Guid.NewGuid();
+        var id = Guid.NewGuid();
+        var bankContactId = Guid.NewGuid();
+        var accounts = new Mock<IAccountService>();
+        accounts.Setup(a => a.GetAsync(id, owner, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(NewAccount(id, bankContactId));
+        accounts.Setup(a => a.UpdateAsync(id, owner, "giro", AccountType.CreditCard, "DE001", bankContactId,
+                SavingsPlanExpectation.Optional, true, false, true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AccountDto(id, "giro", AccountType.CreditCard, "DE001", 0m,
+                bankContactId, null, SavingsPlanExpectation.Optional, true));
+        var audit = CapturingAudit(out var staged);
+        var handler = AccountsHandler(accounts, audit: audit);
+
+        using var doc = Serialize(await handler.InvokeAsync(
+            Args($"{{\"operation\":\"update\",\"accountId\":\"{id}\",\"accountType\":\"CreditCard\",\"confirmAccountTypeChange\":true}}"),
+            NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
+
+        accounts.Verify(a => a.UpdateAsync(id, owner, "giro", AccountType.CreditCard, "DE001", bankContactId,
+            SavingsPlanExpectation.Optional, true, false, true, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.True(doc.RootElement.GetProperty("applied").GetBoolean());
+        Assert.Contains(doc.RootElement.GetProperty("changedFields").EnumerateArray().Select(e => e.GetString()),
+            f => f == "AccountType");
+        Assert.Contains(staged()!.Changes!, c => c.Field == "AccountType" && c.NewValue == "CreditCard");
+    }
+
+    /// <summary>
+    /// Test case: when the record-level scope only whitelists <see cref="AccountType.Giro"/>, an
+    /// update that would move the record into a different account-type scope must be denied with
+    /// <c>Err_Mcp_ScopeDenied</c> — the effective (target) type is validated, not only the stored one.
+    /// </summary>
+    [Fact]
+    public async Task Accounts_Update_DeniesTypeChange_IntoUnscopedAccountType()
+    {
+        var owner = Guid.NewGuid();
+        var id = Guid.NewGuid();
+        var accounts = new Mock<IAccountService>();
+        accounts.Setup(a => a.GetAsync(id, owner, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(NewAccount(id));
+        // Filtered individual profile: the Modify row whitelists Giro (0) only.
+        var filtered = new McpAccessScope(Guid.NewGuid(), owner, McpDataType.Accounts, McpRightKind.Modify,
+            accountTypesCsv: "0");
+        var handler = AccountsHandler(accounts, filter: NewFilter(filtered));
+
+        await AssertMcpErrorAsync(handler.InvokeAsync(
+            Args($"{{\"operation\":\"update\",\"accountId\":\"{id}\",\"accountType\":\"CreditCard\",\"confirmAccountTypeChange\":true}}"),
+            NewCallContext(NewAccessContext(owner).Object), CancellationToken.None),
+            "Err_Mcp_ScopeDenied");
+        accounts.Verify(a => a.UpdateAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(),
+            It.IsAny<AccountType?>(), It.IsAny<string?>(), It.IsAny<Guid>(), It.IsAny<SavingsPlanExpectation>(),
+            It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // ------------------------------------------------------------------

@@ -41,7 +41,18 @@ else
         <ConfirmationDialogHost />
 
         <EmbeddedPanelHost TKeyValue="(string,string)" Provider="_vm" Position="EmbeddedPanelPosition.AfterRibbon" />
-        <GenericCardPage TKeyValue="(string, string)" Provider="_vm" Localizer="Localizer" LoadingText="@Localizer["General_Loading"]" />
+
+        <div class="card-layout" style="display:flex;flex-wrap:wrap;gap:1.25rem;align-items:flex-start;">
+            <div class="card-layout-main" style="flex:2 1 28rem;min-width:min(28rem,100%);">
+                <GenericCardPage TKeyValue="(string, string)" Provider="_vm" Localizer="Localizer" LoadingText="@Localizer["General_Loading"]" />
+            </div>
+            @if (_vm.InfoBoxes is { Count: > 0 })
+            {
+                <div class="card-layout-side" style="flex:1 1 16rem;min-width:min(16rem,100%);margin-top:1.25rem;">
+                    <CardInfoBoxes TKeyValue="(string,string)" Provider="_vm" Localizer="Localizer" />
+                </div>
+            }
+        </div>
 
         @if (_vm is BankAccountCardViewModel bankVm && bankVm.Account?.Id != Guid.Empty)
         {
@@ -132,16 +143,37 @@ else
             {
                 case "Back":
                     // If payload is a direct URL (absolute or app-relative), navigate to it.
-                    if (!string.IsNullOrWhiteSpace(payload) && (payload.StartsWith("/", StringComparison.Ordinal) || payload.StartsWith("http", StringComparison.OrdinalIgnoreCase)))
+                    // The target is validated against the app origin to prevent open redirects.
+                    if (!string.IsNullOrWhiteSpace(payload)
+                        && (payload.StartsWith("/", StringComparison.Ordinal) || payload.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                        && NavigationManager.IsSameOriginUri(payload))
                     {
-                        NavigationManager.NavigateTo(payload);
+                        // Help targets need a full load - enhanced nav would leave the static
+                        // help surface without an executed help-search.js (issue #627).
+                        NavigationManager.NavigateTo(payload, forceLoad: NavigationManager.IsHelpSurfaceUri(payload));
                         break;
                     }
 
-                    // prefer explicit Back query param if present
-                    if (!string.IsNullOrWhiteSpace(Back))
+                    // prefer explicit Back query param if present; validated against the app
+                    // origin to prevent open redirects.
+                    if (NavigationManager.IsSameOriginUri(Back))
                     {
-                        NavigationManager.NavigateTo(Back);
+                        NavigationManager.NavigateTo(Back!, forceLoad: NavigationManager.IsHelpSurfaceUri(Back));
+                        break;
+                    }
+
+                    // App-relative path payloads navigate directly (closed prefix whitelist).
+                    // Any query part of the payload (e.g. nested ?back= chains) is preserved.
+                    // Single-token subtype payloads such as "account/{guid}" keep falling
+                    // through to the legacy list route below.
+                    if (!string.IsNullOrWhiteSpace(payload)
+                        && (payload.StartsWith("card/", StringComparison.OrdinalIgnoreCase)
+                            || payload.StartsWith("list/", StringComparison.OrdinalIgnoreCase)
+                            || payload.StartsWith("reports/", StringComparison.OrdinalIgnoreCase))
+                        && !payload.Contains(':')
+                        && NavigationManager.IsSameOriginUri(payload))
+                    {
+                        NavigationManager.NavigateTo(payload);
                         break;
                     }
 
@@ -251,7 +283,22 @@ else
                         break;
                     }
                 case "OpenCategory":
-                    if (!string.IsNullOrWhiteSpace(payload)) NavigationManager.NavigateTo(payload);
+                    if (!string.IsNullOrWhiteSpace(payload))
+                    {
+                        // carry the current card URL as ?back= target so the category card's
+                        // Back action returns here (nested chains keep an existing Back).
+                        // For new, unsaved cards (Id == Guid.Empty) there is no stable URL to
+                        // return to — and a payload that already carries its own back= target
+                        // is authoritative — so in both cases the payload navigates unchanged.
+                        if (Id == Guid.Empty || payload.Contains("back=", StringComparison.Ordinal))
+                        {
+                            NavigationManager.NavigateTo(payload);
+                            break;
+                        }
+                        var catBack = BuildCardPath(Kind, SubKind, Id.ToString(), Back);
+                        var catSeparator = payload.Contains('?') ? "&" : "?";
+                        NavigationManager.NavigateTo($"{payload}{catSeparator}back={Uri.EscapeDataString(catBack)}");
+                    }
                     break;
                 case "OpenAttachments":
                     // Attachments are handled via UiOverlaySpec payloads emitted by viewmodels. No fallback.
@@ -310,22 +357,23 @@ else
                     _ = HandleDeleteAsync();
                     break;
                 case "Deleted":
-                    // when deleted navigate back to list (prefer Back)
-                    if (!string.IsNullOrWhiteSpace(Back)) NavigationManager.NavigateTo(Back);
+                    // when deleted navigate back to list (prefer Back, validated against the
+                    // app origin to prevent open redirects; help targets need a full load)
+                    if (NavigationManager.IsSameOriginUri(Back)) NavigationManager.NavigateTo(Back!, forceLoad: NavigationManager.IsHelpSurfaceUri(Back));
                     else NavigationManager.NavigateTo(BuildListPath());
                     break;
                 case "Saved":
                     var kindLower = (Kind ?? string.Empty).Trim().ToLowerInvariant();
                     var savedId = payload;
-                    if (!string.IsNullOrWhiteSpace(Back) && !string.IsNullOrWhiteSpace(savedId))
+                    if (NavigationManager.IsSameOriginUri(Back) && !string.IsNullOrWhiteSpace(savedId))
                     {
                         try
                         {
-                            // navigate back to Back URL
-                            var backUri = new Uri(Back);
-                            var basePath = backUri.GetLeftPart(UriPartial.Path);
-                            var newQuery = backUri.Query;
-                            NavigationManager.NavigateTo(basePath + newQuery);
+                            // navigate back to Back URL (non-null per IsSameOriginUri check);
+                            // help targets need a full load (issue #627)
+                            var backUri = new Uri(Back!);
+                            var backTarget = backUri.GetLeftPart(UriPartial.Path) + backUri.Query;
+                            NavigationManager.NavigateTo(backTarget, forceLoad: NavigationManager.IsHelpSurfaceUri(backTarget));
                         }
                         catch
                         {
@@ -395,7 +443,8 @@ else
             var instance = ActivatorUtilities.CreateInstance(Services, resolvedType);
             if (instance is ICardInitializable init)
             {
-                init.SetBackNavigation(Back);
+                // Sanitize the back target: only same-origin URIs may be offered as back navigation.
+                init.SetBackNavigation(NavigationManager.IsSameOriginUri(Back) ? Back : null);
                 init.SetInitValue(Prefill);
                 await SetViewModel((BaseCardViewModel<(string Key, string Value)>)instance);
                 await init.InitializeAsync(Id);

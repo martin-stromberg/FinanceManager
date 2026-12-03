@@ -76,7 +76,7 @@ public sealed class SavingsPlanCategoryListViewModel : BaseListViewModel<Savings
     }
 
     /// <summary>
-    /// Provides ribbon register definitions for the list view (navigation and create action).
+    /// Provides ribbon register definitions for the list view (navigation, create action and view actions).
     /// </summary>
     /// <param name="localizer">Localizer used to resolve UI labels for ribbon actions.</param>
     /// <returns>A list of <see cref="UiRibbonRegister"/> instances describing available actions.</returns>
@@ -89,17 +89,29 @@ public sealed class SavingsPlanCategoryListViewModel : BaseListViewModel<Savings
                 nav.NavigateTo("list/savings-plans");
                 return Task.CompletedTask;
             })
-        });
+        }, Sort: 0);
 
         var manage = new UiRibbonTab(localizer["Ribbon_Group_Manage"], new List<UiRibbonAction>
         {
             new UiRibbonAction("New", localizer["Ribbon_New"].Value, "<svg><use href='icons/sprite.svg#plus'/></svg>", UiRibbonItemSize.Large, false, null, () => {
                 RaiseUiActionRequested("New");
                 return Task.CompletedTask;
-            })
-        });
+            }) { MobileShortcut = true }
+        }, Sort: 10);
 
-        return new List<UiRibbonRegister> { new UiRibbonRegister(UiRibbonRegisterKind.Actions, new List<UiRibbonTab> { nav, manage }) };
+        var view = new UiRibbonTab(localizer["Ribbon_Group_View"].Value, new List<UiRibbonAction>
+        {
+            new UiRibbonAction("Reload", localizer["Ribbon_Reload"].Value, "<svg><use href='icons/sprite.svg#refresh'/></svg>", UiRibbonItemSize.Large, false, null, () => {
+                RaiseUiActionRequested("Reload");
+                return Task.CompletedTask;
+            }) { MobileShortcut = true },
+            new UiRibbonAction("ClearSearch", localizer["Ribbon_ClearSearch"].Value, "<svg><use href='icons/sprite.svg#clear'/></svg>", UiRibbonItemSize.Small, string.IsNullOrWhiteSpace(Search), null, () => {
+                RaiseUiActionRequested("ClearSearch");
+                return Task.CompletedTask;
+            })
+        }, Sort: 30);
+
+        return new List<UiRibbonRegister> { new UiRibbonRegister(UiRibbonRegisterKind.Actions, new List<UiRibbonTab> { nav, manage, view }) };
     }
 
     /// <summary>

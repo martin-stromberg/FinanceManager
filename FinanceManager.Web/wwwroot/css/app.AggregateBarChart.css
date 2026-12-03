@@ -57,6 +57,8 @@
     min-width: 0;
 }
 
+/* Scroll fallback for charts without the thin-bars opt-in: the track keeps a
+   min-width per data point and overflows horizontally inside this container. */
 .bars-scroll {
     width: 100%;
     overflow-x: auto;
@@ -64,6 +66,13 @@
     max-width: 100%;
     min-width: 0;
     -webkit-overflow-scrolling: touch;
+}
+
+/* Marker class of the (otherwise unstyled) track wrapper in thin-bars mode —
+   kept distinct so the scroll container is provably absent there. */
+.bars-track-outer {
+    width: 100%;
+    min-width: 0;
 }
 
 .bars-track {
@@ -79,6 +88,20 @@
 }
 
 .bar-row.neg {
+    align-items: flex-start;
+}
+
+/* One cell per data point; holds the bars of the point's series side by side. */
+.bar-cell {
+    flex: 1 1 0;
+    display: flex;
+    align-items: inherit;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+}
+
+.bar-row.neg .bar-cell {
     align-items: flex-start;
 }
 
@@ -118,6 +141,188 @@
 
 .labels-row .lbl.skip {
     visibility: hidden;
+}
+
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-bottom: .35rem;
+    font-size: .7rem;
+}
+
+.chart-legend .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+}
+
+.chart-legend .legend-swatch {
+    display: inline-block;
+    width: .65rem;
+    height: .65rem;
+    border-radius: 2px;
+}
+
+.chart-totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: .4rem;
+    font-size: .75rem;
+}
+
+.chart-totals .chart-total {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .35rem;
+}
+
+.chart-totals .total-title {
+    opacity: .8;
+}
+
+.chart-totals .total-value {
+    font-weight: 600;
+}
+
+.chart-totals .total-info {
+    opacity: .7;
+    font-size: .65rem;
+}
+
+.chart-totals .tone-pos .total-value {
+    color: var(--success, #34d399);
+}
+
+.chart-totals .tone-neg .total-value {
+    color: var(--danger, #f87171);
+}
+
+/* The .total-body wrapper is transparent in the default (non-panel) layout —
+   it only becomes a stacked column inside .panel totals cards. */
+.chart-totals .total-body {
+    display: contents;
+}
+
+/* -----------------------------------------------------
+   Panel mode (Issue #620): title bar + chart sit in a card,
+   totals render as highlighted tiles with a leading icon.
+   ----------------------------------------------------- */
+.aggregate-chart-wrapper.panel .chart-panel {
+    background: var(--glass-card);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    padding: .9rem 1rem;
+}
+
+.aggregate-chart-wrapper.panel .chart-panel-header {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    margin-bottom: .5rem;
+}
+
+.aggregate-chart-wrapper.panel .chart-panel-header .chart-title {
+    margin: 0;
+}
+
+.aggregate-chart-wrapper.panel .chart-title-icon {
+    width: 1.1rem;
+    height: 1.1rem;
+    color: var(--accent);
+    flex: none;
+}
+
+.aggregate-chart-wrapper.panel .chart-total {
+    display: flex;
+    align-items: flex-start;
+    gap: .55rem;
+    background: var(--bg-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: .55rem .7rem;
+    flex: 1 1 12rem;
+}
+
+.aggregate-chart-wrapper.panel .chart-total .total-icon {
+    width: 1.05rem;
+    height: 1.05rem;
+    margin-top: .15rem;
+    color: var(--muted);
+    flex: none;
+}
+
+.aggregate-chart-wrapper.panel .chart-total.tone-pos .total-icon {
+    color: var(--success, #34d399);
+}
+
+.aggregate-chart-wrapper.panel .chart-total.tone-neg .total-icon {
+    color: var(--danger, #f87171);
+}
+
+.aggregate-chart-wrapper.panel .chart-total .total-body {
+    display: flex;
+    flex-direction: column;
+    gap: .1rem;
+    min-width: 0;
+}
+
+.aggregate-chart-wrapper.panel .chart-total .total-value {
+    font-size: 1.05rem;
+}
+
+/* -----------------------------------------------------
+   Thin-bars mode (Issue #620): instead of a horizontal scrollbar the chart
+   thins out bar cells and their labels via container queries that react to
+   the rendered width, not the viewport — gaps, bars and the label font
+   additionally shrink. The last position always stays visible so the year
+   coverage reads through (Dec as :last-child).
+   ----------------------------------------------------- */
+.aggregate-chart-wrapper.thin-bars {
+    container-type: inline-size;
+}
+
+@container (max-width: 520px) {
+    .aggregate-chart-wrapper.thin-bars .bar-row {
+        gap: .12rem;
+    }
+
+    .aggregate-chart-wrapper.thin-bars .bar-cell {
+        gap: 1px;
+    }
+
+    .aggregate-chart-wrapper.thin-bars .bar {
+        min-width: 1px;
+        border-radius: 1px;
+    }
+
+    .aggregate-chart-wrapper.thin-bars .labels-row {
+        gap: .12rem;
+        font-size: .5rem;
+    }
+}
+
+/* Between 18 rem and 30 rem every second bar-cell position (except the last one)
+   and the matching label cell drop out — twelve months thin down to seven visible
+   ones (Jan and Dec stay). Bars and labels use identical index filtering so they
+   stay aligned. The lower bound keeps this rule from compounding with the 18-rem
+   stage below (which would otherwise additionally hide position 6). */
+@container (width > 18rem) and (width <= 30rem) {
+    .aggregate-chart-wrapper.thin-bars .bar-row .bar-cell:nth-child(even):not(:last-child),
+    .aggregate-chart-wrapper.thin-bars .labels-row .lbl:nth-child(even):not(:last-child) {
+        display: none;
+    }
+}
+
+/* Below 18 rem only every third position plus the last remains — four of
+   twelve months stay visible. */
+@container (max-width: 18rem) {
+    .aggregate-chart-wrapper.thin-bars .bar-row .bar-cell:not(:nth-child(3n)):not(:last-child),
+    .aggregate-chart-wrapper.thin-bars .labels-row .lbl:not(:nth-child(3n)):not(:last-child) {
+        display: none;
+    }
 }
 
 .nodata {

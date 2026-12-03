@@ -3,6 +3,7 @@ using FinanceManager.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
+using FinanceManager.Web.ViewModels.Common;
 using FinanceManager.Web.ViewModels.SavingsPlans;
 
 namespace FinanceManager.Tests.ViewModels;
@@ -112,8 +113,9 @@ public sealed class SavingsPlansViewModelTests
     }
 
     /// <summary>
-    /// Smoke test verifying that <c>GetRibbonRegisters</c> returns a non-null result for the savings plan
-    /// list screen.
+    /// Verifies the savings plan list ribbon: "Verwalten" (Sort 10, New/Categories) followed by
+    /// "Ansicht" (Sort 30) with Reload (large, mobile shortcut), ClearSearch (small, disabled while
+    /// no search term is set) and ToggleActive (small) in that order.
     /// </summary>
     [Fact]
     public void GetRibbon_Returns_Registers()
@@ -125,6 +127,28 @@ public sealed class SavingsPlansViewModelTests
         var loc = sp.GetRequiredService<IStringLocalizer<SavingsPlansViewModelTests>>();
         var regs = vm.GetRibbonRegisters(loc);
         Assert.NotNull(regs);
+
+        var tabs = regs!.SelectMany(r => r.Tabs ?? new List<UiRibbonTab>()).OrderBy(t => t.Sort).ToList();
+        Assert.Equal(2, tabs.Count);
+        Assert.Equal("Ribbon_Group_Manage", tabs[0].Title);
+        Assert.Equal(10, tabs[0].Sort);
+        Assert.Equal(new[] { "New", "Categories" }, tabs[0].Items.Select(i => i.Id));
+
+        Assert.Equal("Ribbon_Group_View", tabs[1].Title);
+        Assert.Equal(30, tabs[1].Sort);
+        var view = tabs[1].Items;
+        Assert.Equal(new[] { "Reload", "ClearSearch", "ToggleActive" }, view.Select(i => i.Id));
+        Assert.Equal(new[] { UiRibbonItemSize.Large, UiRibbonItemSize.Small, UiRibbonItemSize.Small }, view.Select(i => i.Size));
+        Assert.True(view[0].MobileShortcut); // MobileShortcut only on Reload
+        Assert.DoesNotContain(view, i => i.Id != "Reload" && i.MobileShortcut);
+        Assert.False(view[0].Disabled);
+        Assert.True(view[1].Disabled); // ClearSearch: no search term set
+
+        // Disabled is a snapshot taken when the register is built — refetch after SetSearch.
+        vm.SetSearch("x");
+        var tabsAfterSearch = (vm.GetRibbonRegisters(loc) ?? new List<UiRibbonRegister>())
+            .SelectMany(r => r.Tabs ?? new List<UiRibbonTab>()).ToList();
+        Assert.False(tabsAfterSearch.Single(t => t.Title == "Ribbon_Group_View").Items.Single(i => i.Id == "ClearSearch").Disabled);
     }
 
     private sealed class TestLocalizer<T> : IStringLocalizer<T>

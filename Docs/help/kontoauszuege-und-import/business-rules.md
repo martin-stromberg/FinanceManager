@@ -346,3 +346,36 @@
 - Das XML-Parsing läuft unter gehärteten Leseeinstellungen (DTDs verboten, Resolver deaktiviert) und ist gegen XXE- und Entity-Expansion-Angriffe abgesichert.
 
 **Umsetzung:** `Sparkasse_Camt_StatementFile.Load`, `SparkasseCamtFormat.HasZipSignature`/`TryExtractEntries`/`SafeXmlReaderSettings`.
+## Aufteilung (Split) einer Entwurfszeile
+
+**Beschreibung:** Eine Entwurfszeile (Eltern-Zeile) kann über `SplitDraftId` auf einen anderen Entwurf (Kind- bzw. Split-Entwurf) verweisen, der dann nicht eigenständig, sondern indirekt über diese Eltern-Zeile mitgebucht wird — typischer Fall: die Kreditkartenabrechnung als Split der Abbuchungszeile auf dem Girokonto.
+
+**Bedingungen:**
+- Die Eltern-Zeile trägt einen Kontakt (`ContactId`), der als Zahlungsvermittler gekennzeichnet ist (`Contact.IsPaymentIntermediary`); ohne Kontakt bzw. ohne Zahlungsvermittler-Merkmal steht die Zuordnung nicht zur Verfügung.
+- Stammen Eltern- und Kind-Entwurf beide aus demselben Upload (beide tragen dieselbe `UploadGroupId`), wird die Zuordnung abgelehnt — ein Entwurf kann nicht seine eigene Upload-Gruppe als Split referenzieren; Entwürfe ohne Upload-Gruppe (`UploadGroupId = null`) sind als Split zulässig.
+- Der Kind-Entwurf darf noch nicht als Split verlinkt sein (einmalige Verknüpfbarkeit).
+- Serverseitig muss `DetectedAccountId` des Kind-Entwurfs `null` oder ein `CreditCard`-Konto sein (`SetEntrySplitDraftAsync`); das Auswahl-Overlay bietet dem Anwender davon nur offene Entwürfe ohne Kontozuordnung (`DetectedAccountId == null`) als Kandidaten an.
+
+**Verhalten:**
+- Die Validierung meldet `SPLIT_CYCLE_DETECTED` bei zyklischen `SplitDraftId`-Verweisen und `SPLIT_DRAFT_HAS_ACCOUNT`, wenn in der Split-Gruppe des Kind-Entwurfs — alle Entwürfe mit gleicher `UploadGroupId` im Status `Draft` sowie der referenzierte Kind-Entwurf selbst; hat der Kind-Entwurf keine Upload-Gruppe (`UploadGroupId = null`), besteht die Split-Gruppe nur aus ihm selbst — ein Entwurf ein Nicht-`CreditCard`-Konto trägt (`CreditCard`-Zuordnungen sind ausdrücklich erlaubt).
+- `SPLIT_AMOUNT_MISMATCH` wird gemeldet, wenn die Summe der Zeilen dieser Split-Gruppe — ohne Zeilen im Status `AlreadyBooked` — nicht dem Betrag der Eltern-Zeile entspricht; umgekehrt meldet `INTERMEDIARY_NO_SPLIT` eine Eltern-Zeile mit Zahlungsvermittler-Kontakt, aber ohne `SplitDraftId`.
+- Auf der Zeilenkarte zeigen die Felder „Zugeordneter Betrag" (`SplitSum`) und „Differenz" den Abgleich der Split-Gruppensumme zum Eltern-Betrag; die Anzeige summiert dabei alle Zeilen aller Entwürfe der Split-Gruppe (bei `UploadGroupId = null` nur die des Kind-Entwurfs) ohne Statusfilter und kann daher bei teilweise gebuchten Gruppen von der Validierungssumme abweichen.
+- Beim Buchen des Eltern-Entwurfs verbucht `BookSplitDraftGroupAsync` die Split-Gruppe des Kind-Entwurfs (alle Entwürfe mit gleicher `UploadGroupId` im Status `Draft` sowie der referenzierte Kind-Entwurf; bei `UploadGroupId = null` nur der Kind-Entwurf selbst) auf das Konto des Eltern-Entwurfs: Der Bankposten der Eltern-Zeile erhält Betrag `0`, die Buchungen der Kind-Zeilen verweisen auf die Eltern-Posten.
+- Die Zuordnung wird per Ribbon-Aktion „Aufteilungsaufzug zuordnen" im `AssignStatementOverlay` gesetzt und über „Kontoauszugzuordnung entfernen" wieder aufgelöst (`ClearSplitDraft`).
+
+**Umsetzung:** `StatementDraftService.SetEntrySplitDraftAsync`/`ValidateCoreAsync`/`BookSplitDraftGroupAsync`/`GetSplitGroupSumAsync`, `StatementDraftEntry.AssignSplitDraft`/`ClearSplitDraft`, `AssignStatementOverlay`, REST `POST …/entries/{entryId}/split`; MCP-Spiegelung (`MCP_SPLIT_UNRESOLVED`, `MCP_SPLIT_SUM_MISMATCH`) siehe [MCP-Server](../mcp-server/business-rules.md).
+
+## Kreditkarten-Abrechnungen buchen nur indirekt
+
+**Beschreibung:** Auszugsentwürfe eines Kontos vom Typ `CreditCard` (Kreditkarten-Abrechnungskonto) sind niemals eigenständig buch- oder committbar — sie werden ausschließlich indirekt als Split einer Eltern-Auszugszeile gebucht.
+
+**Bedingungen:**
+- `DetectedAccountId` des Entwurfs verweist auf ein Konto vom Typ `CreditCard`.
+
+**Verhalten:**
+- Solange keine Entwurfszeile den Entwurf über `SplitDraftId` referenziert, meldet die Validierung `CARD_REQUIRES_PARENT`.
+- `CommitAsync` wirft für `CreditCard`-Zielkonten eine `InvalidOperationException`; die direkte Buchung des Split-Kind-Entwurfs lehnt `BookCoreAsync` ab.
+- `SetAccountAsync` erlaubt auf einem bereits als Split-Kind verlinkten Entwurf nachträglich nur noch `CreditCard`-Konten — die Zuordnung eines anderen Kontotyps wird abgelehnt.
+- Gebucht wird stets über die Eltern-Zeile: Die Buchungen der Kartenabrechnung landen auf dem Konto des Eltern-Entwurfs (siehe Regel „Aufteilung (Split) einer Entwurfszeile").
+
+**Umsetzung:** `StatementDraftService` (`ValidateCoreAsync`, `CommitAsync`, `BookCoreAsync`, `SetAccountAsync`); API-/MCP-Mapping `Err_StatementDraft_CardRequiresParent`, Details siehe [MCP-Server — Business Rules](../mcp-server/business-rules.md).

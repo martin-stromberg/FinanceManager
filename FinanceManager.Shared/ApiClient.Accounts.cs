@@ -61,6 +61,25 @@ public partial class ApiClient
     }
 
     /// <summary>
+    /// Gets the monthly income/expense split series of a single account including
+    /// current/previous month sums and year-to-date sums of the current calendar year.
+    /// </summary>
+    /// <param name="accountId">Identifier of the account.</param>
+    /// <param name="take">Maximum number of months to return.</param>
+    /// <param name="maxYearsBack">Optional maximum number of years to include.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The result.</returns>
+    public async Task<AggregateSplitSeriesDto?> Accounts_GetAggregateSplitAsync(Guid accountId, int take = 36, int? maxYearsBack = null, CancellationToken ct = default)
+    {
+        var url = $"api/accounts/{accountId}/aggregates/split?take={take}";
+        if (maxYearsBack.HasValue) url += $"&maxYearsBack={maxYearsBack.Value}";
+        var resp = await _http.GetAsync(url, ct);
+        if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        await EnsureSuccessOrSetErrorAsync(resp);
+        return await resp.Content.ReadFromJsonAsync<AggregateSplitSeriesDto>(cancellationToken: ct);
+    }
+
+    /// <summary>
     /// Creates a new account.
     /// </summary>
     /// <param name="request">Request payload.</param>

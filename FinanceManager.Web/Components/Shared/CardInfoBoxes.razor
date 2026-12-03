@@ -1,0 +1,231 @@
+@typeparam TKeyValue
+@using FinanceManager.Web.ViewModels.Common
+@using Microsoft.AspNetCore.Components.Forms
+@inject IJSRuntime JS
+
+@* Generic renderer for the typed system info boxes of a card view model.
+   The view model owns data and interaction callbacks; this component has no entity knowledge. *@
+@if (Provider?.InfoBoxes is { Count: > 0 } boxes)
+{
+    <div class="card-infoboxes" style="display:flex;flex-direction:column;gap:.75rem;">
+        @foreach (var box in boxes)
+        {
+            <section class="card-infobox" style="border:1px solid var(--border);border-radius:6px;padding:.75rem;background:var(--panel-bg);">
+                @* Title is optional: the bank-account key-figure box renders without a heading. *@
+                @if (!string.IsNullOrWhiteSpace(box.TitleResourceKey))
+                {
+                    <h5 class="card-infobox-title" style="margin:0 0 .5rem 0;font-size:.9rem;font-weight:600;">@(Localizer?[box.TitleResourceKey] ?? box.TitleResourceKey)</h5>
+                }
+                @switch (box.Kind)
+                {
+                    case CardInfoBoxKind.KeyValue when box is KeyValueInfoBox kv:
+                        @if (!string.IsNullOrWhiteSpace(kv.MainValueLabel))
+                        {
+                            <div class="card-infobox-main-label" style="font-size:.75rem;color:var(--muted);margin-bottom:.15rem;">@kv.MainValueLabel</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(kv.MainValue))
+                        {
+                            <div class="card-infobox-main" style="font-size:1.6rem;font-weight:600;@ToneStyle(kv.MainValueTone)">@kv.MainValue</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(kv.InfoText))
+                        {
+                            <div class="card-infobox-info" style="font-size:.8rem;margin-top:.15rem;@ToneStyle(kv.InfoTextTone)">@kv.InfoText</div>
+                        }
+                        @if (kv.Entries.Count > 0)
+                        {
+                            <ul class="card-infobox-entries" style="list-style:none;margin:.5rem 0 0 0;padding:.5rem .6rem;display:flex;flex-direction:column;gap:.25rem;background:var(--bg-alt);border:1px solid var(--border);border-radius:6px;">
+                                @foreach (var e in kv.Entries)
+                                {
+                                    <li style="display:flex;justify-content:space-between;gap:.75rem;font-size:.8rem;">
+                                        <span class="entry-label" style="color:var(--muted);">@e.Label</span>
+                                        <span class="entry-value" style="font-weight:500;@ToneStyle(e.Tone)">@e.Value</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        break;
+                    case CardInfoBoxKind.Symbol when box is SymbolInfoBox sym:
+                        @* width:fit-content keeps the relative container hugging the 64px button so the
+                           edit badge and the menu can anchor to the button's corner/edge; margin:auto
+                           centers the symbol inside the box (Issue #620). *@
+                        <div class="card-infobox-symbol" style="position:relative;width:fit-content;margin:0 auto;">
+                            <button type="button" class="symbol-btn" id="@SymbolButtonId(sym)" title="@SymbolButtonTitle(sym)" aria-haspopup="menu"
+                                    aria-expanded="@((_openMenu == sym) ? "true" : "false")"
+                                    @onclick="() => ToggleMenu(sym)"
+                                    @onkeydown="(KeyboardEventArgs e) => OnTriggerKeyDown(e, sym)"
+                                    style="width:64px;height:64px;padding:0;border:1px solid var(--border);border-radius:8px;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;">
+                                @if (sym.SymbolAttachmentId.HasValue)
+                                {
+                                    <img src="api/attachments/@sym.SymbolAttachmentId/download" alt="symbol" style="max-width:100%;max-height:100%;display:block;" />
+                                }
+                                else
+                                {
+                                    <svg class="icon" style="width:24px;height:24px;opacity:.6;" aria-hidden="true"><use href="icons/sprite.svg#@sym.PlaceholderSymbol"></use></svg>
+                                }
+                            </button>
+                            @* Visible affordance: the click menu behind the symbol image is otherwise
+                               undiscoverable. *@
+                            <span class="symbol-edit-badge" aria-hidden="true"
+                                  style="position:absolute;right:-.35rem;bottom:-.35rem;width:1.15rem;height:1.15rem;border-radius:50%;background:var(--panel-bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);pointer-events:none;">
+                                <svg class="icon" style="width:.65rem;height:.65rem;"><use href="icons/sprite.svg#edit" /></svg>
+                            </span>
+                            @if (_openMenu == sym)
+                            {
+                                @* Click-catcher under the menu (same pattern as the lookup overlays):
+                                   closes the menu on any outside click. *@
+                                <div class="symbol-menu-backdrop" @onclick="() => CloseMenu(sym)"
+                                     style="position:fixed;inset:0;z-index:20;"></div>
+                                <div class="symbol-menu" role="menu"
+                                     @onkeydown="(KeyboardEventArgs e) => OnMenuKeyDownAsync(e, sym)"
+                                     style="position:absolute;left:0;top:calc(100% + .25rem);z-index:30;min-width:11rem;background:var(--panel-bg);border:1px solid var(--border);border-radius:6px;padding:.25rem;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:.1rem;">
+                                    @if (sym.ShowView)
+                                    {
+                                        <button type="button" class="menu-item" role="menuitem" style="@MenuItemStyle" @onclick="() => InvokeViewAsync(sym)">
+                                            <svg class="icon" style="width:14px;height:14px;"><use href="icons/sprite.svg#search" /></svg>
+                                            <span>@(Localizer?["Card_InfoBox_Symbol_View"].Value ?? "View")</span>
+                                        </button>
+                                    }
+                                    @if (sym.AllowUpload)
+                                    {
+                                        @* Keyboard-accessible upload entry: the button carries the click handler
+                                           and forwards it to the hidden file input via JS (same helper as the
+                                           backup tab); the input stays out of the tab order so keyboard users
+                                           get a single, visible focus stop. *@
+                                        <button type="button" class="menu-item" role="menuitem" style="@MenuItemStyle"
+                                                @onclick="TriggerUploadAsync">
+                                            <svg class="icon" style="width:14px;height:14px;"><use href="icons/sprite.svg#upload" /></svg>
+                                            <span>@(Localizer?["Card_InfoBox_Symbol_Upload"].Value ?? "Upload image")</span>
+                                        </button>
+                                        <InputFile id="@_uploadInputId" tabindex="-1" aria-hidden="true"
+                                                   OnChange="(InputFileChangeEventArgs e) => OnSymbolFileAsync(e, sym)"
+                                                   accept="image/*" style="display:none;" />
+                                    }
+                                    @if (sym.AllowStandard)
+                                    {
+                                        <button type="button" class="menu-item" role="menuitem" style="@MenuItemStyle" @onclick="() => InvokeStandardAsync(sym)">
+                                            <svg class="icon" style="width:14px;height:14px;"><use href="icons/sprite.svg#image" /></svg>
+                                            <span>@(Localizer?["Card_InfoBox_Symbol_ChooseStandard"].Value ?? "Choose standard symbol")</span>
+                                        </button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        break;
+                }
+            </section>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public BaseCardViewModel<TKeyValue>? Provider { get; set; }
+    [Parameter] public Microsoft.Extensions.Localization.IStringLocalizer? Localizer { get; set; }
+
+    private const string MenuItemStyle = "display:flex;align-items:center;gap:.4rem;padding:.35rem .5rem;border:0;background:transparent;color:inherit;font-size:.8rem;text-align:left;border-radius:4px;cursor:pointer;width:100%;";
+
+    private readonly string _instanceId = Guid.NewGuid().ToString("N");
+    private readonly string _uploadInputId = $"cib-symbol-upload-{Guid.NewGuid():N}";
+    private readonly Dictionary<SymbolInfoBox, string> _symbolButtonIds = new();
+    private SymbolInfoBox? _openMenu;
+
+    // Stable per-box trigger id so Escape inside the menu can restore focus to the
+    // button that opened it.
+    private string SymbolButtonId(SymbolInfoBox sym)
+    {
+        if (!_symbolButtonIds.TryGetValue(sym, out var id))
+        {
+            id = $"cib-symbol-btn-{_instanceId}-{_symbolButtonIds.Count}";
+            _symbolButtonIds[sym] = id;
+        }
+        return id;
+    }
+
+    // Action-oriented tooltip so the hidden click menu is discoverable; keeps the
+    // "no image" state as a prefix when no symbol is assigned yet.
+    private string SymbolButtonTitle(SymbolInfoBox sym)
+    {
+        var hint = Localizer?["Card_InfoBox_Symbol_EditHint"].Value ?? "Edit symbol";
+        return sym.SymbolAttachmentId.HasValue
+            ? hint
+            : $"{Localizer?["Card_InfoBox_Symbol_NoImage"].Value ?? "No image"} — {hint}";
+    }
+
+    private void ToggleMenu(SymbolInfoBox sym)
+        => _openMenu = ReferenceEquals(_openMenu, sym) ? null : sym;
+
+    private void CloseMenu(SymbolInfoBox sym)
+    {
+        if (ReferenceEquals(_openMenu, sym)) { _openMenu = null; }
+    }
+
+    private void OnTriggerKeyDown(KeyboardEventArgs e, SymbolInfoBox sym)
+    {
+        // Escape on the trigger closes an open menu; focus already sits on the button.
+        if (e.Key == "Escape") { CloseMenu(sym); }
+    }
+
+    private async Task OnMenuKeyDownAsync(KeyboardEventArgs e, SymbolInfoBox sym)
+    {
+        if (e.Key != "Escape") { return; }
+        CloseMenu(sym);
+        try
+        {
+            await JS.InvokeVoidAsync("financeManager.focusElementById", SymbolButtonId(sym));
+        }
+        catch { }
+    }
+
+    // The hidden file input is not keyboard-reachable itself; the menu item click is
+    // forwarded to it via the shared clickElementById helper (same pattern as the
+    // setup backup tab).
+    private async Task TriggerUploadAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("financeManager.clickElementById", _uploadInputId);
+        }
+        catch { }
+    }
+
+    private async Task InvokeViewAsync(SymbolInfoBox sym)
+    {
+        CloseMenu(sym);
+        if (sym.OnViewRequested != null) { await sym.OnViewRequested(); }
+    }
+
+    private async Task InvokeStandardAsync(SymbolInfoBox sym)
+    {
+        CloseMenu(sym);
+        if (sym.OnChooseStandardRequested != null) { await sym.OnChooseStandardRequested(); }
+    }
+
+    private async Task OnSymbolFileAsync(InputFileChangeEventArgs e, SymbolInfoBox sym)
+    {
+        CloseMenu(sym);
+        try
+        {
+            var file = e.File;
+            if (file == null || sym.OnUploadAsync == null) { return; }
+            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024); // 10MB
+            await sym.OnUploadAsync(stream, file.Name, file.ContentType ?? "application/octet-stream");
+        }
+        catch (Exception ex)
+        {
+            if (sym.OnUploadFailedAsync != null)
+            {
+                await sym.OnUploadFailedAsync(ex);
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine(ex);
+            }
+        }
+    }
+
+    private static string ToneStyle(InfoValueTone tone) => tone switch
+    {
+        InfoValueTone.Positive => "color:var(--success,#34d399);",
+        InfoValueTone.Negative => "color:var(--danger,#f87171);",
+        _ => string.Empty
+    };
+}

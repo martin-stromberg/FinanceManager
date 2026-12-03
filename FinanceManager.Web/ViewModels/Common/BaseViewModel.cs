@@ -106,6 +106,19 @@ namespace FinanceManager.Web.ViewModels.Common
             }
         }
 
+        private string? _initBack;
+
+        /// <summary>
+        /// Sets an optional back navigation URL used by the UI to navigate back from the view.
+        /// </summary>
+        /// <param name="backUrl">Relative or absolute URL to navigate back to, or <c>null</c> to clear.</param>
+        public void SetBackNavigation(string? backUrl) => _initBack = backUrl;
+
+        /// <summary>
+        /// Optional back navigation URL (available to derived classes).
+        /// </summary>
+        protected string? InitBack => _initBack;
+
         /// <summary>
         /// Service provider used to obtain scoped or singleton services.
         /// </summary>
@@ -255,8 +268,11 @@ namespace FinanceManager.Web.ViewModels.Common
         /// </summary>
         /// <param name="Key">Identifier of the lookup item.</param>
         /// <param name="Name">Display name of the lookup item.</param>
+        /// <param name="RawValue">Optional culture-invariant raw value (e.g. the raw enum member
+        /// name for enum lookups) that markup can expose as a stable <c>data-value</c> while the
+        /// display text stays localized.</param>
         /// <returns>The result.</returns>
-        public sealed record LookupItem(System.Guid Key, string Name);
+        public sealed record LookupItem(System.Guid Key, string Name, string? RawValue = null);
 
         /// <summary>
         /// Raises <see cref="StateChanged"/> so consumers update the UI state.
@@ -588,7 +604,7 @@ namespace FinanceManager.Web.ViewModels.Common
                         if (val != null && !val.ResourceNotFound && !string.IsNullOrWhiteSpace(val.Value)) name = val.Value;
                     }
                     catch { }
-                    return new LookupItem(Guid.Empty, name);
+                    return new LookupItem(Guid.Empty, name, raw);
                 })
                 .Where(li => string.IsNullOrWhiteSpace(q) || li.Name.Contains(q, StringComparison.OrdinalIgnoreCase))
                 .ToList();

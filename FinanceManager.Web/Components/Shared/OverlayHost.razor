@@ -127,6 +127,8 @@
             if (t == typeof(McpAccessCreateWizard)) return Localizer?["McpWizard_Title"] ?? "New AI access";
             if (t == typeof(McpTokenDisplayPanel)) return Localizer?["McpToken_Title_Rotated"] ?? "New token";
             if (t == typeof(PostingRulesPanel)) return Localizer?["PostingRules_Section_Title"] ?? "Posting rules";
+            if (t == typeof(SymbolPreviewPanel)) return Localizer?["SymbolPreview_Title"] ?? "Symbol";
+            if (t == typeof(StandardSymbolPickerPanel)) return Localizer?["SymbolPicker_Title"] ?? "Choose standard symbol";
         }
         catch { }
         return _spec.ComponentType.Name;

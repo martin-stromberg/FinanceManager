@@ -118,6 +118,35 @@ public sealed class EnumCoverageTests
     /// Verifies the declared values of the enum covered by this test.
     /// </summary>
     [Fact]
+    public void CardInfoBoxKind_Values()
+        => AssertValues<FinanceManager.Web.ViewModels.Common.CardInfoBoxKind>(
+            nameof(FinanceManager.Web.ViewModels.Common.CardInfoBoxKind.KeyValue),
+            nameof(FinanceManager.Web.ViewModels.Common.CardInfoBoxKind.Symbol));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void InfoValueTone_Values()
+        => AssertValues<FinanceManager.Web.ViewModels.Common.InfoValueTone>(
+            nameof(FinanceManager.Web.ViewModels.Common.InfoValueTone.Neutral),
+            nameof(FinanceManager.Web.ViewModels.Common.InfoValueTone.Positive),
+            nameof(FinanceManager.Web.ViewModels.Common.InfoValueTone.Negative));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void ChartDataKind_Values()
+        => AssertValues<FinanceManager.Web.ViewModels.Common.ChartDataKind>(
+            nameof(FinanceManager.Web.ViewModels.Common.ChartDataKind.SingleSeries),
+            nameof(FinanceManager.Web.ViewModels.Common.ChartDataKind.MultiSeries),
+            nameof(FinanceManager.Web.ViewModels.Common.ChartDataKind.SingleSeriesFromSplit));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
     public void UiRibbonItemSize_Values()
         => AssertValues<FinanceManager.Web.ViewModels.Common.UiRibbonItemSize>(
             nameof(FinanceManager.Web.ViewModels.Common.UiRibbonItemSize.Small),

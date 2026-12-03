@@ -10,13 +10,14 @@
 |-------------|-----|--------------|
 | `Id` | `Guid` | Konto-ID |
 | `OwnerUserId` | `Guid` | Eigentümer |
-| `Type` | `AccountType` | Kontotyp |
+| `Type` | `AccountType` | Kontotyp: `Giro` (Giro-/Kontokorrentkonto), `Savings` (Sparkonto) oder `CreditCard` (Kreditkarten-Abrechnungskonto — dessen Auszugsentwürfe nur indirekt als Split einer Eltern-Auszugszeile gebucht werden, siehe [Kontoauszüge und Import](../kontoauszuege-und-import/business-rules.md)) |
 | `Name` | `string` | Kontobezeichnung |
 | `Iban` | `string?` | Optionale IBAN |
 | `CurrentBalance` | `decimal` | Aktueller Kontostand |
 | `BankContactId` | `Guid` | Referenz auf Bankkontakt |
 | `SecurityProcessingEnabled` | `bool` | Aktiviert Wertpapierverarbeitung |
 | `IsCollectionAccount` | `bool` | Markiert ein Konto als Sammelkonto |
+| `SymbolAttachmentId` | `Guid?` | Symbol des Kontos: entweder eine echte `Attachment`-Id (hochgeladenes Bild, `AttachmentRole.Symbol`) oder eine fest kodierte Katalog-GUID des `StandardSymbolCatalog` — Katalog-GUIDs besitzen keinen Anhangs-Datensatz; `AttachmentsController.DownloadAsync` löst sie auf die statische Datei unter `wwwroot/icons/symbols/` auf |
 
 ### `AccountLinkedIban`
 

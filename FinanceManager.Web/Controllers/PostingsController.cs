@@ -559,6 +559,29 @@ public sealed class PostingsController : ControllerBase
         => HandleEntityAsync(PostingKind.Bank, accountId, period, take, maxYearsBack, ct);
 
     /// <summary>
+    /// Returns the monthly income/expense split series for a single account including
+    /// current/previous month sums and year-to-date sums of the current calendar year.
+    /// </summary>
+    /// <param name="accountId">Account identifier.</param>
+    /// <param name="take">Optional limit on number of months (default: 36).</param>
+    /// <param name="maxYearsBack">Optional maximum years back (default: null).</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <response code="200">Returns the split series data.</response>
+    /// <response code="404">Account not found.</response>
+    /// <returns>The result.</returns>
+    [HttpGet("~/api/accounts/{accountId:guid}/aggregates/split")]
+    [ProducesResponseType(typeof(AggregateSplitSeriesDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<AggregateSplitSeriesDto>> GetAccountAggregateSplit(Guid accountId, [FromQuery] int take = 36, [FromQuery] int? maxYearsBack = null, CancellationToken ct = default)
+    {
+        take = NormalizeTake(AggregatePeriod.Month, take);
+        var years = NormalizeYears(maxYearsBack);
+        var data = await _series.GetMonthlySplitAsync(_current.UserId, PostingKind.Bank, accountId, take, years, ct);
+        if (data == null) { return NotFound(); }
+        return Ok(data);
+    }
+
+    /// <summary>
     /// Returns aggregate time series across all accounts.
     /// </summary>
     /// <param name="period">Optional period filter (default: Month).</param>
