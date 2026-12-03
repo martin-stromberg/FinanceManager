@@ -3219,6 +3219,12 @@
   <data name="Mcp_Filters_PendingMatrix" xml:space="preserve"><value>Bitte zuerst die Rechtematrix speichern.</value></data>
   <data name="Mcp_Filters_Unclassified" xml:space="preserve"><value>Datensätze ohne Kategorie werden von einem gesetzten Filter nicht erfasst.</value></data>
   <data name="Mcp_Filters_Set" xml:space="preserve"><value>gesetzt</value></data>
+  <data name="Badge_UnsavedChanges" xml:space="preserve"><value>Ungespeicherte Änderungen</value></data>
+  <data name="Mcp_SavePartialFailure_Title" xml:space="preserve"><value>Speichern teilweise fehlgeschlagen</value></data>
+  <data name="Mcp_SavePartialFailure_Message" xml:space="preserve"><value>Der Bereich {0} konnte nicht gespeichert werden. Bereits erfolgreich gespeicherte Bereiche sind wirksam. Sie können „Speichern“ erneut ausführen (jeder Bereich wird vollständig ersetzt, eine Wiederholung ist daher sicher) oder „Zurücksetzen“ wählen, um die verbleibenden Entwürfe zu verwerfen.</value></data>
+  <data name="Mcp_SaveReloadFailure_Message" xml:space="preserve"><value>Der Bereich {0} konnte nicht gespeichert werden. Bereits erfolgreich gespeicherte Bereiche sind wirksam, der aktuelle Stand konnte jedoch nicht neu geladen werden. Laden Sie die Karte vollständig neu (z. B. über die Zurück-Navigation und erneutes Öffnen), bevor Sie weitere Änderungen speichern.</value></data>
+  <data name="Mcp_Filters_NewScopesAfterSave" xml:space="preserve"><value>Filter für neu hinzugefügte Rechte können nach dem Speichern gesetzt werden.</value></data>
+  <data name="Mcp_Section_RightsMatrix" xml:space="preserve"><value>Rechtematrix</value></data>
   <data name="Mcp_Ribbon_RotateToken" xml:space="preserve"><value>Token rotieren</value></data>
   <data name="Mcp_Ribbon_Revoke" xml:space="preserve"><value>Zugang widerrufen</value></data>
   <data name="Confirmation_McpRotate_Title" xml:space="preserve"><value>Token rotieren</value></data>
@@ -3238,6 +3244,7 @@
   <data name="Btn_Back" xml:space="preserve"><value>Zurück</value></data>
   <data name="Btn_Next" xml:space="preserve"><value>Weiter</value></data>
   <data name="Err_NotFound" xml:space="preserve"><value>Nicht gefunden.</value></data>
+  <data name="Err_Save" xml:space="preserve"><value>Die Änderungen konnten nicht gespeichert werden.</value></data>
   <data name="Err_Mcp_Disabled" xml:space="preserve"><value>Die KI-Integration (MCP) ist serverseitig deaktiviert.</value></data>
   <data name="Err_Mcp_NameInUse" xml:space="preserve"><value>Ein Zugang mit diesem Namen existiert bereits.</value></data>
   <data name="Err_Mcp_InvalidScope" xml:space="preserve"><value>Das angegebene Rechteprofil ist ungültig.</value></data>
@@ -3551,4 +3558,9 @@
   <data name="StandardSymbol_Wallet" xml:space="preserve"><value>Geldbörse</value></data>
   <data name="StandardSymbol_Coins" xml:space="preserve"><value>Münzen</value></data>
   <data name="StandardSymbol_Safe" xml:space="preserve"><value>Tresor</value></data>
+  <data name="Mcp_SaveConflict_LevelDowngrade" xml:space="preserve"><value>Die ausgewählte Stufe ist nicht „Individuell“. Offene Entwürfe der Rechtematrix oder Filter können daher nicht gespeichert werden. Stellen Sie die Stufe wieder auf „Individuell“ oder verwenden Sie „Zurücksetzen“, um diese Entwürfe zu verwerfen.</value></data>
+  <data name="Mcp_Matrix_LevelConflictHint" xml:space="preserve"><value>Die Rechtematrix und Filter sind nur auf der Stufe „Individuell“ bearbeitbar. Die offenen Entwürfe passen nicht zur ausgewählten Stufe. Stellen Sie die Stufe wieder auf „Individuell“ oder verwenden Sie „Zurücksetzen“, um die Entwürfe zu verwerfen.</value></data>
+  <data name="Mcp_SaveConflict_ApprovalMode" xml:space="preserve"><value>Der ausgewählte Genehmigungsmodus ist nicht „Granular (Expertenmodus)“. Offene Entwürfe der Vorab-Freigaben können daher nicht gespeichert werden. Stellen Sie den Modus wieder auf „Granular (Expertenmodus)“ oder verwenden Sie „Zurücksetzen“, um diese Entwürfe zu verwerfen.</value></data>
+  <data name="Mcp_Grants_ModeConflictHint" xml:space="preserve"><value>Vorab-Freigaben wirken nur im Genehmigungsmodus „Granular (Expertenmodus)“. Die offenen Entwürfe passen nicht zum ausgewählten Modus. Stellen Sie den Modus wieder auf „Granular (Expertenmodus)“ oder verwenden Sie „Zurücksetzen“, um die Entwürfe zu verwerfen.</value></data>
+  <data name="Mcp_Filters_RemovedWithSave" xml:space="preserve"><value>Diese Zeile wird beim Speichern entfernt; ihre Filtereingaben sind deaktiviert.</value></data>
 </root>

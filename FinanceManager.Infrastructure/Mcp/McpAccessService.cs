@@ -751,12 +751,18 @@ public sealed class McpAccessService : IMcpAccessService
 
     private static McpAccessDetailDto ToDetail(McpAccess a, IReadOnlyList<McpAccessScope> scopes,
         IReadOnlyList<McpAccessApprovalGrant> grants, DateTime utcNow)
-        => new(a.Id, a.Name, a.Description, (short)a.Level, (short)a.ApprovalMode, (short)a.Status,
+    {
+        // Derived standard-level scopes are synthetic runtime descriptors whose entity ids
+        // are preassigned Guids rather than persisted row ids — the DTO contract marks them
+        // with Guid.Empty so callers can tell filterable persisted rows apart.
+        var persistedRows = a.Level == McpAccessLevel.Individuell;
+        return new(a.Id, a.Name, a.Description, (short)a.Level, (short)a.ApprovalMode, (short)a.Status,
             a.ExpiresUtc, a.IsExpired(utcNow), a.AllowedIpRanges, a.LastUsedUtc, a.TokenIssuedUtc,
             a.RevokedUtc, a.RevocationReason,
-            scopes.Select(s => new McpAccessScopeDto(s.Id, (short)s.DataType, (short)s.Right,
+            scopes.Select(s => new McpAccessScopeDto(persistedRows ? s.Id : Guid.Empty, (short)s.DataType, (short)s.Right,
                 s.AccountTypesCsv, s.ContactCategoryIdsCsv, s.SecurityCategoryIdsCsv,
                 s.SavingsPlanCategoryIdsCsv, s.AttachmentCategoryIdsCsv)).ToList(),
             grants.Select(g => new McpAccessApprovalGrantDto(g.Id, (short)g.DataType, (short)g.Right)).ToList(),
             a.CreatedUtc, a.ModifiedUtc);
+    }
 }

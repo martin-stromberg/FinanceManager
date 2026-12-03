@@ -1,0 +1,16 @@
+@inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> L
+
+@* Small localized badge marking unsaved draft changes of one area (card, matrix, filters,
+   grants). The stable css class and the data-dirty-area attribute serve as test and styling
+   anchors. *@
+<span class="dirty-badge" data-dirty-area="@Area" title="@(Tooltip ?? L["Badge_UnsavedChanges"].Value)">
+    @L["Badge_UnsavedChanges"]
+</span>
+
+@code {
+    /// <summary>Area key rendered as the <c>data-dirty-area</c> attribute (card, matrix, filters, grants).</summary>
+    [Parameter] public string Area { get; set; } = string.Empty;
+
+    /// <summary>Optional tooltip override; falls back to the badge text.</summary>
+    [Parameter] public string? Tooltip { get; set; }
+}
