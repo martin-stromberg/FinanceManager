@@ -1,3 +1,8 @@
+## 2026-12-05 — Status-Spalte der Kontoauszug-Eintragstabelle zeigt lokalisierten Text (Issue #641)
+
+- Die Spalte „Status" der Kontoauszug-Eintragstabelle zeigt in der Desktop-Normalansicht und im Schnellbearbeitungsmodus (`QuickEditTable`) jetzt den lokalisierten Statustext („Offen", „Angekündigt", „Kontiert", „Bereits gebucht") statt des rohen Enum-Namens. Die Umstellung nutzt die bereits vorhandene Hilfsmethode `BuildStatusText` bzw. `StatementDraftEntriesListViewModel.GetStatusText`.
+- Die mobile Kartenansicht bleibt unverändert; die Statuszeile wird dort weiterhin nur für offene Einträge angezeigt.
+
 ## 2026-12-01 — UX der Datentabellen: keine horizontalen Scrollleisten, proportionale Spalten, „…“-Kürzung mit Tooltip (Issue #616)
 
 - Die Datentabellen aller Übersichts- und eingebetteten Listen (`GenericListPage<TItem>` — u. a. Konten, Kontakte, Sparpläne, Wertpapiere, Kontoauszüge, Budget, Buchungen, Benutzerverwaltung, KI-Zugänge und die Regel-Tabelle der Budgetzweck-Karte) nutzen in der Desktop-Ansicht jetzt ein festes Spaltenlayout (`table-layout: fixed` über den Selektor `.generic-list-table-wrap .fm-table.wide` in `app.css`, Spezifität (0,3,0)): Die globale Mindestbreite von 1100 px aus `app.StatementDraftDetail.css` gilt für diesen Renderer nicht mehr, die Tabelle füllt exakt die Containerbreite und erzeugt keine horizontale Scrollleiste. Spalten mit `px`-Festbreite (Symbol-/Statusspalten) bleiben fix, `%`- und breitenlose Spalten schrumpfen proportional.
