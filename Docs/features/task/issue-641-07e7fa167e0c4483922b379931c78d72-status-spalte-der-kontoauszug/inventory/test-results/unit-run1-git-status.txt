@@ -1,0 +1,2 @@
+?? .claude/
+?? Docs/features/task/issue-641-07e7fa167e0c4483922b379931c78d72-status-spalte-der-kontoauszug/

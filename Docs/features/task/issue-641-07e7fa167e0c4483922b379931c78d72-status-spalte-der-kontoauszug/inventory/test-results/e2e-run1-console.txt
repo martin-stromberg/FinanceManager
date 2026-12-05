@@ -1,0 +1,27 @@
+D:\Repositories\softwareschmiede\07e7fa16-7e0c-4483-922b-379931c78d72\FinanceManager.Web\FinanceManager.Web.csproj : warning NU1510: PackageReference Microsoft.Extensions.Http wird nicht gekürzt. Dieses Paket ist automatisch verfügbar und muss nicht explizit referenziert werden. Entfernen Sie das PackageReference-Element.
+D:\Repositories\softwareschmiede\07e7fa16-7e0c-4483-922b-379931c78d72\FinanceManager.Web\FinanceManager.Web.csproj : warning NU1510: PackageReference Microsoft.Extensions.Identity.Core wird nicht gekürzt. Dieses Paket ist automatisch verfügbar und muss nicht explizit referenziert werden. Entfernen Sie das PackageReference-Element.
+Ausführen von Tests von D:\Repositories\softwareschmiede\07e7fa16-7e0c-4483-922b-379931c78d72\FinanceManager.Tests.E2E\bin\Debug\net10.0\FinanceManager.Tests.E2E.dll (net10.0|x64)
+     Warning:
+     The component "Fluent Assertions" is governed by the rules defined in the Xceed License Agreement and
+     the Xceed Fluent Assertions Community License. You may use Fluent Assertions free of charge for
+     non-commercial use only. An active subscription is required to use Fluent Assertions for commercial use.
+
+     Please contact Xceed Sales mailto:sales@xceed.com to acquire a subscription at a very low cost.
+
+     A paid commercial license supports the development and continued increasing support of
+     Fluent Assertions users under both commercial and community licenses. Help us
+     keep Fluent Assertions at the forefront of unit testing.
+
+     For more information, visit https://xceed.com/products/unit-testing/fluent-assertions/
+D:\Repositories\softwareschmiede\07e7fa16-7e0c-4483-922b-379931c78d72\FinanceManager.Tests.E2E\bin\Debug\net10.0\FinanceManager.Tests.E2E.dll (net10.0|x64) erfolgreich [+269/x0/?0] (24m 44s 214ms)
+
+  In Bearbeitung Dateiartefakte erstellt:
+    - D:\Repositories\softwareschmiede\07e7fa16-7e0c-4483-922b-379931c78d72\docs\features\task\issue-641-07e7fa167e0c4483922b379931c78d72-status-spalte-der-kontoauszug\inventory\test-results\e2e-run1.trx
+
+Testlaufzusammenfassung: Bestanden!
+  gesamt: 269
+  fehlgeschlagen: 0
+  erfolgreich: 269
+  übersprungen: 0
+  Dauer: 24m 45s 445ms
+EXIT=0
