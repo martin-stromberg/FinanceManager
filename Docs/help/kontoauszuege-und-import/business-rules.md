@@ -176,6 +176,176 @@
 
 **Umsetzung:** `StatementDraftService` und `AccountService.GetLinkedIbansAsync`.
 
+## Sparkasse-CSV-Exporte liefern nur gebuchte Umsätze
+
+**Beschreibung:** Beim Import der Umsatz-CSV-Exporte der Sparkasse werden ausschließlich Zeilen mit dem Status „Umsatz gebucht" übernommen; andere Statuszeilen (z. B. vorgemerkte Umsätze) werden verworfen, bevor ihre Feldinhalte ausgewertet werden.
+
+**Bedingungen:**
+- Die Datei wurde an der Header-Signatur erkannt: vollständig quotierte `;`-CSV, deren erste nicht-leere Zeile den Pflichtkern der Spaltennamen enthält (`Auftragskonto`, `Buchungstag`, `Valutadatum`, `Buchungstext`, `Verwendungszweck`, `Beguenstigter/Zahlungspflichtiger`, `Betrag`, `Waehrung`, `Info`).
+- Die Datenzeile besteht die strukturelle Prüfung (vollständiges Quoting, Feldzahl gleich der Headerzahl); eine strukturell beschädigte Zeile verwirft die gesamte Datei.
+
+**Verhalten:**
+- Wenn `Info` = `Umsatz gebucht` (Groß-/Kleinschreibung egal): Die Zeile wird als Entwurfszeile übernommen.
+- Sonst: Die Zeile wird vor jeder Feldwert-Auswertung übersprungen.
+- Enthält die Datei keine gebuchte Zeile, wird kein Entwurf erzeugt — die Datei gilt als nicht importierbar.
+- Zeilen ohne `Auftragskonto`-Wert werden übersprungen und als Warnung protokolliert.
+
+**Umsetzung:** `Sparkasse_CSV_StatementFileParser` (`SparkasseCsvFormat.InfoBookedText`, `TryGetHeaderIndexMap`, `TrySplitQuotedCsvLine`).
+
+## Zweistellige Jahreszahlen im Sparkasse-Export folgen einer festen Pivotregel
+
+**Beschreibung:** `Buchungstag` und `Valutadatum` der Sparkasse-CSV-Exporte liegen im strengen Format `TT.MM.JJ` vor; die zweistellige Jahreszahl wird nach einer festen, dokumentierten Regel in ein vierstelliges Jahr überführt.
+
+**Bedingungen:**
+- Der Wert entspricht exakt dem Muster `TT.MM.JJ` (acht Zeichen, Punkte als Trenner).
+- Ein leeres `Valutadatum` ist zulässig und fällt auf das `Buchungstag` zurück.
+
+**Verhalten:**
+- Jahre `00`–`49` werden als `2000`–`2049` gelesen, Jahre `50`–`99` als `1950`–`1999` (Semantik analog `Calendar.TwoDigitYearMax` mit Pivot 2049).
+- Ein nicht parsebares `Buchungstag` oder ein befülltes, nicht parsebares `Valutadatum` führt zur Ablehnung der gesamten Datei.
+- Buchungstage ab dem Jahr 2050 würden der Regel folgend ins 20. Jahrhundert gelegt — eine bewusste, dokumentierte Grenze des Formats.
+
+**Umsetzung:** `SparkasseCsvFormat.ParseTwoDigitYearDate` (fester Pivot 49, konsistent zur impliziten `de-DE`-Auswertung der Template-Parser).
+
+## Duplikaterkennung beim Sparkasse-CSV-Import wirkt innerhalb eines Exportformats
+
+**Beschreibung:** Die Duplikatmarkierung bereits gebuchter Zeilen greift zuverlässig, wenn derselbe Zeitraum im selben Exportformat erneut importiert wird; formatübergreifend ist sie nicht möglich.
+
+**Bedingungen:**
+- Duplikatkriterium ist die Kombination aus Buchungsdatum, Verwendungszweck (`Subject`) und Betrag.
+- Der `Verwendungszweck` wird unverändert übernommen; die Exportvarianten liefern unterschiedliche Inhalte (leer bzw. der MT940-Referenztoken `MREF+…`).
+
+**Verhalten:**
+- Erneuter Import derselben Datei oder derselben Variante: identische `Subject`-Werte → die Zeilen werden als `AlreadyBooked` markiert statt erneut gebucht.
+- Import desselben Zeitraums in einer anderen Variante: abweichende `Subject`-Werte → keine Duplikatmarkierung, die Zeilen erscheinen als neue Buchungen.
+- Import desselben Zeitraums als MT940-Textdatei: die `?20`-Unterfelder liefern denselben `MREF+…`-Verwendungszweck wie die Variante „MT940 als CSV" → die Duplikatmarkierung greift auch über diese Dateiformate hinweg.
+- Import desselben Zeitraums als camt.052-Archiv: das `Subject` folgt der camt-eigenen Referenzregel (`FI-UMSATZ-ID`/`AcctSvcrRef`) und weicht von den CSV- und MT940-Werten ab → keine formatübergreifende Duplikatmarkierung; innerhalb des camt-Formats greift die Erkennung wegen der deterministischen Regel.
+
+**Umsetzung:** `Sparkasse_CSV_StatementFileParser` (unveränderte `Verwendungszweck`-Übernahme in `Subject`), `SparkasseMt940Format.ParseTag86` (unveränderte `?20`-Konkatenation), `SparkasseCamtFormat` (camt-`Subject`-Regel), `StatementDraftService.ClassifyInternalAsync` (Duplikatkriterium `BookingDate` + `Subject` + `Amount`).
+
+## MT940-Textexporte liefern nur gebuchte N-gekennzeichnete Sätze
+
+**Beschreibung:** Beim Import der MT940-Textdatei der Sparkasse werden ausschließlich `:61:`-Sätze mit `N`-Transaktionscode und ohne `EC`/`ED`-Marke übernommen; vorgemerkte Umsätze sowie Salden- und Metatags erzeugen keine Entwurfszeilen.
+
+**Bedingungen:**
+- Die Datei wurde an der Tag-Signatur erkannt: erste nicht-leere Zeile `:20:`, im ersten Block (bis zum Blockende-`-` bzw. Dateiende) `:25:` und `:60F:`/`:60M:`.
+- Der `:61:`-Satz ist strukturell wohlgeformt; ein beschädigter Satz verwirft die gesamte Datei.
+
+**Verhalten:**
+- `C` und `RD` erzeugen positive Beträge (Gutschrift), `D` und `RC` negative (Belastung) — die Reversal-Marken kehren die Grundrichtung um.
+- `EC`/`ED`-Marken (vorgemerkte Umsätze) und Transaktionscodes ohne `N`-Präfix (z. B. `S`/`F`) werden übersprungen.
+- Salden- und Metatags (`:20:`/`:28C:`/`:60F:`/`:60M:`/`:62F:`/`:62M:`/`:64:`/`:65:`) erzeugen keine Einträge; `:60:`/`:62:` liefern lediglich Währung und Zeitraum des Entwurfs.
+- Enthält die Datei keinen gebuchten Umsatz, wird kein Entwurf erzeugt — die Datei gilt als nicht importierbar.
+
+**Umsetzung:** `Sparkasse_MT940_StatementFileParser` und `SparkasseMt940Format.TryParseStatementLine61` (`Mt940StatementLine.ProducesMovement`).
+
+## MT940-Textexporte ergeben einen Entwurf je Datei
+
+**Beschreibung:** Alle Tagesblöcke (`:20:`-Blöcke) einer MT940-Datei werden zu einem einzigen Entwurf zusammengeführt; ein hochgeladener Export erzeugt genau ein Ergebnis.
+
+**Bedingungen:**
+- Vor dem ersten `:61:`-Satz muss eine `:25:`-Kontokennung stehen — ein `:61:` ohne vorherige `:25:` verwirft die gesamte Datei.
+- Blöcke enden mit einer `-`-Zeile; Leerzeilen und ein abschließendes `-` ohne Zeilenumbruch sind zulässig.
+
+**Verhalten:**
+- Die Einträge behalten ihre Dateireihenfolge über Blockgrenzen hinweg und werden fortlaufend von 1 an nummeriert.
+- Weichen `:25:`-Kontokennungen der Blöcke voneinander ab, gilt die erste; die Abweichung wird als Warnung protokolliert, der Merge bleibt.
+- Ein `:86:`-Tag gehört zum unmittelbar vorhergehenden `:61:`-Satz seines Blocks; ein `:86:` ohne `:61:` oder zu einem übersprungenen `:61:` wird ignoriert.
+
+**Umsetzung:** `Sparkasse_MT940_StatementFileParser` (`AggregateBlocks`, `BuildResult`).
+
+## Kontozuordnung bei MT940 erfolgt über eine mod-97-abgeleitete IBAN
+
+**Beschreibung:** Die `:25:`-Kontokennung des MT940-Exports wird für die automatische Kontozuordnung in eine IBAN überführt; schlägt die Ableitung fehl, greifen der Kontoname-Fallback und der Zuordnungsdialog.
+
+**Bedingungen:**
+- `:25:` trägt entweder bereits eine IBAN oder die Form `BLZ/Kontonummer` (achtstellige BLZ, ein- bis zehnstellige Kontonummer).
+
+**Verhalten:**
+- `BLZ/Kontonummer`: Die Kontonummer wird links auf zehn Stellen aufgefüllt und die deutsche IBAN per mod-97-Verfahren berechnet.
+- Bereits-IBAN-Form: Der Wert wird direkt übernommen.
+- Weder die eine noch die andere Form: `Header.IBAN` bleibt leer; der Entwurf geht ohne automatische Kontozuordnung in den Zuordnungsdialog.
+
+**Umsetzung:** `SparkasseMt940Format.TryDeriveGermanIban` und `Sparkasse_MT940_StatementFileParser.BuildResult`.
+
+## Zweistellige Jahreszahlen im MT940-Export folgen derselben Pivotregel
+
+**Beschreibung:** Valuta- und Buchungsdaten der `:61:`-Sätze sowie die Salden-Daten liegen im SWIFT-Format `YYMMDD` vor; die zweistellige Jahreszahl wird mit derselben festen Pivotregel wie bei den Sparkasse-CSV-Exporten überführt.
+
+**Bedingungen:**
+- Der Wert besteht aus exakt sechs Ziffern und bildet ein gültiges Datum.
+- Das optionale `MMDD`-Buchungsdatum trägt keine Jahresangabe; fehlt es, gilt das Valutadatum als Buchungsdatum.
+
+**Verhalten:**
+- Jahre `00`–`49` werden als `2000`–`2049` gelesen, Jahre `50`–`99` als `1950`–`1999`.
+- Ein `MMDD`-Buchungsdatum erhält das Jahr des Valutadatums; liegt Buchungstag/-monat nach dem Valutadatum, gilt das Vorjahr (Buchung im Dezember, Valuta im Januar).
+- Ein nicht parsebares `:61:`-Datum führt zur Ablehnung der gesamten Datei; ein nicht parsebares Salden-Datum wird nur als Warnung protokolliert.
+- Buchungstage ab dem Jahr 2050 würden der Regel folgend ins 20. Jahrhundert gelegt — dieselbe dokumentierte Grenze wie beim CSV-Format.
+
+**Umsetzung:** `SparkasseMt940Format.ParseSwiftDate`/`TryParseStatementLine61` (fester Pivot 49, identisch zu `SparkasseCsvFormat.ParseTwoDigitYearDate`).
+
+## camt.052-Archive liefern nur gebuchte Umsätze
+
+**Beschreibung:** Beim Import des camt.052-ZIP-Archivs der Sparkasse werden ausschließlich Einträge (`Ntry`) mit dem Status `BOOK` übernommen; Einträge mit anderem Status (z. B. `PDNG`) werden übersprungen.
+
+**Bedingungen:**
+- Die Datei wurde als camt.052-Archiv erkannt: ZIP-Container innerhalb der Schutzlimits, in dem mindestens ein Eintrag die camt-Dokumentsignatur erfüllt (`Document`-Wurzel in einem `camt.052.001.*`-Namespace mit `BkToCstmrAcctRpt`-Kind).
+- Der Status liegt als `<Sts>BOOK</Sts>` (Namespace-Version 2) oder `<Sts><Cd>BOOK</Cd></Sts>` (Version 8) vor; der Vergleich ist unabhängig von der Groß-/Kleinschreibung.
+
+**Verhalten:**
+- Status `BOOK`: Der Eintrag wird als Entwurfszeile übernommen.
+- Sonst: Der Eintrag wird übersprungen, bevor seine Feldinhalte ausgewertet werden.
+- Enthält das gesamte Archiv keinen gebuchten Eintrag, wird kein Entwurf erzeugt — die Datei gilt als nicht importierbar.
+- Ein gebuchter Eintrag mit fehlendem oder unparsebarem `BookgDt`, `Amt` oder `CdtDbtInd` verwirft das gesamte Archiv.
+
+**Umsetzung:** `SparkasseCamtFormat.IsBookedEntry`/`TryParseReport` und `Sparkasse_Camt_StatementFileParser`.
+
+## camt.052-Archiv erzeugt einen Entwurf je Konto
+
+**Beschreibung:** Das camt.052-Archiv ist die Verarbeitungseinheit: alle XML-Einträge werden gemeinsam gelesen und nach der Konto-Kennung ihrer Reports gruppiert; je enthaltenem Konto entsteht ein eigener Entwurf.
+
+**Bedingungen:**
+- Gruppierungsschlüssel ist `Rpt/Acct/Id/IBAN`; ein fehlender oder leerer `IBAN`-Wert fällt auf `Rpt/Acct/Id/Othr/Id` zurück.
+- Ein Report ganz ohne `Acct/Id` ist eine Strukturverletzung und verwirft das gesamte Archiv.
+
+**Verhalten:**
+- Je Konto entsteht ein `StatementParseResult` in Reihenfolge des ersten Auftretens; die Einträge werden je Entwurf fortlaufend ab 1 nummeriert.
+- `Header.IBAN` trägt die Konto-IBAN; beim `Othr/Id`-Fallback bleibt sie leer und der Zuordnungsdialog greift. `AccountNumber` erhält den Gruppierungsschlüssel, `BankCode` bleibt leer (camt.052 führt keine Bankleitzahl).
+- `Bal`-Salden-Elemente erzeugen keine Einträge; ihr frühestes bzw. spätestes Datum liefert `PeriodStart`/`PeriodEnd` des Entwurfs.
+- Archiveinträge ohne camt-Signatur (fremdes XML) werden toleriert und übersprungen.
+
+**Umsetzung:** `Sparkasse_Camt_StatementFileParser.ParseInternal`/`BuildResults` (Kontogruppen), `SparkasseCamtFormat.TryParseReport` (Konto-Fallback `IBAN` → `Othr/Id`).
+
+## camt-Subject stammt aus FI-UMSATZ-ID oder AcctSvcrRef
+
+**Beschreibung:** Der `Subject`-Wert einer camt-Entwurfszeile folgt einer festen Referenzregel und ist damit deterministisch; eine Bytegleichheit mit den `Subject`-Werten der CSV- und MT940-Exporte existiert nicht.
+
+**Bedingungen:**
+- Der Eintrag ist ein gebuchter Umsatz (`Sts` = `BOOK`).
+
+**Verhalten:**
+- Das erste `Refs/Prtry` mit `Tp` = `FI-UMSATZ-ID` liefert seinen `Ref`-Wert als `Subject`.
+- Fehlt eine solche Referenz, wird `AcctSvcrRef` unverändert übernommen — einschließlich des Literals `NONREF`.
+- Fehlt auch `AcctSvcrRef`, bleibt `Subject` leer.
+- Da das camt-Format kein `MREF`-Token führt, greift die Duplikaterkennung nur formatintern: Ein erneuter Import desselben camt-Archivs markiert die Zeilen als `AlreadyBooked`; derselbe Zeitraum als CSV- oder MT940-Export erzeugt abweichende `Subject`-Werte und damit neue Zeilen.
+
+**Umsetzung:** `SparkasseCamtFormat.TryParseReport`/`TryParseNtry` (`FiUmsatzIdType`, `AcctSvcrRef`-Fallback), `StatementDraftService.ClassifyInternalAsync` (Duplikatkriterium `BookingDate` + `Subject` + `Amount`).
+
+## camt.052-Archive unterliegen Schutzlimits beim Entpacken
+
+**Beschreibung:** Beim Laden eines camt.052-Archivs werden Sicherheitsgrenzen erzwungen, bevor der erste Eintrag entpackt wird; ein Archiv, das eine Grenze verletzt oder beschädigt ist, gilt als nicht erkannt — nicht als Fehler.
+
+**Bedingungen:**
+- Maximal 10 MB komprimierte Archivgröße, höchstens 400 Einträge, je Eintrag maximal 10 MB unkomprimiert, insgesamt höchstens 50 MB unkomprimiert und ein Kompressionsverhältnis bis 25 je Eintrag.
+- Eintragsnamen müssen flache `*.xml`-Dateinamen sein; Traversal-Segmente, Verzeichniseinträge und verschachtelte Archive werden abgewiesen.
+
+**Verhalten:**
+- Die Metadaten aller Einträge werden vor dem Entpacken validiert; jede Verletzung bricht die Erkennung ab.
+- Einträge werden mit begrenzter Kopie entpackt; ein Abweichen des tatsächlichen vom deklarierten Volumen verwirft das Archiv.
+- Grenzverletzungen und beschädigte Archive liefern „nicht erkannt" (`Load` = `false`), niemals eine Exception.
+- Das XML-Parsing läuft unter gehärteten Leseeinstellungen (DTDs verboten, Resolver deaktiviert) und ist gegen XXE- und Entity-Expansion-Angriffe abgesichert.
+
+**Umsetzung:** `Sparkasse_Camt_StatementFile.Load`, `SparkasseCamtFormat.HasZipSignature`/`TryExtractEntries`/`SafeXmlReaderSettings`.
 ## Aufteilung (Split) einer Entwurfszeile
 
 **Beschreibung:** Eine Entwurfszeile (Eltern-Zeile) kann über `SplitDraftId` auf einen anderen Entwurf (Kind- bzw. Split-Entwurf) verweisen, der dann nicht eigenständig, sondern indirekt über diese Eltern-Zeile mitgebucht wird — typischer Fall: die Kreditkartenabrechnung als Split der Abbuchungszeile auf dem Girokonto.

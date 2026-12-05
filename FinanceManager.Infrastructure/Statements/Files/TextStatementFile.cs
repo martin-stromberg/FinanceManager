@@ -29,10 +29,12 @@ namespace FinanceManager.Infrastructure.Statements.Files
         /// Attempts to load the specified file as a text-based file, validating that the provided bytes represent a
         /// supported text encoding.
         /// </summary>
-        /// <remarks>This method checks for common text file encodings, including UTF-8 and UTF-16 with or
-        /// without a byte order mark (BOM), and rejects files containing embedded NUL bytes or invalid UTF-8 sequences.
-        /// Files that do not meet these criteria are not loaded as text and the method returns false. The method will
-        /// additionally attempt several legacy code pages (e.g. Windows-1252) and choose the first encoding that
+        /// <remarks>This method checks for common text file encodings, including UTF-8 and UTF-16
+        /// identified by a byte order mark (BOM), and rejects files containing embedded NUL bytes or
+        /// invalid UTF-8 sequences. UTF-16 files without a BOM are not recognized: their embedded NUL
+        /// bytes make the heuristic below treat them as binary. Files that do not meet these criteria
+        /// are not loaded as text and the method returns false. The method will additionally attempt
+        /// several legacy code pages (e.g. Windows-1252) and choose the first encoding that
         /// round-trips the bytes without loss.</remarks>
         /// <param name="fileName">The original filename of the statement file (used for logging or metadata). May be null or empty.</param>
         /// <param name="fileBytes">The contents of the file to load, as a byte array. Must not be null or empty.</param>
@@ -47,14 +49,9 @@ namespace FinanceManager.Infrastructure.Statements.Files
 
             Logger?.LogInformation("Loading text file {FileName} ({Size} bytes)", fileName ?? "<null>", fileBytes.Length);
 
-            // Quick heuristic: presence of embedded NUL bytes strongly indicates a binary file
-            if (fileBytes.Any(b => b == 0))
-            {
-                Logger?.LogDebug("File {FileName} contains embedded NUL bytes -> treat as binary", fileName ?? "<null>");
-                return false;
-            }
-
-            // Check for common BOMs (UTF-8, UTF-16 LE/BE) -> select corresponding encoding
+            // Check for common BOMs (UTF-8, UTF-16 LE/BE) first: a byte order mark identifies the
+            // encoding unambiguously, and UTF-16 content legitimately contains NUL bytes, so this
+            // must run before the NUL-byte heuristic below.
             if (fileBytes.Length >= 3 && fileBytes[0] == 0xEF && fileBytes[1] == 0xBB && fileBytes[2] == 0xBF)
             {
                 DetectedEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
@@ -72,6 +69,14 @@ namespace FinanceManager.Infrastructure.Statements.Files
                 DetectedEncoding = new UnicodeEncoding(bigEndian: true, byteOrderMark: true);
                 Logger?.LogDebug("Detected UTF-16 BE BOM for file {FileName}", fileName ?? "<null}");
                 return true; // UTF-16 BE BOM
+            }
+
+            // Quick heuristic: presence of embedded NUL bytes strongly indicates a binary file
+            // (files with a BOM already returned above, so only BOM-less candidates reach this check)
+            if (fileBytes.Any(b => b == 0))
+            {
+                Logger?.LogDebug("File {FileName} contains embedded NUL bytes -> treat as binary", fileName ?? "<null>");
+                return false;
             }
 
             // Attempt strict UTF-8 decode first

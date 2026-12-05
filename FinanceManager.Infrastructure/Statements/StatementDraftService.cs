@@ -136,7 +136,10 @@ public sealed partial class StatementDraftService : IStatementDraftService
             new ING_CSV_StatementFileParser(NullLogger<ING_CSV_StatementFileParser>.Instance),
             new Wuestenrot_StatementFileParser(NullLogger<Wuestenrot_StatementFileParser>.Instance),
             new Barclays_PDF_StatementFileParser(NullLogger<Barclays_PDF_StatementFileParser>.Instance),
-            new Backup_JSON_StatementFileParser()
+            new Backup_JSON_StatementFileParser(),
+            new Sparkasse_CSV_StatementFileParser(NullLogger<Sparkasse_CSV_StatementFileParser>.Instance),
+            new Sparkasse_MT940_StatementFileParser(NullLogger<Sparkasse_MT940_StatementFileParser>.Instance),
+            new Sparkasse_Camt_StatementFileParser(NullLogger<Sparkasse_Camt_StatementFileParser>.Instance)
         };
     }
 

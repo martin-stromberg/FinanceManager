@@ -80,6 +80,10 @@ namespace FinanceManager.Web.ViewModels.Common
         /// <returns>The result.</returns>
         protected readonly Dictionary<string, object?> _pendingFieldValues = new();
 
+        private sealed record CardFieldBaseline(string? Text, decimal? Amount, bool? BoolValue, Guid? ValueId, Guid? SymbolId);
+
+        private readonly Dictionary<string, CardFieldBaseline> _fieldBaselineValues = new(StringComparer.Ordinal);
+
         /// <summary>
         /// Initializes a new instance of <see cref="BaseCardViewModel{TKeyValue}"/>.
         /// </summary>
@@ -99,6 +103,22 @@ namespace FinanceManager.Web.ViewModels.Common
         public bool HasPendingChanges => _pendingFieldValues.Count > 0;
 
         /// <summary>
+        /// Indicates whether the card master-data fields themselves hold unsaved pending values.
+        /// Unlike <see cref="HasPendingChanges"/> — which derived cards may hide with a wider
+        /// aggregate over several areas — this query always reflects only the field-level
+        /// pending dictionary, so generic card rendering can badge dirty card fields uniformly
+        /// across all card types. Purely additive; overriding is not expected but allowed.
+        /// </summary>
+        public virtual bool HasCardFieldPendingChanges => _pendingFieldValues.Count > 0;
+
+        /// <summary>
+        /// Indicates whether the card is currently inside a save operation. Card types with
+        /// multi-step persistence override this so the generic renderer can lock editing while
+        /// the immutable save snapshot is being persisted.
+        /// </summary>
+        public virtual bool IsSaving => false;
+
+        /// <summary>
         /// Optional chart view model displayed alongside the card. Default is <c>null</c>.
         /// </summary>
         public virtual AggregateBarChartViewModel? ChartViewModel => null;
@@ -111,7 +131,15 @@ namespace FinanceManager.Web.ViewModels.Common
         public virtual void ValidateFieldValue(CardField field, object? newValue)
         {
             if (field == null) return;
-            _pendingFieldValues[field.LabelKey] = newValue;
+            if (IsSaving) return;
+            if (IsSameAsBaseline(field, newValue))
+            {
+                _pendingFieldValues.Remove(field.LabelKey);
+            }
+            else
+            {
+                _pendingFieldValues[field.LabelKey] = newValue;
+            }
             RaiseStateChanged();
         }
 
@@ -123,7 +151,8 @@ namespace FinanceManager.Web.ViewModels.Common
         public virtual void ValidateLookupField(CardField field, LookupItem? item)
         {
             if (field == null) return;
-            if (item == null)
+            if (IsSaving) return;
+            if (item == null || IsSameAsBaseline(field, item))
             {
                 _pendingFieldValues.Remove(field.LabelKey);
             }
@@ -134,11 +163,93 @@ namespace FinanceManager.Web.ViewModels.Common
             RaiseStateChanged();
         }
 
+        private bool IsSameAsBaseline(CardField field, object? newValue)
+        {
+            if (!_fieldBaselineValues.TryGetValue(field.LabelKey, out var baseline))
+            {
+                return false;
+            }
+
+            if (newValue is LookupItem lookup)
+            {
+                // The persisted fachliche value of a lookup is the id; the display text is
+                // derived and may be unresolved, stale or renamed externally. Comparing it
+                // would keep the field phantom-dirty when the user re-selects exactly the
+                // same record, so the baseline comparison uses the id alone.
+                return baseline.ValueId == lookup.Key;
+            }
+
+            switch (field.Kind)
+            {
+                case CardFieldKind.Boolean:
+                    if (newValue is bool b) return baseline.BoolValue == b;
+                    if (newValue is string bs && bool.TryParse(bs, out var parsedBool)) return baseline.BoolValue == parsedBool;
+                    return false;
+                case CardFieldKind.Currency:
+                    if (newValue is decimal d) return baseline.Amount == d;
+                    if (newValue is null) return baseline.Amount is null;
+                    if (newValue is string currencyText)
+                    {
+                        if (string.Equals((baseline.Text ?? string.Empty).Trim(), currencyText.Trim(), StringComparison.Ordinal)) return true;
+                        if (decimal.TryParse(currencyText, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.CurrentCulture, out var parsedAmount)
+                            && baseline.Amount.HasValue)
+                        {
+                            return baseline.Amount.Value == parsedAmount;
+                        }
+                    }
+                    return false;
+                case CardFieldKind.Date:
+                    if (newValue is not string dateText)
+                    {
+                        return newValue is null && string.IsNullOrWhiteSpace(baseline.Text);
+                    }
+                    if (string.Equals((baseline.Text ?? string.Empty).Trim(), dateText.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+                    if (TryParseDate(baseline.Text, out var baselineDate) && TryParseDate(dateText, out var newDate))
+                    {
+                        return baselineDate.Date == newDate.Date;
+                    }
+                    return string.IsNullOrWhiteSpace(baseline.Text) && string.IsNullOrWhiteSpace(dateText);
+                default:
+                    if (newValue is Guid g) return baseline.ValueId == g || baseline.SymbolId == g;
+                    var newText = newValue?.ToString() ?? string.Empty;
+                    var baselineText = baseline.Text ?? string.Empty;
+                    return string.Equals(baselineText, newText, StringComparison.Ordinal);
+            }
+        }
+
+        private static bool TryParseDate(string? text, out DateTime value)
+        {
+            if (DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out value))
+            {
+                return true;
+            }
+            return DateTime.TryParse(text, System.Globalization.CultureInfo.CurrentCulture,
+                System.Globalization.DateTimeStyles.None, out value);
+        }
+
         /// <summary>
         /// Clears all pending changes stored in the view model.
         /// </summary>
         protected void ClearPendingChanges()
             => _pendingFieldValues.Clear();
+
+        /// <summary>
+        /// Removes exactly those pending values that are still unchanged since a save snapshot was
+        /// taken. A value edited again while the save was in flight stays pending for the next save.
+        /// </summary>
+        /// <param name="snapshotPendingValues">Immutable copy of the pending values used by the save.</param>
+        protected void RemovePendingValuesIfUnchanged(IReadOnlyDictionary<string, object?> snapshotPendingValues)
+        {
+            foreach (var (key, snapshotValue) in snapshotPendingValues)
+            {
+                if (_pendingFieldValues.TryGetValue(key, out var current)
+                    && Equals(snapshotValue, current))
+                {
+                    _pendingFieldValues.Remove(key);
+                }
+            }
+        }
 
         /// <summary>
         /// Resolves the effective <see cref="Guid"/> value of a card field. A non-<c>null</c> pending
@@ -171,6 +282,18 @@ namespace FinanceManager.Web.ViewModels.Common
             return fallback == Guid.Empty ? null : fallback;
         }
 
+        private void CaptureFieldBaselines(CardRecord record)
+        {
+            foreach (var field in record.Fields)
+            {
+                if (field == null) continue;
+                // The record passed in here is authoritative server state. Capture it even when
+                // a pending value exists; the pending value is applied only after this capture.
+                _fieldBaselineValues[field.LabelKey] = new CardFieldBaseline(
+                    field.Text, field.Amount, field.BoolValue, field.ValueId, field.SymbolId);
+            }
+        }
+
         /// <summary>
         /// Applies in-memory pending field overrides to the supplied <see cref="CardRecord"/> instance.
         /// This mutates the provided record so the UI can render the pending values without persisting them.
@@ -180,6 +303,7 @@ namespace FinanceManager.Web.ViewModels.Common
         public virtual CardRecord ApplyPendingValues(CardRecord record)
         {
             if (record == null) return record!;
+            CaptureFieldBaselines(record);
             foreach (var f in record.Fields)
             {
                 if (f == null) continue;

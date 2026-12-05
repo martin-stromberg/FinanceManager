@@ -3219,6 +3219,12 @@
   <data name="Mcp_Filters_PendingMatrix" xml:space="preserve"><value>Save the rights matrix first.</value></data>
   <data name="Mcp_Filters_Unclassified" xml:space="preserve"><value>Records without a category are not matched by a set filter.</value></data>
   <data name="Mcp_Filters_Set" xml:space="preserve"><value>set</value></data>
+  <data name="Badge_UnsavedChanges" xml:space="preserve"><value>Unsaved changes</value></data>
+  <data name="Mcp_SavePartialFailure_Title" xml:space="preserve"><value>Save partially failed</value></data>
+  <data name="Mcp_SavePartialFailure_Message" xml:space="preserve"><value>The area {0} could not be saved. Areas already saved successfully are in effect. You can run "Save" again (every area is replaced completely, so retrying is safe) or choose "Reset" to discard the remaining drafts.</value></data>
+  <data name="Mcp_SaveReloadFailure_Message" xml:space="preserve"><value>The area {0} could not be saved. Areas already saved successfully are in effect, but the current state could not be reloaded. Reload the card completely (for example by navigating back and reopening it) before saving further changes.</value></data>
+  <data name="Mcp_Filters_NewScopesAfterSave" xml:space="preserve"><value>Filters for newly added rights can be set after saving.</value></data>
+  <data name="Mcp_Section_RightsMatrix" xml:space="preserve"><value>Rights matrix</value></data>
   <data name="Mcp_Ribbon_RotateToken" xml:space="preserve"><value>Rotate token</value></data>
   <data name="Mcp_Ribbon_Revoke" xml:space="preserve"><value>Revoke access</value></data>
   <data name="Confirmation_McpRotate_Title" xml:space="preserve"><value>Rotate token</value></data>
@@ -3238,6 +3244,7 @@
   <data name="Btn_Back" xml:space="preserve"><value>Back</value></data>
   <data name="Btn_Next" xml:space="preserve"><value>Next</value></data>
   <data name="Err_NotFound" xml:space="preserve"><value>Not found.</value></data>
+  <data name="Err_Save" xml:space="preserve"><value>The changes could not be saved.</value></data>
   <data name="Err_Mcp_Disabled" xml:space="preserve"><value>The AI integration (MCP) is disabled on the server.</value></data>
   <data name="Err_Mcp_NameInUse" xml:space="preserve"><value>An access with this name already exists.</value></data>
   <data name="Err_Mcp_InvalidScope" xml:space="preserve"><value>The given rights profile is invalid.</value></data>
@@ -3551,4 +3558,9 @@
   <data name="StandardSymbol_Wallet" xml:space="preserve"><value>Wallet</value></data>
   <data name="StandardSymbol_Coins" xml:space="preserve"><value>Coins</value></data>
   <data name="StandardSymbol_Safe" xml:space="preserve"><value>Safe</value></data>
+  <data name="Mcp_SaveConflict_LevelDowngrade" xml:space="preserve"><value>The selected level is not "Custom". Open rights-matrix or filter drafts therefore cannot be saved. Change the level back to "Custom" or use "Reset" to discard those drafts.</value></data>
+  <data name="Mcp_Matrix_LevelConflictHint" xml:space="preserve"><value>The rights matrix and filters can only be edited on the "Custom" level. The open drafts do not match the selected level. Change the level back to "Custom" or use "Reset" to discard the drafts.</value></data>
+  <data name="Mcp_SaveConflict_ApprovalMode" xml:space="preserve"><value>The selected approval mode is not "Granular (expert mode)". Open approval-grant drafts therefore cannot be saved. Change the mode back to "Granular (expert mode)" or use "Reset" to discard those drafts.</value></data>
+  <data name="Mcp_Grants_ModeConflictHint" xml:space="preserve"><value>Approval grants only take effect in the "Granular (expert mode)" approval mode. The open drafts do not match the selected mode. Change the mode back to "Granular (expert mode)" or use "Reset" to discard the drafts.</value></data>
+  <data name="Mcp_Filters_RemovedWithSave" xml:space="preserve"><value>This row will be removed when saved; its filter inputs are disabled.</value></data>
 </root>

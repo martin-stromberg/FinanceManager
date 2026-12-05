@@ -8,9 +8,9 @@ namespace FinanceManager.Tests.E2E;
 /// End-to-end verification of the "Zurücksetzen" ribbon action on the card detail pages: the
 /// action lives in the manage group right behind Save, stays disabled while no pending edits
 /// exist and — when clicked — visibly restores the persisted (or initial) field values without
-/// reloading the record. The MCP access card additionally proves the documented special case
-/// that a reset only discards the card fields while the immediately-persisted scope profile
-/// stays untouched.
+/// reloading the record. The MCP access card additionally proves that resetting a card-field
+/// draft never sends any scope/filter/grant write: with no open rights draft the persisted
+/// scope profile stays untouched.
 /// </summary>
 [Collection(PlaywrightCollection.CollectionName)]
 public sealed class CardResetPlaywrightTests
@@ -138,8 +138,8 @@ public sealed class CardResetPlaywrightTests
     }
 
     /// <summary>
-    /// MCP access card special case: Reset only discards the card fields — the scope profile
-    /// persisted immediately through its own endpoint must be left untouched.
+    /// MCP access card: Reset discards the card-field draft; since no rights draft is open,
+    /// the persisted scope profile must be left untouched (no scope/filter/grant write happens).
     /// </summary>
     [Fact]
     public async Task McpAccessCard_Reset_KeepsScopes()
@@ -190,7 +190,7 @@ public sealed class CardResetPlaywrightTests
             await Microsoft.Playwright.Assertions.Expect(nameInput).ToHaveValueAsync(originalName);
             await Microsoft.Playwright.Assertions.Expect(resetButton).ToBeDisabledAsync();
 
-            // The scope profile persists immediately through its own endpoint — Reset must not touch it.
+            // Scopes persist only through the central ribbon save — this Reset must not write them.
             var afterReset = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{created.Access.Id}");
             afterReset.EffectiveScopes.Should().ContainSingle(
                 s => s.DataType == (short)McpDataType.Postings && s.Right == (short)McpRightKind.Read,
