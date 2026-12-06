@@ -1,1 +1,0 @@
-node --test scripts/resolve-release-version.test.mjs scripts/generate-update-manifest.test.mjs

@@ -1,3 +1,9 @@
+## 2026-12-06 — Wartung: Ungenutzte iText-Abhängigkeit entfernt (Issue #650)
+
+- Die nachweislich ungenutzten, AGPLv3/kommerziell duallizenzierten NuGet-Pakete `itext` und `itext.bouncy-castle-adapter` wurden vollständig aus der Solution entfernt (direkte `PackageReference`-Einträge in `FinanceManager.Infrastructure`, `FinanceManager.Web` und `FinanceManager.Tests` sowie die funktionslose using-Direktive `using iText.StyledXmlParser.Jsoup.Nodes;` in `SetupImportService`). Damit ist die Lizenzlage des MIT-lizenzierten Projekts wieder konsistent; das transitive `BouncyCastle.Cryptography` entfällt mit, das separat referenzierte `Portable.BouncyCastle` bleibt unverändert.
+- Die Drittkomponentenliste auf der Rechtsseite (`/legal`) wurde korrigiert: Die entfernten iText-Pakete werden nicht mehr ausgewiesen; ergänzt wurden die bereits produktiv genutzten Pakete `AngleSharp`, `Markdig` und `PdfPig`. Der veraltete iText-Beispielskommentar in `.github/dependabot.yml` wurde auf `PdfPig + Markdig` umgestellt.
+- Reine Maintenance-Änderung ohne neues oder geändertes Anwendungsverhalten: Backup-/Importfunktionalität, Datenmodell, API und Benutzerführung bleiben unverändert — eine Anwenderdokumentation ist nicht erforderlich, da es kein dokumentationsfähiges Benutzerfeature gibt und die bestehende Hilfe die Drittkomponentenliste nicht beschreibt.
+
 ## 2026-12-05 — Status-Spalte der Kontoauszug-Eintragstabelle zeigt lokalisierten Text (Issue #641)
 
 - Die Spalte „Status" der Kontoauszug-Eintragstabelle zeigt in der Desktop-Normalansicht und im Schnellbearbeitungsmodus (`QuickEditTable`) jetzt den lokalisierten Statustext („Offen", „Angekündigt", „Kontiert", „Bereits gebucht") statt des rohen Enum-Namens. Die Umstellung nutzt die bereits vorhandene Hilfsmethode `BuildStatusText` bzw. `StatementDraftEntriesListViewModel.GetStatusText`.
