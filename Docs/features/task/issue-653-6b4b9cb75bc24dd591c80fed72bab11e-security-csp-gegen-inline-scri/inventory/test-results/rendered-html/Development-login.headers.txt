@@ -1,0 +1,10 @@
+Status: 200 OK
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'
+blazor-enhanced-nav: allow
+Set-Cookie: FinanceManager.Antiforgery=CfDJ8A01FDFIdqJEllLlLrlmLWUPUhN1SkyOshQjdUWXHCsmF472CEhenL54-roGzSc8pfkCpES5ZfkSDkRJTi9gX0Hb2otsuEvvMRiDG9CUSfhe4QdgaDSfXEG_QNdI1ZWLSlzlp5WmqOckjOP9CH7ZvY4; path=/; samesite=lax; httponly
+X-Frame-Options: SAMEORIGIN
+Cache-Control: no-store, no-cache, max-age=0
+Pragma: no-cache
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()
