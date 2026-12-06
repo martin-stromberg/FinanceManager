@@ -13,7 +13,7 @@ Datei: `FinanceManager.Infrastructure/Auth/UserAuthService.cs`
 | `ChangePasswordAsync` | `public` | Ändert Passwort über `UserManager.ChangePasswordAsync` und mappt Fehler auf stabile Codes (`UserAuthService.cs:325-345`). |
 | `ShouldCreateDemoDataForFirstUser` | `private` | Entscheidet, ob für den ersten Benutzer Demo-Daten erzeugt werden (`UserAuthService.cs:352-353`). |
 
-Abonnierte Events: keine im Code erkennbar.  
+Abonnierte Events: keine im Code erkennbar.
 Publizierte Events: keine im Code erkennbar.
 
 ## `JwtTokenService`

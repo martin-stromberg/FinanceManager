@@ -1,0 +1,20 @@
+  Wiederherzustellende Projekte werden ermittelt...
+D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Web\FinanceManager.Web.csproj : warning NU1510: PackageReference Microsoft.Extensions.Http wird nicht gekürzt. Dieses Paket ist automatisch verfügbar und muss nicht explizit referenziert werden. Entfernen Sie das PackageReference-Element. [D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.sln]
+D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Web\FinanceManager.Web.csproj : warning NU1510: PackageReference Microsoft.Extensions.Identity.Core wird nicht gekürzt. Dieses Paket ist automatisch verfügbar und muss nicht explizit referenziert werden. Entfernen Sie das PackageReference-Element. [D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.sln]
+  Alle Projekte sind für die Wiederherstellung auf dem neuesten Stand.
+
+Die folgenden Quellen wurden verwendet:
+   D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\external\msTools.Web.Blazor
+   D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\external\msTools.Updater
+   https://api.nuget.org/v3/index.json
+   C:\Program Files (x86)\Microsoft SDKs\NuGetPackages\
+
+Für das angegebene Projekt "FinanceManager.Web" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "FinanceManager.Shared" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "FinanceManager.Domain" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "FinanceManager.Application" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "FinanceManager.Infrastructure" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "FinanceManager.Tests" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "FinanceManager.Tests.Integration" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "FinanceManager.Tests.E2E" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.
+Für das angegebene Projekt "FinanceManager.HelpSearchIndexGenerator" liegen gemäß den aktuellen Quellen keine anfälligen Pakete vor.

@@ -1,0 +1,12 @@
+  Wiederherzustellende Projekte werden ermittelt...
+D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Web\FinanceManager.Web.csproj : warning NU1510: PackageReference Microsoft.Extensions.Http wird nicht gekürzt. Dieses Paket ist automatisch verfügbar und muss nicht explizit referenziert werden. Entfernen Sie das PackageReference-Element. [D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.sln]
+D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Web\FinanceManager.Web.csproj : warning NU1510: PackageReference Microsoft.Extensions.Identity.Core wird nicht gekürzt. Dieses Paket ist automatisch verfügbar und muss nicht explizit referenziert werden. Entfernen Sie das PackageReference-Element. [D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.sln]
+  "D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\tools\FinanceManager.HelpSearchIndexGenerator\FinanceManager.HelpSearchIndexGenerator.csproj" wiederhergestellt (in 49 ms.).
+  "D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Shared\FinanceManager.Shared.csproj" wiederhergestellt (in 49 ms.).
+  "D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Domain\FinanceManager.Domain.csproj" wiederhergestellt (in 643 ms.).
+  "D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Application\FinanceManager.Application.csproj" wiederhergestellt (in 643 ms.).
+  "D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Infrastructure\FinanceManager.Infrastructure.csproj" wiederhergestellt (in 792 ms.).
+  "D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Web\FinanceManager.Web.csproj" wiederhergestellt (in 793 ms.).
+  "D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Tests\FinanceManager.Tests.csproj" wiederhergestellt (in 978 ms.).
+  "D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Tests.Integration\FinanceManager.Tests.Integration.csproj" wiederhergestellt (in 978 ms.).
+  "D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Tests.E2E\FinanceManager.Tests.E2E.csproj" wiederhergestellt (in 978 ms.).

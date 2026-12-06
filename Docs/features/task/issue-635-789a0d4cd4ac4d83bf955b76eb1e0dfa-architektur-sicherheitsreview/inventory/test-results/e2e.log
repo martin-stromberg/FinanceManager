@@ -1,0 +1,24 @@
+Ausführen von Tests von D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Tests.E2E\bin\Debug\net10.0\FinanceManager.Tests.E2E.dll (net10.0|x64)
+     Warning:
+     The component "Fluent Assertions" is governed by the rules defined in the Xceed License Agreement and
+     the Xceed Fluent Assertions Community License. You may use Fluent Assertions free of charge for
+     non-commercial use only. An active subscription is required to use Fluent Assertions for commercial use.
+
+     Please contact Xceed Sales mailto:sales@xceed.com to acquire a subscription at a very low cost.
+
+     A paid commercial license supports the development and continued increasing support of
+     Fluent Assertions users under both commercial and community licenses. Help us
+     keep Fluent Assertions at the forefront of unit testing.
+
+     For more information, visit https://xceed.com/products/unit-testing/fluent-assertions/
+fehlerhaft FinanceManager.Tests.E2E.AccountsOverviewStatisticsPlaywrightTests.AccountsOverview_StatisticsFailure_ShowsErrorAndLeavesTableUsable (11s 461ms)
+  von D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Tests.E2E\bin\Debug\net10.0\FinanceManager.Tests.E2E.dll (net10.0|x64)
+  Xunit.MicrosoftTestingPlatform.XunitException: System.TimeoutException : Timeout 10000ms exceeded.
+  Call log:
+    - waiting for Locator(".accounts-statistics").Locator("button")
+    um Microsoft.Playwright.Transport.Connection.InnerSendMessageToServerAsync[T](ChannelOwner object, String method, Dictionary`2 dictionary, Boolean keepNulls, Nullable`1 timeout) in /_/src/Playwright/Transport/Connection.cs:236
+    um Microsoft.Playwright.Transport.Connection.WrapApiCallAsync[T](Func`1 action, Boolean isInternal, String title) in /_/src/Playwright/Transport/Connection.cs:558
+    um FinanceManager.Tests.E2E.ListPageGateway.RetryStatisticsAsync() in D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Tests.E2E\Helpers\ListPageGateway.cs:76
+    um FinanceManager.Tests.E2E.AccountsOverviewStatisticsPlaywrightTests.AccountsOverview_StatisticsFailure_ShowsErrorAndLeavesTableUsable() in D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Tests.E2E\Tests\Accounts\AccountsOverviewStatisticsPlaywrightTests.cs:424
+    um FinanceManager.Tests.E2E.AccountsOverviewStatisticsPlaywrightTests.AccountsOverview_StatisticsFailure_ShowsErrorAndLeavesTableUsable() in D:\Repositories\softwareschmiede\789a0d4c-d4ac-4d83-bf95-5b76eb1e0dfa\FinanceManager.Tests.E2E\Tests\Accounts\AccountsOverviewStatisticsPlaywrightTests.cs:429
+    --- End of stack trace from previous location ---

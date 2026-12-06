@@ -25,7 +25,7 @@ Stand der Faktenaufnahme: 2026-12-06, Commit `527aaaf781d61a88420700bb7c82b80b93
 
 ## Logging und Diagnose
 
-- Serilog wird über `builder.ConfigureLogging()` eingerichtet (`FinanceManager.Web/Program.cs:23-25`).
+- Das Logging wird über `builder.ConfigureLogging()` eingerichtet — dies nutzt `Microsoft.Extensions.Logging` mit Konsole und eigenem File-Logger, **nicht** die referenzierten aber ungenutzten Serilog-Pakete (`FinanceManager.Web/Program.cs:23-25`, `FinanceManager.Web/ProgramExtensions.cs:64-76`). *Korrigiert am 2026-12-06 nach Code-Review-Befund: ursprünglich fälschlich als Serilog-Einrichtung beschrieben.*
 - Produktiv ist Datei-Logging aktiviert: `logs/app-{date}.log`, 10 Dateien, 10 MiB je Datei, Roll-on-file-size, keine Scopes, lokale Zeit (`FinanceManager.Web/appsettings.Production.json:54-63`).
 - `RequestLoggingMiddleware` ist registriert; in Produktion ist dessen LogLevel auf Warning gesetzt (`FinanceManager.Web/ProgramExtensions.cs:689-691`, `FinanceManager.Web/appsettings.Production.json:2-8`).
 - `HealthController` stellt einen anonymen Health-Endpunkt bereit (`FinanceManager.Web/Controllers/HealthController.cs`).
