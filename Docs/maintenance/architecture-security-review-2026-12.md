@@ -10,7 +10,7 @@
 | Auslöser | GitHub-Issue #635 „Architektur- & Sicherheitsreview – 2026-12" (aus `monthly-architecture-security-review.yml` erzeugt) |
 | Ergebnisumfang | Reiner Analysebericht; keine Produktcode-, Konfigurations- oder Workflow-Änderung |
 
-**Methode:** Risikobasierter, zeitlich begrenzter Einzeldurchlauf ohne vollständige Code-Review-Tiefe. Grundlage ist die am selben Stichtag erstellte Bestandsaufnahme unter `docs/features/task/issue-635-789a0d4cd4ac4d83bf955b76eb1e0dfa-architektur-sicherheitsreview/` (Detailinventare `dependencies.md`, `auth.md`, `models.md`, `logic.md`, `interfaces.md`, `architektur.md`, `security-basics.md`, `betrieb.md`, `ci.md`, `tests.md` sowie Scan-Rohlogs unter `inventory/test-results/`). Diese Fakten wurden durch gezielte eigene Code-Nachprüfungen (JWT-Validierungsparameter, PBKDF2-Konstanten, Forwarded-Headers-Konfiguration, Serilog-Nutzung, Rate-Limiting am Login-Endpunkt, PdfPig-/itext-Verwendung, Lizenzlage) ergänzt. Vertieft wurde nur dort, wo die Bestandsaufnahme ein erkennbares Sicherheits- oder Wartbarkeitsrisiko nahelegte. Jeder Befund ist als **repo-belegt** (mit Dateipfad/Zeile oder Scan-Log), **deploymentabhängig** oder **nicht abschließend bewertbar** gekennzeichnet.
+**Methode:** Risikobasierter, zeitlich begrenzter Einzeldurchlauf ohne vollständige Code-Review-Tiefe. Grundlage ist die am selben Stichtag erstellte Bestandsaufnahme unter `Docs/features/task/issue-635-789a0d4cd4ac4d83bf955b76eb1e0dfa-architektur-sicherheitsreview/` (Detailinventare `dependencies.md`, `auth.md`, `models.md`, `logic.md`, `interfaces.md`, `architektur.md`, `security-basics.md`, `betrieb.md`, `ci.md`, `tests.md` sowie Scan-Rohlogs unter `inventory/test-results/`). Diese Fakten wurden durch gezielte eigene Code-Nachprüfungen (JWT-Validierungsparameter, PBKDF2-Konstanten, Forwarded-Headers-Konfiguration, Serilog-Nutzung, Rate-Limiting am Login-Endpunkt, PdfPig-/itext-Verwendung, Lizenzlage) ergänzt. Vertieft wurde nur dort, wo die Bestandsaufnahme ein erkennbares Sicherheits- oder Wartbarkeitsrisiko nahelegte. Jeder Befund ist als **repo-belegt** (mit Dateipfad/Zeile oder Scan-Log), **deploymentabhängig** oder **nicht abschließend bewertbar** gekennzeichnet.
 
 **Baseline:** In `Docs/` (inkl. `Docs/maintenance/`) und im Feature-Verzeichnis wurde kein früherer Architektur-/Sicherheitsreview-Bericht gefunden. Es liegt **keine Baseline** vor; dieser Bericht ist der erste seiner Art und kann künftig selbst als Baseline dienen. Aussagen der Form „neu seit dem letzten Review" werden daher nicht verwendet.
 
@@ -279,7 +279,7 @@ Die CI nutzt `10.0.x`; lokal kann ein anderes Haupt-SDK greifen (im Inventurlauf
 
 **Repository-interne Evidenz (Stichtag 2026-12-06, Commit `527aaaf781d61a88420700bb7c82b80b93d5a912`):**
 
-- Scan-Rohlogs: `docs/features/task/issue-635-789a0d4cd4ac4d83bf955b76eb1e0dfa-architektur-sicherheitsreview/inventory/test-results/` (`nuget-vulnerable.log`, `nuget-outdated.log`, `nuget-deprecated.log`, `nuget-restore.log`, `build-unit-integration.log`, `e2e.log`)
+- Scan-Rohlogs: `Docs/features/task/issue-635-789a0d4cd4ac4d83bf955b76eb1e0dfa-architektur-sicherheitsreview/inventory/test-results/` (`nuget-vulnerable.log`, `nuget-outdated.log`, `nuget-deprecated.log`, `nuget-restore.log`, `build-unit-integration.log`, `e2e.log`)
 - Detailinventare: gleicher Pfad, `inventory/*.md`
 - Code-Nachweise: jeweils inline in den Befunden mit Dateipfad/Zeile zitiert
 

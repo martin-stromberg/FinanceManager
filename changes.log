@@ -1,3 +1,8 @@
+## 2026-12-06 — Architektur- & Sicherheitsreview 2026-12 durchgeführt (Issue #635)
+
+- Reines Review-/Dokumentationsartefakt ohne Produktcode-Änderung: Die Codebase wurde am Stichtag 2026-12-06 (Commit `527aaaf7`) einem risikobasierten Architektur- und Sicherheitsreview unterzogen — NuGet-Abhängigkeiten inklusive transitiver und vendored Pakete, Authentifizierung/Autorisierung (JWT, PBKDF2, Owner-Filterung), Betriebsaspekte, Plattformempfehlungen (.NET 10, ASP.NET Core, Blazor Server, EF Core 10/SQLite) sowie die Build-/CI-Sicherheitsautomatisierung (Dependabot, Security-Scan, wiederkehrende Review-Workflows).
+- Ergebnis ist der Bericht `Docs/maintenance/architecture-security-review-2026-12.md` mit Bewertungsstichtag, geprüften Paketversionen, quellenbelegten Befunden und einer priorisierten, issue-reifen Empfehlungsliste — getrennt in sofort sicherheitsrelevante Maßnahmen und strategische Modernisierung; der Bericht ist der erste seiner Art und dient künftig als Baseline.
+
 ## 2026-12-05 — Status-Spalte der Kontoauszug-Eintragstabelle zeigt lokalisierten Text (Issue #641)
 
 - Die Spalte „Status" der Kontoauszug-Eintragstabelle zeigt in der Desktop-Normalansicht und im Schnellbearbeitungsmodus (`QuickEditTable`) jetzt den lokalisierten Statustext („Offen", „Angekündigt", „Kontiert", „Bereits gebucht") statt des rohen Enum-Namens. Die Umstellung nutzt die bereits vorhandene Hilfsmethode `BuildStatusText` bzw. `StatementDraftEntriesListViewModel.GetStatusText`.

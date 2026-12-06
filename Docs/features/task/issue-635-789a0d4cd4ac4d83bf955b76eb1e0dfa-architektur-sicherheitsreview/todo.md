@@ -5,7 +5,7 @@ Branch: `task/issue-635-789a0d4cd4ac4d83bf955b76eb1e0dfa-architektur-sicherheits
 | Status | Schritt | Beschreibung | Artefakt |
 |--------|---------|--------------|----------|
 | [x] | 1 | Branch-Name ermitteln | – |
-| [x] | 2 | Verzeichnisstruktur vorbereiten | `docs/features/{branchname}/` |
+| [x] | 2 | Verzeichnisstruktur vorbereiten | `Docs/features/{branchname}/` |
 | [x] | – | Einstiegspunkt ermitteln | – |
 | [x] | 3 | Anforderung übersetzen (Unteragent) | `requirement.md` |
 | [x] | 4 | Bestandsaufnahme (Unteragent) | `inventory.md`, `inventory/` |
