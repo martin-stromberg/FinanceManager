@@ -16,21 +16,27 @@ public sealed class McpOptions
     public const string SectionName = "Mcp";
 
     /// <summary>Token hash options.</summary>
+    /// <value>The token hash options.</value>
     public McpTokenHashOptions TokenHash { get; set; } = new();
 
     /// <summary>Rate-limit tiers of the MCP endpoint and tool classes.</summary>
+    /// <value>The rate-limiting options.</value>
     public McpRateLimitingOptions RateLimiting { get; set; } = new();
 
     /// <summary>Approval defaults (effective from the approval feature onward).</summary>
+    /// <value>The approval defaults.</value>
     public McpApprovalOptions Approval { get; set; } = new();
 
     /// <summary>Anomaly-detection thresholds.</summary>
+    /// <value>The anomaly-detection thresholds.</value>
     public McpAnomalyOptions Anomaly { get; set; } = new();
 
     /// <summary>SSE subscription options of the <c>GET /mcp</c> stream (F-1101).</summary>
+    /// <value>The SSE subscription options.</value>
     public McpSseOptions Sse { get; set; } = new();
 
     /// <summary>Audit/request retention options (F-1104, audit-konzept.md §5).</summary>
+    /// <value>The audit/request retention options.</value>
     public McpRetentionOptions Retention { get; set; } = new();
 }
 
@@ -40,8 +46,13 @@ public sealed class McpOptions
 public sealed class McpTokenHashOptions
 {
     /// <summary>
-    /// PBKDF2 iteration count. Default follows the <c>Pbkdf2IdentityPasswordHasher</c>
+    /// PBKDF2 iteration count. Default follows the former <c>Pbkdf2IdentityPasswordHasher</c>
     /// reference value (100.000); the ≥160-bit secret makes the count non-critical.
+    /// Deliberately <b>not</b> raised together with the password hasher's OWASP-driven increase
+    /// to 600,000 (issue #652): unlike human-chosen passwords, the token secret carries ≥160 bits
+    /// of entropy, so no dictionary attack is possible, while the verification runs on <i>every</i>
+    /// MCP request - a higher count would cost CPU per request and widen the DoS surface without
+    /// any security gain.
     /// </summary>
     public int Iterations { get; set; } = 100_000;
 }
@@ -55,26 +66,33 @@ public sealed class McpRateLimitingOptions
     /// <summary>
     /// Endpoint-level fixed window partitioned by the access key hint (authenticated path).
     /// </summary>
+    /// <value>The endpoint-level fixed window partitioned by the access key hint.</value>
     public McpRateLimitTier Endpoint { get; set; } = new() { PermitLimit = 600, WindowSeconds = 60 };
 
     /// <summary>
     /// Stricter fixed window partitioned by client IP for requests without a parseable token.
     /// </summary>
+    /// <value>The fixed window partitioned by client IP for unauthenticated requests.</value>
     public McpRateLimitTier Unauthenticated { get; set; } = new() { PermitLimit = 60, WindowSeconds = 60 };
 
     /// <summary>Per-access limit for tools of class Lesend.</summary>
+    /// <value>The per-access limit for tools of class Lesend.</value>
     public McpRateLimitTier Lesend { get; set; } = new() { PermitLimit = 300, WindowSeconds = 60 };
 
     /// <summary>Per-access limit for tools of class Vorschlagend.</summary>
+    /// <value>The per-access limit for tools of class Vorschlagend.</value>
     public McpRateLimitTier Vorschlagend { get; set; } = new() { PermitLimit = 60, WindowSeconds = 60 };
 
     /// <summary>Per-access limit for tools of class Schreibvorbereitend.</summary>
+    /// <value>The per-access limit for tools of class Schreibvorbereitend.</value>
     public McpRateLimitTier Schreibvorbereitend { get; set; } = new() { PermitLimit = 30, WindowSeconds = 60 };
 
     /// <summary>Per-access limit for tools of class Genehmigungspflichtig.</summary>
+    /// <value>The per-access limit for tools of class Genehmigungspflichtig.</value>
     public McpRateLimitTier Genehmigungspflichtig { get; set; } = new() { PermitLimit = 10, WindowSeconds = 60 };
 
     /// <summary>Per-access limit for meta tools (polling-friendly).</summary>
+    /// <value>The per-access limit for meta tools.</value>
     public McpRateLimitTier Meta { get; set; } = new() { PermitLimit = 60, WindowSeconds = 60 };
 
     /// <summary>
