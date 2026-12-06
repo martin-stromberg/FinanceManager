@@ -67,13 +67,13 @@ public sealed class Pbkdf2RehashOnLoginIntegrationTests
         using var _ = provider;
         var user = new User("legacyuser", CreateLegacyHash("secret-pw", LegacyIterations), false);
         db.Users.Add(user);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var firstCheck = await userManager.CheckPasswordAsync(user, "secret-pw");
         Assert.True(firstCheck, "legacy hash with correct password must verify");
 
         db.ChangeTracker.Clear();
-        var reloaded = await db.Users.SingleAsync(u => u.Id == user.Id);
+        var reloaded = await db.Users.SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
         var upgradedIterations = StoredIterationsOf(reloaded.PasswordHash!);
         Assert.True(upgradedIterations >= 600_000,
             $"stored hash should have been rehashed to the current iteration count, found {upgradedIterations}");
@@ -82,7 +82,7 @@ public sealed class Pbkdf2RehashOnLoginIntegrationTests
         Assert.True(secondCheck, "second login must verify against the upgraded hash");
 
         db.ChangeTracker.Clear();
-        var afterSecond = await db.Users.SingleAsync(u => u.Id == user.Id);
+        var afterSecond = await db.Users.SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
         Assert.Equal(reloaded.PasswordHash, afterSecond.PasswordHash);
     }
 
@@ -98,13 +98,13 @@ public sealed class Pbkdf2RehashOnLoginIntegrationTests
         var legacyHash = CreateLegacyHash("secret-pw", LegacyIterations);
         var user = new User("legacyuser2", legacyHash, false);
         db.Users.Add(user);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var check = await userManager.CheckPasswordAsync(user, "wrong-pw");
         Assert.False(check);
 
         db.ChangeTracker.Clear();
-        var reloaded = await db.Users.SingleAsync(u => u.Id == user.Id);
+        var reloaded = await db.Users.SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
         Assert.Equal(legacyHash, reloaded.PasswordHash);
     }
 }
