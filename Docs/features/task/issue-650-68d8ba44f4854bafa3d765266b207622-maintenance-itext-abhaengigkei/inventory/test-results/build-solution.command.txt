@@ -1,0 +1,1 @@
+dotnet build FinanceManager.sln --no-restore -c Debug
