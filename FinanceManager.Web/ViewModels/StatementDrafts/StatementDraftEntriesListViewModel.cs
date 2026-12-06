@@ -50,6 +50,16 @@ internal sealed class StatementDraftEntriesListViewModel : BaseListViewModel<Sta
         return BuildPostingTypeText(item.PostingType, _localizer);
     }
 
+    /// <summary>
+    /// Returns the localized display text for the status of the given item.
+    /// </summary>
+    /// <param name="item">The entry item.</param>
+    /// <returns>The localized status text, or the enum name as fallback.</returns>
+    public string GetStatusText(StatementDraftEntryItem item)
+    {
+        return BuildStatusText(item.Status, _localizer);
+    }
+
     public StatementDraftEntriesListViewModel(IServiceProvider sp, Guid draftId)
         : base(sp)
     {
@@ -612,7 +622,7 @@ internal sealed class StatementDraftEntriesListViewModel : BaseListViewModel<Sta
                 new ListCell(ListCellKind.Text, Text: (string.IsNullOrWhiteSpace(planName) && planSym == null) ? string.Empty : (planName ?? string.Empty), Muted: isMuted),
                 new ListCell(ListCellKind.Text, Text: (string.IsNullOrWhiteSpace(secName) && secSym == null) ? string.Empty : (secName ?? string.Empty), Muted: isMuted),
                 new ListCell(ListCellKind.Text, Text: BuildPostingTypeText(i.PostingType, L), Muted: isMuted),
-                new ListCell(ListCellKind.Text, Text: i.Status.ToString(), Muted: isMuted)
+                new ListCell(ListCellKind.Text, Text: BuildStatusText(i.Status, L), Muted: isMuted)
             };
             var mobileRows = BuildMobileRows(i, contactSym, contactName, planName, securityText, isMuted, L);
             // attach hint for this entry if available
@@ -739,6 +749,13 @@ internal sealed class StatementDraftEntriesListViewModel : BaseListViewModel<Sta
     internal static string BuildPostingTypeText(BankPostingType postingType, IStringLocalizer<Pages> localizer)
         => EnumDisplayTexts.GetText(postingType, localizer, emptyWhenUnspecified: true);
 
+    /// <summary>
+    /// Builds the localized display text for a status using the <c>EnumType_StatementDraftEntryStatus_*</c>
+    /// resource keys.
+    /// </summary>
+    /// <param name="status">The status to display.</param>
+    /// <param name="localizer">Localizer for the <c>EnumType_StatementDraftEntryStatus_*</c> keys.</param>
+    /// <returns>The localized text, or the enum name as fallback.</returns>
     private static string BuildStatusText(StatementDraftEntryStatus status, IStringLocalizer<Pages> localizer)
         => EnumDisplayTexts.GetText(status, localizer);
 

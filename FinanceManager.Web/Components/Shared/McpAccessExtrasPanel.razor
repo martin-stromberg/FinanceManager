@@ -45,7 +45,7 @@ else if (Provider?.Access is { } access)
             @if ((McpAccessStatus)access.Status != McpAccessStatus.Revoked)
             {
                 <div style="margin-top:.5rem;">
-                    <button type="button" class="btn" @onclick="RotateAsync">@L["Mcp_Ribbon_RotateToken"]</button>
+                    <button type="button" class="btn" disabled="@Provider.IsSaving" @onclick="RotateAsync">@L["Mcp_Ribbon_RotateToken"]</button>
                 </div>
             }
         </section>
@@ -67,15 +67,15 @@ else if (Provider?.Access is { } access)
             <div style="display:flex;flex-wrap:wrap;gap:.5rem;">
                 @if ((McpAccessStatus)access.Status == McpAccessStatus.Active)
                 {
-                    <button type="button" class="btn" @onclick="DeactivateAsync">@L["Ribbon_Deactivate"]</button>
+                    <button type="button" class="btn" disabled="@Provider.IsSaving" @onclick="DeactivateAsync">@L["Ribbon_Deactivate"]</button>
                 }
                 else if ((McpAccessStatus)access.Status == McpAccessStatus.Deactivated)
                 {
-                    <button type="button" class="btn" @onclick="ActivateAsync">@L["Ribbon_Activate"]</button>
+                    <button type="button" class="btn" disabled="@Provider.IsSaving" @onclick="ActivateAsync">@L["Ribbon_Activate"]</button>
                 }
                 @if ((McpAccessStatus)access.Status != McpAccessStatus.Revoked)
                 {
-                    <button type="button" class="btn btn-danger" @onclick="RevokeAsync">@L["Mcp_Ribbon_Revoke"]</button>
+                    <button type="button" class="btn btn-danger" disabled="@Provider.IsSaving" @onclick="RevokeAsync">@L["Mcp_Ribbon_Revoke"]</button>
                 }
             </div>
             <div style="margin-top:.5rem;color:var(--muted);font-size:.85rem;">@L["Mcp_StatusActions_Hint"]</div>

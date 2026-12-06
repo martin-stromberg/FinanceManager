@@ -29,6 +29,12 @@ else
     else if (Provider.CardRecord is not null)
     {
         <div class="card-view card-view-responsive" style="margin-top:1.25rem;width:100%;">
+            @if (Provider.HasCardFieldPendingChanges)
+            {
+                <div class="card-dirty-badge-wrap" style="margin-bottom:.35rem;">
+                    <DirtyBadge Area="card" />
+                </div>
+            }
             <table class="fm-table card card-table" style="width:100%;">
                 <tbody>
                     @if (Provider.CardRecord.Rows != null)
@@ -202,7 +208,7 @@ else
 
     private RenderFragment RenderEditableField(CardField f) => builder =>
     {
-        if (!f.Editable)
+        if (!f.Editable || Provider?.IsSaving == true)
         {
             builder.AddContent(0, RenderField(f));
             return;
@@ -268,6 +274,9 @@ else
             {
                 builder.OpenElement(20, "option");
                 builder.AddAttribute(21, "value", li.Name);
+                // Culture-invariant raw enum member name for culture-stable option addressing
+                // (e.g. E2E tests); the submitted/displayed value stays the localized text.
+                builder.AddAttribute(24, "data-value", li.RawValue ?? li.Name);
                 if (string.Equals(f.Text, li.Name, StringComparison.OrdinalIgnoreCase)) builder.AddAttribute(22, "selected", true);
                 var displayLabel = li.Name;
                 try
