@@ -82,6 +82,13 @@ namespace FinanceManager.Web
                 }
                 else
                 {
+                    var settingsSnapshot = UserImportSettingsRebuildGuard.CaptureIfRebuildPending(db, app.Logger);
+                    if (settingsSnapshot != null && databasePathAvailable)
+                    {
+                        UserImportSettingsRebuildGuard.CreatePreMigrationBackup(databasePath, app.Logger);
+                    }
+
+                    var recoveredLegacyDatabase = false;
                     try
                     {
                         db.Database.Migrate();
@@ -95,6 +102,12 @@ namespace FinanceManager.Web
                             db.Database.Migrate();
                             return true;
                         }, app.Logger);
+                        recoveredLegacyDatabase = true;
+                    }
+
+                    if (!recoveredLegacyDatabase)
+                    {
+                        UserImportSettingsRebuildGuard.RestoreAfterMigration(settingsSnapshot, db, app.Logger);
                     }
                 }
 

@@ -33,6 +33,11 @@ Neue statische Komponente für den kontrollierten Recovery-Pfad historischer, ni
 - Keine Typkonvertierung; SQLite ist lenient, aber unpassende Werte können als FK-Verletzungen oder spätere Laufzeitfehler auftauchen.
 - FK-Verletzungen nach der Kopie schlagen den Recovery nicht fehl (Report/Log), weil teilweise inkonsistente Altbestände erwartet werden.
 
+
+### UserImportSettingsRebuildGuard
+
+Zusätzlich zum Recovery-Pfad schützt `UserImportSettingsRebuildGuard` künftige Upgrades von Pre-v1.20-Datenbanken vor dem bekannten Einstellungsverlust der bereits veröffentlichten `FixUserImportSplitSettings`-Migration. Wenn diese Migration noch aussteht und die früher per Runtime-Patcher ergänzten Spalten bereits existieren, liest der Guard zehn benutzerbezogene Import-/Analyse-Einstellungen vor `Database.Migrate()` in einen Snapshot, legt zusätzlich eine konservative Dateikopie `*.before-usersettings-rebuild-*` der Datenbank an und schreibt die Werte nach erfolgreicher Migration transaktional zurück. Die veröffentlichte Migration selbst bleibt unverändert. Bereits früher verlorene Werte können nicht rekonstruiert werden; für noch nicht aktualisierte Altstände wird der Verlust verhindert. Restore-Fehler sind bewusst fatal statt stillschweigend, damit kein Datenverlust als normaler Start durchgeht.
+
 ## Webstart-Integration (umgesetzt)
 
 `StartupTaskExtensions.ApplyMigrationsAndSeed` ermittelt den SQLite-Dateipfad aus `db.Database.GetConnectionString()` und prüft vor der Migration, ob eine Legacy-DB ohne verwertbare Migrationshistorie vorliegt. In diesem Fall läuft `Recover` direkt mit `db.Database.Migrate()` als Recreate-Callback. Zusätzlich bleibt der bisherige `SqliteErrorCode == 1`-Pfad als Fallback erhalten: Schlägt die Migration mit diesem Fehlerbild fehl und die Datei ist eine erkannte Legacy-DB, wird dieselbe Recovery ausgelöst. Danach laufen unverändert `RunPostMigrationPatches`, Admin-Role-Seed und Auto-Initialisierung.
@@ -43,10 +48,10 @@ Nicht als Legacy erkannte oder anderweitig inkonsistente Datenbanken behalten da
 
 `FinanceManager.Tests/Infrastructure/`:
 
-- `LegacySqliteDatabaseRecoveryTests` (9 Facts): Legacy-Erkennung ohne Migrationshistorie, Nicht-Erkennung von frischen/migrierten/fehlenden DBs, Pfadauflösung inkl. `:memory:`-Ablehnung, Rename-Kollisionsbehandlung, **End-to-End-Recovery** gegen eine realistische `EnsureCreated()`-DB mit anschließender echter EF-Migration und Datenübernahme (`AspNetUsers`), `Users`/`Username`→`AspNetUsers`/`UserName`-Mapping (isoliert), Skipped-Rows-Report für entfernte Tabellen, Restore bei fehlschlagendem Recreate-Callback, ErrorCode-1-Guard, Restore bei fehlschlagender Datenkopie (kein Zurückbleiben einer leeren Ziel-DB).
+- `LegacySqliteDatabaseRecoveryTests` (9 Facts) sowie `UserImportSettingsRebuildGuardTests` (2 Facts): Legacy-Erkennung ohne Migrationshistorie, Nicht-Erkennung von frischen/migrierten/fehlenden DBs, Pfadauflösung inkl. `:memory:`-Ablehnung, Rename-Kollisionsbehandlung, **End-to-End-Recovery** gegen eine realistische `EnsureCreated()`-DB mit anschließender echter EF-Migration und Datenübernahme (`AspNetUsers`), `Users`/`Username`→`AspNetUsers`/`UserName`-Mapping (isoliert), Skipped-Rows-Report für entfernte Tabellen, Restore bei fehlschlagendem Recreate-Callback, ErrorCode-1-Guard, Restore bei fehlschlagender Datenkopie (kein Zurückbleiben einer leeren Ziel-DB).
 - `SchemaPatcherSourceGuardTests` (3 Facts): Reflexionstest gegen `EnsureAspNetUsers*`-Methoden, Stabilität der öffentlichen `RunPostMigrationPatches`-Signatur, Source-Guard gegen `ALTER TABLE`/`CREATE INDEX`/`CREATE TABLE`/`DROP TABLE`/`ADD COLUMN` im SchemaPatcher.
 - Bestehende `SchemaPatcherBackupMigrationTests` (Backup-Umzug) laufen unverändert grün.
 
-**Ergebnis:** `dotnet test --filter "FullyQualifiedName~LegacySqliteDatabaseRecoveryTests|FullyQualifiedName~SchemaPatcher"` → **15/15 bestanden** (0 Fehler, ~4 s).
+**Ergebnis:** `dotnet test --filter "FullyQualifiedName~LegacySqliteDatabaseRecoveryTests|FullyQualifiedName~SchemaPatcher"` → **17/17 bestanden** (0 Fehler, ~4 s).
 
 Keine Compilefehler durch den parallelen ProgramExtensions-Umbau festgestellt; die Webintegration des Recovery ist inzwischen in `StartupTaskExtensions` ergänzt worden.
