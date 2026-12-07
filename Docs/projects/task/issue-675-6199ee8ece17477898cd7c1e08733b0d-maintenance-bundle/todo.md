@@ -6,13 +6,13 @@ Branch: `task/issue-675-6199ee8ece17477898cd7c1e08733b0d-maintenance-bundle`
 - [x] Verzeichnis/Tracking initialisiert
 - [x] Einstiegspunkt bestimmt
 - [x] Anforderung aufbereitet (`requirement.md`)
-- [ ] Bestandsaufnahme erstellt (`inventory.md`)
-- [ ] Projektplan erstellt (`project-plan.md`)
-- [ ] Offene Punkte behandelt
-- [ ] Projektplan geprüft (`project-plan-check.md`)
-- [ ] Planungscommit erstellt
-- [ ] Entwicklungsschritte-Tracking erstellt (`steps.md`)
-- [ ] Entwicklungsschleife abgeschlossen
+- [x] Bestandsaufnahme erstellt (`inventory.md`)
+- [x] Projektplan erstellt (`project-plan.md`)
+- [x] Offene Punkte behandelt
+- [x] Projektplan geprüft (`plan-review.md`)
+- [x] Planungscommit erstellt
+- [x] Entwicklungsschritte-Tracking erstellt (`steps/`)
+- [x] Entwicklungsschleife abgeschlossen
 - [ ] Aufräumen und Abschlusscommit
 - [ ] PR gegen `staging` erstellt und Checks überwacht
 

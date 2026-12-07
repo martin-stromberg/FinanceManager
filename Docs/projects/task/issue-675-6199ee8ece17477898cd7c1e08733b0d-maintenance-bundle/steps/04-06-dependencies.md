@@ -84,5 +84,7 @@ Die Serilog-Einträge in `Components/Pages/Legal.razor` wurden ebenfalls entfern
   kompatibel.
 - `Legal.razor` listet Drittanbieter manuell; bei künftigen Paketänderungen ist die
   Liste synchron zu halten (hier bereits erfolgt).
-- Tests.E2E/Tests.Integration wurden kompiliert (erfolgreich), aber nicht vollständig
-  ausgeführt (Playwright-/Server-abhängig).
+- `FinanceManager.Tests.Integration` wurde final vollständig ausgeführt: 214/214 bestanden.
+  Tests.E2E wurde kompiliert; die vollständige E2E-Suite validiert die PR-CI. Für die einzige
+  sichtbare Razor-Änderung (`Legal.razor`) wurde zusätzlich ein Browser-Smoke-Screenshot der
+  veröffentlichten Anwendung geprüft.
