@@ -16,7 +16,9 @@ Diese Dokumentation ergänzt die [README](../README.md) um Details für Entwickl
 
 ### Voraussetzungen
 
-- [.NET SDK 10.0](https://dotnet.microsoft.com)
+- [.NET SDK 10.0](https://dotnet.microsoft.com) oder neuer innerhalb der .NET-10-Linie (mindestens `10.0.100`)
+
+Die SDK-Auswahl ist über [`global.json`](../global.json) festgelegt: `10.0.100` ist die Untergrenze, `rollForward: latestFeature` erlaubt neuere Patches und Feature-Bänder innerhalb der .NET-10-Linie, und `allowPrerelease: false` schließt Vorabversionen aus. Ein installiertes .NET-11-SDK wird dadurch im Repository nicht mehr unbeabsichtigt ausgewählt. Die CI verwendet mit `10.0.x` dieselbe Updatepolitik; ohne ein installiertes .NET-10-SDK können `dotnet`-Befehle im Repository nicht ausgeführt werden.
 
 Für release-nahe Aufgaben zusätzlich:
 
