@@ -69,7 +69,7 @@
     }
     @if (!_isHelpSurface)
     {
-        <ImportMap />
+        <ImportMap nonce="@_cspNonce" />
     }
     <HeadOutlet />
 </head>
@@ -107,6 +107,7 @@
 
     private bool _isHelpSurface;
     private string? _xsrfToken;
+    private string? _cspNonce;
 
     protected override async Task OnInitializedAsync()
     {
@@ -126,6 +127,8 @@
         {
             return;
         }
+
+        _cspNonce = CspNonce.GetOrCreate(HttpContext);
 
         // The JWT carried by the FinanceManager.Auth cookie is validated through the bearer
         // scheme, which is not the default authentication scheme (Identity.Application is),

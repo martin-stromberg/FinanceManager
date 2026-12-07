@@ -14,7 +14,7 @@ namespace FinanceManager.Tests.E2E;
 /// browser against it, and tears everything down afterwards - so E2E tests exercise the actual application
 /// end to end instead of a simulated host.
 /// </summary>
-public sealed class PlaywrightWebAppFixture : IAsyncLifetime
+public class PlaywrightWebAppFixture : IAsyncLifetime
 {
     private readonly IReadOnlyDictionary<string, string> _serverEnvironment;
 
@@ -27,7 +27,7 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
     }
     /// <summary>
     /// Optional per-session browser context overrides (viewport, mobile emulation, locale) passed to
-    /// <see cref="CreateSessionAsync"/>, so individual tests can opt into e.g. a mobile viewport without
+    /// <c>CreateSessionAsync</c>, so individual tests can opt into e.g. a mobile viewport without
     /// needing a separate fixture or server.
     /// </summary>
     public sealed class PlaywrightSessionOptions
@@ -68,7 +68,7 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
 
     private readonly PlaywrightTestOptions _options = new();
     private IPlaywright? _playwright;
-    private IBrowser? _browser;
+    private readonly Dictionary<PlaywrightBrowserEngine, IBrowser> _browsers = new();
     private Process? _server;
     private string? _baseUrl;
     private string? _dbPath;
@@ -100,7 +100,7 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
     /// source - and launches the Playwright browser used to create sessions against it. Invoked once by
     /// xUnit before any test in the collection runs.
     /// </summary>
-    public async ValueTask InitializeAsync()
+    public virtual async ValueTask InitializeAsync()
     {
         var port = GetFreePort();
         _baseUrl = $"https://127.0.0.1:{port}";
@@ -118,7 +118,6 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
         await WaitForServerAsync();
 
         _playwright = await Microsoft.Playwright.Playwright.CreateAsync();
-        _browser = await LaunchBrowserAsync(_playwright);
     }
 
     /// <summary>
@@ -126,22 +125,21 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
     /// <c>release-metadata.json</c> content that was overwritten for the test run. Invoked once by xUnit
     /// after all tests in the collection have run.
     /// </summary>
-    public async ValueTask DisposeAsync()
+    public virtual async ValueTask DisposeAsync()
     {
-        if (_browser != null)
+        foreach (var browser in _browsers.Values)
         {
             try
             {
-                await _browser.CloseAsync();
+                await browser.CloseAsync();
             }
             catch
             {
                 // Best-effort cleanup only.
             }
-
-            _browser = null;
         }
 
+        _browsers.Clear();
         _playwright?.Dispose();
         _playwright = null;
 
@@ -205,15 +203,25 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
     /// <param name="options">Optional per-session context overrides such as viewport size or mobile emulation, or <see langword="null"/> to use Playwright's defaults.</param>
     /// <returns>A task that resolves to the new <see cref="PlaywrightBrowserSession"/>.</returns>
     public async Task<PlaywrightBrowserSession> CreateSessionAsync(PlaywrightSessionOptions? options = null)
+        => await CreateSessionAsync(PlaywrightBrowserEngine.Chromium, options);
+
+    /// <summary>
+    /// Creates a new isolated browser context and page in the requested browser engine.
+    /// </summary>
+    /// <param name="engine">The browser engine to launch or reuse.</param>
+    /// <param name="options">Optional per-session context overrides.</param>
+    /// <returns>A task that resolves to the new <see cref="PlaywrightBrowserSession"/>.</returns>
+    public async Task<PlaywrightBrowserSession> CreateSessionAsync(PlaywrightBrowserEngine engine, PlaywrightSessionOptions? options = null)
     {
-        if (_browser == null)
+        if (_playwright == null)
         {
-            throw new InvalidOperationException("Browser is not initialized.");
+            throw new InvalidOperationException("Playwright is not initialized.");
         }
 
         ResetAccountStatisticsFault();
+        var browser = await GetOrCreateBrowserAsync(engine);
 
-        var context = await _browser.NewContextAsync(new BrowserNewContextOptions
+        var context = await browser.NewContextAsync(new BrowserNewContextOptions
         {
             BaseURL = BaseUrl,
             IgnoreHTTPSErrors = true,
@@ -283,28 +291,49 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
     public Task<PlaywrightBrowserSession> CreateMobileSessionAsync()
         => CreateSessionAsync(MobileSessionOptions);
 
-    private async Task<IBrowser> LaunchBrowserAsync(IPlaywright playwright)
+    private async Task<IBrowser> GetOrCreateBrowserAsync(PlaywrightBrowserEngine engine)
+    {
+        if (_browsers.TryGetValue(engine, out var existing))
+        {
+            return existing;
+        }
+
+        var browser = await LaunchBrowserAsync(_playwright!, engine);
+        _browsers[engine] = browser;
+        return browser;
+    }
+
+    private async Task<IBrowser> LaunchBrowserAsync(IPlaywright playwright, PlaywrightBrowserEngine engine)
     {
         var opts = new BrowserTypeLaunchOptions
         {
             Headless = _options.Headless,
         };
 
-        if (!string.IsNullOrWhiteSpace(_options.BrowserChannel))
+        var browserType = engine switch
+        {
+            PlaywrightBrowserEngine.Chromium => playwright.Chromium,
+            PlaywrightBrowserEngine.Firefox => playwright.Firefox,
+            PlaywrightBrowserEngine.WebKit => playwright.Webkit,
+            _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "Unsupported Playwright browser engine.")
+        };
+
+        if (engine == PlaywrightBrowserEngine.Chromium && !string.IsNullOrWhiteSpace(_options.BrowserChannel))
         {
             opts.Channel = _options.BrowserChannel;
         }
 
         try
         {
-            return await playwright.Chromium.LaunchAsync(opts);
+            return await browserType.LaunchAsync(opts);
         }
         catch
         {
-            if (!string.Equals(_options.BrowserChannel, "chromium", StringComparison.OrdinalIgnoreCase))
+            if (engine == PlaywrightBrowserEngine.Chromium
+                && !string.Equals(_options.BrowserChannel, "chromium", StringComparison.OrdinalIgnoreCase))
             {
                 opts.Channel = null;
-                return await playwright.Chromium.LaunchAsync(opts);
+                return await browserType.LaunchAsync(opts);
             }
 
             throw;
@@ -353,6 +382,8 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
             startInfo.Environment[setting.Key] = setting.Value;
         }
 
+        ConfigureServerEnvironment(startInfo, webDll);
+
         _server = Process.Start(startInfo) ?? throw new InvalidOperationException("Failed to start the Playwright test server.");
         _server.OutputDataReceived += (_, e) =>
         {
@@ -376,6 +407,16 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
         };
         _server.BeginOutputReadLine();
         _server.BeginErrorReadLine();
+    }
+
+    /// <summary>
+    /// Allows specialized fixtures to adjust the server process environment after the standard and
+    /// constructor-supplied values have been applied.
+    /// </summary>
+    /// <param name="startInfo">The server process start information to adjust.</param>
+    /// <param name="webDll">The resolved application assembly path.</param>
+    protected virtual void ConfigureServerEnvironment(ProcessStartInfo startInfo, string webDll)
+    {
     }
 
     private async Task WaitForServerAsync()
@@ -446,7 +487,11 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
         return port;
     }
 
-    private static string GetRepoRoot()
+    /// <summary>
+    /// Resolves the repository root from the test assembly base directory.
+    /// </summary>
+    /// <returns>The repository root path.</returns>
+    protected static string GetRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         for (var i = 0; i < 4; i++)
@@ -457,7 +502,11 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
         return dir.FullName;
     }
 
-    private static string ResolveWebDllPath()
+    /// <summary>
+    /// Resolves the application assembly used to start the test server.
+    /// </summary>
+    /// <returns>The application assembly path.</returns>
+    protected virtual string ResolveWebDllPath()
     {
         var root = GetRepoRoot();
         var candidates = new[]

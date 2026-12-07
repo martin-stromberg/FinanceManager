@@ -52,6 +52,11 @@ namespace FinanceManager.Web
     /// </summary>
     public static class ProgramExtensions
     {
+        // Request-wide security-header state shared between the initial pipeline pass and a possible
+        // exception-handler reexecution (see the security headers middleware below).
+        private static readonly object CspHelpSurfaceItemKey = new();
+        private static readonly object CspHeaderCallbackRegisteredItemKey = new();
+
         /// <summary>
         /// Configures logging providers for the application. Adds console logging and optionally a file logger
         /// according to configuration section "FileLogging".
@@ -743,20 +748,49 @@ namespace FinanceManager.Web
                 // value while rendering interactive prerendered pages. Applying the headers in
                 // OnStarting - after the endpoint has written its headers - replaces that value
                 // instead of producing a duplicate CSP header, so a single policy wins.
-                var isHelpPath = HelpSecurityPolicy.IsHelpPath(context.Request.Path);
-                context.Response.OnStarting(() =>
+                //
+                // The help-surface decision must reflect the FINAL surface of the response, not the
+                // path of the first pipeline pass: when an exception on a /help route is reexecuted
+                // as /Error by the production exception handler, this middleware runs a second time
+                // with the /Error path. Each pass therefore only updates a request-wide Items flag,
+                // and a single OnStarting callback - registered once per HttpContext because the
+                // exception handler's response reset does not unregister earlier callbacks - reads
+                // that final state. Reading Request.Path inside the callback itself would be
+                // unreliable because the exception handler restores the original request path before
+                // late-starting responses execute their OnStarting callbacks.
+                _ = CspNonce.GetOrCreate(context);
+                context.Items[CspHelpSurfaceItemKey] = HelpSecurityPolicy.IsHelpPath(context.Request.Path);
+                if (context.Items[CspHeaderCallbackRegisteredItemKey] is not true)
                 {
-                    SecurityHeadersPolicy.Apply(context.Response);
-                    if (isHelpPath)
+                    context.Items[CspHeaderCallbackRegisteredItemKey] = true;
+                    context.Response.OnStarting(() =>
                     {
-                        context.Response.Headers.ContentSecurityPolicy = HelpSecurityPolicy.ContentSecurityPolicy;
-                    }
+                        var isHelpPath = context.Items[CspHelpSurfaceItemKey] is true;
+                        var nonce = CspNonce.GetOrCreate(context);
+                        // Help responses end up with the nonce-free HelpSecurityPolicy CSP (replaced
+                        // below), so the nonce cache invariant does not apply to them: forcing
+                        // no-store there would needlessly block caching of the static help HTML.
+                        SecurityHeadersPolicy.Apply(context.Response, nonce, enforceHtmlCacheInvariant: !isHelpPath);
+                        if (isHelpPath)
+                        {
+                            context.Response.Headers.ContentSecurityPolicy = HelpSecurityPolicy.ContentSecurityPolicy;
+                        }
 
-                    return Task.CompletedTask;
-                });
+                        return Task.CompletedTask;
+                    });
+                }
 
                 await next();
             });
+
+            // The probe must sit downstream of the security headers middleware so its forced exception
+            // reproduces the real production failure path: the initial pass has already created the
+            // request nonce and registered the OnStarting header callback, exactly like productive
+            // exceptions thrown by endpoints or later middleware.
+            if (app.Configuration.GetValue<bool>("Testing:CspReexecutionProbeEnabled"))
+            {
+                app.UseMiddleware<CspReexecutionProbeMiddleware>();
+            }
 
             app.Use(async (context, next) =>
             {

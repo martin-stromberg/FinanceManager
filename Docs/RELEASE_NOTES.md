@@ -2,10 +2,11 @@
 
 ## Important Notes Before Update
 
-- There are no special notices.
+- Reverse proxies must not cache HTML responses or override the `Cache-Control: no-store, no-cache` / `Pragma: no-cache` headers — with the new CSP hardening, HTML pages carry a per-response security nonce and are delivered uncacheable; a cached HTML document would re-serve a stale nonce (issue #653).
 
 ## What's New
 
+- Security hardening: the Content Security Policy no longer allows inline scripts — `script-src` drops `'unsafe-inline'`, and the Blazor-rendered importmap is authorized exclusively via a per-response cryptographic nonce; injected nonce-less inline scripts are blocked by the browser even if an injection vulnerability exists. Inline styles temporarily remain as a documented, time-limited exception (removal tracked in issue #672), while new inline scripts, inline styles and inline event handlers are prevented by a static guard test suite (issue #653).
 - Security: password hashing strengthened to the current OWASP recommendation — new password hashes now use PBKDF2-HMACSHA256 with 600,000 iterations (previously 100,000); existing hashes remain valid without any migration and are transparently upgraded to the new strength on the user's next successful login, and the one-time login delay stays in the millisecond range (issue #652).
 - Statement import: Sparkasse transaction CSV exports are now supported — the unmodified file from the account's transaction export dialog can be uploaded in all three CSV header variants ("CSV", "camt.052 v2/v8 als CSV", "MT940 als CSV"); format, bank ("Sparkasse") and account assignment are detected automatically from the quoted header and the `Auftragskonto` IBAN, only booked transactions (`Info` = "Umsatz gebucht") are imported, and files covering multiple accounts produce one statement draft per account (issue #563).
 - Statement import: MT940/SWIFT text statements from Sparkasse online banking (.TXT) are now supported — the unmodified export file is recognized by its tag structure (`:20:`/`:25:`/`:60:`), all day blocks of a file are merged into a single statement draft, a German IBAN is derived automatically from the `:25:` bank code/account number via the mod-97 procedure for account assignment, and only booked movements (`N` transaction codes, no `EC`/`ED` pending marks) are imported; the bank is reported as "Sparkasse" in mass import (issue #563).
@@ -18,10 +19,11 @@
 
 ## Wichtige Hinweise vor dem Update
 
-- Es gibt keine besonderen Hinweise.
+- Reverse-Proxies dürfen HTML-Antworten nicht zwischenspeichern und die Header `Cache-Control: no-store, no-cache` / `Pragma: no-cache` nicht überschreiben — mit der neuen CSP-Härtung tragen HTML-Seiten eine response-bezogene Sicherheits-Nonce und werden uncacheable ausgeliefert; ein zwischengespeichertes HTML-Dokument würde eine veraltete Nonce erneut ausliefern (Issue #653).
 
 ## Neuerungen
 
+- Sicherheitshärtung: die Content Security Policy erlaubt keine Inline-Scripts mehr — `script-src` enthält kein `'unsafe-inline'` mehr, und die von Blazor gerenderte Importmap wird ausschließlich über eine kryptografische Nonce der jeweiligen HTTP-Response autorisiert; injizierte nonce-lose Inline-Scripts werden vom Browser selbst dann blockiert, wenn eine Injection-Lücke besteht. Inline-Styles bleiben als dokumentierte, zeitlich begrenzte Ausnahme bestehen (Abbau in Issue #672); neue Inline-Scripts, Inline-Styles und Inline-Eventhandler werden durch eine statische Guard-Testsuite verhindert (Issue #653).
 - Sicherheit: Passwort-Hashing auf die aktuelle OWASP-Empfehlung verstärkt — neue Passwort-Hashes nutzen jetzt PBKDF2-HMACSHA256 mit 600.000 Iterationen (bislang 100.000); bestehende Hashes bleiben ohne Migration gültig und werden beim nächsten erfolgreichen Login des Benutzers transparent auf die neue Stärke angehoben, die einmalige Login-Verzögerung bleibt im Millisekundenbereich (Issue #652).
 - Kontoauszugsimport: Umsatz-CSV-Exporte der Sparkasse werden jetzt unterstützt — die unveränderte Datei aus dem Umsatzexport-Dialog des Kontos kann in allen drei CSV-Header-Varianten („CSV", „camt.052 v2/v8 als CSV", „MT940 als CSV") hochgeladen werden; Format, Bank („Sparkasse") und Kontozuordnung werden automatisch über die quotierte Kopfzeile und die `Auftragskonto`-IBAN erkannt, nur gebuchte Umsätze (`Info` = „Umsatz gebucht") werden importiert, und Dateien mit mehreren Konten erzeugen je Konto einen Auszugsentwurf (Issue #563).
 - Kontoauszugsimport: MT940/SWIFT-Textexporte der Sparkasse (.TXT) werden jetzt unterstützt — die unveränderte Datei aus dem Online-Banking wird an ihrer Tag-Struktur (`:20:`/`:25:`/`:60:`) erkannt, alle Tagesblöcke einer Datei fließen in einen einzigen Auszugsentwurf, eine deutsche IBAN wird automatisch aus der `:25:`-Bankleitzahl/Kontonummer per mod-97-Verfahren für die Kontozuordnung abgeleitet, und nur gebuchte Umsätze (`N`-Transaktionscodes, keine `EC`/`ED`-Vormerkposten) werden importiert; im Massenimport erscheint die Bank als „Sparkasse" (Issue #563).
