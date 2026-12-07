@@ -1,5 +1,4 @@
 using FinanceManager.Shared;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using Xunit;
@@ -39,10 +38,11 @@ public sealed class ApiClientAttachmentsStandardSymbolTests : IClassFixture<Test
         {
             var response = await http.GetAsync($"/api/attachments/{entry.Id}/download", TestContext.Current.CancellationToken);
 
-            response.StatusCode.Should().Be(HttpStatusCode.OK, $"catalog symbol '{entry.Key}' must resolve");
-            response.Content.Headers.ContentType!.MediaType.Should().Be("image/svg+xml");
+            TestAssert.WithContext($"catalog symbol '{entry.Key}' must resolve", () =>
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+            Assert.Equal("image/svg+xml", response.Content.Headers.ContentType!.MediaType);
             var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-            body.Should().Contain("<svg");
+            Assert.Contains("<svg", body, StringComparison.Ordinal);
         }
     }
 
@@ -58,6 +58,6 @@ public sealed class ApiClientAttachmentsStandardSymbolTests : IClassFixture<Test
 
         var response = await http.GetAsync($"/api/attachments/{Guid.NewGuid()}/download", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }

@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -49,29 +48,29 @@ public class ApiClientHomeKpisTests : IClassFixture<TestWebApplicationFactory>
 
         // list initially empty
         var list = await api.HomeKpis_ListAsync(TestContext.Current.CancellationToken);
-        list.Should().NotBeNull();
-        list.Should().BeEmpty();
+        Assert.NotNull(list);
+        Assert.Empty(list);
 
         // create predefined
         var created = await api.HomeKpis_CreateAsync(new HomeKpiCreateRequest(HomeKpiKind.Predefined, null, HomeKpiPredefined.AccountsAggregates, null, HomeKpiDisplayMode.TotalOnly, 0), TestContext.Current.CancellationToken);
-        created.Should().NotBeNull();
-        created.Kind.Should().Be(HomeKpiKind.Predefined);
+        Assert.NotNull(created);
+        Assert.Equal(HomeKpiKind.Predefined, created.Kind);
 
         // get by id
         var got = await api.HomeKpis_GetAsync(created.Id, TestContext.Current.CancellationToken);
-        got.Should().NotBeNull();
-        got!.Id.Should().Be(created.Id);
+        Assert.NotNull(got);
+        Assert.Equal(created.Id, got!.Id);
 
         // update sort (title optional may remain null)
         var updated = await api.HomeKpis_UpdateAsync(created.Id, new HomeKpiUpdateRequest(created.Kind, created.ReportFavoriteId, created.PredefinedType, "New Title", created.DisplayMode, 1), TestContext.Current.CancellationToken);
-        updated.Should().NotBeNull();
-        updated!.Title.Should().Be("New Title");
-        updated!.SortOrder.Should().Be(1);
+        Assert.NotNull(updated);
+        Assert.Equal("New Title", updated!.Title);
+        Assert.Equal(1, updated!.SortOrder);
 
         // delete
         var delOk = await api.HomeKpis_DeleteAsync(created.Id, TestContext.Current.CancellationToken);
-        delOk.Should().BeTrue();
+        Assert.True(delOk);
         var gone = await api.HomeKpis_GetAsync(created.Id, TestContext.Current.CancellationToken);
-        gone.Should().BeNull();
+        Assert.Null(gone);
     }
 }

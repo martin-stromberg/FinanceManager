@@ -39,12 +39,12 @@ public sealed class ChangePasswordWellKnownPlaywrightTests
 
         await page.GotoAsync("/.well-known/change-password");
         await page.Locator("#login-user").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
-        page.Url.Should().Contain("/login");
+        Assert.Contains("/login", page.Url, StringComparison.Ordinal);
 
         await auth.LoginThroughUiAsync(username, password, "/change-password");
 
         await page.Locator("#change-password-current").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
-        page.Url.Should().Contain("/change-password");
+        Assert.Contains("/change-password", page.Url, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -70,7 +70,7 @@ public sealed class ChangePasswordWellKnownPlaywrightTests
         await link.ClickAsync();
 
         await page.Locator("#change-password-current").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
-        page.Url.Should().Contain("/change-password");
+        Assert.Contains("/change-password", page.Url, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -102,12 +102,12 @@ public sealed class ChangePasswordWellKnownPlaywrightTests
         // The reissued cookie keeps the session valid after the security-stamp rotation.
         await page.GotoAsync("/card/setup");
         await page.Locator("button.setup-section-toggle").First.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
-        page.Url.Should().NotContain("/login");
+        Assert.DoesNotContain("/login", page.Url, StringComparison.Ordinal);
 
         // New password authenticates; old password no longer does.
         await auth.LogoutAsync();
         await auth.LoginAsync(username, newPassword);
-        page.Url.Should().NotContain("/login");
+        Assert.DoesNotContain("/login", page.Url, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -136,7 +136,7 @@ public sealed class ChangePasswordWellKnownPlaywrightTests
 
         await auth.LogoutAsync();
         await auth.LoginAsync(username, password);
-        page.Url.Should().NotContain("/login");
+        Assert.DoesNotContain("/login", page.Url, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -175,6 +175,7 @@ public sealed class ChangePasswordWellKnownPlaywrightTests
             await page.WaitForTimeoutAsync(700);
         }
 
-        (await feedback.CountAsync()).Should().BeGreaterThan(0, "the form submit produced no feedback");
+        await TestAssert.WithContextAsync("the form submit produced no feedback", async () =>
+        TestAssert.GreaterThan((await feedback.CountAsync()), 0));
     }
 }

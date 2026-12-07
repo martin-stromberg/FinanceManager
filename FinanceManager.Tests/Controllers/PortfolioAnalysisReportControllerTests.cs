@@ -3,7 +3,6 @@ using FinanceManager.Application.Portfolio;
 using FinanceManager.Domain.Portfolio;
 using FinanceManager.Shared.Dtos.Portfolio;
 using FinanceManager.Web.Controllers;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 
@@ -49,8 +48,8 @@ public sealed class PortfolioAnalysisReportControllerTests
 
         var result = await controller.GetAnalysisReportAsync(CancellationToken.None);
 
-        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
-        ok.Value.Should().BeOfType<PortfolioAnalysisReportDto>();
+        var ok = Assert.IsType<OkObjectResult>(result);
+        Assert.IsType<PortfolioAnalysisReportDto>(ok.Value);
     }
 
     /// <summary>
@@ -71,7 +70,7 @@ public sealed class PortfolioAnalysisReportControllerTests
 
         var result = await controller.SaveKpiConfigurationAsync(request, CancellationToken.None);
 
-        result.Should().BeOfType<OkObjectResult>();
+        Assert.IsType<OkObjectResult>(result);
         cache.Verify(c => c.InvalidateCacheAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -91,8 +90,8 @@ public sealed class PortfolioAnalysisReportControllerTests
 
         var result = await controller.SaveKpiConfigurationAsync(request, CancellationToken.None);
 
-        var obj = result.Should().BeOfType<ObjectResult>().Subject;
-        obj.Value.Should().BeOfType<ValidationProblemDetails>();
+        var obj = Assert.IsType<ObjectResult>(result);
+        Assert.IsType<ValidationProblemDetails>(obj.Value);
     }
 
     /// <summary>
@@ -105,7 +104,7 @@ public sealed class PortfolioAnalysisReportControllerTests
 
         var result = await controller.ResetCacheAsync(CancellationToken.None);
 
-        result.Should().BeOfType<NoContentResult>();
+        Assert.IsType<NoContentResult>(result);
         cache.Verify(c => c.InvalidateCacheAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -122,9 +121,9 @@ public sealed class PortfolioAnalysisReportControllerTests
 
         var result = await controller.GetKpiConfigurationAsync(CancellationToken.None);
 
-        var dto = ((OkObjectResult)result).Value.Should().BeOfType<PortfolioKpiConfigurationDto>().Subject;
-        dto.ActiveTileIds.Should().Contain(PortfolioTileId.DepotDevelopment);
-        dto.TileOrder.Should().Contain(PortfolioTileId.DepotDevelopment);
+        var dto = Assert.IsType<PortfolioKpiConfigurationDto>(((OkObjectResult)result).Value);
+        Assert.Contains(PortfolioTileId.DepotDevelopment, dto.ActiveTileIds);
+        Assert.Contains(PortfolioTileId.DepotDevelopment, dto.TileOrder);
     }
 
     /// <summary>
@@ -141,9 +140,9 @@ public sealed class PortfolioAnalysisReportControllerTests
 
         var result = await controller.GetKpiConfigurationAsync(CancellationToken.None);
 
-        var dto = ((OkObjectResult)result).Value.Should().BeOfType<PortfolioKpiConfigurationDto>().Subject;
-        dto.TileOrder.Should().Contain(PortfolioTileId.Risk);
-        dto.ActiveTileIds.Should().NotContain(PortfolioTileId.Risk);
+        var dto = Assert.IsType<PortfolioKpiConfigurationDto>(((OkObjectResult)result).Value);
+        Assert.Contains(PortfolioTileId.Risk, dto.TileOrder);
+        Assert.DoesNotContain(PortfolioTileId.Risk, dto.ActiveTileIds);
     }
 
     /// <summary>
@@ -159,10 +158,10 @@ public sealed class PortfolioAnalysisReportControllerTests
 
         var result = await controller.GetKpiConfigurationAsync(CancellationToken.None);
 
-        var dto = ((OkObjectResult)result).Value.Should().BeOfType<PortfolioKpiConfigurationDto>().Subject;
-        dto.TileOrder.Should().Contain(PortfolioTileId.DepotDevelopment);
-        dto.TileOrder[^1].Should().Be(PortfolioTileId.DepotDevelopment);
-        dto.ActiveTileIds.Should().Contain(PortfolioTileId.DepotDevelopment);
+        var dto = Assert.IsType<PortfolioKpiConfigurationDto>(((OkObjectResult)result).Value);
+        Assert.Contains(PortfolioTileId.DepotDevelopment, dto.TileOrder);
+        Assert.Equal(PortfolioTileId.DepotDevelopment, dto.TileOrder[^1]);
+        Assert.Contains(PortfolioTileId.DepotDevelopment, dto.ActiveTileIds);
     }
 
     /// <summary>
@@ -178,9 +177,9 @@ public sealed class PortfolioAnalysisReportControllerTests
 
         var result = await controller.GetKpiConfigurationAsync(CancellationToken.None);
 
-        var dto = ((OkObjectResult)result).Value.Should().BeOfType<PortfolioKpiConfigurationDto>().Subject;
-        dto.TileOrder.Should().Contain(PortfolioTileId.DepotDevelopment);
-        dto.ActiveTileIds.Should().NotContain(PortfolioTileId.DepotDevelopment);
+        var dto = Assert.IsType<PortfolioKpiConfigurationDto>(((OkObjectResult)result).Value);
+        Assert.Contains(PortfolioTileId.DepotDevelopment, dto.TileOrder);
+        Assert.DoesNotContain(PortfolioTileId.DepotDevelopment, dto.ActiveTileIds);
     }
 
     /// <summary>
@@ -196,8 +195,8 @@ public sealed class PortfolioAnalysisReportControllerTests
 
         var result = await controller.GetKpiConfigurationAsync(CancellationToken.None);
 
-        var dto = ((OkObjectResult)result).Value.Should().BeOfType<PortfolioKpiConfigurationDto>().Subject;
-        dto.TileOrder.Should().Contain(PortfolioTileId.Risk);
-        dto.ActiveTileIds.Should().NotContain(PortfolioTileId.Risk);
+        var dto = Assert.IsType<PortfolioKpiConfigurationDto>(((OkObjectResult)result).Value);
+        Assert.Contains(PortfolioTileId.Risk, dto.TileOrder);
+        Assert.DoesNotContain(PortfolioTileId.Risk, dto.ActiveTileIds);
     }
 }

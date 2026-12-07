@@ -42,12 +42,12 @@ public sealed class SecurityCardLinkedActionsPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         var button = page.Locator("#Category");
-        (await button.IsDisabledAsync()).Should().BeFalse("the security has a category assigned");
+        await TestAssert.WithContextAsync("the security has a category assigned", async () => Assert.False((await button.IsDisabledAsync())));
         await button.ClickAsync();
 
         await page.WaitForURLAsync(url => url.Contains($"/card/securities/categories/{category.Id}"));
-        page.Url.Should().Contain($"/card/securities/categories/{category.Id}");
-        page.Url.Should().Contain("back=", "the OpenCategory handler appends the current card as back target");
+        Assert.Contains($"/card/securities/categories/{category.Id}", page.Url, StringComparison.Ordinal);
+        TestAssert.WithContext("the OpenCategory handler appends the current card as back target", () => Assert.Contains("back=", page.Url, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -71,12 +71,12 @@ public sealed class SecurityCardLinkedActionsPlaywrightTests
         await SelectCategoryInLookupAsync(page, pending.Name);
 
         var button = page.Locator("#Category");
-        (await button.IsDisabledAsync()).Should().BeFalse("an unsaved category selection counts as the effective value");
+        await TestAssert.WithContextAsync("an unsaved category selection counts as the effective value", async () => Assert.False((await button.IsDisabledAsync())));
         await button.ClickAsync();
 
         await page.WaitForURLAsync(url => url.Contains($"/card/securities/categories/{pending.Id}"));
-        page.Url.Should().Contain($"/card/securities/categories/{pending.Id}");
-        page.Url.Should().NotContain(persisted.Id.ToString());
+        Assert.Contains($"/card/securities/categories/{pending.Id}", page.Url, StringComparison.Ordinal);
+        Assert.DoesNotContain(persisted.Id.ToString(), page.Url, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -96,15 +96,15 @@ public sealed class SecurityCardLinkedActionsPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         var button = page.Locator("#Category");
         await button.WaitForAsync(new() { State = WaitForSelectorState.Attached });
-        (await button.IsDisabledAsync()).Should().BeTrue("a new, unsaved security has no persisted entity to link from");
+        await TestAssert.WithContextAsync("a new, unsaved security has no persisted entity to link from", async () => Assert.True((await button.IsDisabledAsync())));
 
         await SelectCategoryInLookupAsync(page, category.Name);
-        (await button.IsDisabledAsync()).Should().BeTrue("a preselected category must not enable the action before the security is saved");
+        await TestAssert.WithContextAsync("a preselected category must not enable the action before the security is saved", async () => Assert.True((await button.IsDisabledAsync())));
 
         var security = await CreateSecurityAsync(page, null);
         await page.GotoAsync($"/card/securities/{security.Id}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-        (await page.Locator("#Category").IsDisabledAsync()).Should().BeTrue("the security has no category assigned");
+        await TestAssert.WithContextAsync("the security has no category assigned", async () => Assert.True((await page.Locator("#Category").IsDisabledAsync())));
     }
 
     private static async Task SelectCategoryInLookupAsync(IPage page, string categoryName)

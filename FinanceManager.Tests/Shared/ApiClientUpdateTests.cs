@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using FinanceManager.Shared;
 using FinanceManager.Shared.Dtos.Common;
 using FinanceManager.Shared.Dtos.Update;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.ApiClientTests;
 
@@ -25,9 +24,9 @@ public sealed class ApiClientUpdateTests
 
         var act = () => api.Updates_StartInstallAsync(new UpdateStartRequest(true));
 
-        await act.Should().ThrowAsync<HttpRequestException>();
-        api.LastErrorCode.Should().Be("Err_Update_NotReady");
-        api.LastError.Should().Be("No ready update package is available.");
+        await Assert.ThrowsAnyAsync<HttpRequestException>(act);
+        Assert.Equal("Err_Update_NotReady", api.LastErrorCode);
+        Assert.Equal("No ready update package is available.", api.LastError);
     }
 
     /// <summary>Verifies that a 409 Conflict from the lock-reset endpoint (no active lock to reset) throws and preserves the API's specific error code and message.</summary>
@@ -41,9 +40,9 @@ public sealed class ApiClientUpdateTests
 
         var act = () => api.Updates_ResetLockAsync(new UpdateLockResetRequest("stale"));
 
-        await act.Should().ThrowAsync<HttpRequestException>();
-        api.LastErrorCode.Should().Be("Err_Update_Reset_NoLock");
-        api.LastError.Should().Be("No active update lock exists.");
+        await Assert.ThrowsAnyAsync<HttpRequestException>(act);
+        Assert.Equal("Err_Update_Reset_NoLock", api.LastErrorCode);
+        Assert.Equal("No active update lock exists.", api.LastError);
     }
 
 
@@ -77,18 +76,18 @@ public sealed class ApiClientUpdateTests
         var install = await api.Updates_StartInstallAsync(new UpdateStartRequest(true), TestContext.Current.CancellationToken);
         var reset = await api.Updates_ResetLockAsync(new UpdateLockResetRequest("stale"), TestContext.Current.CancellationToken);
 
-        services.Should().ContainSingle().Which.Should().Be("financemanager.service");
-        serviceQuery.Should().Contain("take=10");
-        serviceQuery.Should().Contain("query=finance%20manager");
-        check.UpdateAvailable.Should().BeFalse();
-        schedule.ScheduledInstallTime.Should().Be(new TimeOnly(3, 15));
-        install!.Status.Should().Be(UpdateStatusKind.Installing);
-        reset.Should().BeTrue();
-        requests.Should().Contain((HttpMethod.Get, "/api/setup/update/services"));
-        requests.Should().Contain((HttpMethod.Post, "/api/setup/update/check"));
-        requests.Should().Contain((HttpMethod.Post, "/api/setup/update/schedule"));
-        requests.Should().Contain((HttpMethod.Post, "/api/setup/update/install/start"));
-        requests.Should().Contain((HttpMethod.Post, "/api/setup/update/lock/reset"));
+        Assert.Equal("financemanager.service", Assert.Single(services));
+        Assert.Contains("take=10", serviceQuery, StringComparison.Ordinal);
+        Assert.Contains("query=finance%20manager", serviceQuery, StringComparison.Ordinal);
+        Assert.False(check.UpdateAvailable);
+        Assert.Equal(new TimeOnly(3, 15), schedule.ScheduledInstallTime);
+        Assert.Equal(UpdateStatusKind.Installing, install!.Status);
+        Assert.True(reset);
+        Assert.Contains((HttpMethod.Get, "/api/setup/update/services"), requests);
+        Assert.Contains((HttpMethod.Post, "/api/setup/update/check"), requests);
+        Assert.Contains((HttpMethod.Post, "/api/setup/update/schedule"), requests);
+        Assert.Contains((HttpMethod.Post, "/api/setup/update/install/start"), requests);
+        Assert.Contains((HttpMethod.Post, "/api/setup/update/lock/reset"), requests);
     }
 
     private static HttpResponseMessage JsonResponse<T>(T value)

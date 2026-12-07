@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using FluentAssertions;
 using FinanceManager.Infrastructure;
 using FinanceManager.Web.Services;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -55,12 +54,12 @@ public sealed class ApiClientUserSettingsTests : IClassFixture<TestWebApplicatio
         await EnsureAuthenticatedAsync(api);
 
         var profile = await api.UserSettings_GetProfileAsync(TestContext.Current.CancellationToken);
-        profile.Should().NotBeNull();
+        Assert.NotNull(profile);
         // defaults: no language, no timezone, no API key, KPI caching disabled, confirmations enabled
-        profile!.HasAlphaVantageApiKey.Should().BeFalse();
-        profile.ShareAlphaVantageApiKey.Should().BeFalse();
-        profile.CacheKpisInLocalStorage.Should().BeFalse();
-        profile.ShowConfirmations.Should().BeTrue();
+        Assert.False(profile!.HasAlphaVantageApiKey);
+        Assert.False(profile.ShareAlphaVantageApiKey);
+        Assert.False(profile.CacheKpisInLocalStorage);
+        Assert.True(profile.ShowConfirmations);
     }
 
     /// <summary>
@@ -81,11 +80,11 @@ public sealed class ApiClientUserSettingsTests : IClassFixture<TestWebApplicatio
             ShareAlphaVantageApiKey: null,
             CacheKpisInLocalStorage: false,
             ShowConfirmations: false), TestContext.Current.CancellationToken);
-        ok.Should().BeTrue();
+        Assert.True(ok);
 
         var profile = await api.UserSettings_GetProfileAsync(TestContext.Current.CancellationToken);
-        profile.Should().NotBeNull();
-        profile!.ShowConfirmations.Should().BeFalse();
+        Assert.NotNull(profile);
+        Assert.False(profile!.ShowConfirmations);
     }
 
     /// <summary>
@@ -105,12 +104,12 @@ public sealed class ApiClientUserSettingsTests : IClassFixture<TestWebApplicatio
             ClearAlphaVantageApiKey: null,
             ShareAlphaVantageApiKey: null,
             CacheKpisInLocalStorage: false), TestContext.Current.CancellationToken);
-        ok.Should().BeTrue();
+        Assert.True(ok);
 
         var profile = await api.UserSettings_GetProfileAsync(TestContext.Current.CancellationToken);
-        profile.Should().NotBeNull();
-        profile!.PreferredLanguage.Should().Be("de");
-        profile.TimeZoneId.Should().Be("Europe/Berlin");
+        Assert.NotNull(profile);
+        Assert.Equal("de", profile!.PreferredLanguage);
+        Assert.Equal("Europe/Berlin", profile.TimeZoneId);
     }
 
     /// <summary>
@@ -130,11 +129,11 @@ public sealed class ApiClientUserSettingsTests : IClassFixture<TestWebApplicatio
             ClearAlphaVantageApiKey: null,
             ShareAlphaVantageApiKey: null,
             CacheKpisInLocalStorage: true), TestContext.Current.CancellationToken);
-        ok.Should().BeTrue();
+        Assert.True(ok);
 
         var profile = await api.UserSettings_GetProfileAsync(TestContext.Current.CancellationToken);
-        profile.Should().NotBeNull();
-        profile!.CacheKpisInLocalStorage.Should().BeTrue();
+        Assert.NotNull(profile);
+        Assert.True(profile!.CacheKpisInLocalStorage);
     }
 
     /// <summary>
@@ -158,7 +157,7 @@ public sealed class ApiClientUserSettingsTests : IClassFixture<TestWebApplicatio
             ShareAlphaVantageApiKey: null,
             CacheKpisInLocalStorage: false), TestContext.Current.CancellationToken);
 
-        ok.Should().BeTrue();
+        Assert.True(ok);
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var protector = scope.ServiceProvider.GetRequiredService<IAlphaVantageSecretProtector>();
@@ -166,13 +165,13 @@ public sealed class ApiClientUserSettingsTests : IClassFixture<TestWebApplicatio
             .Where(u => u.UserName == username)
             .Select(u => u.AlphaVantageApiKey)
             .SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
-        stored.Should().NotBeNull();
-        stored.Should().NotBe(plaintext);
-        stored.Should().StartWith(DataProtectionAlphaVantageSecretProtector.ProtectedPrefix);
-        protector.Unprotect(stored).Should().Be(plaintext);
+        Assert.NotNull(stored);
+        Assert.NotEqual(plaintext, stored);
+        Assert.StartsWith(DataProtectionAlphaVantageSecretProtector.ProtectedPrefix, stored, StringComparison.Ordinal);
+        Assert.Equal(plaintext, protector.Unprotect(stored));
 
         var profile = await api.UserSettings_GetProfileAsync(TestContext.Current.CancellationToken);
-        profile!.HasAlphaVantageApiKey.Should().BeTrue();
+        Assert.True(profile!.HasAlphaVantageApiKey);
     }
 
     /// <summary>
@@ -200,14 +199,14 @@ public sealed class ApiClientUserSettingsTests : IClassFixture<TestWebApplicatio
             ShareAlphaVantageApiKey: null,
             CacheKpisInLocalStorage: false), TestContext.Current.CancellationToken);
 
-        ok.Should().BeTrue();
+        Assert.True(ok);
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var stored = await db.Users
             .Where(u => u.UserName == username)
             .Select(u => u.AlphaVantageApiKey)
             .SingleAsync(cancellationToken: TestContext.Current.CancellationToken);
-        stored.Should().BeNull();
+        Assert.Null(stored);
     }
 
     /// <summary>
@@ -220,8 +219,8 @@ public sealed class ApiClientUserSettingsTests : IClassFixture<TestWebApplicatio
         await EnsureAuthenticatedAsync(api);
 
         var notifications = await api.User_GetNotificationSettingsAsync(TestContext.Current.CancellationToken);
-        notifications.Should().NotBeNull();
-        notifications!.MonthlyReminderEnabled.Should().BeFalse();
+        Assert.NotNull(notifications);
+        Assert.False(notifications!.MonthlyReminderEnabled);
     }
 
     /// <summary>
@@ -235,13 +234,13 @@ public sealed class ApiClientUserSettingsTests : IClassFixture<TestWebApplicatio
         await EnsureAuthenticatedAsync(api);
 
         var ok = await api.User_UpdateNotificationSettingsAsync(monthlyEnabled: true, hour: 10, minute: 30, provider: "Memory", country: null, subdivision: null, ct: TestContext.Current.CancellationToken);
-        ok.Should().BeTrue();
+        Assert.True(ok);
 
         var notifications = await api.User_GetNotificationSettingsAsync(TestContext.Current.CancellationToken);
-        notifications.Should().NotBeNull();
-        notifications!.MonthlyReminderEnabled.Should().BeTrue();
-        notifications.MonthlyReminderHour.Should().Be(10);
-        notifications.MonthlyReminderMinute.Should().Be(30);
+        Assert.NotNull(notifications);
+        Assert.True(notifications!.MonthlyReminderEnabled);
+        Assert.Equal(10, notifications.MonthlyReminderHour);
+        Assert.Equal(30, notifications.MonthlyReminderMinute);
     }
 
     /// <summary>
@@ -255,10 +254,10 @@ public sealed class ApiClientUserSettingsTests : IClassFixture<TestWebApplicatio
         await EnsureAuthenticatedAsync(api);
 
         var split = await api.UserSettings_GetImportSplitAsync(TestContext.Current.CancellationToken);
-        split.Should().NotBeNull();
-        split!.Mode.Should().Be(ImportSplitMode.MonthlyOrFixed);
-        split.MaxEntriesPerDraft.Should().Be(250);
-        split.MassImportDialogPolicy.Should().Be(MassImportDialogPolicy.OnMissingInformation);
+        Assert.NotNull(split);
+        Assert.Equal(ImportSplitMode.MonthlyOrFixed, split!.Mode);
+        Assert.Equal(250, split.MaxEntriesPerDraft);
+        Assert.Equal(MassImportDialogPolicy.OnMissingInformation, split.MassImportDialogPolicy);
     }
 
     /// <summary>
@@ -277,14 +276,14 @@ public sealed class ApiClientUserSettingsTests : IClassFixture<TestWebApplicatio
             MonthlySplitThreshold: null,
             MinEntriesPerDraft: 5,
             MassImportDialogPolicy: MassImportDialogPolicy.AlwaysConfirm), TestContext.Current.CancellationToken);
-        ok.Should().BeTrue();
+        Assert.True(ok);
 
         var split = await api.UserSettings_GetImportSplitAsync(TestContext.Current.CancellationToken);
-        split.Should().NotBeNull();
-        split!.Mode.Should().Be(ImportSplitMode.FixedSize);
-        split.MaxEntriesPerDraft.Should().Be(100);
-        split.MinEntriesPerDraft.Should().Be(5);
-        split.MassImportDialogPolicy.Should().Be(MassImportDialogPolicy.AlwaysConfirm);
+        Assert.NotNull(split);
+        Assert.Equal(ImportSplitMode.FixedSize, split!.Mode);
+        Assert.Equal(100, split.MaxEntriesPerDraft);
+        Assert.Equal(5, split.MinEntriesPerDraft);
+        Assert.Equal(MassImportDialogPolicy.AlwaysConfirm, split.MassImportDialogPolicy);
     }
 
     /// <summary>
@@ -303,21 +302,21 @@ public sealed class ApiClientUserSettingsTests : IClassFixture<TestWebApplicatio
 
         // Wrong current password is rejected
         var wrongResult = await api.UserSettings_ChangePasswordAsync(new ChangePasswordRequest("wrong-pw", newPassword), TestContext.Current.CancellationToken);
-        wrongResult.Should().BeFalse();
-        api.LastErrorCode.Should().Be("Err_InvalidCurrentPassword");
+        Assert.False(wrongResult);
+        Assert.Equal("Err_InvalidCurrentPassword", api.LastErrorCode);
 
         // Correct current password succeeds
         var ok = await api.UserSettings_ChangePasswordAsync(new ChangePasswordRequest(oldPassword, newPassword), TestContext.Current.CancellationToken);
-        ok.Should().BeTrue();
+        Assert.True(ok);
 
         // Old password no longer works, new password authenticates
         var loginApi = CreateClient();
         Func<Task> oldLogin = () => loginApi.Auth_LoginAsync(new LoginRequest(username, oldPassword, null, null), TestContext.Current.CancellationToken);
-        await oldLogin.Should().ThrowAsync<HttpRequestException>();
+        await Assert.ThrowsAnyAsync<HttpRequestException>(oldLogin);
 
         var newLogin = await loginApi.Auth_LoginAsync(new LoginRequest(username, newPassword, null, null), TestContext.Current.CancellationToken);
-        newLogin.Should().NotBeNull();
-        newLogin.user.Should().Be(username);
+        Assert.NotNull(newLogin);
+        Assert.Equal(username, newLogin.user);
     }
 
     /// <summary>
@@ -331,6 +330,6 @@ public sealed class ApiClientUserSettingsTests : IClassFixture<TestWebApplicatio
 
         var response = await http.PutAsJsonAsync("/api/user/settings/password", new ChangePasswordRequest("old", "new-pw-123"), TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }

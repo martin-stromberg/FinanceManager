@@ -38,7 +38,7 @@ Die Screenshots zeigen die Anwendung nach einer Erstregistrierung mit aktivierte
 - **Blazor Server** mit interaktiven Razor Components
 - **Entity Framework Core 10** mit **SQLite**
 - **ASP.NET Core Identity** und **JWT-Bearer-Authentifizierung**
-- **xUnit v3**, **FluentAssertions**, **bUnit** für Unit-/Komponententests
+- **xUnit v3** und **bUnit** für Unit-/Komponententests
 - **Microsoft.Playwright** für End-to-End-Tests
 - **Node.js 26.x** für Release-/Versionsskripte und GitHub-Workflows
 

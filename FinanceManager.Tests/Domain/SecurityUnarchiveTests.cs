@@ -1,5 +1,4 @@
 using FinanceManager.Domain.Securities;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.Securities;
 
@@ -24,14 +23,14 @@ public sealed class SecurityUnarchiveTests
     {
         var security = CreateSecurity();
         security.Archive();
-        security.IsActive.Should().BeFalse();
-        security.ArchivedUtc.Should().NotBeNull();
+        Assert.False(security.IsActive);
+        Assert.NotNull(security.ArchivedUtc);
 
         security.Unarchive();
 
-        security.IsActive.Should().BeTrue();
-        security.ArchivedUtc.Should().BeNull();
-        security.ModifiedUtc.Should().NotBeNull();
+        Assert.True(security.IsActive);
+        Assert.Null(security.ArchivedUtc);
+        Assert.NotNull(security.ModifiedUtc);
     }
 
     /// <summary>
@@ -45,9 +44,9 @@ public sealed class SecurityUnarchiveTests
 
         security.Unarchive();
 
-        security.IsActive.Should().BeTrue();
-        security.ArchivedUtc.Should().BeNull();
-        security.ModifiedUtc.Should().BeNull();
+        Assert.True(security.IsActive);
+        Assert.Null(security.ArchivedUtc);
+        Assert.Null(security.ModifiedUtc);
     }
 
     /// <summary>
@@ -64,7 +63,7 @@ public sealed class SecurityUnarchiveTests
 
         security.AssignBackupDto(dto);
 
-        security.IsActive.Should().BeTrue();
-        security.ArchivedUtc.Should().BeNull();
+        Assert.True(security.IsActive);
+        Assert.Null(security.ArchivedUtc);
     }
 }

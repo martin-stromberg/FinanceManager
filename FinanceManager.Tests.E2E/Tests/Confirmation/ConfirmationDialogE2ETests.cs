@@ -53,7 +53,7 @@ public sealed class ConfirmationDialogE2ETests
         await dialog.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 30000 });
 
         var currentUrl = page.Url;
-        currentUrl.Should().Contain($"/card/accounts/{account.Id}");
+        Assert.Contains($"/card/accounts/{account.Id}", currentUrl, StringComparison.Ordinal);
 
         // 2. Confirm the delete: dialog should close and the app should navigate away from the card.
         await deleteButton.ClickAsync();
@@ -68,7 +68,7 @@ public sealed class ConfirmationDialogE2ETests
         var list = new ListPageGateway(page);
         await list.OpenAccountsExpectingEmptyAsync();
         var matchingRows = await list.CountVisibleRowsAsync(accountName);
-        matchingRows.Should().Be(0, $"deleted account '{accountName}' should not appear in the list");
+        TestAssert.WithContext($"deleted account '{accountName}' should not appear in the list", () => Assert.Equal(0, matchingRows));
     }
 
     /// <summary>

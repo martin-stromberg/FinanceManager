@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -39,31 +38,31 @@ public class ApiClientIpBlocksTests : IClassFixture<TestWebApplicationFactory>
         await api.Auth_LoginAsync(new LoginRequest(TestWebApplicationFactory.BootstrapAdminUsername, TestWebApplicationFactory.BootstrapAdminPassword, null, null), TestContext.Current.CancellationToken);
 
         var list = await api.Admin_ListIpBlocksAsync(ct: TestContext.Current.CancellationToken);
-        list.Should().NotBeNull();
+        Assert.NotNull(list);
 
         // Create
         var created = await api.Admin_CreateIpBlockAsync(new IpBlockCreateRequest("1.2.3.4", "test", IsBlocked: false), TestContext.Current.CancellationToken);
-        created.IpAddress.Should().Be("1.2.3.4");
-        created.IsBlocked.Should().BeFalse();
+        Assert.Equal("1.2.3.4", created.IpAddress);
+        Assert.False(created.IsBlocked);
 
         // Update (block)
         var updated = await api.Admin_UpdateIpBlockAsync(created.Id, new IpBlockUpdateRequest("changed", IsBlocked: true), TestContext.Current.CancellationToken);
-        updated!.IsBlocked.Should().BeTrue();
+        Assert.True(updated!.IsBlocked);
 
         // Block explicitly
         var okBlock = await api.Admin_BlockIpAsync(created.Id, "now block", CancellationToken.None);
-        okBlock.Should().BeTrue();
+        Assert.True(okBlock);
 
         // Unblock
         var okUnblock = await api.Admin_UnblockIpAsync(created.Id, TestContext.Current.CancellationToken);
-        okUnblock.Should().BeTrue();
+        Assert.True(okUnblock);
 
         // Reset counters
         var okReset = await api.Admin_ResetCountersAsync(created.Id, TestContext.Current.CancellationToken);
-        okReset.Should().BeTrue();
+        Assert.True(okReset);
 
         // Delete
         var okDel = await api.Admin_DeleteIpBlockAsync(created.Id, TestContext.Current.CancellationToken);
-        okDel.Should().BeTrue();
+        Assert.True(okDel);
     }
 }

@@ -1,5 +1,4 @@
 using FinanceManager.Web.Services.Updates;
-using FluentAssertions;
 using msTools.Updater;
 
 namespace FinanceManager.Tests.Updates;
@@ -25,10 +24,10 @@ public sealed class InstalledReleaseMetadataProviderTests
 
         var metadata = await provider.GetAsync(TestContext.Current.CancellationToken);
 
-        metadata.Version.Should().Be("2.3.4");
-        metadata.CommitSha.Should().Be("abc123");
-        metadata.Repository.Should().Be("FinanceManager");
-        metadata.RuntimeIdentifier.Should().Be("win-x64");
+        Assert.Equal("2.3.4", metadata.Version);
+        Assert.Equal("abc123", metadata.CommitSha);
+        Assert.Equal("FinanceManager", metadata.Repository);
+        Assert.Equal("win-x64", metadata.RuntimeIdentifier);
     }
 
     private sealed class FixedInstalledVersionProvider : IInstalledVersionProvider

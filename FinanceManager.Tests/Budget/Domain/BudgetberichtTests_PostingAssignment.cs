@@ -1,6 +1,5 @@
 using FinanceManager.Domain.Budget.ReportCalculation;
 using FinanceManager.Shared.Dtos.Budget;
-using FluentAssertions;
 using Xunit;
 using static FinanceManager.Tests.Budget.Domain.BudgetberichtTestFixtures;
 
@@ -35,7 +34,7 @@ public sealed class BudgetberichtTests_PostingAssignment
         budgetbericht.AddPosting(posting, BudgetReportDateBasis.BookingDate);
 
         var expectation = budgetbericht.MonthlyResults.Single().ExpectationGroups.Single().Purposes.Single();
-        expectation.SumActualAmount.Should().Be(-500m);
+        Assert.Equal(-500m, expectation.SumActualAmount);
     }
 
     /// <summary>
@@ -55,7 +54,7 @@ public sealed class BudgetberichtTests_PostingAssignment
         budgetbericht.AddPosting(posting, BudgetReportDateBasis.BookingDate);
 
         var expectation = budgetbericht.MonthlyResults.Single().ExpectationGroups.Single().Purposes.Single();
-        expectation.SumActualAmount.Should().Be(-12.50m);
+        Assert.Equal(-12.50m, expectation.SumActualAmount);
     }
 
     /// <summary>
@@ -75,7 +74,7 @@ public sealed class BudgetberichtTests_PostingAssignment
         budgetbericht.AddPosting(posting, BudgetReportDateBasis.BookingDate);
 
         var expectation = budgetbericht.MonthlyResults.Single().ExpectationGroups.Single().Purposes.Single();
-        expectation.SumActualAmount.Should().Be(-5m);
+        Assert.Equal(-5m, expectation.SumActualAmount);
     }
 
     /// <summary>
@@ -98,8 +97,8 @@ public sealed class BudgetberichtTests_PostingAssignment
         budgetbericht.AddPosting(nonMatching, BudgetReportDateBasis.BookingDate);
 
         var monthResult = budgetbericht.MonthlyResults.Single();
-        monthResult.ExpectationGroups.Single().Purposes.Single().SumActualAmount.Should().Be(-80m);
-        monthResult.UnbudgetedPostings.Should().ContainSingle(p => p.Amount == -49.90m);
+        Assert.Equal(-80m, monthResult.ExpectationGroups.Single().Purposes.Single().SumActualAmount);
+        Assert.Single(monthResult.UnbudgetedPostings, p => p.Amount == -49.90m);
     }
 
     /// <summary>
@@ -121,8 +120,8 @@ public sealed class BudgetberichtTests_PostingAssignment
         budgetbericht.AddPosting(nonMatching, BudgetReportDateBasis.BookingDate);
 
         var monthResult = budgetbericht.MonthlyResults.Single();
-        monthResult.ExpectationGroups.Single().Purposes.Single().SumActualAmount.Should().Be(-60m);
-        monthResult.UnbudgetedPostings.Should().ContainSingle(p => p.Amount == -40m);
+        Assert.Equal(-60m, monthResult.ExpectationGroups.Single().Purposes.Single().SumActualAmount);
+        Assert.Single(monthResult.UnbudgetedPostings, p => p.Amount == -40m);
     }
 
     /// <summary>
@@ -147,12 +146,12 @@ public sealed class BudgetberichtTests_PostingAssignment
 
         var monthResult = budgetbericht.MonthlyResults.Single();
         var expectation = monthResult.ExpectationGroups.Single().Purposes.Single();
-        expectation.SumActualAmount.Should().Be(-12.50m, "the refund has the wrong sign for an ExactPostings expectation");
+        TestAssert.WithContext("the refund has the wrong sign for an ExactPostings expectation", () => Assert.Equal(-12.50m, expectation.SumActualAmount));
         // The sign-mismatched refund is shown against this purpose (see
         // AddPosting_ExactPostings_SignMismatch_RecordsPostingAsUnvaluedMatchOnTheOccurrence) and must
         // therefore NOT also appear in the month's top-level Unbudgeted bucket.
-        expectation.Postings.SelectMany(p => p.UnvaluedMatchedPostings).Should().ContainSingle(p => p.Amount == 9.40m);
-        monthResult.UnbudgetedPostings.Should().BeEmpty();
+        Assert.Single(expectation.Postings.SelectMany(p => p.UnvaluedMatchedPostings), p => p.Amount == 9.40m);
+        Assert.Empty(monthResult.UnbudgetedPostings);
     }
 
     /// <summary>
@@ -174,12 +173,11 @@ public sealed class BudgetberichtTests_PostingAssignment
 
         var monthResult = budgetbericht.MonthlyResults.Single();
         var occurrence = monthResult.ExpectationGroups.Single().Purposes.Single().Postings.Single();
-        occurrence.UnvaluedMatchedPostings.Should().ContainSingle(p => p.Amount == 9.40m,
-            "a posting that matches the purpose's source and pattern, but not its sign, is still visible against the occurrence, just not valued");
-        occurrence.AssignedPostings.Should().BeEmpty();
+        TestAssert.WithContext("a posting that matches the purpose's source and pattern, but not its sign, is still visible against the occurrence, just not valued", () => Assert.Single(occurrence.UnvaluedMatchedPostings, p => p.Amount == 9.40m));
+        Assert.Empty(occurrence.AssignedPostings);
         // A posting shown at its purpose must not also be listed as (self-contact) unbudgeted/cost-neutral.
-        monthResult.UnbudgetedPostings.Should().BeEmpty();
-        monthResult.CostNeutralPostings.Should().BeEmpty();
+        Assert.Empty(monthResult.UnbudgetedPostings);
+        Assert.Empty(monthResult.CostNeutralPostings);
     }
 
     /// <summary>
@@ -202,7 +200,7 @@ public sealed class BudgetberichtTests_PostingAssignment
         budgetbericht.AddPosting(income, BudgetReportDateBasis.BookingDate);
 
         var expectation = budgetbericht.MonthlyResults.Single().ExpectationGroups.Single().Purposes.Single();
-        expectation.SumActualAmount.Should().Be(-25m);
+        Assert.Equal(-25m, expectation.SumActualAmount);
     }
 
     /// <summary>
@@ -231,8 +229,9 @@ public sealed class BudgetberichtTests_PostingAssignment
         var earlyOccurrence = occurrences.Single(o => o.StartDate == new DateOnly(2026, 1, 1));
         var lateOccurrence = occurrences.Single(o => o.StartDate == new DateOnly(2026, 1, 2));
 
-        earlyOccurrence.SumAssignedAmount.Should().Be(-5m, "the earliest StartDate has priority and absorbs its full capacity first");
-        lateOccurrence.SumAssignedAmount.Should().Be(-3m, "the remaining amount overflows to the next occurrence");
+        TestAssert.WithContext("the earliest StartDate has priority and absorbs its full capacity first", () =>
+        Assert.Equal(-5m, earlyOccurrence.SumAssignedAmount));
+        TestAssert.WithContext("the remaining amount overflows to the next occurrence", () => Assert.Equal(-3m, lateOccurrence.SumAssignedAmount));
     }
 
     /// <summary>
@@ -248,8 +247,8 @@ public sealed class BudgetberichtTests_PostingAssignment
         var posting = CreateUnattributedPosting(-49.90m, new DateTime(2026, 1, 15), purpose: "Verkehrsabo VABO-9000");
         budgetbericht.AddPosting(posting, BudgetReportDateBasis.BookingDate);
 
-        budgetbericht.MonthlyResults.Single().UnbudgetedPostings.Should().ContainSingle(p => p.Amount == -49.90m);
-        budgetbericht.MonthlyResults.Single().CostNeutralPostings.Should().BeEmpty();
+        Assert.Single(budgetbericht.MonthlyResults.Single().UnbudgetedPostings, p => p.Amount == -49.90m);
+        Assert.Empty(budgetbericht.MonthlyResults.Single().CostNeutralPostings);
     }
 
     /// <summary>
@@ -266,8 +265,8 @@ public sealed class BudgetberichtTests_PostingAssignment
         var posting = CreateUnattributedPosting(12.34m, new DateTime(2026, 1, 27), purpose: "Extra", groupId: Guid.NewGuid(), isSelfContact: true);
         budgetbericht.AddPosting(posting, BudgetReportDateBasis.BookingDate);
 
-        budgetbericht.MonthlyResults.Single().CostNeutralPostings.Should().ContainSingle(p => p.Amount == 12.34m);
-        budgetbericht.MonthlyResults.Single().UnbudgetedPostings.Should().BeEmpty();
+        Assert.Single(budgetbericht.MonthlyResults.Single().CostNeutralPostings, p => p.Amount == 12.34m);
+        Assert.Empty(budgetbericht.MonthlyResults.Single().UnbudgetedPostings);
     }
 
     /// <summary>
@@ -288,8 +287,8 @@ public sealed class BudgetberichtTests_PostingAssignment
         var posting = CreateUnattributedPosting(8.37m, new DateTime(2026, 1, 27), purpose: "Dividend", groupId: Guid.NewGuid(), isSelfContact: false);
         budgetbericht.AddPosting(posting, BudgetReportDateBasis.BookingDate);
 
-        budgetbericht.MonthlyResults.Single().UnbudgetedPostings.Should().ContainSingle(p => p.Amount == 8.37m);
-        budgetbericht.MonthlyResults.Single().CostNeutralPostings.Should().BeEmpty();
+        Assert.Single(budgetbericht.MonthlyResults.Single().UnbudgetedPostings, p => p.Amount == 8.37m);
+        Assert.Empty(budgetbericht.MonthlyResults.Single().CostNeutralPostings);
     }
 
     /// <summary>
@@ -305,7 +304,7 @@ public sealed class BudgetberichtTests_PostingAssignment
         var posting = CreateUnattributedPosting(-10m, new DateTime(2025, 6, 1));
         budgetbericht.AddPosting(posting, BudgetReportDateBasis.BookingDate);
 
-        budgetbericht.MonthlyResults.Single().UnbudgetedPostings.Should().BeEmpty();
+        Assert.Empty(budgetbericht.MonthlyResults.Single().UnbudgetedPostings);
     }
 
     /// <summary>
@@ -329,7 +328,7 @@ public sealed class BudgetberichtTests_PostingAssignment
         budgetbericht.AddPosting(posting, BudgetReportDateBasis.ValutaDate);
 
         var januaryResult = budgetbericht.MonthlyResults.First(m => m.Month == new DateTime(2026, 1, 1));
-        januaryResult.ExpectationGroups.Single().Purposes.Single().SumActualAmount.Should().Be(10m);
+        Assert.Equal(10m, januaryResult.ExpectationGroups.Single().Purposes.Single().SumActualAmount);
     }
 
     /// <summary>
@@ -344,7 +343,7 @@ public sealed class BudgetberichtTests_PostingAssignment
 
         var act = () => budgetbericht.AddPosting(null!, BudgetReportDateBasis.BookingDate);
 
-        act.Should().Throw<ArgumentNullException>();
+        Assert.ThrowsAny<ArgumentNullException>(act);
     }
 
     /// <summary>
@@ -361,6 +360,6 @@ public sealed class BudgetberichtTests_PostingAssignment
         var posting = CreateUnattributedPosting(-1m, new DateTime(2026, 1, 5));
         var act = () => budgetbericht.AddPosting(posting, BudgetReportDateBasis.BookingDate);
 
-        act.Should().Throw<BudgetReportCalculationException>();
+        Assert.ThrowsAny<BudgetReportCalculationException>(act);
     }
 }

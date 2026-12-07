@@ -56,10 +56,10 @@ public sealed class KpiLocalStorageE2ETests
         var expectedNumericKey = $"fm.kpi.{user.Id}.home.kpi.numeric-{kpi.Id}";
 
         var listValue = await GetLocalStorageItemAsync(page, expectedListKey);
-        listValue.Should().NotBeNullOrWhiteSpace("home KPI list should be cached in localStorage");
+        TestAssert.WithContext("home KPI list should be cached in localStorage", () => Assert.False(string.IsNullOrWhiteSpace(listValue)));
 
         var numericValue = await GetLocalStorageItemAsync(page, expectedNumericKey);
-        numericValue.Should().NotBeNullOrWhiteSpace("numeric KPI value should be cached in localStorage");
+        TestAssert.WithContext("numeric KPI value should be cached in localStorage", () => Assert.False(string.IsNullOrWhiteSpace(numericValue)));
     }
 
     /// <summary>
@@ -94,14 +94,14 @@ public sealed class KpiLocalStorageE2ETests
         var anyKpiKey = await page.EvaluateAsync<bool>("""
             () => Object.keys(localStorage).some(k => k.startsWith('fm.kpi.'))
             """);
-        anyKpiKey.Should().BeTrue("cache should contain entries after loading the home page");
+        TestAssert.WithContext("cache should contain entries after loading the home page", () => Assert.True(anyKpiKey));
 
         await DisableKpiCacheAsync(page);
 
         var remainingKey = await page.EvaluateAsync<bool>("""
             () => Object.keys(localStorage).some(k => k.startsWith('fm.kpi.'))
             """);
-        remainingKey.Should().BeFalse("disabling cache should remove all fm.kpi.* entries");
+        TestAssert.WithContext("disabling cache should remove all fm.kpi.* entries", () => Assert.False(remainingKey));
     }
 
     private async Task EnableKpiCacheAsync(IPage page)

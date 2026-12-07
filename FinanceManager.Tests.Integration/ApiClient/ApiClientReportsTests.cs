@@ -1,5 +1,4 @@
 using FinanceManager.Shared.Dtos.Postings;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -51,11 +50,11 @@ public class ApiClientReportsTests : IClassFixture<TestWebApplicationFactory>
         // Aggregates query minimal
         var aggReq = new ReportAggregatesQueryRequest(PostingKind: 0, Interval: 0, Take: 6, IncludeCategory: false, ComparePrevious: false, CompareYear: false, CompareProjection: false, AnalysisDate: null, PostingKinds: null, Filters: null, UseValutaDate: false);
         var agg = await api.Reports_QueryAggregatesAsync(aggReq, TestContext.Current.CancellationToken);
-        agg.Should().NotBeNull();
+        Assert.NotNull(agg);
 
         // List favorites initially empty
         var favs = await api.Reports_ListFavoritesAsync(TestContext.Current.CancellationToken);
-        favs.Should().NotBeNull();
+        Assert.NotNull(favs);
 
         // Create favorite
         var createReq = new ReportFavoriteCreateApiRequest
@@ -73,14 +72,14 @@ public class ApiClientReportsTests : IClassFixture<TestWebApplicationFactory>
             UseValutaDate = false
         };
         var created = await api.Reports_CreateFavoriteAsync(createReq, TestContext.Current.CancellationToken);
-        created.Should().NotBeNull();
-        created.CompareProjection.Should().BeTrue();
+        Assert.NotNull(created);
+        Assert.True(created.CompareProjection);
 
         // Get by id
         var got = await api.Reports_GetFavoriteAsync(created.Id, TestContext.Current.CancellationToken);
-        got.Should().NotBeNull();
-        got!.Id.Should().Be(created.Id);
-        got.CompareProjection.Should().BeTrue();
+        Assert.NotNull(got);
+        Assert.Equal(created.Id, got!.Id);
+        Assert.True(got.CompareProjection);
 
         // Update
         var updateReq = new ReportFavoriteUpdateApiRequest
@@ -100,15 +99,15 @@ public class ApiClientReportsTests : IClassFixture<TestWebApplicationFactory>
             Filters = created.Filters
         };
         var updated = await api.Reports_UpdateFavoriteAsync(created.Id, updateReq, TestContext.Current.CancellationToken);
-        updated.Should().NotBeNull();
-        updated!.Name.Should().Be(createReq.Name + "_X");
-        updated.CompareProjection.Should().BeFalse();
+        Assert.NotNull(updated);
+        Assert.Equal(createReq.Name + "_X", updated!.Name);
+        Assert.False(updated.CompareProjection);
 
         // Delete
         var del = await api.Reports_DeleteFavoriteAsync(created.Id, TestContext.Current.CancellationToken);
-        del.Should().BeTrue();
+        Assert.True(del);
         var gone = await api.Reports_GetFavoriteAsync(created.Id, TestContext.Current.CancellationToken);
-        gone.Should().BeNull();
+        Assert.Null(gone);
     }
 
     /// <summary>
@@ -130,11 +129,11 @@ public class ApiClientReportsTests : IClassFixture<TestWebApplicationFactory>
             Take = 12,
             SavingsPlanPostingSource = SavingsPlanPostingSource.LinkedAccountPostings
         }, TestContext.Current.CancellationToken);
-        created.SavingsPlanPostingSource.Should().Be(SavingsPlanPostingSource.LinkedAccountPostings);
+        Assert.Equal(SavingsPlanPostingSource.LinkedAccountPostings, created.SavingsPlanPostingSource);
 
         var got = await api.Reports_GetFavoriteAsync(created.Id, TestContext.Current.CancellationToken);
-        got.Should().NotBeNull();
-        got!.SavingsPlanPostingSource.Should().Be(SavingsPlanPostingSource.LinkedAccountPostings);
+        Assert.NotNull(got);
+        Assert.Equal(SavingsPlanPostingSource.LinkedAccountPostings, got!.SavingsPlanPostingSource);
 
         var updated = await api.Reports_UpdateFavoriteAsync(created.Id, new ReportFavoriteUpdateApiRequest
         {
@@ -144,11 +143,11 @@ public class ApiClientReportsTests : IClassFixture<TestWebApplicationFactory>
             Take = created.Take,
             SavingsPlanPostingSource = SavingsPlanPostingSource.PlanPostings
         }, TestContext.Current.CancellationToken);
-        updated.Should().NotBeNull();
-        updated!.SavingsPlanPostingSource.Should().Be(SavingsPlanPostingSource.PlanPostings);
+        Assert.NotNull(updated);
+        Assert.Equal(SavingsPlanPostingSource.PlanPostings, updated!.SavingsPlanPostingSource);
 
         var reloaded = await api.Reports_GetFavoriteAsync(created.Id, TestContext.Current.CancellationToken);
-        reloaded.Should().NotBeNull();
-        reloaded!.SavingsPlanPostingSource.Should().Be(SavingsPlanPostingSource.PlanPostings);
+        Assert.NotNull(reloaded);
+        Assert.Equal(SavingsPlanPostingSource.PlanPostings, reloaded!.SavingsPlanPostingSource);
     }
 }

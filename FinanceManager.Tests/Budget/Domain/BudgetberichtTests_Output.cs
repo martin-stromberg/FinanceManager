@@ -1,6 +1,5 @@
 using FinanceManager.Domain.Budget.ReportCalculation;
 using FinanceManager.Shared.Dtos.Budget;
-using FluentAssertions;
 using Xunit;
 using static FinanceManager.Tests.Budget.Domain.BudgetberichtTestFixtures;
 
@@ -38,13 +37,10 @@ public sealed class BudgetberichtTests_Output
 
         var entries = budgetbericht.GetCurrentResult();
 
-        entries.Select(e => e.RowKind).Should().ContainInOrder(
-            BudgetReportEntryRowKind.Category,
-            BudgetReportEntryRowKind.Purpose,
-            BudgetReportEntryRowKind.Subtotal);
-        entries.Should().Contain(e => e.RowKind == BudgetReportEntryRowKind.Unbudgeted && e.ActualAmount == -9.99m);
-        entries.Should().Contain(e => e.RowKind == BudgetReportEntryRowKind.CostNeutral && e.ActualAmount == 3m);
-        entries.Should().ContainSingle(e => e.RowKind == BudgetReportEntryRowKind.Total);
+        TestAssert.ContainsInOrder(new[] { BudgetReportEntryRowKind.Category, BudgetReportEntryRowKind.Purpose, BudgetReportEntryRowKind.Subtotal }, entries.Select(e => e.RowKind));
+        Assert.Contains(entries, e => e.RowKind == BudgetReportEntryRowKind.Unbudgeted && e.ActualAmount == -9.99m);
+        Assert.Contains(entries, e => e.RowKind == BudgetReportEntryRowKind.CostNeutral && e.ActualAmount == 3m);
+        Assert.Single(entries, e => e.RowKind == BudgetReportEntryRowKind.Total);
     }
 
     /// <summary>
@@ -70,7 +66,7 @@ public sealed class BudgetberichtTests_Output
 
         var entries = budgetbericht.GetCurrentResult();
 
-        entries.Count(e => e.RowKind == BudgetReportEntryRowKind.Category).Should().Be(2);
+        Assert.Equal(2, entries.Count(e => e.RowKind == BudgetReportEntryRowKind.Category));
     }
 
     /// <summary>
@@ -90,8 +86,8 @@ public sealed class BudgetberichtTests_Output
 
         var entries = budgetbericht.GetCurrentResult();
 
-        entries.Should().NotContain(e => e.RowKind == BudgetReportEntryRowKind.Category);
-        entries.Should().ContainSingle(e => e.RowKind == BudgetReportEntryRowKind.Purpose && e.Name == "Loose expense");
+        Assert.DoesNotContain(entries, e => e.RowKind == BudgetReportEntryRowKind.Category);
+        Assert.Single(entries, e => e.RowKind == BudgetReportEntryRowKind.Purpose && e.Name == "Loose expense");
     }
 
     /// <summary>
@@ -113,7 +109,7 @@ public sealed class BudgetberichtTests_Output
         budgetbericht.Finish();
 
         var categoryRow = budgetbericht.GetCurrentResult().Single(e => e.RowKind == BudgetReportEntryRowKind.Category && e.Name == "Housing");
-        categoryRow.BudgetedAmount.Should().Be(-600m);
+        Assert.Equal(-600m, categoryRow.BudgetedAmount);
     }
 
     /// <summary>
@@ -132,8 +128,8 @@ public sealed class BudgetberichtTests_Output
 
         var entries = budgetbericht.GetCurrentResult(new DateOnly(2026, 2, 15));
 
-        entries.Single(e => e.RowKind == BudgetReportEntryRowKind.Total).BudgetedAmount.Should().Be(-500m,
-            "only February's single month should be included, not all 3 months of the report period");
+        TestAssert.WithContext("only February's single month should be included, not all 3 months of the report period", () =>
+        Assert.Equal(-500m, entries.Single(e => e.RowKind == BudgetReportEntryRowKind.Total).BudgetedAmount));
     }
 
     /// <summary>
@@ -153,7 +149,7 @@ public sealed class BudgetberichtTests_Output
 
         var entries = budgetbericht.GetCurrentResult();
 
-        entries.Single(e => e.RowKind == BudgetReportEntryRowKind.Total).BudgetedAmount.Should().Be(-1500m);
+        Assert.Equal(-1500m, entries.Single(e => e.RowKind == BudgetReportEntryRowKind.Total).BudgetedAmount);
     }
 
     /// <summary>
@@ -178,7 +174,7 @@ public sealed class BudgetberichtTests_Output
 
         var purposeRow = budgetbericht.GetCurrentResult().Single(e => e.RowKind == BudgetReportEntryRowKind.Purpose);
 
-        purposeRow.Deviation.Should().Be(50m);
-        purposeRow.DeviationPercentage.Should().Be(10m);
+        Assert.Equal(50m, purposeRow.Deviation);
+        Assert.Equal(10m, purposeRow.DeviationPercentage);
     }
 }

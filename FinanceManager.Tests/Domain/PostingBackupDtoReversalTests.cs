@@ -1,5 +1,4 @@
 using FinanceManager.Domain.Postings;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.Postings;
 
@@ -51,17 +50,17 @@ public sealed class PostingBackupDtoReversalTests
         restored.AssignBackupDto(dto);
 
         // Assert – reversal fields must be preserved exactly
-        restored.IsReversed.Should().BeTrue();
-        restored.ReversedByPostingId.Should().Be(reversalPosting.Id);
-        restored.ReversedByUserId.Should().Be(UserId);
-        restored.ReversedAtUtc.Should().Be(original.ReversedAtUtc);
+        Assert.True(restored.IsReversed);
+        Assert.Equal(reversalPosting.Id, restored.ReversedByPostingId);
+        Assert.Equal(UserId, restored.ReversedByUserId);
+        Assert.Equal(original.ReversedAtUtc, restored.ReversedAtUtc);
 
         // Verify the reversal side as well
         var reversalDto = reversalPosting.ToBackupDto();
         var restoredReversal = CreatePosting(-350m, "REVERSAL: Payment");
         restoredReversal.AssignBackupDto(reversalDto);
 
-        restoredReversal.IsReversal.Should().BeTrue();
-        restoredReversal.ReversalForPostingId.Should().Be(original.Id);
+        Assert.True(restoredReversal.IsReversal);
+        Assert.Equal(original.Id, restoredReversal.ReversalForPostingId);
     }
 }

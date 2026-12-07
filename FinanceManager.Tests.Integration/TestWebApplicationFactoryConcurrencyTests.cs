@@ -1,6 +1,5 @@
 using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using System.Threading.Tasks;
@@ -53,7 +52,8 @@ public class TestWebApplicationFactoryConcurrencyTests : IClassFixture<TestWebAp
             catch (Exception ex) { lock (exceptions) { exceptions.Add(ex); } }
         }));
 
-        exceptions.Should().BeEmpty("concurrent DbContext usage against the shared test-factory connection should not throw");
+        TestAssert.WithContext("concurrent DbContext usage against the shared test-factory connection should not throw", () =>
+        Assert.Empty(exceptions));
     }
 
     /// <summary>
@@ -94,6 +94,7 @@ public class TestWebApplicationFactoryConcurrencyTests : IClassFixture<TestWebAp
             catch (Exception ex) { lock (exceptions) { exceptions.Add(ex); } }
         }));
 
-        exceptions.Should().BeEmpty("concurrent SQLite writers against the shared test-factory database should wait for each other instead of failing with 'database is locked'");
+        TestAssert.WithContext("concurrent SQLite writers against the shared test-factory database should wait for each other instead of failing with 'database is locked'", () =>
+        Assert.Empty(exceptions));
     }
 }
