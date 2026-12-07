@@ -9,6 +9,7 @@ Diese Dokumentation ergänzt die [README](../README.md) um Details für Entwickl
 - [Konfiguration](#konfiguration)
 - [Authentifizierung und Sitzungserhaltung](#authentifizierung-und-sitzungserhaltung)
 - [Relevante Endpunkte](#relevante-endpunkte)
+- [Datenbankmigrationen und Legacy-Recovery](#datenbankmigrationen-und-legacy-recovery)
 - [Tests](#tests)
 - [Git-Hooks und Codequalität](#git-hooks-und-codequalit%C3%A4t)
 
@@ -43,6 +44,12 @@ Beim Start der Webanwendung werden in `Program.cs` und `ProgramExtensions.cs` un
 - EF-Core-Migrationen ausgeführt (`ApplyMigrationsAndSeed()`),
 - gespeicherte Update-Einstellungen angewendet,
 - Middleware, Authentifizierung und Routing konfiguriert.
+
+## Datenbankmigrationen und Legacy-Recovery
+
+Schemaänderungen werden ausschließlich als EF-Core-Migrationen per `dotnet ef migrations add <Name>` erzeugt. Der frühere Laufzeit-`SchemaPatcher` enthält keine schemaändernden SQL-Anweisungen mehr; er führt nur noch die dokumentierten Post-Migration-Tasks für den Backup-Dateiumzug und das Einreihen von Aggregate-Rebuilds aus.
+
+Beim Anwendungsstart prüft `ApplyMigrationsAndSeed` SQLite-Datenbanken zusätzlich auf historische `EnsureCreated`-Bestände ohne verwertbare `__EFMigrationsHistory`. Solche Dateien werden nicht mehr einfach als Startfehler behandelt: Die vorhandene Datei wird unter einem `*.legacy-<zeitstempel>.db`-Namen erhalten, eine neue Datenbank wird vollständig per EF-Migrationen erzeugt und gemeinsame Tabellen/Spalten werden übernommen. Die detaillierte Upgrade-Matrix liegt im Projektartefakt `Docs/projects/task/issue-675-6199ee8ece17477898cd7c1e08733b0d-maintenance-bundle/upgrade-matrix.md`.
 
 ## Demodaten lokal testen
 

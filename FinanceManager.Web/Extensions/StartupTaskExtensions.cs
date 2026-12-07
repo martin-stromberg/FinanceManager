@@ -68,9 +68,38 @@ namespace FinanceManager.Web
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             try
             {
-                db.Database.Migrate();
+                var connectionString = db.Database.GetConnectionString();
+                var databasePathAvailable = LegacySqliteDatabaseRecovery.TryResolveDatabasePath(connectionString, null, out var databasePath);
+
+                if (databasePathAvailable && LegacySqliteDatabaseRecovery.IsLegacyDatabase(databasePath))
+                {
+                    app.Logger.LogWarning("Database {DatabasePath} has no usable EF migrations history; starting controlled legacy recovery", databasePath);
+                    LegacySqliteDatabaseRecovery.Recover(databasePath, () =>
+                    {
+                        db.Database.Migrate();
+                        return true;
+                    }, app.Logger);
+                }
+                else
+                {
+                    try
+                    {
+                        db.Database.Migrate();
+                    }
+                    catch (Microsoft.Data.Sqlite.SqliteException ex) when (databasePathAvailable
+                        && LegacySqliteDatabaseRecovery.ShouldRecoverAfterMigrationFailure(ex, databasePath))
+                    {
+                        app.Logger.LogWarning(ex, "EF Core migrations failed for legacy database {DatabasePath}; starting controlled recovery", databasePath);
+                        LegacySqliteDatabaseRecovery.Recover(databasePath, () =>
+                        {
+                            db.Database.Migrate();
+                            return true;
+                        }, app.Logger);
+                    }
+                }
+
                 var schemaLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("SchemaPatcher");
-                // Run runtime patcher to trigger background work that cannot run in migrations (e.g. rebuilding aggregates)
+                // Run post-migration tasks to trigger background work that cannot run in migrations (e.g. rebuilding aggregates)
                 try
                 {
                     SchemaPatcher.RunPostMigrationPatches(scope.ServiceProvider, db, schemaLogger);
