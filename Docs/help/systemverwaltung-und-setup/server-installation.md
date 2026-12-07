@@ -398,6 +398,17 @@ Bei nginx müssen die `X-Forwarded-*`-Header explizit gesetzt werden
 (`proxy_set_header`); `proxy_pass` ohne Pfad-Anteil reicht die Original-URI
 `/finance/...` an die Anwendung durch.
 
+> **Wichtig — kein HTML-Caching am Proxy:** Die Anwendung versieht ihre
+> HTML-Antworten aus Sicherheitsgründen mit `Cache-Control: no-store` (die
+> Content-Security-Policy jeder Seite enthält eine pro Antwort einmalige
+> Nonce; eine zwischengespeicherte Seite würde eine verbrauchte Nonce
+> erneut ausliefern und damit sowohl die Schutzwirkung als auch den
+> Blazor-Seitenaufbau beschädigen). Der Reverse-Proxy darf diese
+> Cache-Header weder entfernen noch überschreiben, und es dürfen keine
+> Proxy-Caches (z. B. `proxy_cache` bei nginx oder Cache-Plugins in Caddy)
+> für die HTML-Oberfläche aktiviert werden. Die Referenzkonfigurationen
+> oben cachen nichts und sind unverändert korrekt.
+
 ### B3. Vertrauenswürdige Proxies konfigurieren
 
 Die Anwendung honoriert `X-Forwarded-For`/`X-Forwarded-Proto` nur von

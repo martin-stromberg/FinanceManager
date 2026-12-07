@@ -32,6 +32,33 @@ public sealed class SecurityHeadersTests : IClassFixture<TestWebApplicationFacto
         var csp = Assert.Single(response.Headers.GetValues("Content-Security-Policy"));
         Assert.Contains("default-src 'self'", csp, StringComparison.Ordinal);
         Assert.Contains("frame-ancestors 'self'", csp, StringComparison.Ordinal);
+        Assert.Matches(@"script-src 'self' 'nonce-[A-Za-z0-9+/]+={0,2}'", csp);
+    }
+
+    /// <summary>The global script directive uses exactly one response nonce and no inline-script escape hatch.</summary>
+    [Fact]
+    public async Task Responses_ScriptSrcHasNonceAndNoUnsafeInline()
+    {
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync("/api/users/exists", TestContext.Current.CancellationToken);
+
+        var csp = Assert.Single(response.Headers.GetValues("Content-Security-Policy"));
+        var scriptDirective = CspTestHelpers.GetDirective(csp, "script-src");
+        Assert.Matches(@"^script-src 'self' 'nonce-[A-Za-z0-9+/]+={0,2}'$", scriptDirective);
+        Assert.DoesNotContain("'unsafe-inline'", scriptDirective, StringComparison.Ordinal);
+    }
+
+    /// <summary>The documented, time-limited style exception remains explicit and is not broadened silently.</summary>
+    [Fact]
+    public async Task Responses_StyleSrcRetainsDocumentedUnsafeInline()
+    {
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync("/api/users/exists", TestContext.Current.CancellationToken);
+
+        var csp = Assert.Single(response.Headers.GetValues("Content-Security-Policy"));
+        Assert.Equal("style-src 'self' 'unsafe-inline'", CspTestHelpers.GetDirective(csp, "style-src"));
     }
 
     /// <summary>The global CSP deliberately allows LAN-HTTP deployments by omitting upgrade-insecure-requests.</summary>
