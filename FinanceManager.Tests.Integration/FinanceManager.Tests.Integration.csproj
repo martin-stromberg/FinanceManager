@@ -19,7 +19,6 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="FluentAssertions" Version="8.11.0" />
     <PackageReference Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>
   <ItemGroup>
@@ -27,6 +26,10 @@
     <ProjectReference Include="..\FinanceManager.Shared\FinanceManager.Shared.csproj" />
     <ProjectReference Include="..\FinanceManager.Tests\FinanceManager.Tests.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="FinanceManager.Tests.TestHelpers" />
+  </ItemGroup>
+
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
 		<WarningsAsErrors>$(WarningsAsErrors);NU1605;CS1591;</WarningsAsErrors>
 	</PropertyGroup>

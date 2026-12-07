@@ -4,7 +4,6 @@ using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Budget;
 using FinanceManager.Shared.Dtos.Budget;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 
@@ -41,7 +40,7 @@ public sealed class BudgetRuleServiceCacheInvalidationTests
             null,
             CancellationToken.None);
 
-        created.Should().NotBeNull();
+        Assert.NotNull(created);
         cache.Verify(x => x.MarkAllReportCacheEntriesForUpdateAsync(ownerId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -81,8 +80,8 @@ public sealed class BudgetRuleServiceCacheInvalidationTests
             null,
             CancellationToken.None);
 
-        updated.Should().NotBeNull();
-        updated!.Amount.Should().Be(150m);
+        Assert.NotNull(updated);
+        Assert.Equal(150m, updated!.Amount);
         cache.Verify(x => x.MarkAllReportCacheEntriesForUpdateAsync(ownerId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -114,7 +113,7 @@ public sealed class BudgetRuleServiceCacheInvalidationTests
         cache.Invocations.Clear();
         var deleted = await sut.DeleteAsync(created.Id, ownerId, CancellationToken.None);
 
-        deleted.Should().BeTrue();
+        Assert.True(deleted);
         cache.Verify(x => x.MarkAllReportCacheEntriesForUpdateAsync(ownerId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -135,7 +134,7 @@ public sealed class BudgetRuleServiceCacheInvalidationTests
 
         var deleted = await sut.DeleteAsync(Guid.NewGuid(), ownerId, CancellationToken.None);
 
-        deleted.Should().BeFalse();
+        Assert.False(deleted);
         cache.Verify(x => x.MarkAllReportCacheEntriesForUpdateAsync(ownerId, It.IsAny<CancellationToken>()), Times.Never);
     }
 

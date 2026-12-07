@@ -3,7 +3,6 @@ using FinanceManager.Domain.Postings;
 using FinanceManager.Domain.Savings;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Savings;
-using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -43,8 +42,8 @@ public sealed class SavingsPlanServiceOwnAmountTests
 
         var fetched = await sut.GetAsync(dto.Id, owner, CancellationToken.None);
 
-        fetched!.CurrentAmount.Should().Be(2400m);
-        fetched.OwnAmount.Should().Be(400m);
+        Assert.Equal(2400m, fetched!.CurrentAmount);
+        Assert.Equal(400m, fetched.OwnAmount);
         conn.Dispose();
     }
 
@@ -60,8 +59,8 @@ public sealed class SavingsPlanServiceOwnAmountTests
 
         var fetched = await sut.GetAsync(dto.Id, owner, CancellationToken.None);
 
-        fetched!.CurrentAmount.Should().Be(300m);
-        fetched.OwnAmount.Should().BeNull();
+        Assert.Equal(300m, fetched!.CurrentAmount);
+        Assert.Null(fetched.OwnAmount);
         conn.Dispose();
     }
 }

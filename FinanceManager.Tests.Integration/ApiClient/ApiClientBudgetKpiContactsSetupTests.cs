@@ -13,7 +13,6 @@ using FinanceManager.Shared.Dtos.SavingsPlans;
 using FinanceManager.Shared.Dtos.Budget;
 using FinanceManager.Shared.Dtos.Statements;
 using FinanceManager.Shared.Dtos.Postings;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -51,7 +50,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
         using var za = new ZipArchive(ms, ZipArchiveMode.Read, leaveOpen: false);
 
         var wbEntry = za.GetEntry("xl/workbook.xml");
-        wbEntry.Should().NotBeNull();
+        Assert.NotNull(wbEntry);
 
         var wbDoc = XDocument.Load(wbEntry.Open());
         var sheetElems = wbDoc.Descendants().Where(e => string.Equals(e.Name.LocalName, "sheet", StringComparison.OrdinalIgnoreCase)).ToList();
@@ -205,9 +204,9 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
             sheetDataMap[name] = rows;
         }
 
-        sheetDataMap.Count.Should().BeGreaterThan(0);
+        TestAssert.GreaterThan(sheetDataMap.Count, 0);
         var anyHasRows = sheetDataMap.Values.Any(l => l != null && l.Count > 0);
-        anyHasRows.Should().BeTrue();
+        Assert.True(anyHasRows);
 
         // Older tests expected specific sheets like "Bank"/"Contact"/"SavingsPlan" to always be present.
         // The exporter may omit empty sheets now — only assert sums when the sheet is present.
@@ -215,21 +214,21 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
         {
             var bankAmount = bankRows.Select(rec => rec["Amount"]).Cast<decimal>().Sum();
             var expectedBankAmount = 4190.12m;
-            bankAmount.Should().Be(expectedBankAmount);
+            Assert.Equal(expectedBankAmount, bankAmount);
         }
 
         if (sheetDataMap.TryGetValue("Contact", out var contactRows) && contactRows != null && contactRows.Count > 0)
         {
             var contactAmount = contactRows.Select(rec => rec["Amount"]).Cast<decimal>().Sum();
             var expectedContactAmount = 4190.12m;
-            contactAmount.Should().Be(expectedContactAmount);
+            Assert.Equal(expectedContactAmount, contactAmount);
         }
 
         if (sheetDataMap.TryGetValue("SavingsPlan", out var savingsRows) && savingsRows != null && savingsRows.Count > 0)
         {
             var savingPlanAmount = savingsRows.Select(rec => rec["Amount"]).Cast<decimal>().Sum();
             var expectedSavingPlanAmount = -559.38m;
-            savingPlanAmount.Should().Be(expectedSavingPlanAmount);
+            Assert.Equal(expectedSavingPlanAmount, savingPlanAmount);
         }
 
         if (sheetDataMap.TryGetValue("CategoriesAndPurposes", out var catRows) && catRows != null && catRows.Count > 0)
@@ -237,7 +236,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
             var valuies = catRows.Select(rec => rec["Amount"]).ToArray();
             var budgetAmount = catRows.Select(rec => rec["Amount"]).Where(amount => !string.IsNullOrWhiteSpace(amount.ToString())).Cast<decimal>().Sum();
             var expextedBudgetAmount = 256.94m;
-            budgetAmount.Should().Be(expextedBudgetAmount);
+            Assert.Equal(expextedBudgetAmount, budgetAmount);
         }
 
         return sheetDataMap;
@@ -260,11 +259,11 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
     {
         // create empty draft
         var draft = await api.StatementDrafts_CreateAsync(null);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
 
         // set account on draft
         var withAccount = await api.StatementDrafts_SetAccountAsync(draft.DraftId, accountId);
-        withAccount.Should().NotBeNull();
+        Assert.NotNull(withAccount);
 
         // helper to resolve contact id by name (exact or base name)
         async Task<Guid?> ResolveContactIdAsync(string? name)
@@ -382,7 +381,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
         foreach (var e in entries)
         {
             var added = await api.StatementDrafts_AddEntryAsync(draft.DraftId, new StatementDraftAddEntryRequest(e.Booking, e.Amount, e.Subject));
-            added.Should().NotBeNull();
+            Assert.NotNull(added);
             // find last added entry (should be last in list)
             var entry = added!.Entries.Last();
 
@@ -398,7 +397,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
             if (contactId.HasValue)
             {
                 var setc = await api.StatementDrafts_SetEntryContactAsync(draft.DraftId, entry.Id, new StatementDraftSetContactRequest(contactId));
-                setc.Should().NotBeNull();
+                Assert.NotNull(setc);
             }
 
             // set savings plan if available
@@ -406,18 +405,18 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
             if (spId.HasValue)
             {
                 var sps = await api.StatementDrafts_SetEntrySavingsPlanAsync(draft.DraftId, entry.Id, new StatementDraftSetSavingsPlanRequest(spId));
-                sps.Should().NotBeNull();
+                Assert.NotNull(sps);
             }
         }
 
         // validate draft: server total equals client-side sum
         var val = await api.StatementDrafts_ValidateAsync(draft.DraftId);
-        val.Should().NotBeNull();
+        Assert.NotNull(val);
 
         var detail = await api.StatementDrafts_GetAsync(draft.DraftId);
-        detail.Should().NotBeNull();
+        Assert.NotNull(detail);
         var draftTotal = entries.Sum(x => x.Amount);
-        detail!.TotalAmount.Should().Be(draftTotal);
+        Assert.Equal(draftTotal, detail!.TotalAmount);
 
         // expected sums by destination: bank = all entries, savings = entries with savings plan, contact = remaining entries with contact
         var expectedSavings = entries.Where(x => !string.IsNullOrWhiteSpace(x.SavingsPlan)).Sum(x => x.Amount);
@@ -426,8 +425,8 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
 
         // attempt booking forcing warnings
         var book = await api.StatementDrafts_BookAsync(draft.DraftId, forceWarnings: true);
-        book.Should().NotBeNull();
-        book!.Success.Should().BeTrue();
+        Assert.NotNull(book);
+        Assert.True(book!.Success);
 
         // after booking, fetch postings for account and verify sums per kind
         var from = new DateTime(2025, 12, 1);
@@ -472,9 +471,9 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
         }
         var expectedSavingsResolved = entries.Where(x => !string.IsNullOrWhiteSpace(x.SavingsPlan) && ResolveSavingsId(x.SavingsPlan).HasValue).Sum(x => -x.Amount);
 
-        bankSum.Should().Be(expectedBank);
-        contactSum.Should().Be(expectedContactResolved);
-        savingsSum.Should().Be(expectedSavingsResolved);
+        Assert.Equal(expectedBank, bankSum);
+        Assert.Equal(expectedContactResolved, contactSum);
+        Assert.Equal(expectedSavingsResolved, savingsSum);
     }
 
     private static async Task CreateBudgetsAsync(FinanceManager.Shared.ApiClient api, List<ContactDto> createdContacts, List<ContactCategoryDto> createdCategories, List<SavingsPlanDto> createdSavings)
@@ -522,21 +521,21 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
                 case BudgetSourceType.Contact:
                     {
                         var contact = createdContacts.SingleOrDefault(c => string.Equals(c.Name, def.SourceName, StringComparison.OrdinalIgnoreCase));
-                        contact.Should().NotBeNull($"contact '{def.SourceName}' must exist");
+                        TestAssert.WithContext($"contact '{def.SourceName}' must exist", () => Assert.NotNull(contact));
                         sourceId = contact!.Id;
                         break;
                     }
                 case BudgetSourceType.ContactGroup:
                     {
                         var cat = createdCategories.SingleOrDefault(c => string.Equals(c.Name, def.SourceName, StringComparison.OrdinalIgnoreCase));
-                        cat.Should().NotBeNull($"contact group '{def.SourceName}' must exist");
+                        TestAssert.WithContext($"contact group '{def.SourceName}' must exist", () => Assert.NotNull(cat));
                         sourceId = cat!.Id;
                         break;
                     }
                 case BudgetSourceType.SavingsPlan:
                     {
                         var sp = createdSavings.SingleOrDefault(s => string.Equals(s.Name, def.SourceName, StringComparison.OrdinalIgnoreCase));
-                        sp.Should().NotBeNull($"savings plan '{def.SourceName}' must exist");
+                        TestAssert.WithContext($"savings plan '{def.SourceName}' must exist", () => Assert.NotNull(sp));
                         sourceId = sp!.Id;
                         break;
                     }
@@ -547,7 +546,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
             if (!createdPurposes.TryGetValue(def.PurposeName, out var purpose))
             {
                 purpose = await api.Budgets_CreatePurposeAsync(new BudgetPurposeCreateRequest(def.PurposeName, def.SourceType, sourceId, null, null));
-                purpose.Should().NotBeNull();
+                Assert.NotNull(purpose);
                 createdPurposes[def.PurposeName] = purpose;
             }
 
@@ -562,7 +561,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
                     StartDate: def.StartDate,
                     EndDate: null));
 
-                rule.Should().NotBeNull();
+                Assert.NotNull(rule);
             }
             catch (HttpRequestException)
             {
@@ -572,7 +571,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
 
         // Create budget category "Einkaufen & Verpflegung" with monthly budget -500
         var buyCat = await api.Budgets_CreateCategoryAsync(new BudgetCategoryCreateRequest("Einkaufen & Verpflegung"));
-        buyCat.Should().NotBeNull();
+        Assert.NotNull(buyCat);
 
         // Create budget purposes for contact categories: Bäckerei, Einzelhändler, Gastronom
         var contactCategoryNames = new[] { "Bäckerei", "Einzelhändler", "Gastronom" };
@@ -587,7 +586,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
             {
                 cat = finalCategories.SingleOrDefault(c => string.Equals(c.Name, cname, StringComparison.OrdinalIgnoreCase) || c.Name.StartsWith(cname + " ", StringComparison.OrdinalIgnoreCase));
             }
-            cat.Should().NotBeNull($"contact category '{cname}' must exist");
+            TestAssert.WithContext($"contact category '{cname}' must exist", () => Assert.NotNull(cat));
 
             var purpose = await api.Budgets_CreatePurposeAsync(new BudgetPurposeCreateRequest(
                 Name: cname,
@@ -596,7 +595,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
                 Description: null,
                 BudgetCategoryId: buyCat.Id));
 
-            purpose.Should().NotBeNull();
+            Assert.NotNull(purpose);
 
             // create a monthly rule -500 for the purpose starting Jan 1st 2026
             try
@@ -629,7 +628,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
                 }
 
                 var pRule = await api.Budgets_CreateRuleAsync(req);
-                pRule.Should().NotBeNull();
+                Assert.NotNull(pRule);
             }
             catch (HttpRequestException)
             {
@@ -862,11 +861,11 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
         var finalCategories = (await api.ContactCategories_ListAsync(TestContext.Current.CancellationToken)).ToList();
         var initialSavingsCount = await api.SavingsPlans_CountAsync(false, TestContext.Current.CancellationToken);
 
-        finalContacts.Count.Should().Be(initialContacts.Count + createdContacts.Count);
-        finalAccounts.Count.Should().Be(initialAccounts.Count + createdAccounts.Count);
+        Assert.Equal(initialContacts.Count + createdContacts.Count, finalContacts.Count);
+        Assert.Equal(initialAccounts.Count + createdAccounts.Count, finalAccounts.Count);
         // ensure categories count increased by number of unique base names
         var uniqueBaseNames = GetUniqueBaseNames(createdContacts.Select(c => c.Name));
-        finalCategories.Count.Should().Be(initialCategories.Count + uniqueBaseNames.Count);
+        Assert.Equal(initialCategories.Count + uniqueBaseNames.Count, finalCategories.Count);
 
         // ensure each created contact was assigned to the matching category
         var categoryByName = createdCategories.ToDictionary(c => c.Name, c => c, StringComparer.OrdinalIgnoreCase);
@@ -875,14 +874,14 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
             var baseName = GetUniqueBaseNames(new[] { created.Name }).Single();
             var expectedCategory = categoryByName[baseName];
             var updated = finalContacts.Single(c => c.Id == created.Id);
-            updated.CategoryId.Should().Be(expectedCategory.Id);
+            Assert.Equal(expectedCategory.Id, updated.CategoryId);
         }
 
         // create savings plans (assign categories by base name) and verify counts
         var createdSavings = await CreateSavingsPlansAsync(api);
-        createdSavings.Should().HaveCountGreaterThanOrEqualTo(1);
+        TestAssert.GreaterThanOrEqualTo((createdSavings).Count(), 1);
         var finalSavingsCount = await api.SavingsPlans_CountAsync(false, TestContext.Current.CancellationToken);
-        finalSavingsCount.Should().Be(initialSavingsCount + createdSavings.Count);
+        Assert.Equal(initialSavingsCount + createdSavings.Count, finalSavingsCount);
 
         var finalSavingsCategories = (await api.SavingsPlanCategories_ListAsync(TestContext.Current.CancellationToken)).ToList();
         // new savings plan categories should equal unique base names not already existing
@@ -890,21 +889,21 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
         // count how many of those were new (not present in initialSavingsCategories)
         var initialNames = new HashSet<string>(initialSavingsCategories.Select(c => c.Name), StringComparer.OrdinalIgnoreCase);
         var newCategoryCount = uniqueSavingsBaseNames.Count(n => !initialNames.Contains(n));
-        finalSavingsCategories.Count.Should().Be(initialSavingsCategories.Count + newCategoryCount);
+        Assert.Equal(initialSavingsCategories.Count + newCategoryCount, finalSavingsCategories.Count);
 
         await CreateBudgetsAsync(api, createdContacts, createdCategories, createdSavings);
 
         // validate sums: category "Einkaufen & Verpflegung" should have three purposes with total monthly budget -1500 for Jan 2026
         var catOverviews = (await api.Budgets_ListCategoriesAsync(new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), TestContext.Current.CancellationToken)).ToList();
         var buyOverview = catOverviews.SingleOrDefault(c => string.Equals(c.Name, "Einkaufen & Verpflegung", StringComparison.OrdinalIgnoreCase));
-        buyOverview.Should().NotBeNull();
-        buyOverview!.Budget.Should().Be(-1500m);
-        buyOverview.PurposeCount.Should().Be(3);
+        Assert.NotNull(buyOverview);
+        Assert.Equal(-1500m, buyOverview!.Budget);
+        Assert.Equal(3, buyOverview.PurposeCount);
 
         // create and book statement entries on the first account
         var accounts = await api.GetAccountsAsync(ct: TestContext.Current.CancellationToken);
-        accounts.Should().NotBeNull();
-        accounts.Should().NotBeEmpty();
+        Assert.NotNull(accounts);
+        Assert.NotEmpty(accounts);
         var accountId = accounts[0].Id;
         await CreateAndBookStatementAsync(api, accountId, createdContacts, createdSavings);
 
@@ -922,24 +921,24 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
             DateBasis: BudgetReportDateBasis.BookingDate);
 
         var report = await api.Budgets_GetReportAsync(reportReq, TestContext.Current.CancellationToken);
-        report.Should().NotBeNull();
+        Assert.NotNull(report);
 
-        report.RangeFrom.Should().Be(new DateOnly(2026, 1, 1));
-        report.RangeTo.Should().Be(new DateOnly(2026, 1, 31));
+        Assert.Equal(new DateOnly(2026, 1, 1), report.RangeFrom);
+        Assert.Equal(new DateOnly(2026, 1, 31), report.RangeTo);
 
         var buyCatRow = report.Categories.SingleOrDefault(c => string.Equals(c.Name, "Einkaufen & Verpflegung", StringComparison.OrdinalIgnoreCase));
-        buyCatRow.Should().NotBeNull();
-        buyCatRow!.Budget.Should().Be(-1500m);
-        buyCatRow.Purposes.Should().HaveCount(3);
+        Assert.NotNull(buyCatRow);
+        Assert.Equal(-1500m, buyCatRow!.Budget);
+        Assert.Equal(3, (buyCatRow.Purposes).Count());
 
         // Also request the XLSX export for the same report range and verify response
         var exportReq = new BudgetReportExportRequest(new DateOnly(2026, 1, 1), 1, BudgetReportDateBasis.BookingDate);
         var (contentType, fileName, contentBytes) = await api.Budgets_ExportAsync(exportReq, TestContext.Current.CancellationToken);
-        contentType.Should().Be("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        fileName.Should().NotBeNullOrWhiteSpace();
-        fileName.ToLowerInvariant().Should().EndWith(".xlsx");
-        contentBytes.Should().NotBeNull();
-        contentBytes.Length.Should().BeGreaterThan(0);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", contentType);
+        Assert.False(string.IsNullOrWhiteSpace(fileName));
+        Assert.EndsWith(".xlsx", fileName.ToLowerInvariant(), StringComparison.Ordinal);
+        Assert.NotNull(contentBytes);
+        TestAssert.GreaterThan(contentBytes.Length, 0);
 
         // Validate XLSX export content and structure
         ValidateBudgetReportExport(contentBytes);
@@ -948,7 +947,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
 
         // Additionally fetch the Home Monthly Budget KPI and perform basic consistency checks
         var kpi = await api.Budgets_GetMonthlyKpiAsync(new DateOnly(2026, 1, 1), BudgetReportDateBasis.BookingDate, TestContext.Current.CancellationToken);
-        kpi.Should().NotBeNull();
+        Assert.NotNull(kpi);
 
         // Exact expected KPI values (precomputed from the test data in this file).
         // ActualIncome/ActualExpenseAbs now correctly include cost-neutral self-contact mirror postings
@@ -974,21 +973,21 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
         // both cases stay attributed to their own budget purpose (visible there, not valued) instead of
         // falling into the generic Unbudgeted row, so they are excluded from
         // ActualExpenseAbs/ActualIncome/UnbudgetedExpenseAbs/UnbudgetedIncome.
-        kpi.ActualExpenseAbs.Should().Be(2782.99m);
-        kpi.ActualIncome.Should().Be(4556.23m);
-        kpi.ExpectedExpenseAbs.Should().Be(4325.35m);
-        kpi.ExpectedIncome.Should().Be(4556.23m);
-        kpi.PlannedExpenseAbs.Should().Be(3193.91m);
-        kpi.PlannedIncome.Should().Be(3450.85m);
-        kpi.PlannedResult.Should().Be(256.94m);
+        Assert.Equal(2782.99m, kpi.ActualExpenseAbs);
+        Assert.Equal(4556.23m, kpi.ActualIncome);
+        Assert.Equal(4325.35m, kpi.ExpectedExpenseAbs);
+        Assert.Equal(4556.23m, kpi.ExpectedIncome);
+        Assert.Equal(3193.91m, kpi.PlannedExpenseAbs);
+        Assert.Equal(3450.85m, kpi.PlannedIncome);
+        Assert.Equal(256.94m, kpi.PlannedResult);
         // UnbudgetedExpenseAbs is not zero: this dataset's generated postings include grouped postings
         // (GroupId set - every booked posting pairs a bank-side and a contact-side ledger leg, see
         // Budgetbericht.RouteUnmatchedPosting) that are not attributed to the owner's "Self" contact and
         // match no budget purpose. A GroupId alone does not make a posting cost-neutral - only a grouped
         // posting that is ALSO attributed to the Self contact is a cost-neutral self-mirror transfer; every
         // other unmatched posting (like these) is genuinely unbudgeted, regardless of its GroupId.
-        kpi.UnbudgetedExpenseAbs.Should().Be(746.66m);
-        kpi.UnbudgetedIncome.Should().Be(81.10m);
+        Assert.Equal(746.66m, kpi.UnbudgetedExpenseAbs);
+        Assert.Equal(81.10m, kpi.UnbudgetedIncome);
     }
 
     private static async Task<List<SavingsPlanDto>> CreateSavingsPlansAsync(FinanceManager.Shared.ApiClient api)
@@ -1034,7 +1033,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
 
             var req = new SavingsPlanCreateRequest(n, SavingsPlanType.Recurring, targetAmount, targetDate, null, categoryId, null);
             var sp = await api.SavingsPlans_CreateAsync(req);
-            sp.Should().NotBeNull();
+            Assert.NotNull(sp);
             created.Add(sp);
         }
         return created;
@@ -1059,7 +1058,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
         foreach (var (name, type) in contacts)
         {
             var c = await api.Contacts_CreateAsync(new ContactCreateRequest(name, type, null, null, null, null));
-            c.Should().NotBeNull();
+            Assert.NotNull(c);
             created.Add(c!);
         }
         return created;
@@ -1074,7 +1073,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
             var bank = bankContacts[i];
             var iban = ibans.Length > i ? ibans[i] : $"DE00{Guid.NewGuid():N}";
             var acc = await api.CreateAccountAsync(new AccountCreateRequest($"{bank.Name} Konto", i == 0 ? AccountType.Giro : AccountType.Savings, iban, bank.Id, null, null, SavingsPlanExpectation.Optional, true));
-            acc.Should().NotBeNull();
+            Assert.NotNull(acc);
             result.Add(acc);
         }
         return result;
@@ -1089,7 +1088,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
         foreach (var name in baseNames)
         {
             var cat = await api.ContactCategories_CreateAsync(new ContactCategoryCreateRequest(name));
-            cat.Should().NotBeNull();
+            Assert.NotNull(cat);
             created.Add(cat);
             nameToCategory[name] = cat!;
         }
@@ -1101,7 +1100,7 @@ public sealed class ApiClientBudgetKpiContactsSetupTests : IClassFixture<TestWeb
             if (nameToCategory.TryGetValue(baseName, out var cat))
             {
                 var updated = await api.Contacts_UpdateAsync(contact.Id, new ContactUpdateRequest(contact.Name, contact.Type, cat.Id, contact.Description, contact.IsPaymentIntermediary));
-                updated.Should().NotBeNull();
+                Assert.NotNull(updated);
             }
         }
 

@@ -4,7 +4,6 @@ using FinanceManager.Domain.Postings;
 using FinanceManager.Infrastructure;
 using FinanceManager.Shared.Dtos.Common;
 using FinanceManager.Shared.Dtos.Postings;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -143,20 +142,21 @@ public sealed class ApiClientAccountAggregateSplitTests : IClassFixture<TestWebA
 
         var split = await api.Accounts_GetAggregateSplitAsync(accountId, take: 36, ct: TestContext.Current.CancellationToken);
 
-        split.Should().NotBeNull();
-        split!.Points.Should().NotBeEmpty();
-        split.Points.Select(p => p.PeriodStart).Should().BeInAscendingOrder();
-        split.Points.Should().OnlyContain(p => p.Income >= 0m && p.Expense <= 0m);
+        Assert.NotNull(split);
+        Assert.NotEmpty(split!.Points);
+        var periodStartsInOrder = split.Points.Select(p => p.PeriodStart).ToArray();
+        Assert.Equal(periodStartsInOrder.OrderBy(x => x).ToArray(), periodStartsInOrder);
+        Assert.All(split.Points, p => Assert.True(p.Income >= 0m && p.Expense <= 0m));
 
-        split.CurrentMonthIncome.Should().Be(100m);
-        split.CurrentMonthExpense.Should().Be(-40m);
-        split.PreviousMonthIncome.Should().Be(200m);
-        split.PreviousMonthExpense.Should().Be(-50m);
-        split.Year.Should().Be(now.Year);
+        Assert.Equal(100m, split.CurrentMonthIncome);
+        Assert.Equal(-40m, split.CurrentMonthExpense);
+        Assert.Equal(200m, split.PreviousMonthIncome);
+        Assert.Equal(-50m, split.PreviousMonthExpense);
+        Assert.Equal(now.Year, split.Year);
         var ytdIncome = now.Month == 1 ? 100m : 300m;
         var ytdExpense = now.Month == 1 ? -40m : -90m;
-        split.YearToDateIncome.Should().Be(ytdIncome);
-        split.YearToDateExpense.Should().Be(ytdExpense);
+        Assert.Equal(ytdIncome, split.YearToDateIncome);
+        Assert.Equal(ytdExpense, split.YearToDateExpense);
     }
 
     /// <summary>
@@ -183,14 +183,14 @@ public sealed class ApiClientAccountAggregateSplitTests : IClassFixture<TestWebA
 
         var split = await api.Accounts_GetAggregateSplitAsync(accountId, take: 36, ct: TestContext.Current.CancellationToken);
 
-        split.Should().NotBeNull();
+        Assert.NotNull(split);
         var point = split!.Points.Single(p => p.PeriodStart.Year == now.Year && p.PeriodStart.Month == now.Month);
-        point.Income.Should().Be(190m);
-        point.Expense.Should().Be(-70m);
-        point.NeutralIncome.Should().Be(70m);
-        point.NeutralExpense.Should().Be(-30m);
-        split.CurrentMonthIncome.Should().Be(190m);
-        split.CurrentMonthExpense.Should().Be(-70m);
+        Assert.Equal(190m, point.Income);
+        Assert.Equal(-70m, point.Expense);
+        Assert.Equal(70m, point.NeutralIncome);
+        Assert.Equal(-30m, point.NeutralExpense);
+        Assert.Equal(190m, split.CurrentMonthIncome);
+        Assert.Equal(-70m, split.CurrentMonthExpense);
     }
 
     /// <summary>
@@ -203,7 +203,7 @@ public sealed class ApiClientAccountAggregateSplitTests : IClassFixture<TestWebA
 
         var response = await http.GetAsync($"/api/accounts/{Guid.NewGuid()}/aggregates/split", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     /// <summary>
@@ -218,7 +218,7 @@ public sealed class ApiClientAccountAggregateSplitTests : IClassFixture<TestWebA
 
         var split = await api.Accounts_GetAggregateSplitAsync(foreignAccountId, take: 36, ct: TestContext.Current.CancellationToken);
 
-        split.Should().BeNull();
+        Assert.Null(split);
     }
 
     /// <summary>
@@ -231,6 +231,6 @@ public sealed class ApiClientAccountAggregateSplitTests : IClassFixture<TestWebA
 
         var split = await api.Accounts_GetAggregateSplitAsync(Guid.NewGuid(), take: 36, ct: TestContext.Current.CancellationToken);
 
-        split.Should().BeNull();
+        Assert.Null(split);
     }
 }

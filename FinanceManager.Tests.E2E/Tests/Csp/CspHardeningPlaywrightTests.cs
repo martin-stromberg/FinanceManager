@@ -161,7 +161,7 @@ public sealed class CspHardeningPlaywrightTests
         await firstBooking.FocusAsync();
         await firstBooking.FillAsync("2026-08-30");
         await firstBooking.PressAsync("Tab");
-        (await firstBooking.InputValueAsync()).Should().Be("2026-08-30");
+        Assert.Equal("2026-08-30", (await firstBooking.InputValueAsync()));
 
         CspViolationAssert.NoViolations(session.BrowserMessages, "quick-edit flow");
     }
@@ -202,7 +202,7 @@ public sealed class CspHardeningPlaywrightTests
 
             var downloadLink = row.Locator("a[href*='download']");
             var download = await page.RunAndWaitForDownloadAsync(() => downloadLink.ClickAsync());
-            download.SuggestedFilename.Should().Be(fileName);
+            Assert.Equal(fileName, download.SuggestedFilename);
         }
         finally
         {
@@ -233,7 +233,7 @@ public sealed class CspHardeningPlaywrightTests
 
         var toggle = page.Locator("button.setup-section-toggle")
             .Filter(new LocatorFilterOptions { HasTextRegex = new System.Text.RegularExpressions.Regex("Sicherung|Backup") });
-        (await toggle.CountAsync()).Should().Be(1, "the backup section must exist on the setup card");
+        await TestAssert.WithContextAsync("the backup section must exist on the setup card", async () => Assert.Equal(1, (await toggle.CountAsync())));
         await ExpandSectionAsync(page, toggle);
 
         var createAction = page.Locator("button#CreateBackup");
@@ -302,13 +302,13 @@ public sealed class CspHardeningPlaywrightTests
 
         var csvButton = page.Locator("button#ExportCsv");
         await csvButton.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
-        (await csvButton.IsEnabledAsync()).Should().BeTrue();
+        Assert.True((await csvButton.IsEnabledAsync()));
 
         var download = await page.RunAndWaitForDownloadAsync(() => csvButton.ClickAsync());
-        download.SuggestedFilename.Should().EndWith(".csv");
+        Assert.EndsWith(".csv", download.SuggestedFilename, StringComparison.Ordinal);
         var downloadPath = await download.PathAsync();
         var content = await File.ReadAllTextAsync(downloadPath, TestContext.Current.CancellationToken);
-        content.Should().Contain("\"CSP Alpha Export\"");
+        Assert.Contains("\"CSP Alpha Export\"", content, StringComparison.Ordinal);
 
         CspViolationAssert.NoViolations(session.BrowserMessages, "statement draft CSV export flow");
     }
@@ -386,7 +386,8 @@ public sealed class CspHardeningPlaywrightTests
             await page.WaitForTimeoutAsync(700);
         }
 
-        (await toggle.GetAttributeAsync("aria-expanded")).Should().NotBeNull("the backup section did not expand");
+        await TestAssert.WithContextAsync("the backup section did not expand", async () =>
+        Assert.NotNull((await toggle.GetAttributeAsync("aria-expanded"))));
     }
 
     private static async Task ExerciseAccountCreateFlowAsync(IPage page, string unique)

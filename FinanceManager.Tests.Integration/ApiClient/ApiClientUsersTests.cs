@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -46,7 +45,7 @@ public class ApiClientUsersTests : IClassFixture<TestWebApplicationFactory>
         // so we just verify the endpoint works correctly and returns a boolean
         var hasAny = await api.Users_HasAnyAsync(TestContext.Current.CancellationToken);
         // The result depends on whether other tests have run; just ensure it returns valid bool
-        (hasAny == true || hasAny == false).Should().BeTrue();
+        Assert.True((hasAny == true || hasAny == false));
     }
 
     /// <summary>
@@ -63,6 +62,6 @@ public class ApiClientUsersTests : IClassFixture<TestWebApplicationFactory>
 
         // Now there should be at least one user
         var hasAny = await api.Users_HasAnyAsync(TestContext.Current.CancellationToken);
-        hasAny.Should().BeTrue();
+        Assert.True(hasAny);
     }
 }

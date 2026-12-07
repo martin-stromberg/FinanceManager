@@ -20,7 +20,6 @@ using FinanceManager.Shared.Dtos.Budget;
 using FinanceManager.Shared.Dtos.Contacts;
 using FinanceManager.Shared.Dtos.SavingsPlans;
 using FinanceManager.Shared.Dtos.Statements;
-using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -157,24 +156,24 @@ namespace FinanceManager.Tests.Infrastructure
                 var posting = await db.Postings.SingleAsync(CancellationToken.None);
 
                 var import = await db.StatementImports.SingleAsync(CancellationToken.None);
-                import.AccountId.Should().Be(account.Id);
-                import.Id.Should().NotBe(oldImportId);
-                import.Format.Should().Be(ImportFormat.Csv);
-                import.OriginalFileName.Should().Be("a.csv");
-                import.ImportedAtUtc.Should().Be(importedAt);
-                import.TotalEntries.Should().Be(1);
+                Assert.Equal(account.Id, import.AccountId);
+                Assert.NotEqual(oldImportId, import.Id);
+                Assert.Equal(ImportFormat.Csv, import.Format);
+                Assert.Equal("a.csv", import.OriginalFileName);
+                Assert.Equal(importedAt, import.ImportedAtUtc);
+                Assert.Equal(1, import.TotalEntries);
 
                 var entry = await db.StatementEntries.SingleAsync(CancellationToken.None);
-                entry.StatementImportId.Should().Be(import.Id);
-                entry.Id.Should().NotBe(oldEntryId);
-                entry.BookingDate.Should().Be(bookingDate);
-                entry.Amount.Should().Be(-12.5m);
-                entry.Subject.Should().Be("Subj");
-                entry.RawHash.Should().Be("hash1");
-                entry.ContactId.Should().Be(contact.Id);
-                entry.SavingsPlanId.Should().Be(plan.Id);
-                entry.SecurityTransactionId.Should().Be(posting.Id);
-                entry.Status.Should().Be(FinanceManager.Domain.StatementEntryStatus.Booked);
+                Assert.Equal(import.Id, entry.StatementImportId);
+                Assert.NotEqual(oldEntryId, entry.Id);
+                Assert.Equal(bookingDate, entry.BookingDate);
+                Assert.Equal(-12.5m, entry.Amount);
+                Assert.Equal("Subj", entry.Subject);
+                Assert.Equal("hash1", entry.RawHash);
+                Assert.Equal(contact.Id, entry.ContactId);
+                Assert.Equal(plan.Id, entry.SavingsPlanId);
+                Assert.Equal(posting.Id, entry.SecurityTransactionId);
+                Assert.Equal(FinanceManager.Domain.StatementEntryStatus.Booked, entry.Status);
             }
             finally
             {
@@ -208,17 +207,17 @@ namespace FinanceManager.Tests.Infrastructure
                 await ImportPayloadAsync(db, userId, data);
 
                 var notification = await db.Notifications.SingleAsync(CancellationToken.None);
-                notification.Id.Should().Be(notificationId);
-                notification.OwnerUserId.Should().Be(userId);
-                notification.Title.Should().Be("Titel");
-                notification.Message.Should().Be("Nachricht");
-                notification.Type.Should().Be(NotificationType.SystemAlert);
-                notification.Target.Should().Be(NotificationTarget.Dashboard);
-                notification.ScheduledDateUtc.Should().Be(scheduled);
-                notification.IsEnabled.Should().BeTrue();
-                notification.IsDismissed.Should().BeFalse();
-                notification.TriggerEventKey.Should().Be("evt.key");
-                notification.CreatedUtc.Should().Be(created);
+                Assert.Equal(notificationId, notification.Id);
+                Assert.Equal(userId, notification.OwnerUserId);
+                Assert.Equal("Titel", notification.Title);
+                Assert.Equal("Nachricht", notification.Message);
+                Assert.Equal(NotificationType.SystemAlert, notification.Type);
+                Assert.Equal(NotificationTarget.Dashboard, notification.Target);
+                Assert.Equal(scheduled, notification.ScheduledDateUtc);
+                Assert.True(notification.IsEnabled);
+                Assert.False(notification.IsDismissed);
+                Assert.Equal("evt.key", notification.TriggerEventKey);
+                Assert.Equal(created, notification.CreatedUtc);
             }
             finally
             {
@@ -258,11 +257,11 @@ namespace FinanceManager.Tests.Infrastructure
 
                 var account = await db.Accounts.SingleAsync(a => a.Name == "Giro", CancellationToken.None);
                 var share = await db.AccountShares.SingleAsync(CancellationToken.None);
-                share.AccountId.Should().Be(account.Id);
-                share.UserId.Should().Be(shareTargetUserId);
-                share.Role.Should().Be(AccountShareRole.Write);
-                share.GrantedUtc.Should().Be(granted);
-                share.RevokedUtc.Should().Be(revoked);
+                Assert.Equal(account.Id, share.AccountId);
+                Assert.Equal(shareTargetUserId, share.UserId);
+                Assert.Equal(AccountShareRole.Write, share.Role);
+                Assert.Equal(granted, share.GrantedUtc);
+                Assert.Equal(revoked, share.RevokedUtc);
             }
             finally
             {
@@ -300,8 +299,8 @@ namespace FinanceManager.Tests.Infrastructure
 
                 var account = await db.Accounts.SingleAsync(a => a.Name == "Sammel", CancellationToken.None);
                 var iban = await db.AccountLinkedIbans.SingleAsync(CancellationToken.None);
-                iban.AccountId.Should().Be(account.Id);
-                iban.Iban.Should().Be("DE02120300000000202051");
+                Assert.Equal(account.Id, iban.AccountId);
+                Assert.Equal("DE02120300000000202051", iban.Iban);
             }
             finally
             {
@@ -338,19 +337,19 @@ namespace FinanceManager.Tests.Infrastructure
                 await ImportPayloadAsync(db, userId, withSection);
 
                 var config = await db.PortfolioKpiConfigurations.SingleAsync(CancellationToken.None);
-                config.OwnerUserId.Should().Be(userId);
-                config.ActiveTileIds.Should().Be("[\"kpi.a\",\"kpi.b\"]");
-                config.TileOrder.Should().Be("[\"kpi.b\",\"kpi.a\"]");
-                config.UpdatedUtc.Should().Be(updated);
-                config.CreatedUtc.Should().Be(created);
+                Assert.Equal(userId, config.OwnerUserId);
+                Assert.Equal("[\"kpi.a\",\"kpi.b\"]", config.ActiveTileIds);
+                Assert.Equal("[\"kpi.b\",\"kpi.a\"]", config.TileOrder);
+                Assert.Equal(updated, config.UpdatedUtc);
+                Assert.Equal(created, config.CreatedUtc);
 
                 // Second run without the section must keep the configuration.
                 await ImportPayloadAsync(db, userId, new { });
 
                 config = await db.PortfolioKpiConfigurations.SingleAsync(CancellationToken.None);
-                config.ActiveTileIds.Should().Be("[\"kpi.a\",\"kpi.b\"]");
-                config.TileOrder.Should().Be("[\"kpi.b\",\"kpi.a\"]");
-                config.UpdatedUtc.Should().Be(updated);
+                Assert.Equal("[\"kpi.a\",\"kpi.b\"]", config.ActiveTileIds);
+                Assert.Equal("[\"kpi.b\",\"kpi.a\"]", config.TileOrder);
+                Assert.Equal(updated, config.UpdatedUtc);
             }
             finally
             {
@@ -431,55 +430,55 @@ namespace FinanceManager.Tests.Infrastructure
                 var newPosting = await db.Postings.SingleAsync(p => p.Subject == "Subj", CancellationToken.None);
 
                 var newLinkedIban = await db.AccountLinkedIbans.SingleAsync(CancellationToken.None);
-                newLinkedIban.AccountId.Should().Be(newAccount.Id);
-                newLinkedIban.Iban.Should().Be(linkedIban.Iban);
+                Assert.Equal(newAccount.Id, newLinkedIban.AccountId);
+                Assert.Equal(linkedIban.Iban, newLinkedIban.Iban);
 
                 var newImport = await db.StatementImports.SingleAsync(CancellationToken.None);
-                newImport.Id.Should().NotBe(expectedImport.Id);
-                newImport.AccountId.Should().Be(newAccount.Id);
-                newImport.Format.Should().Be(expectedImport.Format);
-                newImport.OriginalFileName.Should().Be(expectedImport.OriginalFileName);
-                newImport.ImportedAtUtc.Should().Be(expectedImport.ImportedAtUtc);
-                newImport.TotalEntries.Should().Be(expectedImport.TotalEntries);
+                Assert.NotEqual(expectedImport.Id, newImport.Id);
+                Assert.Equal(newAccount.Id, newImport.AccountId);
+                Assert.Equal(expectedImport.Format, newImport.Format);
+                Assert.Equal(expectedImport.OriginalFileName, newImport.OriginalFileName);
+                Assert.Equal(expectedImport.ImportedAtUtc, newImport.ImportedAtUtc);
+                Assert.Equal(expectedImport.TotalEntries, newImport.TotalEntries);
 
                 var newEntry = await db.StatementEntries.SingleAsync(CancellationToken.None);
-                newEntry.Id.Should().NotBe(expectedEntry.Id);
-                newEntry.StatementImportId.Should().Be(newImport.Id);
-                newEntry.BookingDate.Should().Be(expectedEntry.BookingDate);
-                newEntry.Amount.Should().Be(expectedEntry.Amount);
-                newEntry.Subject.Should().Be(expectedEntry.Subject);
-                newEntry.RawHash.Should().Be(expectedEntry.RawHash);
-                newEntry.RecipientName.Should().Be(expectedEntry.RecipientName);
-                newEntry.CurrencyCode.Should().Be(expectedEntry.CurrencyCode);
-                newEntry.ContactId.Should().Be(newContact.Id);
-                newEntry.SavingsPlanId.Should().Be(newPlan.Id);
-                newEntry.SecurityTransactionId.Should().Be(newPosting.Id);
-                newEntry.Status.Should().Be(expectedEntry.Status);
+                Assert.NotEqual(expectedEntry.Id, newEntry.Id);
+                Assert.Equal(newImport.Id, newEntry.StatementImportId);
+                Assert.Equal(expectedEntry.BookingDate, newEntry.BookingDate);
+                Assert.Equal(expectedEntry.Amount, newEntry.Amount);
+                Assert.Equal(expectedEntry.Subject, newEntry.Subject);
+                Assert.Equal(expectedEntry.RawHash, newEntry.RawHash);
+                Assert.Equal(expectedEntry.RecipientName, newEntry.RecipientName);
+                Assert.Equal(expectedEntry.CurrencyCode, newEntry.CurrencyCode);
+                Assert.Equal(newContact.Id, newEntry.ContactId);
+                Assert.Equal(newPlan.Id, newEntry.SavingsPlanId);
+                Assert.Equal(newPosting.Id, newEntry.SecurityTransactionId);
+                Assert.Equal(expectedEntry.Status, newEntry.Status);
 
                 var newNotification = await db.Notifications.SingleAsync(CancellationToken.None);
-                newNotification.Id.Should().Be(expectedNotification.Id);
-                newNotification.OwnerUserId.Should().Be(userId);
-                newNotification.Title.Should().Be(expectedNotification.Title);
-                newNotification.Message.Should().Be(expectedNotification.Message);
-                newNotification.Type.Should().Be(expectedNotification.Type);
-                newNotification.Target.Should().Be(expectedNotification.Target);
-                newNotification.ScheduledDateUtc.Should().Be(expectedNotification.ScheduledDateUtc);
-                newNotification.IsEnabled.Should().Be(expectedNotification.IsEnabled);
-                newNotification.IsDismissed.Should().Be(expectedNotification.IsDismissed);
-                newNotification.TriggerEventKey.Should().Be(expectedNotification.TriggerEventKey);
+                Assert.Equal(expectedNotification.Id, newNotification.Id);
+                Assert.Equal(userId, newNotification.OwnerUserId);
+                Assert.Equal(expectedNotification.Title, newNotification.Title);
+                Assert.Equal(expectedNotification.Message, newNotification.Message);
+                Assert.Equal(expectedNotification.Type, newNotification.Type);
+                Assert.Equal(expectedNotification.Target, newNotification.Target);
+                Assert.Equal(expectedNotification.ScheduledDateUtc, newNotification.ScheduledDateUtc);
+                Assert.Equal(expectedNotification.IsEnabled, newNotification.IsEnabled);
+                Assert.Equal(expectedNotification.IsDismissed, newNotification.IsDismissed);
+                Assert.Equal(expectedNotification.TriggerEventKey, newNotification.TriggerEventKey);
 
                 var newShare = await db.AccountShares.SingleAsync(CancellationToken.None);
-                newShare.AccountId.Should().Be(newAccount.Id);
-                newShare.UserId.Should().Be(expectedShare.UserId);
-                newShare.Role.Should().Be(expectedShare.Role);
-                newShare.GrantedUtc.Should().Be(expectedShare.GrantedUtc);
-                newShare.RevokedUtc.Should().Be(expectedShare.RevokedUtc);
+                Assert.Equal(newAccount.Id, newShare.AccountId);
+                Assert.Equal(expectedShare.UserId, newShare.UserId);
+                Assert.Equal(expectedShare.Role, newShare.Role);
+                Assert.Equal(expectedShare.GrantedUtc, newShare.GrantedUtc);
+                Assert.Equal(expectedShare.RevokedUtc, newShare.RevokedUtc);
 
                 var newConfig = await db.PortfolioKpiConfigurations.SingleAsync(CancellationToken.None);
-                newConfig.OwnerUserId.Should().Be(userId);
-                newConfig.ActiveTileIds.Should().Be(expectedConfig.ActiveTileIds);
-                newConfig.TileOrder.Should().Be(expectedConfig.TileOrder);
-                newConfig.UpdatedUtc.Should().Be(expectedConfig.UpdatedUtc);
+                Assert.Equal(userId, newConfig.OwnerUserId);
+                Assert.Equal(expectedConfig.ActiveTileIds, newConfig.ActiveTileIds);
+                Assert.Equal(expectedConfig.TileOrder, newConfig.TileOrder);
+                Assert.Equal(expectedConfig.UpdatedUtc, newConfig.UpdatedUtc);
             }
             finally
             {
@@ -517,9 +516,9 @@ namespace FinanceManager.Tests.Infrastructure
                 await importer.ImportAsync(userId, stream, replaceExisting: true, CancellationToken.None);
 
                 var restored = await db.BudgetRules.SingleAsync(CancellationToken.None);
-                restored.PurposePattern.Should().Be("^Gehalt.*");
-                restored.PurposePatternIsRegex.Should().BeTrue();
-                restored.BudgetCategoryId.Should().Be(await db.BudgetCategories.Select(c => c.Id).SingleAsync(CancellationToken.None));
+                Assert.Equal("^Gehalt.*", restored.PurposePattern);
+                Assert.True(restored.PurposePatternIsRegex);
+                Assert.Equal(await db.BudgetCategories.Select(c => c.Id).SingleAsync(CancellationToken.None), restored.BudgetCategoryId);
             }
             finally
             {
@@ -559,11 +558,11 @@ namespace FinanceManager.Tests.Infrastructure
                 await importer.ImportAsync(userId, stream, replaceExisting: true, CancellationToken.None);
 
                 var restored = await db.Securities.SingleAsync(CancellationToken.None);
-                restored.HasPriceError.Should().BeTrue();
-                restored.PriceErrorMessage.Should().Be("provider failed");
-                restored.PriceErrorSinceUtc.Should().Be(expectedSinceUtc);
-                restored.GoldenCrossNotifiedPhase.Should().Be(GoldenCrossPhase.Approaching);
-                restored.TrendReversalNotifiedStatus.Should().Be(TrendStatus.ReversalLikely);
+                Assert.True(restored.HasPriceError);
+                Assert.Equal("provider failed", restored.PriceErrorMessage);
+                Assert.Equal(expectedSinceUtc, restored.PriceErrorSinceUtc);
+                Assert.Equal(GoldenCrossPhase.Approaching, restored.GoldenCrossNotifiedPhase);
+                Assert.Equal(TrendStatus.ReversalLikely, restored.TrendReversalNotifiedStatus);
             }
             finally
             {
@@ -593,7 +592,7 @@ namespace FinanceManager.Tests.Infrastructure
 
                 await db.ClearUserDataAsync(userId, (step, count) => { }, CancellationToken.None);
 
-                (await db.BudgetRules.CountAsync(CancellationToken.None)).Should().Be(0);
+                Assert.Equal(0, (await db.BudgetRules.CountAsync(CancellationToken.None)));
             }
             finally
             {
@@ -635,16 +634,16 @@ namespace FinanceManager.Tests.Infrastructure
                 await importer.ImportAsync(userId, stream, replaceExisting: true, CancellationToken.None);
 
                 var restored = await db.ReportFavorites.SingleAsync(CancellationToken.None);
-                restored.Name.Should().Be("TextFilter-Fav");
-                restored.BankTextFiltersJson.Should().Be(expectedDto.BankTextFiltersJson);
-                restored.ContactTextFiltersJson.Should().Be(expectedDto.ContactTextFiltersJson);
-                restored.SavingsPlanTextFiltersJson.Should().Be(expectedDto.SavingsPlanTextFiltersJson);
-                restored.SecurityTextFiltersJson.Should().Be(expectedDto.SecurityTextFiltersJson);
+                Assert.Equal("TextFilter-Fav", restored.Name);
+                Assert.Equal(expectedDto.BankTextFiltersJson, restored.BankTextFiltersJson);
+                Assert.Equal(expectedDto.ContactTextFiltersJson, restored.ContactTextFiltersJson);
+                Assert.Equal(expectedDto.SavingsPlanTextFiltersJson, restored.SavingsPlanTextFiltersJson);
+                Assert.Equal(expectedDto.SecurityTextFiltersJson, restored.SecurityTextFiltersJson);
                 var restoredFilters = restored.GetFilters();
-                restoredFilters.BankTextFilters.Should().BeEquivalentTo(new[] { "Miete", "Tankstelle" });
-                restoredFilters.ContactTextFilters.Should().BeEquivalentTo(new[] { "Amazon" });
-                restoredFilters.SavingsPlanTextFilters.Should().BeEquivalentTo(new[] { "Sparen" });
-                restoredFilters.SecurityTextFilters.Should().BeEquivalentTo(new[] { "Dividende" });
+                Assert.Equivalent(new[] { "Miete", "Tankstelle" }, restoredFilters.BankTextFilters, strict: true);
+                Assert.Equivalent(new[] { "Amazon" }, restoredFilters.ContactTextFilters, strict: true);
+                Assert.Equivalent(new[] { "Sparen" }, restoredFilters.SavingsPlanTextFilters, strict: true);
+                Assert.Equivalent(new[] { "Dividende" }, restoredFilters.SecurityTextFilters, strict: true);
             }
             finally
             {
@@ -700,12 +699,12 @@ namespace FinanceManager.Tests.Infrastructure
                 await ImportPayloadAsync(db, userId, doc.RootElement);
 
                 var restored = await db.ReportFavorites.SingleAsync(CancellationToken.None);
-                restored.Name.Should().Be("Alt-Favorit");
-                restored.OwnerUserId.Should().Be(userId);
-                restored.BankTextFiltersJson.Should().BeNull();
-                restored.ContactTextFiltersJson.Should().BeNull();
-                restored.SavingsPlanTextFiltersJson.Should().BeNull();
-                restored.SecurityTextFiltersJson.Should().BeNull();
+                Assert.Equal("Alt-Favorit", restored.Name);
+                Assert.Equal(userId, restored.OwnerUserId);
+                Assert.Null(restored.BankTextFiltersJson);
+                Assert.Null(restored.ContactTextFiltersJson);
+                Assert.Null(restored.SavingsPlanTextFiltersJson);
+                Assert.Null(restored.SecurityTextFiltersJson);
             }
             finally
             {
@@ -734,12 +733,12 @@ namespace FinanceManager.Tests.Infrastructure
 
                 await ImportPayloadAsync(db, userId, data);
 
-                (await db.Accounts.CountAsync(CancellationToken.None)).Should().Be(1);
-                (await db.StatementImports.CountAsync(CancellationToken.None)).Should().Be(0);
-                (await db.Notifications.CountAsync(CancellationToken.None)).Should().Be(0);
-                (await db.AccountShares.CountAsync(CancellationToken.None)).Should().Be(0);
-                (await db.AccountLinkedIbans.CountAsync(CancellationToken.None)).Should().Be(0);
-                (await db.PortfolioKpiConfigurations.CountAsync(CancellationToken.None)).Should().Be(0);
+                Assert.Equal(1, (await db.Accounts.CountAsync(CancellationToken.None)));
+                Assert.Equal(0, (await db.StatementImports.CountAsync(CancellationToken.None)));
+                Assert.Equal(0, (await db.Notifications.CountAsync(CancellationToken.None)));
+                Assert.Equal(0, (await db.AccountShares.CountAsync(CancellationToken.None)));
+                Assert.Equal(0, (await db.AccountLinkedIbans.CountAsync(CancellationToken.None)));
+                Assert.Equal(0, (await db.PortfolioKpiConfigurations.CountAsync(CancellationToken.None)));
             }
             finally
             {
@@ -781,11 +780,11 @@ namespace FinanceManager.Tests.Infrastructure
 
                 var account = await db.Accounts.SingleAsync(a => a.Name == "Giro", CancellationToken.None);
                 var rule = await db.AccountPostingRules.SingleAsync(CancellationToken.None);
-                rule.AccountId.Should().Be(account.Id);
-                rule.Field.Should().Be(PostingRuleField.Subject);
-                rule.Pattern.Should().Be("Zins");
-                rule.PostingType.Should().Be(BankPostingType.Interest);
-                rule.OrderIndex.Should().Be(2);
+                Assert.Equal(account.Id, rule.AccountId);
+                Assert.Equal(PostingRuleField.Subject, rule.Field);
+                Assert.Equal("Zins", rule.Pattern);
+                Assert.Equal(BankPostingType.Interest, rule.PostingType);
+                Assert.Equal(2, rule.OrderIndex);
             }
             finally
             {
@@ -934,17 +933,17 @@ namespace FinanceManager.Tests.Infrastructure
 
                 await ImportPayloadAsync(db, userId, data);
 
-                (await db.AccountPostingRules.CountAsync(CancellationToken.None)).Should().Be(0);
+                Assert.Equal(0, (await db.AccountPostingRules.CountAsync(CancellationToken.None)));
 
                 var posting = await db.Postings.SingleAsync(p => p.Kind == PostingKind.Bank, CancellationToken.None);
-                posting.PostingType.Should().Be(BankPostingType.Outflow);
+                Assert.Equal(BankPostingType.Outflow, posting.PostingType);
 
                 var contactPosting = await db.Postings.SingleAsync(p => p.Kind == PostingKind.Contact, CancellationToken.None);
-                contactPosting.PostingType.Should().Be(BankPostingType.Unspecified);
+                Assert.Equal(BankPostingType.Unspecified, contactPosting.PostingType);
 
                 var entry = await db.StatementDraftEntries.SingleAsync(CancellationToken.None);
-                entry.PostingType.Should().Be(BankPostingType.Inflow);
-                entry.IsPostingTypeManual.Should().BeFalse();
+                Assert.Equal(BankPostingType.Inflow, entry.PostingType);
+                Assert.False(entry.IsPostingTypeManual);
             }
             finally
             {
@@ -1001,18 +1000,18 @@ namespace FinanceManager.Tests.Infrastructure
 
                     var newAccount = await db.Accounts.SingleAsync(a => a.Name == "Giro", CancellationToken.None);
                     var newRule = await db.AccountPostingRules.SingleAsync(CancellationToken.None);
-                    newRule.AccountId.Should().Be(newAccount.Id);
-                    newRule.Field.Should().Be(PostingRuleField.Subject);
-                    newRule.Pattern.Should().Be("Zins");
-                    newRule.PostingType.Should().Be(BankPostingType.Interest);
-                    newRule.OrderIndex.Should().Be(4);
+                    Assert.Equal(newAccount.Id, newRule.AccountId);
+                    Assert.Equal(PostingRuleField.Subject, newRule.Field);
+                    Assert.Equal("Zins", newRule.Pattern);
+                    Assert.Equal(BankPostingType.Interest, newRule.PostingType);
+                    Assert.Equal(4, newRule.OrderIndex);
 
                     var newPosting = await db.Postings.SingleAsync(p => p.Subject == "Kapitalertragssteuer", CancellationToken.None);
-                    newPosting.PostingType.Should().Be(BankPostingType.Tax);
+                    Assert.Equal(BankPostingType.Tax, newPosting.PostingType);
 
                     var newEntry = await db.StatementDraftEntries.SingleAsync(CancellationToken.None);
-                    newEntry.PostingType.Should().Be(BankPostingType.Interest);
-                    newEntry.IsPostingTypeManual.Should().BeTrue();
+                    Assert.Equal(BankPostingType.Interest, newEntry.PostingType);
+                    Assert.True(newEntry.IsPostingTypeManual);
                 }
                 finally
                 {

@@ -82,7 +82,7 @@ public sealed class SparkasseMt940ImportPlaywrightTests
         await auth.LoginAsync(username, password);
 
         var account = await accountSeed.CreateAccountAsync($"Sparkassen-Konto {Guid.NewGuid():N}", DerivedIban);
-        account.Should().NotBeNull();
+        Assert.NotNull(account);
         await userSeed.EnsureSelfContactAsync(user.Id, $"Self {username}");
 
         var tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-umsMT940.TXT");
@@ -97,26 +97,25 @@ public sealed class SparkasseMt940ImportPlaywrightTests
             var success = page.Locator(".import-success");
             await success.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30_000 });
 
-            (await page.Locator(".mass-import-dialog").CountAsync()).Should().Be(0,
-                because: "a recognized Sparkasse MT940 export must import directly without the review dialog");
+            await TestAssert.WithContextAsync("a recognized Sparkasse MT940 export must import directly without the review dialog", async () =>
+            Assert.Equal(0, (await page.Locator(".mass-import-dialog").CountAsync())));
             var detailsLink = success.Locator("a.alert-link");
             var href = await detailsLink.GetAttributeAsync("href");
-            href.Should().Contain("card/statement-drafts/");
+            Assert.Contains("card/statement-drafts/", href, StringComparison.Ordinal);
 
             var draftId = Guid.Parse(href!.Split('/').Last().Split('?')[0]);
             var draft = await BrowserApiHelper.GetJsonAsync<StatementDraftDetailDto>(page, $"/api/statement-drafts/{draftId}?headerOnly=false");
 
-            draft.DetectedAccountId.Should().Be(account.Id,
-                because: "the IBAN derived from the :25: BLZ/Kontonummer must auto-detect the seeded account");
-            draft.Entries.Should().HaveCount(3);
-            draft.Entries.Should().OnlyContain(e =>
-                e.Amount == 139.00m
+            TestAssert.WithContext("the IBAN derived from the :25: BLZ/Kontonummer must auto-detect the seeded account", () =>
+            Assert.Equal(account.Id, draft.DetectedAccountId));
+            Assert.Equal(3, (draft.Entries).Count());
+            Assert.All(draft.Entries, e =>
+Assert.True(e.Amount == 139.00m
                 && e.CurrencyCode == "EUR"
                 && e.BookingDescription == "SONST.GUTSCHRIFT"
                 && e.Subject == SubjectToken
-                && e.RecipientName == "Stromberg, Martin");
-            draft.Entries.Select(e => e.BookingDate).Should().BeEquivalentTo(
-                new[] { new DateTime(2026, 9, 1), new DateTime(2026, 10, 1), new DateTime(2026, 11, 2) });
+                && e.RecipientName == "Stromberg, Martin"));
+            Assert.Equivalent(new[] { new DateTime(2026, 9, 1), new DateTime(2026, 10, 1), new DateTime(2026, 11, 2) }, draft.Entries.Select(e => e.BookingDate), strict: true);
 
             var selfContact = (await BrowserApiHelper.GetJsonAsync<IReadOnlyList<ContactDto>>(page, "/api/contacts?all=true"))
                 .Single(x => x.Type == ContactType.Self);
@@ -126,11 +125,11 @@ public sealed class SparkasseMt940ImportPlaywrightTests
             }
 
             var booked = await BookDraftAsync(page, draftId);
-            booked.Success.Should().BeTrue();
+            Assert.True(booked.Success);
 
             var postings = await BrowserApiHelper.GetJsonAsync<IReadOnlyList<PostingServiceDto>>(page, $"/api/postings/account/{account.Id}?skip=0&take=50");
-            postings.Should().NotBeEmpty();
-            postings.Should().Contain(x => x.Amount == 139.00m);
+            Assert.NotEmpty(postings);
+            Assert.Contains(postings, x => x.Amount == 139.00m);
         }
         finally
         {
@@ -158,12 +157,12 @@ public sealed class SparkasseMt940ImportPlaywrightTests
         await auth.LoginAsync(username, password);
 
         var account = await accountSeed.CreateAccountAsync($"Sparkassen-Konto {Guid.NewGuid():N}", DerivedIban);
-        account.Should().NotBeNull();
+        Assert.NotNull(account);
         await userSeed.EnsureSelfContactAsync(user.Id, $"Self {username}");
 
         var mt940Bytes = Encoding.UTF8.GetBytes(CreateMt940Content());
         var firstUpload = await BrowserApiHelper.PostMultipartAsync<StatementDraftUploadResult>(page, "/api/statement-drafts/upload", "umsMT940.TXT", "text/plain", mt940Bytes);
-        firstUpload.FirstDraft.Should().NotBeNull();
+        Assert.NotNull(firstUpload.FirstDraft);
         var firstDraftId = firstUpload.FirstDraft!.DraftId;
 
         var firstDraft = await BrowserApiHelper.GetJsonAsync<StatementDraftDetailDto>(page, $"/api/statement-drafts/{firstDraftId}?headerOnly=false");
@@ -175,15 +174,14 @@ public sealed class SparkasseMt940ImportPlaywrightTests
         }
 
         var booked = await BookDraftAsync(page, firstDraftId);
-        booked.Success.Should().BeTrue();
+        Assert.True(booked.Success);
 
         var secondUpload = await BrowserApiHelper.PostMultipartAsync<StatementDraftUploadResult>(page, "/api/statement-drafts/upload", "umsMT940.TXT", "text/plain", mt940Bytes);
-        secondUpload.FirstDraft.Should().NotBeNull();
+        Assert.NotNull(secondUpload.FirstDraft);
         var secondDraft = await BrowserApiHelper.GetJsonAsync<StatementDraftDetailDto>(page, $"/api/statement-drafts/{secondUpload.FirstDraft!.DraftId}?headerOnly=false");
 
-        secondDraft.Entries.Should().HaveCount(3);
-        secondDraft.Entries.Should().OnlyContain(e => e.Status == StatementDraftEntryStatus.AlreadyBooked,
-            because: "re-imported rows identical to booked entries must be flagged as duplicates");
+        Assert.Equal(3, (secondDraft.Entries).Count());
+        TestAssert.WithContext("re-imported rows identical to booked entries must be flagged as duplicates", () => Assert.All(secondDraft.Entries, e => Assert.True(e.Status == StatementDraftEntryStatus.AlreadyBooked)));
     }
 
     /// <summary>
@@ -217,12 +215,10 @@ public sealed class SparkasseMt940ImportPlaywrightTests
             await dialog.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
 
             var fileName = Path.GetFileName(tempFile);
-            (await dialog.InnerTextAsync()).Should().Contain(fileName,
-                because: "the review dialog must list the unrecognized file so the user sees what was uploaded");
+            await TestAssert.WithContextAsync("the review dialog must list the unrecognized file so the user sees what was uploaded", async () => Assert.Contains(fileName, (await dialog.InnerTextAsync()), StringComparison.Ordinal));
             var errorMessage = dialog.Locator(".mass-import-entry .error");
             await errorMessage.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });
-            (await errorMessage.InnerTextAsync()).Should().NotBeNullOrWhiteSpace(
-                because: "the review dialog must surface a localized reason why the file cannot be imported");
+            await TestAssert.WithContextAsync("the review dialog must surface a localized reason why the file cannot be imported", async () => Assert.False(string.IsNullOrWhiteSpace((await errorMessage.InnerTextAsync()))));
         }
         finally
         {
@@ -238,8 +234,8 @@ public sealed class SparkasseMt940ImportPlaywrightTests
             result = await BrowserApiHelper.PostWithStatusAsync<BookingResult>(page, $"/api/statement-drafts/{draftId}/book?forceWarnings=true");
         }
 
-        result.Status.Should().Be(200);
-        result.Value.Should().NotBeNull();
+        Assert.Equal(200, result.Status);
+        Assert.NotNull(result.Value);
         return result.Value!;
     }
 }

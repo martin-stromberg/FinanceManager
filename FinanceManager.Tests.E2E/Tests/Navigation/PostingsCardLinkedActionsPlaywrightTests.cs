@@ -68,8 +68,8 @@ public sealed class PostingsCardLinkedActionsPlaywrightTests
             }
         }
 
-        page.Url.Should().Contain($"/card/accounts/{account.AccountId}");
-        page.Url.Should().Contain("back=", "the linked card must be able to navigate back to the posting card");
+        Assert.Contains($"/card/accounts/{account.AccountId}", page.Url, StringComparison.Ordinal);
+        TestAssert.WithContext("the linked card must be able to navigate back to the posting card", () => Assert.Contains("back=", page.Url, StringComparison.Ordinal));
 
         // The back click lands on a freshly navigated card and can be swallowed while the new
         // Blazor circuit is still attaching (same race AuthGateway retries logins for): retry it
@@ -91,7 +91,7 @@ public sealed class PostingsCardLinkedActionsPlaywrightTests
                 }
             }
         }
-        page.Url.Should().Contain($"/card/postings/{posting.Id}");
+        Assert.Contains($"/card/postings/{posting.Id}", page.Url, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -122,7 +122,7 @@ public sealed class PostingsCardLinkedActionsPlaywrightTests
 
         var dialog = page.Locator(".split-dialog");
         await dialog.WaitForAsync(new() { State = WaitForSelectorState.Visible });
-        (await dialog.CountAsync()).Should().Be(1, "the attachments overlay must render as a modal dialog");
+        await TestAssert.WithContextAsync("the attachments overlay must render as a modal dialog", async () => Assert.Equal(1, (await dialog.CountAsync())));
     }
 
     /// <summary>
@@ -150,11 +150,12 @@ public sealed class PostingsCardLinkedActionsPlaywrightTests
         await page.GotoAsync($"/card/postings/{posting.Id}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
-        (await page.Locator("#OpenContact").IsDisabledAsync()).Should().BeTrue("the posting has no contact link");
-        (await page.Locator("#OpenSavingsPlan").IsDisabledAsync()).Should().BeTrue("the posting has no savings plan link");
-        (await page.Locator("#OpenSecurity").IsDisabledAsync()).Should().BeTrue("the posting has no security link");
-        (await page.Locator("#OpenAccount").IsDisabledAsync()).Should().BeFalse("the posting has an account link");
-        (await page.Locator("#OpenAttachments").IsDisabledAsync()).Should().BeFalse("the posting is loaded");
+        await TestAssert.WithContextAsync("the posting has no contact link", async () =>
+        Assert.True((await page.Locator("#OpenContact").IsDisabledAsync())));
+        await TestAssert.WithContextAsync("the posting has no savings plan link", async () => Assert.True((await page.Locator("#OpenSavingsPlan").IsDisabledAsync())));
+        await TestAssert.WithContextAsync("the posting has no security link", async () => Assert.True((await page.Locator("#OpenSecurity").IsDisabledAsync())));
+        await TestAssert.WithContextAsync("the posting has an account link", async () => Assert.False((await page.Locator("#OpenAccount").IsDisabledAsync())));
+        await TestAssert.WithContextAsync("the posting is loaded", async () => Assert.False((await page.Locator("#OpenAttachments").IsDisabledAsync())));
     }
 
     /// <summary>
@@ -172,12 +173,11 @@ public sealed class PostingsCardLinkedActionsPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await page.Locator("#OpenAttachments").WaitForAsync(new() { State = WaitForSelectorState.Attached });
 
-        (await page.Locator("#OpenAccount").IsDisabledAsync()).Should().BeTrue();
-        (await page.Locator("#OpenContact").IsDisabledAsync()).Should().BeTrue();
-        (await page.Locator("#OpenSavingsPlan").IsDisabledAsync()).Should().BeTrue();
-        (await page.Locator("#OpenSecurity").IsDisabledAsync()).Should().BeTrue();
-        (await page.Locator("#OpenAttachments").IsDisabledAsync()).Should().BeTrue(
-            "no attachments overlay may be opened without a loaded posting");
+        Assert.True((await page.Locator("#OpenAccount").IsDisabledAsync()));
+        Assert.True((await page.Locator("#OpenContact").IsDisabledAsync()));
+        Assert.True((await page.Locator("#OpenSavingsPlan").IsDisabledAsync()));
+        Assert.True((await page.Locator("#OpenSecurity").IsDisabledAsync()));
+        await TestAssert.WithContextAsync("no attachments overlay may be opened without a loaded posting", async () => Assert.True((await page.Locator("#OpenAttachments").IsDisabledAsync())));
     }
 
     /// <summary>
@@ -228,12 +228,12 @@ public sealed class PostingsCardLinkedActionsPlaywrightTests
     private static async Task AssertLinkedNavigationAsync(IPage page, string buttonSelector, string route, Guid targetId, Guid postingId)
     {
         var button = page.Locator(buttonSelector);
-        (await button.IsDisabledAsync()).Should().BeFalse($"{buttonSelector} must be enabled when its link is set");
+        await TestAssert.WithContextAsync($"{buttonSelector} must be enabled when its link is set", async () => Assert.False((await button.IsDisabledAsync())));
 
         await button.ClickAsync();
         await page.WaitForURLAsync(url => url.Contains($"/card/{route}/{targetId}"));
-        page.Url.Should().Contain($"/card/{route}/{targetId}");
-        page.Url.Should().Contain("back=", "the linked card must be able to navigate back to the posting card");
+        Assert.Contains($"/card/{route}/{targetId}", page.Url, StringComparison.Ordinal);
+        TestAssert.WithContext("the linked card must be able to navigate back to the posting card", () => Assert.Contains("back=", page.Url, StringComparison.Ordinal));
 
         await page.GotoAsync($"/card/postings/{postingId}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
@@ -243,7 +243,7 @@ public sealed class PostingsCardLinkedActionsPlaywrightTests
     private static async Task<PostingServiceDto> GetSinglePostingAsync(IPage page, Guid accountId)
     {
         var postings = await BrowserApiHelper.GetJsonAsync<List<PostingServiceDto>>(page, $"/api/postings/account/{accountId}");
-        return postings.Should().ContainSingle().Which;
+        return Assert.Single(postings);
     }
 
     private async Task<FinanceManager.Domain.Users.User> LoginNewUserAsync(IPage page, string prefix)

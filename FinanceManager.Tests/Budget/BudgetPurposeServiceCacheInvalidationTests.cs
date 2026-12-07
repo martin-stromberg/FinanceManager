@@ -3,7 +3,6 @@ using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Budget;
 using FinanceManager.Shared.Dtos.Budget;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 
@@ -39,7 +38,7 @@ public sealed class BudgetPurposeServiceCacheInvalidationTests
             null,
             CancellationToken.None);
 
-        created.Should().NotBeNull();
+        Assert.NotNull(created);
         cache.Verify(x => x.MarkAllReportCacheEntriesForUpdateAsync(ownerId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -80,8 +79,8 @@ public sealed class BudgetPurposeServiceCacheInvalidationTests
             null,
             CancellationToken.None);
 
-        updated.Should().NotBeNull();
-        updated!.SourceId.Should().Be(newSourceId);
+        Assert.NotNull(updated);
+        Assert.Equal(newSourceId, updated!.SourceId);
         cache.Verify(x => x.MarkAllReportCacheEntriesForUpdateAsync(ownerId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -111,7 +110,7 @@ public sealed class BudgetPurposeServiceCacheInvalidationTests
         cache.Invocations.Clear();
         var deleted = await sut.DeleteAsync(created.Id, ownerId, CancellationToken.None);
 
-        deleted.Should().BeTrue();
+        Assert.True(deleted);
         cache.Verify(x => x.MarkAllReportCacheEntriesForUpdateAsync(ownerId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -132,7 +131,7 @@ public sealed class BudgetPurposeServiceCacheInvalidationTests
 
         var deleted = await sut.DeleteAsync(Guid.NewGuid(), ownerId, CancellationToken.None);
 
-        deleted.Should().BeFalse();
+        Assert.False(deleted);
         cache.Verify(x => x.MarkAllReportCacheEntriesForUpdateAsync(ownerId, It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -157,7 +156,7 @@ public sealed class BudgetPurposeServiceCacheInvalidationTests
             null,
             CancellationToken.None);
 
-        created.Should().NotBeNull();
+        Assert.NotNull(created);
     }
 
     private static async Task<AppDbContext> CreateDbAsync(Guid ownerId)

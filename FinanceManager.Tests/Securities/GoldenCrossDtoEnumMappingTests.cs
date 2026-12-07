@@ -1,7 +1,6 @@
 using FinanceManager.Application.Securities.GoldenCross;
 using FinanceManager.Domain.Securities;
 using FinanceManager.Shared.Dtos.Securities;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.Securities;
 
@@ -20,7 +19,7 @@ public sealed class GoldenCrossDtoEnumMappingTests
     [InlineData(GoldenCrossEntryScenario.Late, GoldenCrossEntryScenarioDto.Late)]
     public void EntryScenario_MapsToSameNamedDtoValue(GoldenCrossEntryScenario domain, GoldenCrossEntryScenarioDto expected)
     {
-        ((GoldenCrossEntryScenarioDto)(int)domain).Should().Be(expected);
+        Assert.Equal(expected, ((GoldenCrossEntryScenarioDto)(int)domain));
     }
 
     /// <summary>Domain and DTO window status enums are kept in lockstep.</summary>
@@ -32,7 +31,7 @@ public sealed class GoldenCrossDtoEnumMappingTests
     [InlineData(GoldenCrossWindowStatus.Closed, GoldenCrossWindowStatusDto.Closed)]
     public void WindowStatus_MapsToSameNamedDtoValue(GoldenCrossWindowStatus domain, GoldenCrossWindowStatusDto expected)
     {
-        ((GoldenCrossWindowStatusDto)(int)domain).Should().Be(expected);
+        Assert.Equal(expected, ((GoldenCrossWindowStatusDto)(int)domain));
     }
 
     /// <summary>Domain and DTO retest status enums are kept in lockstep.</summary>
@@ -45,7 +44,7 @@ public sealed class GoldenCrossDtoEnumMappingTests
     [InlineData(GoldenCrossRetestStatus.Failed, GoldenCrossRetestStatusDto.Failed)]
     public void RetestStatus_MapsToSameNamedDtoValue(GoldenCrossRetestStatus domain, GoldenCrossRetestStatusDto expected)
     {
-        ((GoldenCrossRetestStatusDto)(int)domain).Should().Be(expected);
+        Assert.Equal(expected, ((GoldenCrossRetestStatusDto)(int)domain));
     }
 
     /// <summary>Domain and DTO line enums are kept in lockstep.</summary>
@@ -56,7 +55,7 @@ public sealed class GoldenCrossDtoEnumMappingTests
     [InlineData(GoldenCrossLine.Long, GoldenCrossLineDto.Long)]
     public void Line_MapsToSameNamedDtoValue(GoldenCrossLine domain, GoldenCrossLineDto expected)
     {
-        ((GoldenCrossLineDto)(int)domain).Should().Be(expected);
+        Assert.Equal(expected, ((GoldenCrossLineDto)(int)domain));
     }
 
     /// <summary>Domain and DTO trend structure enums are kept in lockstep.</summary>
@@ -69,7 +68,7 @@ public sealed class GoldenCrossDtoEnumMappingTests
     [InlineData(GoldenCrossTrendStructure.Sideways, GoldenCrossTrendStructureDto.Sideways)]
     public void TrendStructure_MapsToSameNamedDtoValue(GoldenCrossTrendStructure domain, GoldenCrossTrendStructureDto expected)
     {
-        ((GoldenCrossTrendStructureDto)(int)domain).Should().Be(expected);
+        Assert.Equal(expected, ((GoldenCrossTrendStructureDto)(int)domain));
     }
 
     /// <summary>Domain and DTO phase enums are kept in lockstep.</summary>
@@ -82,18 +81,18 @@ public sealed class GoldenCrossDtoEnumMappingTests
     [InlineData(GoldenCrossPhase.Crossed, GoldenCrossPhaseDto.Crossed)]
     public void Phase_MapsToSameNamedDtoValue(GoldenCrossPhase domain, GoldenCrossPhaseDto expected)
     {
-        ((GoldenCrossPhaseDto)(int)domain).Should().Be(expected);
+        Assert.Equal(expected, ((GoldenCrossPhaseDto)(int)domain));
     }
 
     /// <summary>Each domain enum has exactly as many members as its DTO counterpart.</summary>
     [Fact]
     public void DomainAndDtoEnums_HaveMatchingMemberCounts()
     {
-        Enum.GetValues<GoldenCrossEntryScenario>().Should().HaveCount(Enum.GetValues<GoldenCrossEntryScenarioDto>().Length);
-        Enum.GetValues<GoldenCrossWindowStatus>().Should().HaveCount(Enum.GetValues<GoldenCrossWindowStatusDto>().Length);
-        Enum.GetValues<GoldenCrossRetestStatus>().Should().HaveCount(Enum.GetValues<GoldenCrossRetestStatusDto>().Length);
-        Enum.GetValues<GoldenCrossLine>().Should().HaveCount(Enum.GetValues<GoldenCrossLineDto>().Length);
-        Enum.GetValues<GoldenCrossTrendStructure>().Should().HaveCount(Enum.GetValues<GoldenCrossTrendStructureDto>().Length);
-        Enum.GetValues<GoldenCrossPhase>().Should().HaveCount(Enum.GetValues<GoldenCrossPhaseDto>().Length);
+        Assert.Equal(Enum.GetValues<GoldenCrossEntryScenarioDto>().Length, (Enum.GetValues<GoldenCrossEntryScenario>()).Count());
+        Assert.Equal(Enum.GetValues<GoldenCrossWindowStatusDto>().Length, (Enum.GetValues<GoldenCrossWindowStatus>()).Count());
+        Assert.Equal(Enum.GetValues<GoldenCrossRetestStatusDto>().Length, (Enum.GetValues<GoldenCrossRetestStatus>()).Count());
+        Assert.Equal(Enum.GetValues<GoldenCrossLineDto>().Length, (Enum.GetValues<GoldenCrossLine>()).Count());
+        Assert.Equal(Enum.GetValues<GoldenCrossTrendStructureDto>().Length, (Enum.GetValues<GoldenCrossTrendStructure>()).Count());
+        Assert.Equal(Enum.GetValues<GoldenCrossPhaseDto>().Length, (Enum.GetValues<GoldenCrossPhase>()).Count());
     }
 }

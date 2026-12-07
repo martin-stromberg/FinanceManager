@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using System.IO.Compression;
 using System.Text;
@@ -51,17 +50,17 @@ public class ApiClientBackupsTests : IClassFixture<TestWebApplicationFactory>
         await EnsureAuthenticatedAsync(api);
 
         var list1 = await api.Backups_ListAsync(TestContext.Current.CancellationToken);
-        list1.Should().NotBeNull();
-        list1.Should().BeEmpty();
+        Assert.NotNull(list1);
+        Assert.Empty(list1);
 
         var created = await api.Backups_CreateAsync(TestContext.Current.CancellationToken);
-        created.Should().NotBeNull();
-        created.FileName.Should().NotBeNullOrEmpty();
+        Assert.NotNull(created);
+        Assert.False(string.IsNullOrEmpty(created.FileName));
 
         var list2 = await api.Backups_ListAsync(TestContext.Current.CancellationToken);
-        list2.Should().NotBeNull();
-        list2.Should().NotBeEmpty();
-        list2.Any(b => b.Id == created.Id).Should().BeTrue();
+        Assert.NotNull(list2);
+        Assert.NotEmpty(list2);
+        Assert.True(list2.Any(b => b.Id == created.Id));
     }
 
     /// <summary>
@@ -77,16 +76,16 @@ public class ApiClientBackupsTests : IClassFixture<TestWebApplicationFactory>
 
         await using var ndjson = new MemoryStream(Encoding.UTF8.GetBytes(CreateValidNdjson()));
         var ndjsonUpload = () => api.Backups_UploadAsync(ndjson, "backup.ndjson");
-        await ndjsonUpload.Should().ThrowAsync<HttpRequestException>();
+        await Assert.ThrowsAnyAsync<HttpRequestException>(ndjsonUpload);
 
         // upload zip content
         await using var zipStream = CreateZip("backup.ndjson", CreateValidNdjson());
         var up2 = await api.Backups_UploadAsync(zipStream, "custom.zip", TestContext.Current.CancellationToken);
-        up2.Should().NotBeNull();
-        up2.FileName.Should().Be("custom.zip");
+        Assert.NotNull(up2);
+        Assert.Equal("custom.zip", up2.FileName);
 
         var list = await api.Backups_ListAsync(TestContext.Current.CancellationToken);
-        list.Should().ContainSingle(b => b.Id == up2.Id);
+        Assert.Single(list, b => b.Id == up2.Id);
     }
 
     /// <summary>
@@ -103,8 +102,8 @@ public class ApiClientBackupsTests : IClassFixture<TestWebApplicationFactory>
         await using var zipStream = new MemoryStream(new byte[] { 0x50, 0x4B, 0x03, 0x04 });
         var act = () => api.Backups_UploadAsync(zipStream, "custom.zip");
 
-        await act.Should().ThrowAsync<HttpRequestException>();
-        api.LastErrorCode.Should().Be("Err_Backup_InvalidZip");
+        await Assert.ThrowsAnyAsync<HttpRequestException>(act);
+        Assert.Equal("Err_Backup_InvalidZip", api.LastErrorCode);
     }
 
     /// <summary>
@@ -119,14 +118,14 @@ public class ApiClientBackupsTests : IClassFixture<TestWebApplicationFactory>
         await EnsureAuthenticatedAsync(api);
         var created = await api.Backups_CreateAsync(TestContext.Current.CancellationToken);
         var stream = await api.Backups_DownloadAsync(created.Id, TestContext.Current.CancellationToken);
-        stream.Should().NotBeNull();
-        stream!.Length.Should().BeGreaterThan(0);
+        Assert.NotNull(stream);
+        TestAssert.GreaterThan(stream!.Length, 0);
 
         var deleted = await api.Backups_DeleteAsync(created.Id, TestContext.Current.CancellationToken);
-        deleted.Should().BeTrue();
+        Assert.True(deleted);
 
         var streamMissing = await api.Backups_DownloadAsync(created.Id, TestContext.Current.CancellationToken);
-        streamMissing.Should().BeNull();
+        Assert.Null(streamMissing);
     }
 
     /// <summary>
@@ -143,17 +142,17 @@ public class ApiClientBackupsTests : IClassFixture<TestWebApplicationFactory>
         var created = await api.Backups_CreateAsync(TestContext.Current.CancellationToken);
 
         var missingConfirmation = () => api.Backups_StartApplyAsync(created.Id, new BackupRestoreRequestDto(null, created.FileName));
-        await missingConfirmation.Should().ThrowAsync<HttpRequestException>();
-        api.LastErrorCode.Should().Be("Err_Backup_ConfirmationRequired");
+        await Assert.ThrowsAnyAsync<HttpRequestException>(missingConfirmation);
+        Assert.Equal("Err_Backup_ConfirmationRequired", api.LastErrorCode);
 
         var status = await api.Backups_StartApplyAsync(created.Id, new BackupRestoreRequestDto(created.FileName, created.FileName), TestContext.Current.CancellationToken);
-        status.Running.Should().BeTrue();
+        Assert.True(status.Running);
 
         var polled = await api.Backups_GetStatusAsync(TestContext.Current.CancellationToken);
-        polled.Should().NotBeNull();
+        Assert.NotNull(polled);
 
         var canceled = await api.Backups_CancelAsync(TestContext.Current.CancellationToken);
-        canceled.Should().BeTrue();
+        Assert.True(canceled);
     }
 
     private static MemoryStream CreateZip(string entryName, string ndjson)

@@ -2,7 +2,6 @@ using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Contacts;
 using FinanceManager.Infrastructure;
 using FinanceManager.Shared.Dtos.Accounts;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -97,10 +96,10 @@ public sealed class ApiClientAccountsTypeChangeTests : IClassFixture<TestWebAppl
 
         var response = await PutTypeAsync(http, accountId, bankId, AccountType.CreditCard, confirm: false);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
-        body.GetProperty("error").GetString().Should().Be("Err_AccountTypeChangeRequiresConfirmation");
-        (await ReadTypeAsync(accountId)).Should().Be(AccountType.Giro);
+        Assert.Equal("Err_AccountTypeChangeRequiresConfirmation", body.GetProperty("error").GetString());
+        Assert.Equal(AccountType.Giro, (await ReadTypeAsync(accountId)));
     }
 
     /// <summary>
@@ -114,10 +113,10 @@ public sealed class ApiClientAccountsTypeChangeTests : IClassFixture<TestWebAppl
 
         var response = await PutTypeAsync(http, accountId, bankId, AccountType.Giro, confirm: false);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
-        body.GetProperty("error").GetString().Should().Be("Err_AccountTypeChangeRequiresConfirmation");
-        (await ReadTypeAsync(accountId)).Should().Be(AccountType.CreditCard);
+        Assert.Equal("Err_AccountTypeChangeRequiresConfirmation", body.GetProperty("error").GetString());
+        Assert.Equal(AccountType.CreditCard, (await ReadTypeAsync(accountId)));
     }
 
     /// <summary>
@@ -131,10 +130,10 @@ public sealed class ApiClientAccountsTypeChangeTests : IClassFixture<TestWebAppl
 
         var response = await PutTypeAsync(http, accountId, bankId, AccountType.CreditCard, confirm: true);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var updated = await response.Content.ReadFromJsonAsync<AccountDto>(TestContext.Current.CancellationToken);
-        updated!.Type.Should().Be(AccountType.CreditCard);
-        (await ReadTypeAsync(accountId)).Should().Be(AccountType.CreditCard);
+        Assert.Equal(AccountType.CreditCard, updated!.Type);
+        Assert.Equal(AccountType.CreditCard, (await ReadTypeAsync(accountId)));
     }
 
     /// <summary>
@@ -148,10 +147,10 @@ public sealed class ApiClientAccountsTypeChangeTests : IClassFixture<TestWebAppl
 
         var response = await PutTypeAsync(http, accountId, bankId, AccountType.Savings, confirm: false);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var updated = await response.Content.ReadFromJsonAsync<AccountDto>(TestContext.Current.CancellationToken);
-        updated!.Type.Should().Be(AccountType.Savings);
-        (await ReadTypeAsync(accountId)).Should().Be(AccountType.Savings);
+        Assert.Equal(AccountType.Savings, updated!.Type);
+        Assert.Equal(AccountType.Savings, (await ReadTypeAsync(accountId)));
     }
 
     /// <summary>
@@ -168,9 +167,9 @@ public sealed class ApiClientAccountsTypeChangeTests : IClassFixture<TestWebAppl
             new { name = "Type Change Acc", iban = "DE00 0000", bankContactId = bankId, savingsPlanExpectation = (short)SavingsPlanExpectation.Optional },
             TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var updated = await response.Content.ReadFromJsonAsync<AccountDto>(TestContext.Current.CancellationToken);
-        updated!.Type.Should().Be(AccountType.Savings);
-        (await ReadTypeAsync(accountId)).Should().Be(AccountType.Savings);
+        Assert.Equal(AccountType.Savings, updated!.Type);
+        Assert.Equal(AccountType.Savings, (await ReadTypeAsync(accountId)));
     }
 }

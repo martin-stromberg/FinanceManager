@@ -10,7 +10,6 @@ using FinanceManager.Infrastructure.Statements;
 using FinanceManager.Shared.Dtos.Budget;
 using FinanceManager.Shared.Dtos.Statements;
 using FinanceManager.Tests.TestHelpers;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -155,8 +154,8 @@ public sealed class BudgetImpactEvaluationServiceTests
 
         var result = await sut.EvaluateDraftImpactAsync(draft.Id, null, ownerId, CancellationToken.None);
 
-        result.Should().NotBeNull();
-        result!.Items.Should().ContainSingle(x => x.BudgetPurposeId == purpose.Id);
+        Assert.NotNull(result);
+        Assert.Single(result!.Items, x => x.BudgetPurposeId == purpose.Id);
     }
 
     /// <summary>
@@ -201,9 +200,9 @@ public sealed class BudgetImpactEvaluationServiceTests
 
         var result = await sut.EvaluateDraftImpactAsync(draft.Id, null, ownerId, CancellationToken.None);
 
-        result.Should().NotBeNull();
-        result!.HighestSeverity.Should().Be(BudgetImpactHintType.Neutral);
-        result.Items.Should().BeEmpty();
+        Assert.NotNull(result);
+        Assert.Equal(BudgetImpactHintType.Neutral, result!.HighestSeverity);
+        Assert.Empty(result.Items);
     }
 
     /// <summary>
@@ -247,9 +246,9 @@ public sealed class BudgetImpactEvaluationServiceTests
         var sut = new BudgetImpactEvaluationService(db, planning, NullLogger<BudgetImpactEvaluationService>.Instance);
 
         var act = async () => await sut.EvaluateDraftImpactAsync(draft.Id, null, ownerId, CancellationToken.None);
-        var result = await act.Should().NotThrowAsync();
+        var result = await TestAssert.DoesNotThrowAsync(act);
 
-        result.Subject.Should().NotBeNull();
-        result.Subject!.Items.Should().BeEmpty();
+        Assert.NotNull(result);
+        Assert.Empty(result!.Items);
     }
 }

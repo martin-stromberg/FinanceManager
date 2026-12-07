@@ -1,5 +1,4 @@
 using Bunit;
-using FluentAssertions;
 using FinanceManager.Application;
 using FinanceManager.Shared;
 using FinanceManager.Web;
@@ -52,7 +51,7 @@ public sealed class SetupSectionsTests : BunitContext
         await vm.LoadAsync(Guid.Empty);
 
         var backupVm = vm.CreateSectionViewModel("backup", sp);
-        backupVm.Should().BeOfType<SetupBackupsViewModel>();
+        Assert.IsType<SetupBackupsViewModel>(backupVm);
 
         var uploadRequested = false;
         ((SetupBackupsViewModel)backupVm!).UploadRequested += (_, _) => uploadRequested = true;
