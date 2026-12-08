@@ -1,4 +1,3 @@
-using FluentAssertions;
 using FinanceManager.Web.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -68,11 +67,11 @@ public class UserPreferenceRequestCultureProviderTests
         var result = await _provider.DetermineProviderCultureResult(context);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Cultures.Should().HaveCount(1);
-        result.Cultures.First().ToString().Should().Be("en");
-        result.UICultures.Should().HaveCount(1);
-        result.UICultures.First().ToString().Should().Be("en");
+        Assert.NotNull(result);
+        Assert.Equal(1, (result!.Cultures).Count());
+        Assert.Equal("en", result.Cultures.First().ToString());
+        Assert.Equal(1, (result.UICultures).Count());
+        Assert.Equal("en", result.UICultures.First().ToString());
     }
 
     /// <summary>
@@ -92,7 +91,9 @@ public class UserPreferenceRequestCultureProviderTests
         var result = await _provider.DetermineProviderCultureResult(context);
 
         // Assert - Falls back to null when claim invalid and no DB (Automatic mode)
-        result.Should().BeNull("Provider must return null to allow Accept-Language header to decide when no explicit preference");
+        TestAssert.WithContext("Provider must return null to allow Accept-Language header to decide when no explicit preference", () =>
+        // Assert - Falls back to null when claim invalid and no DB (Automatic mode)
+        Assert.Null(result));
     }
 
     /// <summary>
@@ -111,7 +112,9 @@ public class UserPreferenceRequestCultureProviderTests
         var result = await _provider.DetermineProviderCultureResult(context);
 
         // Assert - Must be null: "Automatisch" should let the Accept-Language header decide
-        result.Should().BeNull("Provider must return null for Automatic mode to allow browser language to take effect");
+        TestAssert.WithContext("Provider must return null for Automatic mode to allow browser language to take effect", () =>
+        // Assert - Must be null: "Automatisch" should let the Accept-Language header decide
+        Assert.Null(result));
     }
 
     /// <summary>
@@ -129,7 +132,9 @@ public class UserPreferenceRequestCultureProviderTests
         var result = await _provider.DetermineProviderCultureResult(context);
 
         // Assert
-        result.Should().BeNull("Unauthenticated requests should fall through to the Accept-Language header provider");
+        TestAssert.WithContext("Unauthenticated requests should fall through to the Accept-Language header provider", () =>
+        // Assert
+        Assert.Null(result));
     }
 
     /// <summary>
@@ -147,7 +152,9 @@ public class UserPreferenceRequestCultureProviderTests
         var result = await _provider.DetermineProviderCultureResult(context);
 
         // Assert - Must not crash, must return null
-        result.Should().BeNull("Invalid culture codes must return null, not crash");
+        TestAssert.WithContext("Invalid culture codes must return null, not crash", () =>
+        // Assert - Must not crash, must return null
+        Assert.Null(result));
     }
 
     /// <summary>
@@ -164,10 +171,10 @@ public class UserPreferenceRequestCultureProviderTests
         var result = await _provider.DetermineProviderCultureResult(context);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Cultures.Should().HaveCount(1);
-        result.Cultures.First().ToString().Should().Be("de");
-        result.UICultures.Should().HaveCount(1);
-        result.UICultures.First().ToString().Should().Be("de");
+        Assert.NotNull(result);
+        Assert.Equal(1, (result!.Cultures).Count());
+        Assert.Equal("de", result.Cultures.First().ToString());
+        Assert.Equal(1, (result.UICultures).Count());
+        Assert.Equal("de", result.UICultures.First().ToString());
     }
 }

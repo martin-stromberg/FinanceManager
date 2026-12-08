@@ -5,7 +5,6 @@ using FinanceManager.Shared.Dtos.Accounts;
 using FinanceManager.Shared.Dtos.SavingsPlans;
 using FinanceManager.Web.Components.Shared;
 using FinanceManager.Web.ViewModels.SavingsPlans;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
@@ -115,7 +114,7 @@ public sealed class SavingsPlanLinkedAccountsPanelTests : BunitContext
         await cut.InvokeAsync(() => unlink.Click());
 
         apiMock.Verify(a => a.SavingsPlans_RemoveAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()), Times.Once);
-        vm.LinkedAccounts.Should().BeEmpty();
+        Assert.Empty(vm.LinkedAccounts);
     }
 
     /// <summary>

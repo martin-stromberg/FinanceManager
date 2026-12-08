@@ -125,10 +125,13 @@ Identity-`SecurityStamp` des Benutzers gebunden.
 
 **Verhalten:**
 - Gesetzt werden `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`, eine restriktive `Permissions-Policy` und die `Content-Security-Policy` aus `SecurityHeadersPolicy`.
-- Auf `/help`-Pfaden ersetzt `HelpSecurityPolicy.ContentSecurityPolicy` die globale CSP.
+- Die globale `script-src`-Richtlinie erlaubt keine Inline-Scripts (`'unsafe-inline'` ist entfernt). Die von Blazor gerenderte Importmap wird ausschließlich über eine kryptografische Nonce derselben Response autorisiert; die Nonce wird in `HttpContext.Items` gehalten, bei Exception-Reexecution im selben Request wiederverwendet und zwischen Responses rotiert.
+- `style-src 'unsafe-inline'` ist eine dokumentierte, zeitlich begrenzte Bestandsausnahme. Neue Inline-Styles sind durch den Ratchet-Guard nicht zulässig; der verbindliche Abbau erfolgt in Issue #672.
+- Auf `/help`-Pfaden ersetzt `HelpSecurityPolicy.ContentSecurityPolicy` die globale CSP; diese Hilfe-Policy bleibt noncefrei und ohne `'unsafe-inline'`.
 - Die globale CSP enthält bewusst kein `upgrade-insecure-requests`, damit direkter HTTP-Zugriff im LAN weiterhin funktioniert.
+- Verbindliche Sicherheitsentscheidung, Restrisiko, Cache-/Reexecution-Randbedingungen und Neubewertungstermin: [security-csp-inline-decision.md](../../maintenance/security-csp-inline-decision.md).
 
-**Umsetzung:** `SecurityHeadersPolicy.Apply`, `HelpSecurityPolicy`, `ProgramExtensions.ConfigureMiddleware`.
+**Umsetzung:** `SecurityHeadersPolicy.Apply`, `CspNonce`, `App.razor`, `HelpSecurityPolicy`, `ProgramExtensions.ConfigureMiddleware`, `CspInlineArtifactGuardTests`.
 
 ## Zustandsändernde Cookie-Requests benötigen ein Antiforgery-Token
 

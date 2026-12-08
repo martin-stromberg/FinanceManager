@@ -37,13 +37,11 @@ public sealed class AccountsBackNavigationPlaywrightTests
         var groups = page.Locator(".fm-ribbon-group");
         await groups.First.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
 
-        (await page.Locator("#Back").CountAsync())
-            .Should().Be(0, "no Back action may render without a ?back= parameter");
+        await TestAssert.WithContextAsync("no Back action may render without a ?back= parameter", async () =>
+        Assert.Equal(0, (await page.Locator("#Back").CountAsync())));
 
         var footerTexts = await GetGroupFooterTextsAsync(page);
-        footerTexts.Should().NotContain(
-            t => t.Contains("Navigieren", StringComparison.OrdinalIgnoreCase) || t.Contains("Navigation", StringComparison.OrdinalIgnoreCase),
-            "the navigation group must not leave an empty visible group frame");
+        TestAssert.WithContext("the navigation group must not leave an empty visible group frame", () => Assert.DoesNotContain(footerTexts, t => t.Contains("Navigieren", StringComparison.OrdinalIgnoreCase) || t.Contains("Navigation", StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>
@@ -64,8 +62,8 @@ public sealed class AccountsBackNavigationPlaywrightTests
         var groups = page.Locator(".fm-ribbon-group");
         await groups.First.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
 
-        (await groups.First.Locator("#Back").CountAsync())
-            .Should().Be(1, "the first ribbon group must contain the Back navigation action when ?back= is set");
+        await TestAssert.WithContextAsync("the first ribbon group must contain the Back navigation action when ?back= is set", async () =>
+        Assert.Equal(1, (await groups.First.Locator("#Back").CountAsync())));
 
         await page.Locator("#Back").ClickAsync();
         await page.WaitForURLAsync(url => url.Contains(backTarget));

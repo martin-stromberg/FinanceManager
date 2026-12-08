@@ -1,6 +1,5 @@
 using FinanceManager.Domain.Budget.ReportCalculation;
 using FinanceManager.Shared.Dtos.Budget;
-using FluentAssertions;
 using Xunit;
 using static FinanceManager.Tests.Budget.Domain.BudgetberichtTestFixtures;
 
@@ -40,12 +39,12 @@ public sealed class BudgetberichtTests_Scenarios
         budgetbericht.Finish();
 
         var group = budgetbericht.MonthlyResults.Single().ExpectationGroups.Single();
-        group.Purposes.Single(p => p.Name == "Food").SumActualAmount.Should().Be(-45.30m);
-        group.Purposes.Single(p => p.Name == "Bakeries").SumActualAmount.Should().Be(-6.20m);
+        Assert.Equal(-45.30m, group.Purposes.Single(p => p.Name == "Food").SumActualAmount);
+        Assert.Equal(-6.20m, group.Purposes.Single(p => p.Name == "Bakeries").SumActualAmount);
 
         var categoryRow = budgetbericht.GetCurrentResult().Single(e => e.RowKind == BudgetReportEntryRowKind.Category);
-        categoryRow.BudgetedAmount.Should().Be(-340m);
-        categoryRow.ActualAmount.Should().Be(-51.50m);
+        Assert.Equal(-340m, categoryRow.BudgetedAmount);
+        Assert.Equal(-51.50m, categoryRow.ActualAmount);
     }
 
     /// <summary>
@@ -74,16 +73,16 @@ public sealed class BudgetberichtTests_Scenarios
         budgetbericht.Finish();
 
         var group = budgetbericht.MonthlyResults.Single().ExpectationGroups.Single();
-        group.Purposes.Single(p => p.Name == "Markets").SumExpectedAmount.Should().Be(0m);
-        group.Purposes.Single(p => p.Name == "Markets").SumActualAmount.Should().Be(-45.30m);
-        group.Purposes.Single(p => p.Name == "Bakeries").SumExpectedAmount.Should().Be(0m);
-        group.Purposes.Single(p => p.Name == "Bakeries").SumActualAmount.Should().Be(-6.20m);
-        group.DirectExpectations.Single().SumExpectedAmount.Should().Be(-300m);
-        group.DirectExpectations.Single().SumActualAmount.Should().Be(0m);
+        Assert.Equal(0m, group.Purposes.Single(p => p.Name == "Markets").SumExpectedAmount);
+        Assert.Equal(-45.30m, group.Purposes.Single(p => p.Name == "Markets").SumActualAmount);
+        Assert.Equal(0m, group.Purposes.Single(p => p.Name == "Bakeries").SumExpectedAmount);
+        Assert.Equal(-6.20m, group.Purposes.Single(p => p.Name == "Bakeries").SumActualAmount);
+        Assert.Equal(-300m, group.DirectExpectations.Single().SumExpectedAmount);
+        Assert.Equal(0m, group.DirectExpectations.Single().SumActualAmount);
 
         var subtotalRow = budgetbericht.GetCurrentResult().Single(e => e.RowKind == BudgetReportEntryRowKind.Subtotal);
-        subtotalRow.BudgetedAmount.Should().Be(-300m);
-        subtotalRow.ActualAmount.Should().Be(-51.50m);
+        Assert.Equal(-300m, subtotalRow.BudgetedAmount);
+        Assert.Equal(-51.50m, subtotalRow.ActualAmount);
     }
 
     /// <summary>
@@ -113,8 +112,8 @@ public sealed class BudgetberichtTests_Scenarios
         budgetbericht.Finish();
 
         var entries = budgetbericht.GetCurrentResult();
-        entries.Single(e => e.RowKind == BudgetReportEntryRowKind.Total).BudgetedAmount.Should().Be((-12m * 12) + 1000m);
-        entries.Single(e => e.RowKind == BudgetReportEntryRowKind.Total).ActualAmount.Should().Be(-12m + 1000m);
+        Assert.Equal((-12m * 12) + 1000m, entries.Single(e => e.RowKind == BudgetReportEntryRowKind.Total).BudgetedAmount);
+        Assert.Equal(-12m + 1000m, entries.Single(e => e.RowKind == BudgetReportEntryRowKind.Total).ActualAmount);
     }
 
     /// <summary>
@@ -139,15 +138,15 @@ public sealed class BudgetberichtTests_Scenarios
         budgetbericht.Finish();
 
         var purposeRow = budgetbericht.GetCurrentResult().Single(e => e.RowKind == BudgetReportEntryRowKind.Purpose);
-        purposeRow.ActualAmount.Should().Be(-10m);
+        Assert.Equal(-10m, purposeRow.ActualAmount);
 
         // The -5.98 overrun stays attributed to this purpose (visible via UnvaluedMatchedPostings), not
         // the generic Unbudgeted row, which is reserved for postings matching no purpose at all.
         var expectation = budgetbericht.MonthlyResults.Single().ExpectationGroups.Single().Purposes.Single();
-        expectation.Postings.SelectMany(p => p.UnvaluedMatchedPostings).Sum(p => p.Amount).Should().Be(-5.98m);
+        Assert.Equal(-5.98m, expectation.Postings.SelectMany(p => p.UnvaluedMatchedPostings).Sum(p => p.Amount));
 
         var unbudgetedRow = budgetbericht.GetCurrentResult().Single(e => e.RowKind == BudgetReportEntryRowKind.Unbudgeted);
-        unbudgetedRow.ActualAmount.Should().Be(0m);
+        Assert.Equal(0m, unbudgetedRow.ActualAmount);
     }
 
     /// <summary>
@@ -170,14 +169,14 @@ public sealed class BudgetberichtTests_Scenarios
         budgetbericht.Finish();
 
         var purposeRow = budgetbericht.GetCurrentResult().Single(e => e.RowKind == BudgetReportEntryRowKind.Purpose);
-        purposeRow.ActualAmount.Should().Be(3000m);
-        purposeRow.Deviation.Should().Be(0m);
+        Assert.Equal(3000m, purposeRow.ActualAmount);
+        Assert.Equal(0m, purposeRow.Deviation);
 
         // The 450 overrun stays attributed to this purpose, not the generic Unbudgeted row.
         var expectation = budgetbericht.MonthlyResults.Single().ExpectationGroups.Single().Purposes.Single();
-        expectation.Postings.SelectMany(p => p.UnvaluedMatchedPostings).Sum(p => p.Amount).Should().Be(450m);
+        Assert.Equal(450m, expectation.Postings.SelectMany(p => p.UnvaluedMatchedPostings).Sum(p => p.Amount));
 
-        budgetbericht.GetCurrentResult().Single(e => e.RowKind == BudgetReportEntryRowKind.Unbudgeted).ActualAmount.Should().Be(0m);
+        Assert.Equal(0m, budgetbericht.GetCurrentResult().Single(e => e.RowKind == BudgetReportEntryRowKind.Unbudgeted).ActualAmount);
     }
 
     /// <summary>
@@ -199,18 +198,21 @@ public sealed class BudgetberichtTests_Scenarios
         budgetbericht.Finish();
 
         var monthResult = budgetbericht.MonthlyResults.Single();
-        monthResult.CostNeutralPostings.Should().ContainSingle(p => p.Amount == -5m);
-        monthResult.UnbudgetedPostings.Should().ContainSingle(p => p.Amount == -49.90m);
+        Assert.Single(monthResult.CostNeutralPostings, p => p.Amount == -5m);
+        Assert.Single(monthResult.UnbudgetedPostings, p => p.Amount == -49.90m);
 
         var entries = budgetbericht.GetCurrentResult();
-        entries.Single(e => e.RowKind == BudgetReportEntryRowKind.Unbudgeted).ActualAmount.Should().Be(-49.90m);
-        entries.Single(e => e.RowKind == BudgetReportEntryRowKind.CostNeutral).ActualAmount.Should().Be(-5m);
+        Assert.Equal(-49.90m, entries.Single(e => e.RowKind == BudgetReportEntryRowKind.Unbudgeted).ActualAmount);
+        Assert.Equal(-5m, entries.Single(e => e.RowKind == BudgetReportEntryRowKind.CostNeutral).ActualAmount);
         // issue.md describes the additional rows in this exact order: Subtotal, Unbudgeted, Subtotal
         // (including Unbudgeted), CostNeutral, "Endsumme" (Total) - explicitly "inklusive der Zeile
         // Kostenneutral". So the Total row's ActualAmount is the unbudgeted amount plus the cost-neutral
         // amount, even though cost-neutral postings are excluded from the (narrower) Unbudgeted row itself.
-        entries.Single(e => e.RowKind == BudgetReportEntryRowKind.Total).ActualAmount.Should().Be(-54.90m,
-            "the Total row is the 'Endsumme' which issue.md explicitly defines as including the CostNeutral row");
+        TestAssert.WithContext("the Total row is the 'Endsumme' which issue.md explicitly defines as including the CostNeutral row", () =>        // issue.md describes the additional rows in this exact order: Subtotal, Unbudgeted, Subtotal
+        // (including Unbudgeted), CostNeutral, "Endsumme" (Total) - explicitly "inklusive der Zeile
+        // Kostenneutral". So the Total row's ActualAmount is the unbudgeted amount plus the cost-neutral
+        // amount, even though cost-neutral postings are excluded from the (narrower) Unbudgeted row itself.
+        Assert.Equal(-54.90m, entries.Single(e => e.RowKind == BudgetReportEntryRowKind.Total).ActualAmount));
     }
 
     /// <summary>
@@ -227,6 +229,6 @@ public sealed class BudgetberichtTests_Scenarios
         budgetbericht.AddPosting(CreateUnattributedPosting(-120m, new DateTime(2026, 1, 20), purpose: "Random one-off expense"), BudgetReportDateBasis.BookingDate);
         budgetbericht.Finish();
 
-        budgetbericht.MonthlyResults.Single().UnbudgetedPostings.Should().ContainSingle(p => p.Amount == -120m);
+        Assert.Single(budgetbericht.MonthlyResults.Single().UnbudgetedPostings, p => p.Amount == -120m);
     }
 }

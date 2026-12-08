@@ -3,7 +3,6 @@ using FinanceManager.Shared.Dtos.Update;
 using FinanceManager.Application;
 using FinanceManager.Web.ViewModels.Common;
 using FinanceManager.Web.ViewModels.Setup;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
@@ -45,10 +44,10 @@ public sealed class SetupUpdateViewModelTests
 
         await vm.StartInstallAsync(confirmDowntime: true, ct: TestContext.Current.CancellationToken);
 
-        vm.Installing.Should().BeFalse();
-        vm.Busy.Should().BeFalse();
-        vm.LastErrorCode.Should().Be("Err_Update_NotReady");
-        vm.LastError.Should().Be("No ready update package is available.");
+        Assert.False(vm.Installing);
+        Assert.False(vm.Busy);
+        Assert.Equal("Err_Update_NotReady", vm.LastErrorCode);
+        Assert.Equal("No ready update package is available.", vm.LastError);
     }
 
     /// <summary>
@@ -69,9 +68,9 @@ public sealed class SetupUpdateViewModelTests
 
         await vm.ResetLockAsync(TestContext.Current.CancellationToken);
 
-        vm.Busy.Should().BeFalse();
-        vm.LastErrorCode.Should().Be("Err_Update_Reset_NoLock");
-        vm.LastError.Should().Be("No active update lock exists.");
+        Assert.False(vm.Busy);
+        Assert.Equal("Err_Update_Reset_NoLock", vm.LastErrorCode);
+        Assert.Equal("No active update lock exists.", vm.LastError);
         apiMock.Verify(a => a.Updates_GetStatusAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -94,8 +93,8 @@ public sealed class SetupUpdateViewModelTests
 
         await vm.ResetLockAsync(TestContext.Current.CancellationToken);
 
-        vm.Status.Should().Be(unlocked);
-        vm.Status!.IsLocked.Should().BeFalse();
+        Assert.Equal(unlocked, vm.Status);
+        Assert.False(vm.Status!.IsLocked);
         apiMock.Verify(a => a.Updates_GetStatusAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -117,9 +116,9 @@ public sealed class SetupUpdateViewModelTests
         apiMock.Verify(
             a => a.Updates_StartInstallAsync(It.IsAny<UpdateStartRequest>(), It.IsAny<CancellationToken>()),
             Times.Never);
-        vm.Installing.Should().BeFalse();
-        vm.Busy.Should().BeFalse();
-        vm.LastErrorCode.Should().Be("Err_Update_ConfirmationRequired");
+        Assert.False(vm.Installing);
+        Assert.False(vm.Busy);
+        Assert.Equal("Err_Update_ConfirmationRequired", vm.LastErrorCode);
     }
 
     /// <summary>
@@ -138,11 +137,11 @@ public sealed class SetupUpdateViewModelTests
         var vm = CreateVm(apiMock.Object);
         await vm.LoadAsync(TestContext.Current.CancellationToken);
 
-        GetAction(vm, "UpdateInstall").Disabled.Should().BeTrue();
+        Assert.True(GetAction(vm, "UpdateInstall").Disabled);
 
         vm.ConfirmInstallAsync = () => ValueTask.FromResult(true);
 
-        GetAction(vm, "UpdateInstall").Disabled.Should().BeFalse();
+        Assert.False(GetAction(vm, "UpdateInstall").Disabled);
     }
 
     /// <summary>
@@ -161,8 +160,8 @@ public sealed class SetupUpdateViewModelTests
 
         await vm.LoadAsync(TestContext.Current.CancellationToken);
 
-        vm.Settings.Should().BeEquivalentTo(settings);
-        vm.Status!.Status.Should().Be(UpdateStatusKind.Ready);
+        Assert.Equivalent(settings, vm.Settings, strict: true);
+        Assert.Equal(UpdateStatusKind.Ready, vm.Status!.Status);
     }
 
     /// <summary>
@@ -188,12 +187,12 @@ public sealed class SetupUpdateViewModelTests
 
         await vm.SaveAsync(TestContext.Current.CancellationToken);
 
-        vm.Settings!.Enabled.Should().BeTrue();
-        vm.Settings.IncludePrereleases.Should().BeTrue();
-        sentRequest!.IncludePrereleases.Should().BeTrue();
-        sentRequest.SourceCheckStartTime.Should().Be(new TimeOnly(20, 0));
-        sentRequest.SourceCheckEndTime.Should().Be(new TimeOnly(6, 0));
-        vm.Dirty.Should().BeFalse();
+        Assert.True(vm.Settings!.Enabled);
+        Assert.True(vm.Settings.IncludePrereleases);
+        Assert.True(sentRequest!.IncludePrereleases);
+        Assert.Equal(new TimeOnly(20, 0), sentRequest.SourceCheckStartTime);
+        Assert.Equal(new TimeOnly(6, 0), sentRequest.SourceCheckEndTime);
+        Assert.False(vm.Dirty);
     }
 
     /// <summary>
@@ -228,11 +227,11 @@ public sealed class SetupUpdateViewModelTests
 
         await vm.CheckAsync(TestContext.Current.CancellationToken);
 
-        calls.Should().Equal("save", "check");
-        sentRequest!.IncludePrereleases.Should().BeTrue();
-        vm.Dirty.Should().BeFalse();
-        vm.Settings.Should().Be(savedSettings);
-        vm.Status.Should().Be(ready);
+        Assert.Equal(new[] { "save", "check" }, calls);
+        Assert.True(sentRequest!.IncludePrereleases);
+        Assert.False(vm.Dirty);
+        Assert.Equal(savedSettings, vm.Settings);
+        Assert.Equal(ready, vm.Status);
     }
 
     /// <summary>
@@ -255,7 +254,7 @@ public sealed class SetupUpdateViewModelTests
 
         await vm.CheckAsync(TestContext.Current.CancellationToken);
 
-        vm.LastError.Should().Be("No update is currently available.");
+        Assert.Equal("No update is currently available.", vm.LastError);
     }
 
     /// <summary>
@@ -273,7 +272,7 @@ public sealed class SetupUpdateViewModelTests
 
         vm.UpdateSettings(settings with { ServiceName = "FinanceManagerService" });
 
-        vm.Dirty.Should().BeTrue();
+        Assert.True(vm.Dirty);
     }
 
     /// <summary>
@@ -291,7 +290,7 @@ public sealed class SetupUpdateViewModelTests
 
         vm.UpdateSettings(settings with { IncludePrereleases = true });
 
-        vm.Dirty.Should().BeTrue();
+        Assert.True(vm.Dirty);
     }
 
     /// <summary>
@@ -309,7 +308,7 @@ public sealed class SetupUpdateViewModelTests
 
         vm.UpdateSettings(settings with { SourceCheckStartTime = new TimeOnly(21, 0) });
 
-        vm.Dirty.Should().BeTrue();
+        Assert.True(vm.Dirty);
     }
 
     /// <summary>
@@ -329,7 +328,7 @@ public sealed class SetupUpdateViewModelTests
 
         vm.UpdateSettings(settings with { RepositoryOwner = "other", WorkingDirectory = "custom-updates", HealthTimeoutSeconds = 30 });
 
-        vm.Dirty.Should().BeFalse();
+        Assert.False(vm.Dirty);
     }
 
     /// <summary>
@@ -349,8 +348,8 @@ public sealed class SetupUpdateViewModelTests
 
         vm.Reset();
 
-        vm.Settings.Should().BeEquivalentTo(settings);
-        vm.Dirty.Should().BeFalse();
+        Assert.Equivalent(settings, vm.Settings, strict: true);
+        Assert.False(vm.Dirty);
     }
 
     /// <summary>
@@ -367,7 +366,7 @@ public sealed class SetupUpdateViewModelTests
 
         await vm.LoadServiceSuggestionsAsync("fin", TestContext.Current.CancellationToken);
 
-        vm.ServiceSuggestions.Should().ContainSingle().Which.Should().Be("financemanager.service");
+        Assert.Equal("financemanager.service", Assert.Single(vm.ServiceSuggestions));
     }
 
     /// <summary>
@@ -385,8 +384,8 @@ public sealed class SetupUpdateViewModelTests
 
         await vm.StartInstallAsync(confirmDowntime: true, ct: TestContext.Current.CancellationToken);
 
-        vm.Status!.Status.Should().Be(UpdateStatusKind.Installing);
-        vm.Installing.Should().BeTrue();
+        Assert.Equal(UpdateStatusKind.Installing, vm.Status!.Status);
+        Assert.True(vm.Installing);
     }
 
     /// <summary>
@@ -403,12 +402,12 @@ public sealed class SetupUpdateViewModelTests
         vm.StateChanged += (_, _) => stateChangedCount++;
 
         vm.SetInstallPhase("Msg_Update_Installing");
-        vm.InstallPhase.Should().Be("Msg_Update_Installing");
+        Assert.Equal("Msg_Update_Installing", vm.InstallPhase);
 
         vm.SetInstallPhase("Msg_Update_WaitingForRestart");
-        vm.InstallPhase.Should().Be("Msg_Update_WaitingForRestart");
+        Assert.Equal("Msg_Update_WaitingForRestart", vm.InstallPhase);
 
-        stateChangedCount.Should().Be(2);
+        Assert.Equal(2, stateChangedCount);
     }
 
     private static SetupUpdateViewModel CreateVm(IApiClient api)

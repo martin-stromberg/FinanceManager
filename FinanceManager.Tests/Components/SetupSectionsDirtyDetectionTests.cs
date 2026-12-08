@@ -1,7 +1,6 @@
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using Bunit;
-using FluentAssertions;
 using FinanceManager.Application;
 using FinanceManager.Shared;
 using FinanceManager.Shared.Dtos.Admin;
@@ -69,9 +68,8 @@ public sealed class SetupSectionsDirtyDetectionTests : BunitContext
             .Where(k => !DirtyAggregatedSections.Contains(k) && !ExcludedSections.Contains(k))
             .ToList();
 
-        unclassified.Should().BeEmpty(
-            "every setup section must be classified as dirty-aggregated or explicitly excluded: {0}",
-            string.Join(", ", unclassified));
+        TestAssert.WithContext(string.Format("every setup section must be classified as dirty-aggregated or explicitly excluded: {0}", string.Join(", ", unclassified)), () =>
+        Assert.Empty(unclassified));
     }
 
     /// <summary>
@@ -90,7 +88,7 @@ public sealed class SetupSectionsDirtyDetectionTests : BunitContext
     [InlineData("wellknown")]
     public async Task Section_EachVisibleField_TogglesSaveButton(string sectionKey)
     {
-        DirtyAggregatedSections.Should().Contain(sectionKey);
+        Assert.Contains(sectionKey, DirtyAggregatedSections);
 
         JSInterop.Mode = JSRuntimeMode.Loose;
         var sp = BuildServices(isAdmin: true);
@@ -118,8 +116,7 @@ public sealed class SetupSectionsDirtyDetectionTests : BunitContext
         // WaitForState polls independently of renders: the tab re-renders itself after LoadAsync
         // without triggering a render of the surrounding SetupSections component.
         sections.WaitForState(() => GetFields().Count > 0, timeout: TimeSpan.FromSeconds(10));
-        GetFields().Should().NotBeEmpty(
-            $"section '{sectionKey}' must render at least one editable field (content: {SectionItem().TextContent})");
+        TestAssert.WithContext($"section '{sectionKey}' must render at least one editable field (content: {SectionItem().TextContent})", () => Assert.NotEmpty(GetFields()));
 
         var fieldCount = GetFields().Count;
         var failures = new List<string>();
@@ -157,7 +154,7 @@ public sealed class SetupSectionsDirtyDetectionTests : BunitContext
             }
         }
 
-        failures.Should().BeEmpty("every field must toggle the Save button:\n" + string.Join("\n", failures));
+        TestAssert.WithContext("every field must toggle the Save button:\n" + string.Join("\n", failures), () => Assert.Empty(failures));
     }
 
     private static bool IsEditableField(IElement el)

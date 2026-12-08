@@ -1,6 +1,5 @@
 using FinanceManager.Application;
 using FinanceManager.Shared;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
@@ -35,10 +34,10 @@ public sealed class SetupWellKnownViewModelTests
 
         await vm.LoadAsync(TestContext.Current.CancellationToken);
 
-        vm.Busy.Should().BeFalse();
-        vm.Error.Should().BeNull();
-        vm.Model.ChangePasswordUrl.Should().Be("/account/password");
-        vm.Dirty.Should().BeFalse();
+        Assert.False(vm.Busy);
+        Assert.Null(vm.Error);
+        Assert.Equal("/account/password", vm.Model.ChangePasswordUrl);
+        Assert.False(vm.Dirty);
     }
 
     /// <summary>
@@ -59,15 +58,15 @@ public sealed class SetupWellKnownViewModelTests
         await vm.LoadAsync(TestContext.Current.CancellationToken);
         vm.Model.ChangePasswordUrl = "https://idp.example.com/account/password";
         vm.OnChanged();
-        vm.Dirty.Should().BeTrue();
+        Assert.True(vm.Dirty);
 
         await vm.SaveAsync(TestContext.Current.CancellationToken);
 
-        captured.Should().NotBeNull();
-        captured!.ChangePasswordUrl.Should().Be("https://idp.example.com/account/password");
-        vm.Dirty.Should().BeFalse();
-        vm.SavedOk.Should().BeTrue();
-        vm.Busy.Should().BeFalse();
+        Assert.NotNull(captured);
+        Assert.Equal("https://idp.example.com/account/password", captured!.ChangePasswordUrl);
+        Assert.False(vm.Dirty);
+        Assert.True(vm.SavedOk);
+        Assert.False(vm.Busy);
     }
 
     /// <summary>
@@ -90,9 +89,9 @@ public sealed class SetupWellKnownViewModelTests
 
         await vm.SaveAsync(TestContext.Current.CancellationToken);
 
-        vm.Busy.Should().BeFalse();
-        vm.SaveError.Should().Be("Well-known settings could not be saved.");
-        vm.SavedOk.Should().BeFalse();
+        Assert.False(vm.Busy);
+        Assert.Equal("Well-known settings could not be saved.", vm.SaveError);
+        Assert.False(vm.SavedOk);
     }
 
     private static IServiceProvider CreateSp(IApiClient api)

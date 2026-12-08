@@ -42,8 +42,8 @@ public sealed class SecurityTrendReversalE2ETests
         var widget = page.Locator("div.trend-reversal-widget");
         await widget.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
 
-        (await widget.Locator(".trw-signal").CountAsync()).Should().BeGreaterThanOrEqualTo(1);
-        (await widget.Locator(".trw-status").CountAsync()).Should().Be(1);
+        TestAssert.GreaterThanOrEqualTo((await widget.Locator(".trw-signal").CountAsync()), 1);
+        Assert.Equal(1, (await widget.Locator(".trw-status").CountAsync()));
     }
 
     /// <summary>
@@ -62,7 +62,7 @@ public sealed class SecurityTrendReversalE2ETests
         await page.Locator("body").WaitForAsync();
         await page.WaitForTimeoutAsync(2000);
 
-        (await page.Locator("div.trend-reversal-widget").CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await page.Locator("div.trend-reversal-widget").CountAsync()));
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public sealed class SecurityTrendReversalE2ETests
 
         var toggle = page.Locator("button.setup-section-toggle")
             .Filter(new LocatorFilterOptions { HasTextRegex = new Regex("Benachrichtigungen|Notifications") });
-        (await toggle.CountAsync()).Should().Be(1);
+        Assert.Equal(1, (await toggle.CountAsync()));
         await ExpandSectionAsync(page, toggle);
 
         var checkbox = page.Locator("#notif-trend-reversal");
@@ -230,6 +230,7 @@ public sealed class SecurityTrendReversalE2ETests
             }
         }
 
-        (await toggle.GetAttributeAsync("aria-expanded")).Should().NotBeNull("the section must expand after clicking the toggle");
+        await TestAssert.WithContextAsync("the section must expand after clicking the toggle", async () =>
+        Assert.NotNull((await toggle.GetAttributeAsync("aria-expanded"))));
     }
 }

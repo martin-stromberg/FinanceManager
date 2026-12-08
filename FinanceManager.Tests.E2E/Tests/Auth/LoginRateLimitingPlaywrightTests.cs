@@ -44,16 +44,16 @@ public sealed class LoginRateLimitingPlaywrightTests
                 return response.status;
             }
             """);
-        firstStatus.Should().Be(400);
+        Assert.Equal(400, firstStatus);
 
         var loginResponse = await new AuthGateway(page, _fixture.BaseUrl).SubmitLoginThroughUiAsync(username, password);
 
-        loginResponse.Status.Should().Be(429);
+        Assert.Equal(429, loginResponse.Status);
 
         var error = page.Locator("div.error");
         await error.WaitForAsync();
-        (await error.InnerTextAsync()).Should().Be("Zu viele Anmeldeversuche. Bitte versuchen Sie es in einigen Minuten erneut.");
-        new Uri(page.Url).AbsolutePath.Should().Be("/login");
-        (await page.Locator("form:has(#login-user) button[type=submit]").IsEnabledAsync()).Should().BeTrue();
+        Assert.Equal("Zu viele Anmeldeversuche. Bitte versuchen Sie es in einigen Minuten erneut.", await error.InnerTextAsync());
+        Assert.Equal("/login", new Uri(page.Url).AbsolutePath);
+        Assert.True(await page.Locator("form:has(#login-user) button[type=submit]").IsEnabledAsync());
     }
 }

@@ -1,6 +1,5 @@
 using FinanceManager.Application.Securities.TrendReversal;
 using FinanceManager.Domain.Securities;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.Securities;
 
@@ -38,9 +37,9 @@ public sealed class TrendReversalAnalyzerTests_Scoring
         // no bearish indicator signal.
         var result = TrendReversalAnalyzer.Analyze(Series(90, 92, 94, 96, 98, 100, 102), Options);
 
-        result.Status.Should().Be(TrendStatus.Intact);
-        result.SignalList.Should().BeEmpty();
-        result.SignalScore.Should().Be(0);
+        Assert.Equal(TrendStatus.Intact, result.Status);
+        Assert.Empty(result.SignalList);
+        Assert.Equal(0, result.SignalScore);
     }
 
     /// <summary>A single weak signal yields a score below the threshold and <see cref="TrendStatus.Weakened"/>.</summary>
@@ -51,11 +50,11 @@ public sealed class TrendReversalAnalyzerTests_Scoring
         // short-term weakness, score 1.
         var result = TrendReversalAnalyzer.Analyze(Series(90, 100, 110, 110, 110, 90), Options);
 
-        result.Status.Should().Be(TrendStatus.Weakened);
-        result.SignalScore.Should().Be((int)TrendReversalSignalStrength.Weak);
-        result.SignalList.Should().ContainSingle();
-        result.SignalList[0].Type.Should().Be(TrendReversalSignalType.LongTermLineBreak);
-        result.SignalList[0].Strength.Should().Be(TrendReversalSignalStrength.Weak);
+        Assert.Equal(TrendStatus.Weakened, result.Status);
+        Assert.Equal((int)TrendReversalSignalStrength.Weak, result.SignalScore);
+        Assert.Single(result.SignalList);
+        Assert.Equal(TrendReversalSignalType.LongTermLineBreak, result.SignalList[0].Type);
+        Assert.Equal(TrendReversalSignalStrength.Weak, result.SignalList[0].Strength);
     }
 
     /// <summary>Combined strong signals reach the threshold and yield <see cref="TrendStatus.ReversalLikely"/>.</summary>
@@ -65,10 +64,10 @@ public sealed class TrendReversalAnalyzerTests_Scoring
         // Oscillating decline: death cross plus structural line break plus emerging downtrend.
         var result = TrendReversalAnalyzer.Analyze(Series(100, 105, 98, 102, 95, 100, 90, 96, 85), Options);
 
-        result.Status.Should().Be(TrendStatus.ReversalLikely);
-        result.SignalScore.Should().BeGreaterThanOrEqualTo(Options.ReversalLikelyThreshold);
-        result.SignalList.Should().Contain(s => s.Type == TrendReversalSignalType.DeathCross);
-        result.SignalList.Should().Contain(s => s.Type == TrendReversalSignalType.LongTermLineBreak);
-        result.SignalList.Should().Contain(s => s.Type == TrendReversalSignalType.BearishMarketStructure);
+        Assert.Equal(TrendStatus.ReversalLikely, result.Status);
+        TestAssert.GreaterThanOrEqualTo(result.SignalScore, Options.ReversalLikelyThreshold);
+        Assert.Contains(result.SignalList, s => s.Type == TrendReversalSignalType.DeathCross);
+        Assert.Contains(result.SignalList, s => s.Type == TrendReversalSignalType.LongTermLineBreak);
+        Assert.Contains(result.SignalList, s => s.Type == TrendReversalSignalType.BearishMarketStructure);
     }
 }

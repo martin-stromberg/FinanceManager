@@ -35,7 +35,11 @@ public interface IPasswordHashingService
 /// </summary>
 public sealed class Pbkdf2IdentityPasswordHasher : IPasswordHasher<User>, IPasswordHashingService
 {
-    private const int Iterations = 100_000;
+    // OWASP Password Storage Cheat Sheet recommendation for PBKDF2-HMAC-SHA256 (as of 2026):
+    // 600,000 iterations. The iteration count is embedded in each stored hash, so hashes
+    // created with older counts remain verifiable and are upgraded transparently on login
+    // (see VerifyHashedPassword / PasswordVerificationResult.SuccessRehashNeeded).
+    private const int Iterations = 600_000;
     private const int SaltSize = 16;
     private const int KeySize = 32;
 
@@ -65,7 +69,20 @@ public sealed class Pbkdf2IdentityPasswordHasher : IPasswordHasher<User>, IPassw
     /// input or parsing errors instead of throwing, to avoid leaking hash format details to callers.
     /// </remarks>
     public bool Verify(string providedPassword, string storedHash)
+        => TryVerify(providedPassword, storedHash, out _);
+
+    /// <summary>
+    /// Verifies a provided password against the stored hash string and reports the iteration count
+    /// embedded in that hash.
+    /// </summary>
+    /// <param name="providedPassword">The plain-text password provided for verification.</param>
+    /// <param name="storedHash">The stored hash string created by <see cref="Hash"/>.</param>
+    /// <param name="storedIterations">The iteration count read from the stored hash; 0 when verification fails.</param>
+    /// <returns><c>true</c> when the provided password matches the stored hash; otherwise <c>false</c>.</returns>
+    private static bool TryVerify(string providedPassword, string storedHash, out int storedIterations)
     {
+        storedIterations = 0;
+
         if (string.IsNullOrWhiteSpace(storedHash) || string.IsNullOrWhiteSpace(providedPassword))
             return false;
 
@@ -81,7 +98,11 @@ public sealed class Pbkdf2IdentityPasswordHasher : IPasswordHasher<User>, IPassw
             var salt = Convert.FromBase64String(parts[2]);
             var key = Convert.FromBase64String(parts[3]);
             var attempted = KeyDerivation.Pbkdf2(providedPassword, salt, KeyDerivationPrf.HMACSHA256, iterations, key.Length);
-            return CryptographicOperations.FixedTimeEquals(key, attempted);
+            if (!CryptographicOperations.FixedTimeEquals(key, attempted))
+                return false;
+
+            storedIterations = iterations;
+            return true;
         }
         catch (FormatException)
         {
@@ -105,6 +126,19 @@ public sealed class Pbkdf2IdentityPasswordHasher : IPasswordHasher<User>, IPassw
     /// <param name="hashedPassword">The stored password hash.</param>
     /// <param name="providedPassword">The plain-text password provided for verification.</param>
     /// <returns>A <see cref="PasswordVerificationResult"/> indicating success or failure.</returns>
+    /// <remarks>
+    /// Transparent migration of outdated hashes: when verification succeeds but the stored hash uses fewer
+    /// iterations than the current target (<see cref="Iterations"/>), the method returns
+    /// <see cref="PasswordVerificationResult.SuccessRehashNeeded"/> so ASP.NET Identity rehashes the password
+    /// with the current iteration count during the login (e.g. via <c>SignInManager.PasswordSignInAsync</c>).
+    /// </remarks>
     public PasswordVerificationResult VerifyHashedPassword(User user, string hashedPassword, string providedPassword)
-        => Verify(providedPassword, hashedPassword) ? PasswordVerificationResult.Success : PasswordVerificationResult.Failed;
+    {
+        if (!TryVerify(providedPassword, hashedPassword, out var storedIterations))
+            return PasswordVerificationResult.Failed;
+
+        return storedIterations < Iterations
+            ? PasswordVerificationResult.SuccessRehashNeeded
+            : PasswordVerificationResult.Success;
+    }
 }

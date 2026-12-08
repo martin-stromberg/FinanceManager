@@ -114,7 +114,7 @@ public sealed class ReportSuppressedExpectationPlaywrightTests
             Expandable = false,
             UseValutaDate = false
         });
-        created.Should().NotBeNull();
+        Assert.NotNull(created);
 
         await page.GotoAsync($"/reports/dashboard?favoriteId={created!.Id}&edit=false");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
@@ -137,11 +137,11 @@ public sealed class ReportSuppressedExpectationPlaywrightTests
         var unsuppressButton = overlay.Locator(".projection-unsuppress-btn").First;
         await unsuppressButton.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30000 });
         var hiddenSection = overlay.Locator(".projection-suppressed-title");
-        (await hiddenSection.CountAsync()).Should().Be(1, "a separate hidden-expectations list must exist");
+        await TestAssert.WithContextAsync("a separate hidden-expectations list must exist", async () => Assert.Equal(1, (await hiddenSection.CountAsync())));
         var hiddenRow = overlay.Locator(".projection-suppressed-table tbody tr", new() { HasText = accountName });
-        (await hiddenRow.CountAsync()).Should().Be(1, "the suppressed item must appear in the hidden list");
+        await TestAssert.WithContextAsync("the suppressed item must appear in the hidden list", async () => Assert.Equal(1, (await hiddenRow.CountAsync())));
         var activeRow = overlay.Locator(".projection-detail-table:not(.projection-suppressed-table) tbody tr", new() { HasText = accountName });
-        (await activeRow.CountAsync()).Should().Be(0, "the suppressed item must leave the active list");
+        await TestAssert.WithContextAsync("the suppressed item must leave the active list", async () => Assert.Equal(0, (await activeRow.CountAsync())));
 
         var artifactDir = Path.Combine(GetRepoRoot(), "TestResults", "E2E", "artifacts");
         Directory.CreateDirectory(artifactDir);
@@ -152,7 +152,7 @@ public sealed class ReportSuppressedExpectationPlaywrightTests
         await hiddenRow.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 30000 });
         var restoredRow = overlay.Locator(".projection-detail-table:not(.projection-suppressed-table) tbody tr", new() { HasText = accountName });
         await restoredRow.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30000 });
-        (await restoredRow.CountAsync()).Should().Be(1, "the restored item must return to the open overlay");
+        await TestAssert.WithContextAsync("the restored item must return to the open overlay", async () => Assert.Equal(1, (await restoredRow.CountAsync())));
     }
 
     /// <summary>
@@ -183,7 +183,7 @@ public sealed class ReportSuppressedExpectationPlaywrightTests
             Expandable = false,
             UseValutaDate = false
         });
-        created.Should().NotBeNull();
+        Assert.NotNull(created);
 
         await using (var db = OpenDb())
         {
@@ -210,8 +210,7 @@ public sealed class ReportSuppressedExpectationPlaywrightTests
         await overlay.WaitForAsync(new() { State = WaitForSelectorState.Visible });
         for (var i = 0; i < 15; i++)
         {
-            (await overlay.Locator(".projection-suppressed-table").CountAsync()).Should().Be(0,
-                "the other account's hidden expectation must stay out of this account context");
+            await TestAssert.WithContextAsync("the other account's hidden expectation must stay out of this account context", async () => Assert.Equal(0, (await overlay.Locator(".projection-suppressed-table").CountAsync())));
             await Task.Delay(200, TestContext.Current.CancellationToken);
         }
     }
@@ -242,8 +241,8 @@ public sealed class ReportSuppressedExpectationPlaywrightTests
 
         var overlay = page.Locator(".projection-detail-overlay");
         await overlay.WaitForAsync(new() { State = WaitForSelectorState.Visible });
-        (await overlay.InnerTextAsync()).Should().Contain(accountName);
-        (await overlay.Locator(".projection-suppress-btn").CountAsync()).Should().Be(0, "ad-hoc reports must not offer suppression");
-        (await overlay.Locator(".projection-suppressed-title").CountAsync()).Should().Be(0, "ad-hoc reports must not show a hidden-expectations list");
+        Assert.Contains(accountName, (await overlay.InnerTextAsync()), StringComparison.Ordinal);
+        await TestAssert.WithContextAsync("ad-hoc reports must not offer suppression", async () => Assert.Equal(0, (await overlay.Locator(".projection-suppress-btn").CountAsync())));
+        await TestAssert.WithContextAsync("ad-hoc reports must not show a hidden-expectations list", async () => Assert.Equal(0, (await overlay.Locator(".projection-suppressed-title").CountAsync())));
     }
 }

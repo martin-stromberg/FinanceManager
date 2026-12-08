@@ -2,7 +2,6 @@ using FinanceManager.Application.Demo;
 using FinanceManager.Infrastructure;
 using FinanceManager.Shared;
 using FinanceManager.Shared.Dtos.Postings;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Headers;
@@ -91,13 +90,13 @@ public sealed class McpSavingsPlanLinkTests : McpIntegrationTestBase
             new { savingsPlanId = planId.ToString() }, id: 1);
         var plan = SinglePlan(result);
 
-        plan.GetProperty("id").GetGuid().Should().Be(planId);
-        plan.GetProperty("linkedAccountIds").EnumerateArray()
-            .Select(x => x.GetGuid()).Should().Equal(bausparAccountId);
+        Assert.Equal(planId, plan.GetProperty("id").GetGuid());
+        Assert.Equal(new[] { bausparAccountId }, plan.GetProperty("linkedAccountIds").EnumerateArray()
+            .Select(x => x.GetGuid()));
 
         // Konto-basierter Saldo: Summe der verknüpften Kontosalden — hier genau das Bausparkonto.
         var accumulated = plan.GetProperty("analysis").GetProperty("accumulatedAmount").GetDecimal();
-        accumulated.Should().Be(bausparBalance);
+        Assert.Equal(bausparBalance, accumulated);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -108,8 +107,8 @@ public sealed class McpSavingsPlanLinkTests : McpIntegrationTestBase
         // The demo data holds real plan postings (informal funding marks): the account-balance
         // source must win over the posting sum — the posting sum itself counts the informal
         // funding marks, which are only documentation under account-link mode.
-        planPostingSum.Should().BeGreaterThan(0m);
-        accumulated.Should().Be(bausparBalance);
+        TestAssert.GreaterThan(planPostingSum, 0m);
+        Assert.Equal(bausparBalance, accumulated);
     }
 
     /// <summary>
@@ -131,29 +130,27 @@ public sealed class McpSavingsPlanLinkTests : McpIntegrationTestBase
         var added = await CallToolAsync(client, "fm_savings_plans_manage",
             new { operation = "addAccountLink", savingsPlanId = planId.ToString(), accountId = otherId.ToString() }, id: 1);
         var addedContent = added.GetProperty("structuredContent");
-        addedContent.GetProperty("applied").GetBoolean().Should().BeTrue();
-        addedContent.GetProperty("linkedAccountIds").EnumerateArray()
-            .Select(x => x.GetGuid()).Should().BeEquivalentTo(new[] { bausparAccountId, otherId });
+        Assert.True(addedContent.GetProperty("applied").GetBoolean());
+        Assert.Equivalent(new[] { bausparAccountId, otherId }, addedContent.GetProperty("linkedAccountIds").EnumerateArray()
+            .Select(x => x.GetGuid()), strict: true);
 
         // accumulatedAmount now sums both linked account balances
         var result = await CallToolAsync(client, "fm_savings_plan_analysis",
             new { savingsPlanId = planId.ToString() }, id: 2);
         var plan = SinglePlan(result);
-        plan.GetProperty("linkedAccountIds").EnumerateArray()
-            .Select(x => x.GetGuid()).Should().BeEquivalentTo(new[] { bausparAccountId, otherId });
-        plan.GetProperty("analysis").GetProperty("accumulatedAmount").GetDecimal()
-            .Should().Be(bausparBalance + otherBalance);
+        Assert.Equivalent(new[] { bausparAccountId, otherId }, plan.GetProperty("linkedAccountIds").EnumerateArray()
+            .Select(x => x.GetGuid()), strict: true);
+        Assert.Equal(bausparBalance + otherBalance, plan.GetProperty("analysis").GetProperty("accumulatedAmount").GetDecimal());
 
         var removed = await CallToolAsync(client, "fm_savings_plans_manage",
             new { operation = "removeAccountLink", savingsPlanId = planId.ToString(), accountId = otherId.ToString() }, id: 3);
         var removedContent = removed.GetProperty("structuredContent");
-        removedContent.GetProperty("applied").GetBoolean().Should().BeTrue();
-        removedContent.GetProperty("linkedAccountIds").EnumerateArray()
-            .Select(x => x.GetGuid()).Should().Equal(bausparAccountId);
+        Assert.True(removedContent.GetProperty("applied").GetBoolean());
+        Assert.Equal(new[] { bausparAccountId }, removedContent.GetProperty("linkedAccountIds").EnumerateArray()
+            .Select(x => x.GetGuid()));
 
         var after = SinglePlan(await CallToolAsync(client, "fm_savings_plan_analysis",
             new { savingsPlanId = planId.ToString() }, id: 4));
-        after.GetProperty("analysis").GetProperty("accumulatedAmount").GetDecimal()
-            .Should().Be(bausparBalance);
+        Assert.Equal(bausparBalance, after.GetProperty("analysis").GetProperty("accumulatedAmount").GetDecimal());
     }
 }
