@@ -17,6 +17,7 @@ public sealed class FmCssVarsInteropTests
     private sealed class FakeJsRuntime : IJSRuntime
     {
         public List<(string Identifier, object?[] Args)> Calls { get; } = new();
+
         public Exception? ThrowOnInvoke { get; set; }
 
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
@@ -34,11 +35,11 @@ public sealed class FmCssVarsInteropTests
             Calls.Add((identifier, args ?? Array.Empty<object?>()));
             return ValueTask.FromResult(default(TValue)!);
         }
-    }    /// <summary>
-         /// Verifies: ApplyAsync InvokesBridgeApplyWithRootElement.
-         /// </summary>
+    }
 
-
+    /// <summary>
+    /// Verifies that the apply operation invokes the bridge endpoint with the root element.
+    /// </summary>
     [Fact]
     public async Task ApplyAsync_InvokesBridgeApplyWithRootElement()
     {
@@ -46,44 +47,44 @@ public sealed class FmCssVarsInteropTests
         var sut = new FmCssVarsInterop(js);
         var root = new ElementReference("test-root");
 
-        await sut.ApplyAsync(root);
+        await sut.ApplyAsync(root, Xunit.TestContext.Current.CancellationToken);
 
         var call = Assert.Single(js.Calls);
         Assert.Equal("fmCssVars.apply", call.Identifier);
         var arg = Assert.Single(call.Args);
         Assert.IsType<ElementReference>(arg);
-    }    /// <summary>
-         /// Verifies: ClearAsync InvokesBridgeClearWithRootElement.
-         /// </summary>
+    }
 
-
+    /// <summary>
+    /// Verifies that the clear operation invokes the bridge endpoint with the root element.
+    /// </summary>
     [Fact]
     public async Task ClearAsync_InvokesBridgeClearWithRootElement()
     {
         var js = new FakeJsRuntime();
         var sut = new FmCssVarsInterop(js);
 
-        await sut.ClearAsync(new ElementReference("test-root"));
+        await sut.ClearAsync(new ElementReference("test-root"), Xunit.TestContext.Current.CancellationToken);
 
         var call = Assert.Single(js.Calls);
         Assert.Equal("fmCssVars.clear", call.Identifier);
-    }    /// <summary>
-         /// Verifies: ApplyAsync SwallowsJsDisconnectedException.
-         /// </summary>
+    }
 
-
+    /// <summary>
+    /// Verifies that circuit teardown during apply is swallowed.
+    /// </summary>
     [Fact]
     public async Task ApplyAsync_SwallowsJsDisconnectedException()
     {
         var js = new FakeJsRuntime { ThrowOnInvoke = new JSDisconnectedException("circuit gone") };
         var sut = new FmCssVarsInterop(js);
 
-        await sut.ApplyAsync(new ElementReference("test-root")); // must not throw
-    }    /// <summary>
-         /// Verifies: ApplyAsync SwallowsPrerenderInvalidOperation.
-         /// </summary>
+        await sut.ApplyAsync(new ElementReference("test-root"), Xunit.TestContext.Current.CancellationToken);
+    }
 
-
+    /// <summary>
+    /// Verifies that unavailable prerendering interop during apply is swallowed.
+    /// </summary>
     [Fact]
     public async Task ApplyAsync_SwallowsPrerenderInvalidOperation()
     {
@@ -94,24 +95,24 @@ public sealed class FmCssVarsInteropTests
         };
         var sut = new FmCssVarsInterop(js);
 
-        await sut.ApplyAsync(new ElementReference("test-root")); // must not throw
-    }    /// <summary>
-         /// Verifies: ClearAsync SwallowsJsDisconnectedException.
-         /// </summary>
+        await sut.ApplyAsync(new ElementReference("test-root"), Xunit.TestContext.Current.CancellationToken);
+    }
 
-
+    /// <summary>
+    /// Verifies that circuit teardown during clear is swallowed.
+    /// </summary>
     [Fact]
     public async Task ClearAsync_SwallowsJsDisconnectedException()
     {
         var js = new FakeJsRuntime { ThrowOnInvoke = new JSDisconnectedException("circuit gone") };
         var sut = new FmCssVarsInterop(js);
 
-        await sut.ClearAsync(new ElementReference("test-root")); // must not throw
-    }    /// <summary>
-         /// Verifies: ApplyAsync PropagatesUnexpectedExceptions.
-         /// </summary>
+        await sut.ClearAsync(new ElementReference("test-root"), Xunit.TestContext.Current.CancellationToken);
+    }
 
-
+    /// <summary>
+    /// Verifies that unrelated interop failures are not hidden by the wrapper.
+    /// </summary>
     [Fact]
     public async Task ApplyAsync_PropagatesUnexpectedExceptions()
     {
@@ -119,30 +120,31 @@ public sealed class FmCssVarsInteropTests
         var sut = new FmCssVarsInterop(js);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await sut.ApplyAsync(new ElementReference("test-root")));
-    }    /// <summary>
-         /// Verifies: ApplyAsync IsIdempotentAcrossRepeatedCalls.
-         /// </summary>
+            async () => await sut.ApplyAsync(new ElementReference("test-root"), Xunit.TestContext.Current.CancellationToken));
+    }
 
-
+    /// <summary>
+    /// Verifies that repeated apply calls remain idempotent and reach the same endpoint.
+    /// </summary>
     [Fact]
     public async Task ApplyAsync_IsIdempotentAcrossRepeatedCalls()
     {
         var js = new FakeJsRuntime();
         var sut = new FmCssVarsInterop(js);
         var root = new ElementReference("test-root");
+        var ct = Xunit.TestContext.Current.CancellationToken;
 
-        await sut.ApplyAsync(root);
-        await sut.ApplyAsync(root);
-        await sut.ApplyAsync(root);
+        await sut.ApplyAsync(root, ct);
+        await sut.ApplyAsync(root, ct);
+        await sut.ApplyAsync(root, ct);
 
         Assert.Equal(3, js.Calls.Count);
         Assert.All(js.Calls, call => Assert.Equal("fmCssVars.apply", call.Identifier));
-    }    /// <summary>
-         /// Verifies: Constructor RequiresJsRuntime.
-         /// </summary>
+    }
 
-
+    /// <summary>
+    /// Verifies that the runtime dependency is required.
+    /// </summary>
     [Fact]
     public void Constructor_RequiresJsRuntime()
     {

@@ -6,7 +6,6 @@ using FinanceManager.Web.ViewModels.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using FinanceManager.Tests.TestHelpers;
-using FinanceManager.Web.Services;
 using System.Net;
 using System.Net.Http;
 using System.Text;
