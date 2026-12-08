@@ -362,6 +362,8 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
         startInfo.Environment["E2E__DisableHttpsRedirection"] = "true";
         startInfo.Environment["Auth__AllowSelfRegistration"] = "true";
         startInfo.Environment["RateLimiting__AuthSensitive__PermitLimit"] = "100000";
+        startInfo.Environment["RateLimiting__AuthLogin__PermitLimit"] = "100000";
+        startInfo.Environment["RateLimiting__AuthLogin__WindowSeconds"] = "30";
         startInfo.Environment["Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command"] = "Information";
         startInfo.Environment["Logging__LogLevel__Microsoft.Extensions.Http"] = "Information";
         startInfo.Environment["E2E__AccountStatisticsFaultInjectionEnabled"] = "true";

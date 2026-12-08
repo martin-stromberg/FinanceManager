@@ -61,6 +61,7 @@ namespace FinanceManager.Web
             builder.Services.AddRateLimiter(options =>
             {
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                options.AddPolicy<string, AuthLoginRateLimiterPolicy>(RateLimitPolicies.AuthLogin);
                 options.AddPolicy(RateLimitPolicies.AuthSensitive, httpContext =>
                     RateLimitPartition.GetFixedWindowLimiter(
                         httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",

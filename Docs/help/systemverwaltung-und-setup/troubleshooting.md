@@ -83,11 +83,23 @@
 2. Das neue Konto über die Benutzerverwaltung anlegen.
 3. Alternativ die offene Selbstregistrierung per Konfiguration `Auth:AllowSelfRegistration = true` aktivieren (Neustart erforderlich).
 
+## Login antwortet mit HTTP 429 oder „zu viele Anmeldeversuche“
+
+**Symptom:** `POST /api/auth/login` liefert `429 Too Many Requests` bzw. die Loginseite zeigt eine vorübergehende Sperr-Meldung, obwohl kein fachlicher Benutzer-Lockout vorliegt.
+
+**Ursache:** Das client-IP-basierte Login-Rate-Limit der Policy `auth-login` (Standard: 30 Requests je 30 Sekunden) wurde überschritten. Erfolgreiche, fehlgeschlagene und ungültige Login-Requests zählen gleichermaßen.
+
+**Lösung:**
+1. Das kurze Zeitfenster abwarten und die Anmeldung erneut versuchen.
+2. Prüfen, ob viele legitime Clients dieselbe öffentliche Adresse verwenden (NAT, Firmennetz, zentraler Proxy). In diesem Fall `RateLimiting:AuthLogin:PermitLimit` erhöhen oder `RateLimiting:AuthLogin:WindowSeconds` verkürzen.
+3. Bei Reverse-Proxy-Betrieb sicherstellen, dass `ReverseProxy:KnownProxies` oder `ReverseProxy:KnownNetworks` korrekt gesetzt ist. Ohne vertrauenswürdige Proxy-Konfiguration wird die Proxy-Adresse als Quelle verwendet und alle Clients teilen sich ein Kontingent.
+4. Nicht positive oder ungültige Werte korrigieren — sie werden als Fehlkonfiguration behandelt und können den Start verhindern.
+
 ## API antwortet mit HTTP 429 auf Registrierung oder `users/exists`
 
 **Symptom:** `POST /api/auth/register` oder `GET /api/users/exists` liefern `429 Too Many Requests`.
 
-**Ursache:** Das Rate-Limit der Policy `auth-sensitive` (Standard: 20 Aufrufe je 10 Sekunden pro Quelladresse) wurde überschritten.
+**Ursache:** Das Rate-Limit der Policy `auth-sensitive` (Standard: 20 Aufrufe je 10 Sekunden pro Quelladresse) wurde überschritten. Das Kontingent ist unabhängig vom Login-Rate-Limit.
 
 **Lösung:**
 1. Das Zeitfenster abwarten und den Aufruf wiederholen.

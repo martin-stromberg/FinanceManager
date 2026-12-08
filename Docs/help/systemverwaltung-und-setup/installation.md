@@ -54,6 +54,8 @@
 | `MassImport:MaxBytesPerFile` | long | `10485760` | Maximale Rohbytes pro Datei im Massenimport (10 MB). |
 | `MassImport:MaxTotalContentBytes` | long | `104857600` | Maximale Summe aller Dateiinhalte pro Batch (100 MB). |
 | `Attachments:MaxSizeBytes` | long | `10485760` | Upload-Größenlimit für Anhänge sowie Symbol- und Kursimport-Uploads (10 MB). |
+| `RateLimiting:AuthLogin:PermitLimit` | int | `30` | Zulässige Login-Aufrufe je Zeitfenster und Client-IP für `POST /api/auth/login` (Environment-Variable `RateLimiting__AuthLogin__PermitLimit`). |
+| `RateLimiting:AuthLogin:WindowSeconds` | int | `30` | Fenstergröße des Login-Rate-Limits in Sekunden (Environment-Variable `RateLimiting__AuthLogin__WindowSeconds`). |
 | `RateLimiting:AuthSensitive:PermitLimit` | int | `20` | Zulässige Aufrufe je Zeitfenster für die `auth-sensitive`-Endpunkte (Registrierung, `users/exists`) pro Quelladresse. |
 | `RateLimiting:AuthSensitive:WindowSeconds` | int | `10` | Fenstergröße des Rate-Limits in Sekunden. |
 | `ReverseProxy:KnownProxies` | string | leer | Semikolongetrennte IPs vertrauenswürdiger Reverse-Proxies, deren `X-Forwarded-For`-/`X-Forwarded-Proto`-Header berücksichtigt werden. |
@@ -116,6 +118,25 @@ einem Rate-Limit pro Quelladresse (Policy `auth-sensitive`, Standard 20
 Aufrufe je 10 Sekunden, Antwort `429`). Grenzen lassen sich über
 `RateLimiting:AuthSensitive:PermitLimit` und
 `RateLimiting:AuthSensitive:WindowSeconds` anpassen.
+
+Der Login-Endpunkt `POST /api/auth/login` nutzt ein getrenntes Fixed-Window
+pro Client-IP (Policy `auth-login`, Standard 30 Aufrufe je 30 Sekunden).
+Erfolgreiche, fehlgeschlagene und fachlich ungültige Login-Requests verbrauchen
+Kontingent; bei Überschreitung antwortet die API mit `429` und dem Fehlercode
+`Err_LoginRateLimited`. Anpassbar ist das über `RateLimiting__AuthLogin__PermitLimit`
+und `RateLimiting__AuthLogin__WindowSeconds`. Beide Werte müssen positive
+ganze Zahlen sein; ungültige oder nicht positive Werte gelten als
+Fehlkonfiguration und lassen den Start fehlschlagen.
+
+Beispiel für Container/Reverse-Proxy-Deployments:
+
+```bash
+-e RateLimiting__AuthLogin__PermitLimit=30
+-e RateLimiting__AuthLogin__WindowSeconds=30
+```
+
+Damit die Client-IP-Partitionierung hinter einem Proxy korrekt arbeitet, müssen
+vertrauenswürdige Proxies wie im folgenden Abschnitt konfiguriert werden.
 
 ## Reverse-Proxy und Host-Header
 
