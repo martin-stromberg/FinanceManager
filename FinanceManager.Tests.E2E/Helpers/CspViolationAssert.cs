@@ -24,6 +24,12 @@ public static class CspViolationAssert
         "(\\bRefused to\\b[^\\r\\n]*script|\\bblocked\\b[^\\r\\n]*script|Content Security Policy[^\\r\\n]*script)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    // Erwartete Verletzung der Style-Negativprobe: ein per setAttribute injizierter Inline-Style
+    // wird abgelehnt (Chromium "Refused to apply inline style", Firefox "blocked an inline style").
+    private static readonly Regex InlineStyleViolationPattern = new(
+        "(\\bRefused to\\b[^\\r\\n]*style|\\bblocked\\b[^\\r\\n]*style|Content Security Policy[^\\r\\n]*style|\\bstyle\\b[^\\r\\n]*Content Security Policy)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static readonly Regex HeaderNoncePattern = new(
         "(?:^|;)\\s*script-src\\s+[^;]*'nonce-([^']+)'",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -78,6 +84,41 @@ public static class CspViolationAssert
         Assert.True(
             removed,
             $"Expected inline-script CSP violation was not reported during '{context}'. "
+            + $"All browser messages:{Environment.NewLine}"
+            + string.Join(Environment.NewLine, materialized));
+        return consumed;
+    }
+
+    /// <summary>
+    /// Asserts that the captured browser messages contain exactly the CSP violation expected when an
+    /// inline style attribute is blocked, removes that violation from the unexpected set and returns
+    /// the remaining messages, so a subsequent <see cref="NoViolations"/> pass still detects any other
+    /// unexpected violation in the same flow.
+    /// </summary>
+    /// <param name="messages">Captured browser console messages and page errors.</param>
+    /// <param name="context">Short scenario description included in the failure message.</param>
+    /// <returns>The messages without the consumed expected inline-style violation.</returns>
+    public static IReadOnlyList<string> ConsumeExpectedInlineStyleViolation(IEnumerable<string> messages, string context)
+    {
+        var materialized = messages.ToArray();
+        var consumed = new List<string>(materialized.Length);
+        var removed = false;
+        foreach (var message in materialized)
+        {
+            if (!removed
+                && CspViolationPattern.IsMatch(message)
+                && InlineStyleViolationPattern.IsMatch(message))
+            {
+                removed = true;
+                continue;
+            }
+
+            consumed.Add(message);
+        }
+
+        Assert.True(
+            removed,
+            $"Expected inline-style CSP violation was not reported during '{context}'. "
             + $"All browser messages:{Environment.NewLine}"
             + string.Join(Environment.NewLine, materialized));
         return consumed;

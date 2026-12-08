@@ -73,6 +73,7 @@
     <link rel="stylesheet" href="css/theme.Dark.SetupNotificationsTab.css" />
     <link rel="stylesheet" href="css/theme.Dark.ReturnAnalysis.css" />
     <link rel="stylesheet" href="css/theme.Dark.PortfolioReport.css" />
+    <link rel="stylesheet" href="css/theme.Dark.ReconnectModal.css" />
 
     <link rel="stylesheet" href="FinanceManager.Web.styles.css" />
     <link rel="manifest" href="manifest.json">
@@ -96,6 +97,8 @@
     <Routes />
     @if (!_isHelpSurface)
     {
+        <ReconnectModal />
+        <script src="js/fm-reconnect-modal.js"></script>
         <script src="auth.js"></script>
         <script src="scroll.js"></script>
         <script src="_framework/blazor.web.js"></script>

@@ -8,8 +8,8 @@ public static class SecurityHeadersPolicy
     /// <summary>
     /// Builds the global Content Security Policy for one response. Inline scripts are not permitted;
     /// the application-rendered import map is authorized only through the supplied response-local nonce.
-    /// Inline styles remain a deliberately time-limited exception because the external loading-bar package
-    /// and the existing component style migration cannot yet run under a strict style directive; see
+    /// Inline styles are not permitted either; styling is limited to same-origin stylesheets and
+    /// browser-verified CSSOM updates without inline-style markup. See
     /// <c>Docs/maintenance/security-csp-inline-decision.md</c>. The policy deliberately omits
     /// <c>upgrade-insecure-requests</c> so plain-HTTP access in local networks keeps working.
     /// </summary>
@@ -18,7 +18,7 @@ public static class SecurityHeadersPolicy
     public static string BuildContentSecurityPolicy(string nonce)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(nonce);
-        return $"default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'";
+        return $"default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'";
     }
 
     /// <summary>

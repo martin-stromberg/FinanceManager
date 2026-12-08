@@ -17,6 +17,9 @@ public sealed class LoadingBarOptions
     internal const string UnsupportedGeometryMessage =
         "The CSP-compatible loading bar supports exactly one geometry profile: Height='3px', Top='0', MobileTop='54px', MobileBreakpoint='900px', ZIndex=1200. Configure the geometry in wwwroot/css/app.LoadingBar.css instead of using inline-style fallbacks.";
 
+    internal const string UnsupportedColorsMessage =
+        "The CSP-compatible loading-bar palette supports only strict #RRGGBB/#RRGGBBAA hex colors or currentColor. CSS functions, color names and empty entries are rejected before values can reach the CSSOM bridge.";
+
     /// <summary>
     /// Gets or sets the loading bar element id.
     /// </summary>
@@ -63,4 +66,38 @@ public sealed class LoadingBarOptions
             && string.Equals(MobileTop, SupportedMobileTop, StringComparison.Ordinal)
             && string.Equals(MobileBreakpoint, SupportedMobileBreakpoint, StringComparison.Ordinal)
             && ZIndex == SupportedZIndex;
+
+    internal bool HasSupportedColors()
+        => Colors.Count > 0 && Colors.All(static color => IsSupportedColor(color));
+
+    private static bool IsSupportedColor(string? color)
+    {
+        if (string.IsNullOrWhiteSpace(color))
+        {
+            return false;
+        }
+
+        var value = color.Trim();
+        if (string.Equals(value, "currentColor", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (value.Length is not (7 or 9) || value[0] != '#')
+        {
+            return false;
+        }
+
+        for (var i = 1; i < value.Length; i++)
+        {
+            var c = value[i];
+            var isHex = c is >= '0' and <= '9' or >= 'a' and <= 'f' or >= 'A' and <= 'F';
+            if (!isHex)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }

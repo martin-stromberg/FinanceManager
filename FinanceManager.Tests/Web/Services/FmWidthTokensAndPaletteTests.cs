@@ -33,8 +33,8 @@ public sealed class FmWidthTokensAndPaletteTests
         "26%", "28%", "30%", "40%",
         "48px", "56px", "80px", "110px", "120px", "160px", "180px",
     };    /// <summary>
-    /// Verifies: ColumnWidthTokens CoverAllInventoriedCallerValues.
-    /// </summary>
+          /// Verifies: ColumnWidthTokens CoverAllInventoriedCallerValues.
+          /// </summary>
 
 
     [Fact]
@@ -49,8 +49,8 @@ public sealed class FmWidthTokensAndPaletteTests
             Assert.Matches("^fm-w-", token);
         }
     }    /// <summary>
-    /// Verifies: ColumnWidthTokens EmptyWidthMeansFillColumnWithoutClass.
-    /// </summary>
+         /// Verifies: ColumnWidthTokens EmptyWidthMeansFillColumnWithoutClass.
+         /// </summary>
 
 
     [Fact]
@@ -60,8 +60,8 @@ public sealed class FmWidthTokensAndPaletteTests
         Assert.Null(FmWidthTokens.GetColumnWidthClass(""));
         Assert.Null(FmWidthTokens.GetColumnWidthClass("   "));
     }    /// <summary>
-    /// Verifies: ColumnWidthTokens UnknownWidthFallsBackToNoClass.
-    /// </summary>
+         /// Verifies: ColumnWidthTokens UnknownWidthFallsBackToNoClass.
+         /// </summary>
 
 
     [Fact]
@@ -73,8 +73,8 @@ public sealed class FmWidthTokensAndPaletteTests
         Assert.Null(FmWidthTokens.GetColumnWidthClass("37%"));
         Assert.Null(FmWidthTokens.GetColumnWidthClass("13px"));
     }    /// <summary>
-    /// Verifies: OverlayWidthTokens KnownAndFallbackValues.
-    /// </summary>
+         /// Verifies: OverlayWidthTokens KnownAndFallbackValues.
+         /// </summary>
 
 
     [Fact]
@@ -86,8 +86,8 @@ public sealed class FmWidthTokensAndPaletteTests
         // Unknown overlay widths fall back to the previous default width (documented behavior).
         Assert.Equal("fm-overlay-default", FmWidthTokens.GetOverlayWidthClass("123rem"));
     }    /// <summary>
-    /// Verifies: ColumnWidthTokens TokenClassesExistInAppCss.
-    /// </summary>
+         /// Verifies: ColumnWidthTokens TokenClassesExistInAppCss.
+         /// </summary>
 
 
     [Fact]
@@ -103,8 +103,8 @@ public sealed class FmWidthTokensAndPaletteTests
         Assert.Contains(".fm-overlay-default", css);
         Assert.Contains(".fm-overlay-xl", css);
     }    /// <summary>
-    /// Verifies: ChartPaletteClasses AreCappedAtEightAndContiguous.
-    /// </summary>
+         /// Verifies: ChartPaletteClasses AreCappedAtEightAndContiguous.
+         /// </summary>
 
 
     [Fact]
@@ -117,8 +117,8 @@ public sealed class FmWidthTokensAndPaletteTests
         Assert.Equal(Enumerable.Range(1, MaxChartPaletteEntries).ToList(), colorIndexes);
         Assert.Equal(Enumerable.Range(1, MaxChartPaletteEntries).ToList(), bgIndexes);
     }    /// <summary>
-    /// Verifies: ChartPaletteCap NoAdditionalEntriesBeyondEight.
-    /// </summary>
+         /// Verifies: ChartPaletteCap NoAdditionalEntriesBeyondEight.
+         /// </summary>
 
 
     [Fact]
@@ -161,6 +161,11 @@ public sealed class FmWidthTokensAndPaletteTests
             "data-fm-quickedit-keepalive",
             // loading-bar host marker (not a bridge value carrier; plan section 8.4)
             "data-fm-loading-bar",
+            // loading-bar screenreader status marker: carries localized texts for financeManager.js,
+            // no bridge geometry/color values
+            "data-fm-loading-status",
+            // reconnect-modal wiring idempotence marker set by fm-reconnect-modal.js (not a bridge value carrier)
+            "data-fm-reconnect-wired",
         };
 
         var repoRoot = GetRepoRoot();
@@ -181,8 +186,8 @@ public sealed class FmWidthTokensAndPaletteTests
             + Environment.NewLine
             + string.Join(Environment.NewLine, unregistered));
     }    /// <summary>
-    /// Verifies: SharedUtilities ExistInAppCss.
-    /// </summary>
+         /// Verifies: SharedUtilities ExistInAppCss.
+         /// </summary>
 
 
     [Fact]

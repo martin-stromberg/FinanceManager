@@ -84,7 +84,9 @@
                                     <td>@LevelText(a.Level)</td>
                                     <td>@AccessStatusText(a.Status)</td>
                                     <td>@(a.LastUsedUtc?.ToString("g") ?? L["Mcp_Value_NeverUsed"].Value)</td>
-                                    <td>@PendingRequestsText(a.PendingRequests)</td>
+                                    <td>@(
+                                        a.PendingRequests > 0 ? a.PendingRequests.ToString() : "—"
+                                    )</td>
                                 </tr>
                             }
                         </tbody>

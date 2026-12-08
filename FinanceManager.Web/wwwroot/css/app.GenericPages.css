@@ -190,10 +190,14 @@ td.fm-row-hint,
 /* --- Generic list page --------------------------------------------- */
 
 /* Text alignment modifiers for column header and data cells. */
+.fm-table th.fm-align-right,
+.fm-table td.fm-align-right,
 .fm-align-right {
     text-align: right;
 }
 
+.fm-table th.fm-align-center,
+.fm-table td.fm-align-center,
 .fm-align-center {
     text-align: center;
 }

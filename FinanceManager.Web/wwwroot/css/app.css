@@ -344,6 +344,20 @@ html, body { margin: 0; padding: 0; }
     margin: 0 auto;
 }
 
+/* Visuell vollständig versteckt, aber für Screenreader sichtbar. Verwendet u. a. von
+   Lade-/Statusmeldungen (LoadingBar) und Visualisierungen. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
 /* Visuell versteckt, aber per Tastatur fokussierbar (Skip-Links).
    Verwendet u. a. vom Skip-Link im HelpLayout. */
 .visually-hidden-focusable:not(:focus):not(:focus-within) {

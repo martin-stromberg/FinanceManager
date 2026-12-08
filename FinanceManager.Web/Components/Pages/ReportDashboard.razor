@@ -152,7 +152,7 @@
                                     <th>@Localizer["ProjectionDetails_Entity"]</th>
                                     <th>@Localizer["ProjectionDetails_ExpectedDate"]</th>
                                     <th>@Localizer["ProjectionDetails_PriorYearDate"]</th>
-                                    <th>@Localizer["ProjectionDetails_Amount"]</th>
+                                    <th class="fm-align-right">@Localizer["ProjectionDetails_Amount"]</th>
                                     @if(_vm?.ActiveFavoriteId is not null)
                                     {
                                         <th></th>
@@ -167,7 +167,7 @@
                                         <td>@item.EntityName</td>
                                         <td>@item.ExpectedDate.ToString("d")</td>
                                         <td>@item.PriorYearDate.ToString("d")</td>
-                                        <td>@item.Amount.ToString("N2")</td>
+                                        <td class="fm-align-right">@item.Amount.ToString("N2")</td>
                                         @if(_vm?.ActiveFavoriteId is not null)
                                         {
                                             <td>
@@ -197,7 +197,7 @@
                                         <th>@Localizer["ProjectionDetails_Entity"]</th>
                                         <th>@Localizer["ProjectionDetails_ExpectedDate"]</th>
                                         <th>@Localizer["ProjectionDetails_PriorYearDate"]</th>
-                                        <th>@Localizer["ProjectionDetails_Amount"]</th>
+                                        <th class="fm-align-right">@Localizer["ProjectionDetails_Amount"]</th>
                                         <th></th>
                                     </tr>
                                 </thead>
@@ -209,7 +209,7 @@
                                             <td>@item.EntityName</td>
                                             <td>@item.ExpectedDate.ToString("d")</td>
                                             <td>@item.PriorYearDate.ToString("d")</td>
-                                            <td>@(item.Amount?.ToString("N2") ?? "-")</td>
+                                            <td class="fm-align-right">@(item.Amount?.ToString("N2") ?? "-")</td>
                                             <td>
                                                 <button type="button" class="btn secondary projection-unsuppress-btn" disabled="@(_projectionMutationBusy || _vm?.IsBusy == true)" @onclick="() => UnsuppressExpectationAsync(item)">
                                                     @Localizer["ProjectionDetails_Unsuppress"]

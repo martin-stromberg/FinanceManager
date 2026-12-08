@@ -110,7 +110,7 @@
     width: 10rem;
 }
 
-.ap-col-size {
+.fm-table th.ap-col-size {
     width: 8rem;
     text-align: right;
 }
@@ -127,7 +127,7 @@
     opacity: .6;
 }
 
-.ap-cell-size {
+.fm-table td.ap-cell-size {
     text-align: right;
 }
 
@@ -474,7 +474,7 @@
     font-family: monospace;
 }
 
-.linked-ibans-actions {
+.fm-table td.linked-ibans-actions {
     padding: .4rem .6rem;
     text-align: right;
     white-space: nowrap;
@@ -484,7 +484,7 @@
     padding: .5rem .6rem;
 }
 
-.linked-ibans-add-cell {
+.fm-table td.linked-ibans-add-cell {
     padding: .5rem .6rem;
     text-align: right;
     white-space: nowrap;
@@ -545,13 +545,13 @@
     margin-left: .5rem;
 }
 
-.linked-accounts-balance {
+.fm-table td.linked-accounts-balance {
     padding: .4rem .6rem;
     text-align: right;
     white-space: nowrap;
 }
 
-.linked-accounts-actions {
+.fm-table td.linked-accounts-actions {
     padding: .4rem .6rem;
     text-align: right;
     white-space: nowrap;
@@ -561,7 +561,7 @@
     padding: .5rem .6rem;
 }
 
-.linked-accounts-add-cell {
+.fm-table td.linked-accounts-add-cell {
     padding: .5rem .6rem;
     text-align: right;
     white-space: nowrap;

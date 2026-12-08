@@ -97,6 +97,58 @@ public sealed class CspHardeningPlaywrightTests
     }
 
     /// <summary>
+    /// A style attribute injected at runtime through <c>setAttribute('style', …)</c> is blocked by the
+    /// final productive CSP (<c>style-src 'self'</c> without any inline escape hatch): the browser
+    /// reports the violation and never applies the declaration. This is the direct attack-side negative
+    /// control for the style directive. The probe is purely test-controlled DOM manipulation and does
+    /// not introduce any inline markup into the application itself.
+    /// </summary>
+    [Fact]
+    public async Task InjectedInlineStyleAttribute_IsBlocked()
+    {
+        await using var session = await _fixture.CreateSessionAsync(PlaywrightBrowserEngine.Chromium);
+        var page = session.Page;
+
+        await page.GotoAsync("/login", new() { WaitUntil = WaitUntilState.DOMContentLoaded });
+
+        // Positive control first: direct CSSOM property assignment is exempt from style-src by design
+        // (the migration transports dynamic values exactly this way), so it must apply.
+        var controlWidth = await page.EvaluateAsync<string>(
+            """
+            () => {
+                const probe = document.createElement('div');
+                probe.style.width = '321px';
+                document.body.appendChild(probe);
+                const width = window.getComputedStyle(probe).width;
+                probe.remove();
+                return width;
+            }
+            """);
+        Assert.Equal("321px", controlWidth);
+
+        // Negative probe: the same width injected as a style *attribute* must be blocked.
+        var probeWidth = await page.EvaluateAsync<string>(
+            """
+            () => {
+                const probe = document.createElement('div');
+                probe.setAttribute('style', 'width: 321px');
+                document.body.appendChild(probe);
+                const width = window.getComputedStyle(probe).width;
+                probe.remove();
+                return width;
+            }
+            """);
+        await page.WaitForTimeoutAsync(500);
+
+        Assert.NotEqual("321px", probeWidth);
+
+        var remainingMessages = CspViolationAssert.ConsumeExpectedInlineStyleViolation(
+            session.BrowserMessages,
+            "injected inline style attribute negative probe");
+        CspViolationAssert.NoViolations(remainingMessages, "injected inline style attribute negative probe (remaining messages)");
+    }
+
+    /// <summary>
     /// Login, logout, re-login and internal navigation from Home through the accounts list into a
     /// detail card and back through the ribbon run without CSP violations.
     /// </summary>

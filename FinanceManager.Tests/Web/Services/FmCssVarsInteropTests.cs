@@ -35,8 +35,8 @@ public sealed class FmCssVarsInteropTests
             return ValueTask.FromResult(default(TValue)!);
         }
     }    /// <summary>
-    /// Verifies: ApplyAsync InvokesBridgeApplyWithRootElement.
-    /// </summary>
+         /// Verifies: ApplyAsync InvokesBridgeApplyWithRootElement.
+         /// </summary>
 
 
     [Fact]
@@ -53,8 +53,8 @@ public sealed class FmCssVarsInteropTests
         var arg = Assert.Single(call.Args);
         Assert.IsType<ElementReference>(arg);
     }    /// <summary>
-    /// Verifies: ClearAsync InvokesBridgeClearWithRootElement.
-    /// </summary>
+         /// Verifies: ClearAsync InvokesBridgeClearWithRootElement.
+         /// </summary>
 
 
     [Fact]
@@ -68,8 +68,8 @@ public sealed class FmCssVarsInteropTests
         var call = Assert.Single(js.Calls);
         Assert.Equal("fmCssVars.clear", call.Identifier);
     }    /// <summary>
-    /// Verifies: ApplyAsync SwallowsJsDisconnectedException.
-    /// </summary>
+         /// Verifies: ApplyAsync SwallowsJsDisconnectedException.
+         /// </summary>
 
 
     [Fact]
@@ -80,8 +80,8 @@ public sealed class FmCssVarsInteropTests
 
         await sut.ApplyAsync(new ElementReference("test-root")); // must not throw
     }    /// <summary>
-    /// Verifies: ApplyAsync SwallowsPrerenderInvalidOperation.
-    /// </summary>
+         /// Verifies: ApplyAsync SwallowsPrerenderInvalidOperation.
+         /// </summary>
 
 
     [Fact]
@@ -96,8 +96,8 @@ public sealed class FmCssVarsInteropTests
 
         await sut.ApplyAsync(new ElementReference("test-root")); // must not throw
     }    /// <summary>
-    /// Verifies: ClearAsync SwallowsJsDisconnectedException.
-    /// </summary>
+         /// Verifies: ClearAsync SwallowsJsDisconnectedException.
+         /// </summary>
 
 
     [Fact]
@@ -108,8 +108,8 @@ public sealed class FmCssVarsInteropTests
 
         await sut.ClearAsync(new ElementReference("test-root")); // must not throw
     }    /// <summary>
-    /// Verifies: ApplyAsync PropagatesUnexpectedExceptions.
-    /// </summary>
+         /// Verifies: ApplyAsync PropagatesUnexpectedExceptions.
+         /// </summary>
 
 
     [Fact]
@@ -121,8 +121,8 @@ public sealed class FmCssVarsInteropTests
         await Assert.ThrowsAsync<InvalidOperationException>(
             async () => await sut.ApplyAsync(new ElementReference("test-root")));
     }    /// <summary>
-    /// Verifies: ApplyAsync IsIdempotentAcrossRepeatedCalls.
-    /// </summary>
+         /// Verifies: ApplyAsync IsIdempotentAcrossRepeatedCalls.
+         /// </summary>
 
 
     [Fact]
@@ -139,8 +139,8 @@ public sealed class FmCssVarsInteropTests
         Assert.Equal(3, js.Calls.Count);
         Assert.All(js.Calls, call => Assert.Equal("fmCssVars.apply", call.Identifier));
     }    /// <summary>
-    /// Verifies: Constructor RequiresJsRuntime.
-    /// </summary>
+         /// Verifies: Constructor RequiresJsRuntime.
+         /// </summary>
 
 
     [Fact]

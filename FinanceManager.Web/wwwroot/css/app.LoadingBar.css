@@ -54,3 +54,12 @@
         top: 54px;
     }
 }
+
+/* Reduced motion: der endlose Sweep entfällt; stattdessen bleibt während des Ladens ein
+   statischer Balkenabschnitt sichtbar, damit die Laderückmeldung erhalten bleibt. */
+@media (prefers-reduced-motion: reduce) {
+    .fm-loading-bar.is-running::before {
+        animation: none;
+        transform: translateX(70%);
+    }
+}

@@ -30,6 +30,7 @@ public static class LoadingBarExtensions
 
         optionsBuilder
             .Validate(static options => options.HasSupportedGeometry(), LoadingBarOptions.UnsupportedGeometryMessage)
+            .Validate(static options => options.HasSupportedColors(), LoadingBarOptions.UnsupportedColorsMessage)
             .ValidateOnStart();
 
         services.AddScoped<LoadingBarService>();

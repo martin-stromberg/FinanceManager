@@ -22,7 +22,7 @@
     opacity: .6;
 }
 
-.qe-col-amount {
+.fm-table th.qe-col-amount {
     text-align: right;
 }
 
@@ -30,7 +30,7 @@
     width: 6rem;
 }
 
-.qe-cell-amount {
+.fm-table td.qe-cell-amount {
     text-align: right;
 }
 

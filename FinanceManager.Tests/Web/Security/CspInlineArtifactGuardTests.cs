@@ -8,9 +8,10 @@ namespace FinanceManager.Tests.Web.Csp;
 /// <summary>
 /// Static CSP regression guard over the server-rendered markup sources and the productive
 /// JavaScript files. The hardened policy (<c>script-src 'self' 'nonce-…'</c>, no
-/// <c>'unsafe-inline'</c>) forbids inline scripts and inline event handlers; inline styles
-/// remain a documented, time-limited exception and are therefore pinned by a ratchet
-/// baseline: existing occurrences may shrink but never grow.
+/// <c>'unsafe-inline'</c>) forbids inline scripts, inline event handlers and inline
+/// styles. After completion of the style migration the style ratchet baseline is an
+/// intentionally empty null baseline: any new productive inline-style artifact is a
+/// new file entry and fails immediately.
 ///
 /// Issue #672 precision rules implemented here:
 /// <list type="bullet">
@@ -255,8 +256,8 @@ public sealed class CspInlineArtifactGuardTests
 
         Assert.True(
             increases.Count == 0 && newFiles.Count == 0,
-            "Inline styles are a temporary compatibility exception and must not increase. "
-            + "Reduce existing occurrences or move new styling to CSS classes."
+            "Inline styles are forbidden in productive server-rendered markup. "
+            + "Move new styling to CSS classes or the approved CSSOM bridge."
             + Environment.NewLine
             + "Increased files:"
             + Environment.NewLine

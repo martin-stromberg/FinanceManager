@@ -18,10 +18,24 @@ window.financeManager = window.financeManager || {};
     return document.querySelector("[data-fm-loading-bar]") || document.getElementById(loadingBarId);
   }
 
+  // Defense in depth for the single hashed CSSOM write below: the palette is host
+  // configuration rather than user input, but only strict hex colors and currentColor
+  // may ever reach the custom property. CSS functions such as url()/expression() and
+  // arbitrary color names are rejected instead of being interpreted by the browser.
+  const LOADING_BAR_COLOR = /^(?:currentColor|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8})$/;
+
+  function sanitizeLoadingBarColor(color) {
+    if (typeof color !== "string") {
+      return null;
+    }
+    const value = color.trim();
+    return LOADING_BAR_COLOR.test(value) ? value : null;
+  }
+
   function getLoadingBarColors(el) {
     const configuredColors = (el.dataset.loadingColors || "")
       .split(",")
-      .map(function (color) { return color.trim(); })
+      .map(sanitizeLoadingBarColor)
       .filter(Boolean);
 
     return configuredColors.length > 0 ? configuredColors : ["currentColor"];
@@ -44,6 +58,24 @@ window.financeManager = window.financeManager || {};
     el.classList.add("is-running");
   }
 
+  // Screenreader equivalent of the purely visual bar: the localized texts travel in
+  // data attributes rendered by the LoadingBar component, so this script stays textless.
+  function updateLoadingStatus(kind) {
+    const status = document.querySelector("[data-fm-loading-status]");
+    if (!status) {
+      return;
+    }
+
+    const text = kind === "loading"
+      ? status.getAttribute("data-text-loading")
+      : status.getAttribute("data-text-finished");
+    // Clearing first re-arms the live region so repeated identical transitions are announced again.
+    status.textContent = "";
+    if (text) {
+      status.textContent = text;
+    }
+  }
+
   function startLoadingBar() {
     const el = getLoadingBar();
     if (!el) {
@@ -54,12 +86,17 @@ window.financeManager = window.financeManager || {};
     el.dataset.sequence = String((Number(el.dataset.sequence || "0") + 1));
     el.classList.add("is-visible");
     restartAnimation(el);
+    updateLoadingStatus("loading");
   }
 
   function stopLoadingBar() {
     const el = getLoadingBar();
     if (!el) {
       return;
+    }
+
+    if (el.classList.contains("is-visible")) {
+      updateLoadingStatus("finished");
     }
 
     el.classList.remove("is-visible", "is-running");
