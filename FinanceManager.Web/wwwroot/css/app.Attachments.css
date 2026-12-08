@@ -1,1 +1,573 @@
-/* Issue #672 migration styles; populated by the corresponding migration package. */
+/* =====================================================
+   app.Attachments.css - Attachments panel, card info boxes,
+   contact aliases/merge panel and linked-entity panels
+   (Issue #672, package 6: inline-style migration)
+   ===================================================== */
+
+/* ---- AttachmentsPanel ---- */
+
+.ap-loading {
+    opacity: .7;
+    font-size: .8rem;
+}
+
+.ap-filter-bar {
+    display: flex;
+    gap: .6rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: .5rem;
+}
+
+.ap-filter-label {
+    margin: 0;
+}
+
+.ap-filter-select {
+    min-width: 220px;
+}
+
+.ap-filter-count {
+    font-size: .75rem;
+    opacity: .7;
+}
+
+/* Drop zone. The colors are hardcoded dark values (#1c1c1c/#555 resting,
+   #222/#777 drag-over) preserved verbatim from the original inline styles and
+   the attachments.js highlight writes; they predate the migration and are not
+   theme-aware. */
+.drop-upload {
+    margin: .5rem 0 1rem 0;
+    padding: 1rem;
+    border: 1px dashed #555;
+    border-radius: 6px;
+    background: #1c1c1c;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    flex-wrap: wrap;
+}
+
+.drop-upload.is-drag-over {
+    background: #222;
+    border-color: #777;
+}
+
+.ap-drop-content {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.ap-drop-icon {
+    width: 20px;
+    height: 20px;
+    opacity: .8;
+}
+
+.ap-drop-text {
+    opacity: .9;
+}
+
+.ap-drop-hint {
+    font-size: .9rem;
+}
+
+.ap-drop-subhint {
+    font-size: .75rem;
+    opacity: .8;
+}
+
+.ap-upload-btn {
+    padding: .35rem .7rem;
+    cursor: pointer;
+}
+
+.ap-upload-input {
+    display: none;
+}
+
+.ap-upload-label {
+    margin-left: .35rem;
+}
+
+.ap-upload-error {
+    margin-bottom: .75rem;
+}
+
+.ap-upload-progress {
+    margin-bottom: .75rem;
+    opacity: .8;
+}
+
+.ap-list {
+    max-height: 440px;
+    overflow: auto;
+}
+
+.ap-col-uploaded {
+    width: 10rem;
+}
+
+.ap-col-size {
+    width: 8rem;
+    text-align: right;
+}
+
+.ap-col-category {
+    width: 12rem;
+}
+
+.ap-col-actions {
+    width: 10rem;
+}
+
+.ap-empty {
+    opacity: .6;
+}
+
+.ap-cell-size {
+    text-align: right;
+}
+
+.ap-edit-row {
+    display: flex;
+    gap: .35rem;
+    align-items: center;
+}
+
+.ap-edit-select {
+    min-width: 180px;
+}
+
+.ap-cell-actions {
+    white-space: nowrap;
+    display: flex;
+    gap: .25rem;
+}
+
+.ap-scroll-sentinel {
+    height: 1px;
+}
+
+/* ---- CardInfoBoxes ---- */
+
+.card-infoboxes {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.card-infobox {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: .75rem;
+    background: var(--panel-bg);
+}
+
+.card-infobox-title {
+    margin: 0 0 .5rem 0;
+    font-size: .9rem;
+    font-weight: 600;
+}
+
+.card-infobox-main-label {
+    font-size: .75rem;
+    color: var(--muted);
+    margin-bottom: .15rem;
+}
+
+.card-infobox-main {
+    font-size: 1.6rem;
+    font-weight: 600;
+}
+
+.card-infobox-info {
+    font-size: .8rem;
+    margin-top: .15rem;
+}
+
+/* Discrete tone modifiers (positive/negative; neutral is the unmodified default). */
+.tone-positive {
+    color: var(--success, #34d399);
+}
+
+.tone-negative {
+    color: var(--danger, #f87171);
+}
+
+.card-infobox-entries {
+    list-style: none;
+    margin: .5rem 0 0 0;
+    padding: .5rem .6rem;
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    background: var(--bg-alt);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.card-infobox-entries li {
+    display: flex;
+    justify-content: space-between;
+    gap: .75rem;
+    font-size: .8rem;
+}
+
+.card-infobox-entries .entry-label {
+    color: var(--muted);
+}
+
+.card-infobox-entries .entry-value {
+    font-weight: 500;
+}
+
+/* width:fit-content keeps the relative container hugging the 64px button so the
+   edit badge and the menu can anchor to the button's corner/edge; margin:auto
+   centers the symbol inside the box (Issue #620). */
+.card-infobox-symbol {
+    position: relative;
+    width: fit-content;
+    margin: 0 auto;
+}
+
+.card-infobox-symbol .symbol-btn {
+    width: 64px;
+    height: 64px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.card-infobox-symbol .symbol-btn img {
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+}
+
+.card-infobox-symbol .symbol-btn .symbol-placeholder {
+    width: 24px;
+    height: 24px;
+    opacity: .6;
+}
+
+.symbol-edit-badge {
+    position: absolute;
+    right: -.35rem;
+    bottom: -.35rem;
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 50%;
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    pointer-events: none;
+}
+
+.symbol-edit-badge .icon {
+    width: .65rem;
+    height: .65rem;
+}
+
+/* Click-catcher under the menu (same pattern as the lookup overlays):
+   closes the menu on any outside click. */
+.symbol-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+}
+
+.symbol-menu {
+    position: absolute;
+    left: 0;
+    top: calc(100% + .25rem);
+    z-index: 30;
+    min-width: 11rem;
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: .25rem;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .35);
+    display: flex;
+    flex-direction: column;
+    gap: .1rem;
+}
+
+.symbol-menu .menu-item {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .35rem .5rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: .8rem;
+    text-align: left;
+    border-radius: 4px;
+    cursor: pointer;
+    width: 100%;
+}
+
+.symbol-menu .menu-item .icon {
+    width: 14px;
+    height: 14px;
+}
+
+.cib-upload-input {
+    display: none;
+}
+
+/* ---- ContactDetail alias panel ---- */
+
+.contact-aliases {
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    background: var(--panel-bg);
+    margin-top: .75rem;
+}
+
+.contact-aliases-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .75rem;
+    margin-bottom: .75rem;
+}
+
+.contact-aliases-title {
+    font-weight: 600;
+}
+
+.contact-aliases-add {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+    margin-bottom: .75rem;
+}
+
+.contact-aliases-input {
+    flex: 1;
+    min-width: 12rem;
+    padding: .45rem;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: inherit;
+}
+
+.contact-aliases-error {
+    margin-bottom: .75rem;
+}
+
+.contact-aliases-empty {
+    opacity: .7;
+}
+
+.contact-aliases-list {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+}
+
+.contact-alias-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .75rem;
+    padding: .4rem .5rem;
+    border: 1px solid var(--border);
+    border-radius: .4rem;
+}
+
+/* ---- ContactMergePanel ---- */
+
+.contact-merge-panel {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.contact-merge-hint {
+    font-size: .92rem;
+    opacity: .85;
+    margin-bottom: .5rem;
+}
+
+.contact-merge-field {
+    width: 100%;
+    margin-bottom: .5rem;
+}
+
+.contact-merge-field-label {
+    display: block;
+    font-size: .85rem;
+    margin-bottom: .25rem;
+}
+
+.contact-merge-prefs {
+    display: flex;
+    gap: .75rem;
+    align-items: center;
+    margin-bottom: .5rem;
+}
+
+.contact-merge-pref {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+}
+
+.contact-merge-filter {
+    width: 100%;
+    box-sizing: border-box;
+    padding: .45rem;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: inherit;
+}
+
+.contact-merge-results {
+    max-height: 360px;
+    overflow: auto;
+}
+
+.contact-merge-error {
+    margin-top: .5rem;
+}
+
+/* ---- LinkedIbansPanel ---- */
+
+.linked-ibans-panel {
+    margin-top: 1.25rem;
+}
+
+.linked-ibans-panel .fm-table {
+    width: 100%;
+}
+
+.linked-ibans-panel .fm-table th {
+    text-align: left;
+    padding: .5rem .6rem;
+    font-weight: 700;
+    font-size: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.linked-ibans-empty {
+    padding: .5rem .6rem;
+    color: var(--muted);
+    font-style: italic;
+}
+
+.linked-ibans-iban {
+    padding: .4rem .6rem;
+    font-family: monospace;
+}
+
+.linked-ibans-actions {
+    padding: .4rem .6rem;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.linked-ibans-input-cell {
+    padding: .5rem .6rem;
+}
+
+.linked-ibans-add-cell {
+    padding: .5rem .6rem;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.linked-ibans-panel .btn-sm {
+    font-size: .8rem;
+    padding: .2rem .6rem;
+}
+
+/* ---- SavingsPlanLinkedAccountsPanel ---- */
+
+.linked-accounts-panel {
+    margin-top: 1.25rem;
+}
+
+.linked-accounts-panel .fm-table {
+    width: 100%;
+}
+
+.linked-accounts-panel .fm-table th {
+    text-align: left;
+    padding: .5rem .6rem;
+    font-weight: 700;
+    font-size: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.linked-accounts-info-btn {
+    margin-left: .5rem;
+    vertical-align: middle;
+}
+
+.linked-accounts-info {
+    padding: .5rem .6rem;
+    color: var(--muted);
+    font-size: .85rem;
+}
+
+.linked-accounts-info ul {
+    margin: 0;
+    padding-left: 1.1rem;
+}
+
+.linked-accounts-empty {
+    padding: .5rem .6rem;
+    color: var(--muted);
+    font-style: italic;
+}
+
+.linked-accounts-name {
+    padding: .4rem .6rem;
+}
+
+.linked-accounts-iban {
+    color: var(--muted);
+    font-family: monospace;
+    margin-left: .5rem;
+}
+
+.linked-accounts-balance {
+    padding: .4rem .6rem;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.linked-accounts-actions {
+    padding: .4rem .6rem;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.linked-accounts-select-cell {
+    padding: .5rem .6rem;
+}
+
+.linked-accounts-add-cell {
+    padding: .5rem .6rem;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.linked-accounts-panel .btn-sm {
+    font-size: .8rem;
+    padding: .2rem .6rem;
+}

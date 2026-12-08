@@ -55,6 +55,8 @@ public sealed class ValidationResultPanelTests : BunitContext
         Assert.Single(links);
         var expectedBack = Uri.EscapeDataString($"card/statement-drafts/{draftId}");
         Assert.Equal($"card/savings-plans/{relatedId}?back={expectedBack}", links[0].GetAttribute("href"));
+        Assert.Contains("validation-result-related-link", links[0].ClassList);
+        Assert.DoesNotContain("style=", cut.Markup, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

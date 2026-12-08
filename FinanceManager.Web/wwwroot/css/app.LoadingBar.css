@@ -1,0 +1,56 @@
+/* Local CSP-compatible loading bar (Issue #672, package 8).
+   Geometry is intentionally fixed to the single productive profile validated by
+   LoadingBarOptions: 3px height, top 0 on desktop, top 54px at max-width 900px,
+   z-index 1200. Do not make these values configurable per component instance;
+   media-query breakpoints cannot consume CSS custom properties. */
+
+.fm-loading-bar {
+    --fm-loading-bar-color: currentColor;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    max-width: 100vw;
+    height: 3px;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 1200;
+    transform: translateZ(0);
+}
+
+.fm-loading-bar::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 42%;
+    min-width: 6rem;
+    background: linear-gradient(270deg, transparent 0%, var(--fm-loading-bar-color, currentColor) 30%, var(--fm-loading-bar-color, currentColor) 72%, transparent 100%);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--fm-loading-bar-color, currentColor) 70%, transparent);
+    transform: translateX(240%);
+}
+
+.fm-loading-bar.is-visible {
+    opacity: 1;
+}
+
+.fm-loading-bar.is-running::before {
+    animation: fm-loading-bar-sweep .9s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+
+@keyframes fm-loading-bar-sweep {
+    from {
+        transform: translateX(240%);
+    }
+
+    to {
+        transform: translateX(-140%);
+    }
+}
+
+@media (max-width: 900px) {
+    .fm-loading-bar {
+        top: 54px;
+    }
+}

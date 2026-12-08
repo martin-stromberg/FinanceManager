@@ -31,7 +31,7 @@
         <InputText id="login-pass" @bind-Value="_model.Password" Type="password" autocomplete="current-password" />
         <ValidationMessage For="() => _model.Password" />
     </div>
-    <div style="margin-top:1.25rem;">
+    <div class="auth-form-actions">
         <button type="submit" disabled="@_busy">
             @(_busy ? Localizer["Button_Wait"] : Localizer["Button_Login"])
         </button>

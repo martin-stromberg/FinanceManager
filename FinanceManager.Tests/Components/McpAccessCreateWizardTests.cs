@@ -111,4 +111,85 @@ public sealed class McpAccessCreateWizardTests : Bunit.BunitContext
         Assert.Contains("status boom", cut.Markup);
         Assert.DoesNotContain("Mcp_Disabled_Hint", cut.Markup);
     }
+
+    private Mock<IApiClient> RegisterEnabledApiWithLevels()
+    {
+        var apiMock = RegisterApi(mcpEnabled: true);
+        apiMock.Setup(a => a.Mcp_GetLevelsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<McpAccessLevelDto>
+            {
+                new(0, "Analyse", Array.Empty<McpAccessScopeDto>()),
+                new(1, "Assistent", Array.Empty<McpAccessScopeDto>())
+            });
+        apiMock.Setup(a => a.Mcp_GetOptionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync((McpAccessOptionsDto?)null);
+        return apiMock;
+    }
+
+    /// <summary>
+    /// Issue #672 migration: the wizard markup must not contain any server-rendered
+    /// inline style attributes; layout and state are expressed via CSS classes.
+    /// </summary>
+    [Fact]
+    public void Wizard_ContainsNoInlineStyleAttributes()
+    {
+        RegisterEnabledApiWithLevels();
+
+        var cut = Render<McpAccessCreateWizard>();
+
+        Assert.DoesNotContain("style=", cut.Markup);
+    }
+
+    /// <summary>
+    /// Issue #672 migration: the current wizard step is flagged through the discrete
+    /// is-active modifier class instead of an inline style.
+    /// </summary>
+    [Fact]
+    public void WizardSteps_UseIsActiveModifierClass()
+    {
+        RegisterEnabledApiWithLevels();
+
+        var cut = Render<McpAccessCreateWizard>();
+
+        var steps = cut.FindAll(".mcp-wizard-steps .mcp-wizard-step");
+        Assert.Equal(3, steps.Count);
+        Assert.True(steps[0].ClassList.Contains("is-active"));
+        Assert.False(steps[1].ClassList.Contains("is-active"));
+        Assert.False(steps[2].ClassList.Contains("is-active"));
+        foreach (var step in steps)
+        {
+            Assert.False(step.HasAttribute("style"));
+        }
+    }
+
+    /// <summary>
+    /// Issue #672 migration: the selected access-level card carries the is-selected
+    /// modifier class instead of conditional inline border/background styles.
+    /// </summary>
+    [Fact]
+    public void LevelCards_UseIsSelectedModifierClass()
+    {
+        RegisterEnabledApiWithLevels();
+
+        var cut = Render<McpAccessCreateWizard>();
+
+        // advance to the level step
+        cut.Find(".mcp-form-fields input").Change("test access");
+        cut.Find("button.btn-primary").Click();
+
+        var cards = cut.FindAll(".mcp-level-card");
+        Assert.Equal(2, cards.Count);
+        Assert.True(cards[0].ClassList.Contains("is-selected"));
+        Assert.False(cards[1].ClassList.Contains("is-selected"));
+        foreach (var card in cards)
+        {
+            Assert.False(card.HasAttribute("style"));
+        }
+
+        cards[1].Click();
+
+        cards = cut.FindAll(".mcp-level-card");
+        Assert.False(cards[0].ClassList.Contains("is-selected"));
+        Assert.True(cards[1].ClassList.Contains("is-selected"));
+    }
 }

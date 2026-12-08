@@ -15,7 +15,7 @@ window.financeManager = window.financeManager || {};
   let keepaliveListenersAttached = false;
 
   function getLoadingBar() {
-    return document.querySelector("[data-mst-loading-bar]") || document.getElementById(loadingBarId);
+    return document.querySelector("[data-fm-loading-bar]") || document.getElementById(loadingBarId);
   }
 
   function getLoadingBarColors(el) {
@@ -50,7 +50,7 @@ window.financeManager = window.financeManager || {};
       return;
     }
 
-    el.style.setProperty("--mst-loading-bar-color", randomColor(el));
+    el.style.setProperty("--fm-loading-bar-color", randomColor(el));
     el.dataset.sequence = String((Number(el.dataset.sequence || "0") + 1));
     el.classList.add("is-visible");
     restartAnimation(el);
@@ -302,7 +302,7 @@ window.financeManager = window.financeManager || {};
       var a = document.createElement("a");
       a.href = url;
       a.download = "";
-      a.style.display = "none";
+      a.hidden = true;
       document.body.appendChild(a);
       a.click();
       window.setTimeout(function () {
@@ -549,8 +549,7 @@ window.financeManager = window.financeManager || {};
       var ta = document.createElement("textarea");
       ta.value = text;
       ta.setAttribute("readonly", "");
-      ta.style.position = "absolute";
-      ta.style.left = "-9999px";
+      ta.classList.add("fm-offscreen");
       document.body.appendChild(ta);
       ta.select();
       var ok = false;

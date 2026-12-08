@@ -16,7 +16,8 @@ namespace FinanceManager.Tests.Web.Csp;
 /// <list type="bullet">
 /// <item><c>.razor</c> and <c>.cs</c> files stay fully in the scan - there is deliberately
 /// no heuristic <c>.cs</c> exemption, because real productive markup templates exist in
-/// <c>.cs</c> files (positive control: <c>SavingsPlansListViewModel.cs</c>).</item>
+/// <c>.cs</c> files (permanent positive control: fixture based on the migrated
+/// <c>SavingsPlansListViewModel.cs</c> SVG template).</item>
 /// <item>The exactly four inventoried OpenXML lines in
 /// <c>FinanceManager.Web/Services/BudgetReportExportService.cs</c> are exempted via the
 /// SHA-256 hash of the complete physical UTF-8 line (line ending removed, indentation
@@ -96,7 +97,6 @@ public sealed class CspInlineArtifactGuardTests
         RegexOptions.Compiled);
 
     private const string BudgetReportExportServicePath = "FinanceManager.Web/Services/BudgetReportExportService.cs";
-    private const string SavingsPlansListViewModelPath = "FinanceManager.Web/ViewModels/SavingsPlans/SavingsPlansListViewModel.cs";
     private const string FinanceManagerJsPath = "FinanceManager.Web/wwwroot/js/financeManager.js";
     private const string FmCssVarsJsPath = "FinanceManager.Web/wwwroot/js/fm-css-vars.js";
 
@@ -133,10 +133,8 @@ public sealed class CspInlineArtifactGuardTests
         {
             [FinanceManagerJsPath] = new HashSet<string>(StringComparer.Ordinal)
             {
-                // el.style.setProperty("--mst-loading-bar-color", randomColor(el));
-                // NOTE: when the loading bar migration (package 8) renames the property to
-                // --fm-loading-bar-color, this hash must be updated in the same commit.
-                "0e3bae31aa51aa33b8315075de0d99aff4881a2648b64ce5a3d6ca0d1a829f9c",
+                // el.style.setProperty("--fm-loading-bar-color", randomColor(el));
+                "172cc7bd70b70f95fbf03cb5164ea169b1c14938389a3b1bb19664f532faa364",
             },
             [FmCssVarsJsPath] = new HashSet<string>(StringComparer.Ordinal)
             {
@@ -267,25 +265,6 @@ public sealed class CspInlineArtifactGuardTests
             + "New files with inline styles:"
             + Environment.NewLine
             + string.Join(Environment.NewLine, newFiles));
-    }
-
-    /// <summary>
-    /// Positive control (transitional, plan section 7.2.1): before the package-2 migration the
-    /// real productive SVG template hit in <c>SavingsPlansListViewModel.cs</c> must still be
-    /// detected. This proves <c>.cs</c> files are not silently exempted by the OpenXML precision
-    /// rules. Remove or convert this test to the permanent fixture control once the SVG is migrated.
-    /// </summary>
-    [Fact]
-    public void PositiveControl_SavingsPlansListViewModel_HitIsStillDetected()
-    {
-        var repoRoot = GetRepoRoot();
-        var actual = CountInlineStyleArtifacts(repoRoot);
-
-        Assert.True(
-            actual.TryGetValue(SavingsPlansListViewModelPath, out var count) && count >= 1,
-            $"The productive SVG inline-style template in {SavingsPlansListViewModelPath} must be detected. "
-            + "If the SVG was migrated to style-free presentation attributes, remove this transitional "
-            + "control and rely on the permanent fixture control instead.");
     }
 
     /// <summary>

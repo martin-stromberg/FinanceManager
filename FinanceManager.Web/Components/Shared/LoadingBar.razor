@@ -1,0 +1,17 @@
+@inject Microsoft.Extensions.Options.IOptions<FinanceManager.Web.Services.LoadingBarOptions> LoadingBarOptionsAccessor
+
+<div id="@Options.ElementId"
+     class="@CssClass"
+     data-fm-loading-bar
+     data-loading-colors="@ColorPalette"
+     aria-hidden="true"></div>
+
+@code {
+    private FinanceManager.Web.Services.LoadingBarOptions Options => LoadingBarOptionsAccessor.Value;
+
+    private string CssClass => string.Join(
+        " ",
+        new[] { "fm-loading-bar", Options.CssClass }.Where(static value => !string.IsNullOrWhiteSpace(value)));
+
+    private string ColorPalette => string.Join(",", Options.Colors);
+}

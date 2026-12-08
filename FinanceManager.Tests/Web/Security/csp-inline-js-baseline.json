@@ -1,14 +1,4 @@
 {
-  "description": "Ratchet baseline for productive JavaScript inline-style artifacts (Issue #672). Each entry pins the SHA-256 hash of the complete physical UTF-8 line (line ending removed, indentation included) of a pre-existing violation whose migration is scheduled in a later package: financeManager.js download/clipboard helpers (package 5a decision: hidden attribute / .fm-offscreen class), attachments.js drag-over highlight (package 6: .is-drag-over class). Entries may only shrink, never grow; a changed line produces a new unknown hash and fails the guard.",
-  "files": {
-    "FinanceManager.Web/wwwroot/js/financeManager.js": [
-      "16ab8f4b5b5b63eeebc20a1e2c9f77e7ff046a8eabbe893db4f9a60877f0e011",
-      "69b7b611ab30f7ef3b674b0ce21ee8ea324d8c5681162f18449dffc50814796a",
-      "84cb045e3ca6f03debaaaf62621cdbcfa2ec10392c6a4d85fcff2c4a5805d145"
-    ],
-    "FinanceManager.Web/wwwroot/js/attachments.js": [
-      "3fbb4282bb823c61fa7caf985d75f3ee443deab3bd0bae690e52d459e640f50d",
-      "a7db76322fdacd4042df926558051759ea25581d9e88947312b517a6bff385cd"
-    ]
-  }
+  "description": "Null ratchet baseline for productive JavaScript inline-style artifacts after completion of Issue #672. The files map is intentionally empty: any new violation outside the two hash-registered exception lines fails CspInlineArtifactGuardTests.",
+  "files": {}
 }

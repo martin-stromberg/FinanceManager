@@ -47,12 +47,12 @@
     </div>
     @if (_isFirstUser)
     {
-        <div style="margin-top:1rem;display:flex;align-items:center;gap:.6rem;">
+        <div class="auth-form-choice-row">
             <InputCheckbox id="create-demo-data" @bind-Value="_model.CreateDemoData" />
             <label for="create-demo-data">@L["Checkbox_CreateDemoData"]</label>
         </div>
     }
-    <div style="margin-top:1.25rem;display:flex;gap:.5rem;align-items:center;">
+    <div class="auth-form-actions auth-form-actions-inline">
         <button type="submit" disabled="@(_busy || !RendererInfo.IsInteractive)">
             @(_busy ? L["Button_Wait"] : L["Button_Register"]) 
         </button>

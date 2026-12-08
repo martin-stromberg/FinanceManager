@@ -7,7 +7,7 @@
 @using Microsoft.Extensions.DependencyInjection
 
 <div class="setup-tab setup-profile-tab">
-    <h4 style="margin-top:0;">@Localizer["SetupProfile_Title"]</h4>
+    <h4 class="tab-heading">@Localizer["SetupProfile_Title"]</h4>
 
   @if (_vm == null)
   {
@@ -42,9 +42,9 @@
 
           <div class="form-row">
                 <label>@Localizer["SetupProfile_Label_AlphaVantageKey"]</label>
-              <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
-                    <input type="password" placeholder="@Localizer["SetupProfile_Placeholder_AlphaVantageKey"]" @bind="_vm.KeyInput" @bind:after="(() => _vm.OnChanged())" style="min-width:280px;" />
-                    <small style="opacity:.8;">@(_vm.HasKey? Localizer["SetupProfile_Msg_KeyPresent"] : Localizer["SetupProfile_Msg_KeyMissing"])</small>
+              <div class="setup-profile-key-controls">
+                    <input type="password" class="setup-profile-key-input" placeholder="@Localizer["SetupProfile_Placeholder_AlphaVantageKey"]" @bind="_vm.KeyInput" @bind:after="(() => _vm.OnChanged())" />
+                    <small class="setup-profile-key-status">@(_vm.HasKey? Localizer["SetupProfile_Msg_KeyPresent"] : Localizer["SetupProfile_Msg_KeyMissing"])</small>
               </div>
           </div>
           <div class="form-row setup-checkbox-row">
@@ -72,7 +72,7 @@
 
       if (!string.IsNullOrWhiteSpace(_vm.SaveError))
       {
-          <div class="error" style="margin-top:.5rem;">@_vm.SaveError</div>
+          <div class="error error-margin">@_vm.SaveError</div>
       }
   }
 </div>

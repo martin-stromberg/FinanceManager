@@ -5,6 +5,8 @@ using FinanceManager.Web.Services;
 using FinanceManager.Web.ViewModels.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using FinanceManager.Tests.TestHelpers;
+using FinanceManager.Web.Services;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -41,6 +43,7 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
     public void AggregateBarChart_SingleSeriesFromSplit_JanuaryShowsPreviousYear()
     {
         Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton<IFmCssVarsInterop, NoOpFmCssVarsInterop>();
         Services.AddSingleton<IStringLocalizer<Pages>>(new PagesStringLocalizer());
         Services.AddSingleton(new HttpClient(new SplitSeriesHandler()) { BaseAddress = new Uri("http://localhost") });
 
@@ -84,7 +87,7 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
             // with real height in the lower half-row; all other months stay in the upper row.
             var negBars = cut.FindAll(".bar-row.neg .bar");
             Assert.Equal(12, negBars.Count); // every cell renders a bar element
-            var nonZeroNeg = negBars.Count(b => !(b.GetAttribute("style")?.Contains("height:0px") ?? true));
+            var nonZeroNeg = negBars.Count(b => b.GetAttribute("data-fm-height-px") != "0");
             Assert.Equal(1, nonZeroNeg);
             Assert.True(viewModel.Data[5].Amount < 0m);
         });
@@ -101,6 +104,7 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
     public void AggregateBarChart_SingleSeriesFromSplit_RendersTwelveMonthYearWindow()
     {
         Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton<IFmCssVarsInterop, NoOpFmCssVarsInterop>();
         Services.AddSingleton<IStringLocalizer<Pages>>(new PagesStringLocalizer());
         Services.AddSingleton(new HttpClient(new SplitSeriesHandler(year: 2026, skipMonth: 3)) { BaseAddress = new Uri("http://localhost") });
 
@@ -132,7 +136,7 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
             // March was not part of the response — it still renders as a zero-height bar.
             Assert.Equal(0m, viewModel.Data[2].Amount);
             var posBars = cut.FindAll(".bar-row.pos .bar");
-            Assert.Contains("height:0px", posBars[2].GetAttribute("style"));
+            Assert.Equal("0", posBars[2].GetAttribute("data-fm-height-px"));
 
             // Single series: no legend, totals titled with the window year plus prior-year info.
             // March is skipped: income sum 1175 vs. 600 prior → +95.8 %;
@@ -156,6 +160,7 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
     public void AggregateBarChart_SingleSeriesFromSplit_TotalsHaveIconsAndInfoText()
     {
         Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton<IFmCssVarsInterop, NoOpFmCssVarsInterop>();
         Services.AddSingleton<IStringLocalizer<Pages>>(new PagesStringLocalizer());
         Services.AddSingleton(new HttpClient(new SplitSeriesHandler(year: 2026)) { BaseAddress = new Uri("http://localhost") });
 
@@ -202,6 +207,7 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
     public void AggregateBarChart_SingleSeriesFromSplit_ZeroPriorYearSum_HidesInfoText()
     {
         Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton<IFmCssVarsInterop, NoOpFmCssVarsInterop>();
         Services.AddSingleton<IStringLocalizer<Pages>>(new PagesStringLocalizer());
         Services.AddSingleton(new HttpClient(new SplitSeriesHandler(year: 2026, zeroPriorIncome: true)) { BaseAddress = new Uri("http://localhost") });
 
@@ -239,6 +245,7 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
     public void AggregateBarChart_SingleSeriesFromSplit_TotalsExcludeNeutralPostings()
     {
         Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton<IFmCssVarsInterop, NoOpFmCssVarsInterop>();
         Services.AddSingleton<IStringLocalizer<Pages>>(new PagesStringLocalizer());
         Services.AddSingleton(new HttpClient(new SplitSeriesHandler(year: 2026, neutrals: true)) { BaseAddress = new Uri("http://localhost") });
 

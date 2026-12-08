@@ -13,11 +13,6 @@
 
 html, body { margin: 0; padding: 0; }
 
-.mst-loading-bar {
-    max-width: 100vw;
-    overflow: hidden;
-}
-
 /* =====================================================
    App Shell (Icon-Rail + Topbar + Content)
    ===================================================== */

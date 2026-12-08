@@ -13,7 +13,7 @@
 else
 {
     <div class="setup-tab setup-security-tab">
-    <h4 style="margin-top:0;">@L["SetupSecurity_Title"]</h4>
+    <h4 class="tab-heading">@L["SetupSecurity_Title"]</h4>
 
     <div class="create-ip-form">
         <input class="create-ip-input" placeholder="@L["SetupSecurity_Ip_Placeholder"]" @bind="_vm!.Ip" />
@@ -52,7 +52,7 @@ else
                         <td>@(b.BlockReason ?? "-")</td>
                         <td>@b.UnknownUserFailedAttempts</td>
                         <td>@(b.UnknownUserLastFailedUtc?.ToString("u") ?? "-")</td>
-                        <td style="white-space:nowrap;">
+                        <td class="setup-security-actions-cell">
                             @if (!b.IsBlocked)
                             {
                                 <button @onclick="(() => _vm!.BlockAsync(b.Id))">@L["SetupSecurity_Action_Block"]</button>

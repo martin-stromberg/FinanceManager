@@ -16,7 +16,6 @@ using FinanceManager.Web.ViewModels.Setup;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
-using msTools.Web.Blazor;
 
 namespace FinanceManager.Tests.Components;
 

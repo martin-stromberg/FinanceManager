@@ -1,4 +1,5 @@
 @using FinanceManager.Web.ViewModels.Common
+@inject FinanceManager.Web.Services.IFmCssVarsInterop CssVars
 @inject Microsoft.Extensions.Localization.IStringLocalizer<Pages>? Localizer
 
 @code {
@@ -6,30 +7,45 @@
     [Parameter] public int CreatedCount { get; set; }
     [Parameter] public Guid? FirstDraftId { get; set; }
     [Parameter] public string? Error { get; set; }
+
+    private ElementReference _progressFill;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Whitelisted CSSOM bridge (Issue #672): the progress fill width exposed as
+        // data-fm-progress-percent becomes a validated --fm-* custom property. The bridge
+        // treats the referenced element itself as a candidate, and the fill only exists
+        // while an upload is in progress.
+        if (ViewModel?.UploadInProgress == true)
+        {
+            await CssVars.ApplyAsync(_progressFill);
+        }
+    }
 }
 
 @if (ViewModel != null && ViewModel.UploadInProgress)
 {
-    <div class="upload-progress" role="status" aria-live="polite" style="margin:0.5rem 0;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.25rem;">
+    <div class="upload-progress upload-status-panel" role="status" aria-live="polite">
+        <div class="upload-status-head">
             <span class="title">@(Localizer?["Upload_Progress_Title"]?.Value ?? "Upload progress")</span>
             <span class="cnt">@ViewModel.UploadDone/@ViewModel.UploadTotal</span>
         </div>
-        <div style="background:#222;border:1px solid var(--border);height:8px;border-radius:6px;overflow:hidden;">
-            <div style="background:linear-gradient(90deg,#2d6cdf,#2da3df);height:100%;width:@ViewModel.UploadPercent%"></div>
+        <div class="upload-status-track">
+            <div @ref="_progressFill" class="upload-status-fill" data-fm-progress-percent="@ViewModel.UploadPercent"></div>
         </div>
         @if (!string.IsNullOrWhiteSpace(ViewModel.CurrentFileName))
         {
-            <div class="file" title="@ViewModel.CurrentFileName" style="margin-top:.25rem;font-size:.85rem;opacity:.9;">@ViewModel.CurrentFileName</div>
+            <div class="file upload-status-file" title="@ViewModel.CurrentFileName">@ViewModel.CurrentFileName</div>
         }
     </div>
 }
 
 @if (CreatedCount > 0)
 {
-    <div class="alert alert-success import-success" style="margin:0.5rem 0;">
+    <div class="alert alert-success import-success upload-status-alert">
         @(Localizer?["Import_Success"]?.Value ?? "Import completed")
-        <div style="margin-top:.25rem;">@string.Format(Localizer?["Import_Result_Count"]?.Value ?? "{0} drafts created.", CreatedCount)</div>
+        <div class="upload-status-alert-count">@string.Format(Localizer?["Import_Result_Count"]?.Value ?? "{0} drafts created.", CreatedCount)</div>
         @if (FirstDraftId.HasValue)
         {
             <a href="@($"statement-drafts/{FirstDraftId}")" class="alert-link">@(Localizer?["Import_ShowDetails"]?.Value ?? "Show details")</a>
@@ -39,9 +55,9 @@
 
 @if (!string.IsNullOrWhiteSpace(Error))
 {
-    <div class="error" style="margin:0.5rem 0;">@Error</div>
+    <div class="error upload-status-alert">@Error</div>
 }
 else if (ViewModel != null && !string.IsNullOrWhiteSpace(ViewModel.LastError))
 {
-    <div class="error" style="margin:0.5rem 0;">@ViewModel.LastError</div>
+    <div class="error upload-status-alert">@ViewModel.LastError</div>
 }

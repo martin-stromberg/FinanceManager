@@ -1,1 +1,168 @@
-/* Issue #672 migration styles; populated by the corresponding migration package. */
+/* =====================================================
+   app.ListDetail.css - Listen-/Detail-Styles (Issue #672, Paket 7a)
+   QuickEdit-Tabelle, PostingRules-Panel, MassBookingOptions-Panel
+   ===================================================== */
+
+/* -----------------------------------------------------
+   QuickEdit-Tabelle (Shared/QuickEdit/QuickEditTable.razor)
+   ----------------------------------------------------- */
+
+.quick-edit-table td {
+    vertical-align: middle;
+}
+
+.quick-edit-table .qe-row {
+    cursor: pointer;
+}
+
+/* Muted rows (already booked) keep their previous inline opacity of .6 on the row.
+   The td opacity (.65) intentionally still comes from the generic
+   .fm-table tr.muted-row td rule in app.css, exactly reproducing the pre-migration cascade. */
+.fm-table.quick-edit-table tr.muted-row {
+    opacity: .6;
+}
+
+.qe-col-amount {
+    text-align: right;
+}
+
+.qe-col-actions {
+    width: 6rem;
+}
+
+.qe-cell-amount {
+    text-align: right;
+}
+
+.qe-actions {
+    display: flex;
+    gap: .25rem;
+    align-items: center;
+}
+
+/* Validation hint badge in front of the booking date */
+.qe-hint-badge {
+    color: #ffc107;
+    margin-right: .25rem;
+    font-weight: bold;
+    cursor: help;
+}
+
+/* Validation/hint text row rendered beneath a data row */
+.qe-hint-cell {
+    padding: .25rem .6rem .75rem .6rem;
+    color: var(--muted);
+    font-size: .9rem;
+}
+
+.qe-loading-cell {
+    opacity: .6;
+}
+
+/* Budget impact badge: discrete severity modifiers */
+.budget-impact-badge {
+    display: inline-flex;
+    vertical-align: middle;
+    margin-left: .25rem;
+}
+
+.budget-impact-badge svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+.budget-impact-badge.is-exceeded {
+    color: var(--error-color, #c0392b);
+}
+
+.budget-impact-badge.is-almost-exhausted {
+    color: var(--warning-color, #f39c12);
+}
+
+.budget-impact-badge.is-strongly-changed {
+    color: var(--info-color, #3498db);
+}
+
+/* Reset-duplicate button inside muted rows stays clickable even if an
+   ancestor disables pointer events. */
+.qe-reset-duplicate {
+    pointer-events: auto;
+}
+
+/* -----------------------------------------------------
+   PostingRules-Panel (Components/Shared/PostingRulesPanel.razor)
+   ----------------------------------------------------- */
+
+.posting-rules-panel {
+    overflow-x: auto;
+}
+
+.posting-rules-panel .fm-table th,
+.posting-rules-panel .fm-table td {
+    padding: .4rem .6rem;
+}
+
+.posting-rules-panel .fm-table tr.posting-rule-edit-row td {
+    padding: .5rem .6rem;
+}
+
+.posting-rules-panel .posting-rule-actions {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.posting-rules-empty {
+    color: var(--muted);
+    font-style: italic;
+}
+
+.posting-rule-pattern {
+    font-family: monospace;
+}
+
+.posting-rule-order-cell {
+    width: 5rem;
+}
+
+.posting-rule-order-input {
+    width: 5.5rem;
+}
+
+.posting-rules-error {
+    color: var(--danger, #c00);
+}
+
+/* -----------------------------------------------------
+   MassBookingOptions-Panel (Components/Shared/MassBookingOptionsPanel.razor)
+   ----------------------------------------------------- */
+
+.mass-booking-options {
+    padding: 1rem;
+    min-width: 320px;
+}
+
+.mass-booking-options h3 {
+    margin-top: 0;
+    margin-bottom: .5rem;
+}
+
+.mass-booking-option {
+    margin-top: .75rem;
+}
+
+.mass-booking-option ~ .mass-booking-option {
+    margin-top: .5rem;
+}
+
+.mass-booking-option label {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.mass-booking-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+    margin-top: 1rem;
+}

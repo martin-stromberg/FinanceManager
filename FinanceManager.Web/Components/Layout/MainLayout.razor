@@ -132,7 +132,7 @@
                 <span class="topbar-title">@_sectionTitle</span>
             </div>
         </div>
-        <div class="inner app-inner" style="@(_useFullWidth ? "max-width:none" : null)">
+        <div class="inner app-inner @(_useFullWidth ? "app-inner-fullwidth" : null)">
             @Body
         </div>
     </main>

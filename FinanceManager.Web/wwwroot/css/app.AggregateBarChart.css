@@ -52,9 +52,13 @@
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
-    height: 180px;
+    height: calc(var(--fm-height-px, var(--fm-bars-fallback, 180)) * 1px);
     gap: 0;
     min-width: 0;
+}
+
+.aggregate-chart-wrapper.compact .bars-wrapper {
+    --fm-bars-fallback: 100;
 }
 
 /* Scroll fallback for charts without the thin-bars opt-in: the track keeps a
@@ -77,6 +81,21 @@
 
 .bars-track {
     width: 100%;
+}
+
+/* Scroll mode (no thin-bars opt-in): the track used to carry a data-driven inline
+   min-width of max(260px, points x 28px). The CSP migration (Issue #672) reproduces
+   this statically: cells and labels no longer shrink below a ~22px content basis
+   (28px per point including the .35rem gap), the track sizes to its content and the
+   horizontal scroll container overflows exactly like before. */
+.bars-scroll .bars-track {
+    width: max-content;
+    min-width: max(100%, 260px);
+}
+
+.bars-scroll .bar-cell,
+.bars-scroll .labels-row .lbl {
+    flex: 1 0 22px;
 }
 
 .bar-row {
@@ -391,9 +410,13 @@
     display: flex;
     flex-direction: column;
     gap: .4rem;
-    height: 180px;
+    height: calc(var(--fm-height-px, var(--fm-skeleton-fallback, 180)) * 1px);
     justify-content: flex-end;
     position: relative;
+}
+
+.aggregate-chart-wrapper.compact .chart-skeleton {
+    --fm-skeleton-fallback: 100;
 }
 
 .chart-skeleton .skeleton-bar {
@@ -440,4 +463,82 @@
     clip: rect(0 0 0 0);
     white-space: nowrap;
     border: 0;
+}
+
+/* ---------------------------------------------------------------------
+   Issue #672 (CSP style-src): continuous dynamic values are transported via
+   registered data-fm-* attributes and applied as validated --fm-* custom
+   properties by the central fm-css-vars bridge. The wrapper-scoped selectors
+   intentionally outspecify the theme.Dark `.chart`/`.bar-pos` rules so the
+   validated values behave exactly like the former inline styles. Before the
+   bridge runs (prerender) the documented hex defaults apply.
+   --------------------------------------------------------------------- */
+
+.aggregate-chart-wrapper .chart {
+    --bar-color: var(--fm-positive-color, #2d6cdf);
+    --bar-neg: var(--fm-negative-color, #cc9944);
+    --axis: var(--fm-color, #555);
+}
+
+/* Per-series bar color override; falls back to the positive/negative bar colors
+   so bars never render colorless before the bridge has run. */
+.aggregate-chart-wrapper .bar-pos {
+    background: var(--fm-bar-color, var(--bar-color));
+}
+
+.aggregate-chart-wrapper .bar-neg {
+    background: var(--fm-bar-color, var(--bar-neg));
+}
+
+/* Continuous bar height in px (bridge: --fm-height-px is a bare validated number). */
+.aggregate-chart-wrapper .bar {
+    height: calc(var(--fm-height-px, 0) * 1px);
+}
+
+/* Break the inheritance of the wrapper-level --fm-height-px into the bars: the same
+   registered attribute is used for the bars-wrapper height and the individual bar
+   heights, so without the reset a missing/invalid bar value would inherit the
+   wrapper height instead of falling back to zero. `initial` on a custom property
+   assigns the guaranteed-invalid value and re-enables the var() fallbacks. */
+.aggregate-chart-wrapper .bar-row,
+.aggregate-chart-wrapper .labels-row {
+    --fm-height-px: initial;
+}
+
+/* Legend swatch color (validated hex). Pre-bridge the swatch renders transparent -
+   documented prerender default. */
+.aggregate-chart-wrapper .legend-swatch {
+    background: var(--fm-bar-color, transparent);
+}
+
+/* Skeleton stagger delays (previously inline per-bar animation-delay, Issue #672). */
+.chart-skeleton .skeleton-bar:nth-child(1) {
+    animation-delay: 0.00s;
+}
+.chart-skeleton .skeleton-bar:nth-child(2) {
+    animation-delay: 0.06s;
+}
+.chart-skeleton .skeleton-bar:nth-child(3) {
+    animation-delay: 0.12s;
+}
+.chart-skeleton .skeleton-bar:nth-child(4) {
+    animation-delay: 0.18s;
+}
+.chart-skeleton .skeleton-bar:nth-child(5) {
+    animation-delay: 0.24s;
+}
+.chart-skeleton .skeleton-bar:nth-child(6) {
+    animation-delay: 0.30s;
+}
+.chart-skeleton .skeleton-bar:nth-child(7) {
+    animation-delay: 0.36s;
+}
+.chart-skeleton .skeleton-bar:nth-child(8) {
+    animation-delay: 0.42s;
+}
+.chart-skeleton .skeleton-bar:nth-child(9) {
+    animation-delay: 0.48s;
+}
+.chart-skeleton .skeleton-bar:nth-child(10) {
+    animation-delay: 0.54s;
 }

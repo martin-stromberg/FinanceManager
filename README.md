@@ -42,10 +42,7 @@ Die Screenshots zeigen die Anwendung nach einer Erstregistrierung mit aktivierte
 - **Microsoft.Playwright** für End-to-End-Tests
 - **Node.js 26.x** für Release-/Versionsskripte und GitHub-Workflows
 
-Zusätzlich werden lokale Paketquellen aus `external/` verwendet:
-
-- `external/msTools.Web.Blazor`
-- `external/msTools.Updater`
+Zusätzlich wird die lokale Paketquelle `external/msTools.Updater` für das Update-Paket verwendet.
 
 ## Projektstruktur
 

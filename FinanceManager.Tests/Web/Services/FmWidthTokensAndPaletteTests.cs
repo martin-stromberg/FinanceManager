@@ -159,6 +159,8 @@ public sealed class FmWidthTokensAndPaletteTests
             "data-fm-css-vars-managed",
             // pre-existing, unrelated to the bridge: quick-edit keepalive blur tracking
             "data-fm-quickedit-keepalive",
+            // loading-bar host marker (not a bridge value carrier; plan section 8.4)
+            "data-fm-loading-bar",
         };
 
         var repoRoot = GetRepoRoot();

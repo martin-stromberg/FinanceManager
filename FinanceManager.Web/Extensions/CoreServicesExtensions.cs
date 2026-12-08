@@ -27,7 +27,6 @@ using FinanceManager.Web.Infrastructure.MassImport;
 using FinanceManager.Web.Services;
 using FinanceManager.Web.Services.Help;
 using FinanceManager.Web.Services.Updates;
-using msTools.Web.Blazor;
 using msTools.Updater;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;

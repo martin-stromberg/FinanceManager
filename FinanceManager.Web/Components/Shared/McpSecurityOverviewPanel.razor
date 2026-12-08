@@ -5,33 +5,33 @@
 
 @if (Provider is not null)
 {
-    <div class="mcp-security" style="display:flex;flex-direction:column;gap:.75rem;margin-top:1.25rem;">
+    <div class="mcp-security">
         @if (Provider.NotAuthorized)
         {
-            <div class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;color:var(--muted);">
+            <div class="mcp-section fm-muted">
                 @L["McpSecurity_NotAuthorized"]
             </div>
         }
         else if (Provider.Overview is { } ov)
         {
             @* MCP settings (database-stored, admin-editable; ui-konzept.md §5.2) *@
-            <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;">
-                <h4 style="margin:0 0 .5rem 0;">@L["McpSecurity_Section_Settings"]</h4>
-                <div style="display:flex;flex-direction:column;gap:.5rem;">
-                    <label style="display:flex;gap:.5rem;align-items:flex-start;cursor:pointer;">
+            <section class="mcp-section">
+                <h4 class="mcp-section-title">@L["McpSecurity_Section_Settings"]</h4>
+                <div class="mcp-security-settings">
+                    <label class="mcp-choice-row mcp-choice-row--clickable">
                         <input type="checkbox" checked="@Provider.SettingsEnabled"
                                @onchange="e => Provider.SetSettingsEnabled(e.Value is true)" />
                         <span>
                             @L["McpSecurity_Settings_Enabled"]
-                            <small style="display:block;color:var(--muted);">@L["McpSecurity_Settings_Enabled_Hint"]</small>
+                            <small class="mcp-field-hint">@L["McpSecurity_Settings_Enabled_Hint"]</small>
                         </span>
                     </label>
-                    <label style="display:flex;gap:.5rem;align-items:flex-start;cursor:pointer;">
+                    <label class="mcp-choice-row mcp-choice-row--clickable">
                         <input type="checkbox" checked="@Provider.SettingsWriteAccess"
                                @onchange="e => Provider.SetSettingsWriteAccess(e.Value is true)" />
                         <span>
                             @L["McpSecurity_Settings_WriteAccess"]
-                            <small style="display:block;color:var(--muted);">@L["McpSecurity_Settings_WriteAccess_Hint"]</small>
+                            <small class="mcp-field-hint">@L["McpSecurity_Settings_WriteAccess_Hint"]</small>
                         </span>
                     </label>
                     <div>
@@ -39,13 +39,13 @@
                                 @onclick="SaveSettingsAsync">@L["Ribbon_Save"]</button>
                     </div>
                 </div>
-                <div style="font-size:.85rem;color:var(--muted);margin-top:.4rem;">@L["McpSecurity_Switches_Hint"]</div>
+                <div class="mcp-settings-hint">@L["McpSecurity_Switches_Hint"]</div>
             </section>
 
             @* Aggregates *@
-            <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;">
-                <h4 style="margin:0 0 .5rem 0;">@L["McpSecurity_Section_Aggregates"]</h4>
-                <div style="display:flex;flex-wrap:wrap;gap:1rem;">
+            <section class="mcp-section">
+                <h4 class="mcp-section-title">@L["McpSecurity_Section_Aggregates"]</h4>
+                <div class="mcp-security-aggregates">
                     <span>@L["McpSecurity_Agg_Accesses"]: <b>@ov.Aggregates.TotalAccesses</b> (@ov.Aggregates.ActiveAccesses @L["McpSecurity_Agg_Active"])</span>
                     <span>@L["McpSecurity_Agg_Pending"]: <b>@ov.Aggregates.PendingRequests</b></span>
                     <span>@L["McpSecurity_Agg_Queued"]: <b>@ov.Aggregates.ApprovedQueued</b></span>
@@ -56,23 +56,23 @@
             </section>
 
             @* Access metadata of all owners (no business data) *@
-            <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;">
-                <h4 style="margin:0 0 .5rem 0;">@L["McpSecurity_Section_Accesses"]</h4>
+            <section class="mcp-section">
+                <h4 class="mcp-section-title">@L["McpSecurity_Section_Accesses"]</h4>
                 @if (ov.Accesses.Count == 0)
                 {
-                    <div style="color:var(--muted);">@L["McpSecurity_Accesses_Empty"]</div>
+                    <div class="fm-muted">@L["McpSecurity_Accesses_Empty"]</div>
                 }
                 else
                 {
-                    <table class="fm-table" style="width:100%;">
+                    <table class="fm-table mcp-security-table">
                         <thead>
                             <tr>
-                                <th style="text-align:left;">@L["McpList_Th_Name"]</th>
-                                <th style="text-align:left;">@L["McpSecurity_Col_Owner"]</th>
-                                <th style="text-align:left;">@L["McpList_Th_Level"]</th>
-                                <th style="text-align:left;">@L["McpList_Th_Status"]</th>
-                                <th style="text-align:left;">@L["McpList_Th_LastUsed"]</th>
-                                <th style="text-align:left;">@L["McpSecurity_Col_Pending"]</th>
+                                <th>@L["McpList_Th_Name"]</th>
+                                <th>@L["McpSecurity_Col_Owner"]</th>
+                                <th>@L["McpList_Th_Level"]</th>
+                                <th>@L["McpList_Th_Status"]</th>
+                                <th>@L["McpList_Th_LastUsed"]</th>
+                                <th>@L["McpSecurity_Col_Pending"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -84,7 +84,7 @@
                                     <td>@LevelText(a.Level)</td>
                                     <td>@AccessStatusText(a.Status)</td>
                                     <td>@(a.LastUsedUtc?.ToString("g") ?? L["Mcp_Value_NeverUsed"].Value)</td>
-                                    <td>@(a.PendingRequests > 0 ? a.PendingRequests.ToString() : "—")</td>
+                                    <td>@PendingRequestsText(a.PendingRequests)</td>
                                 </tr>
                             }
                         </tbody>
@@ -93,24 +93,24 @@
             </section>
 
             @* Recent security events (metadata only) *@
-            <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;">
-                <h4 style="margin:0 0 .5rem 0;">@L["McpSecurity_Section_Events"]</h4>
+            <section class="mcp-section">
+                <h4 class="mcp-section-title">@L["McpSecurity_Section_Events"]</h4>
                 @if (ov.RecentSecurityEvents.Count == 0)
                 {
-                    <div style="color:var(--muted);">@L["McpSecurity_Events_Empty"]</div>
+                    <div class="fm-muted">@L["McpSecurity_Events_Empty"]</div>
                 }
                 else
                 {
                     @foreach (var e in ov.RecentSecurityEvents)
                     {
-                        <div style="display:flex;gap:.6rem;font-size:.9rem;border-top:1px solid var(--border,#333);padding:.25rem 0;">
-                            <span style="color:var(--muted);min-width:9rem;">@e.Utc.ToString("g")</span>
-                            <span style="min-width:9rem;">@e.EventType</span>
-                            <span style="color:var(--muted);">@e.ResultStatus</span>
-                            <span style="color:var(--muted);">@e.McpAccessName</span>
+                        <div class="mcp-security-event">
+                            <span class="mcp-security-event-time">@e.Utc.ToString("g")</span>
+                            <span class="mcp-security-event-type">@e.EventType</span>
+                            <span class="fm-muted">@e.ResultStatus</span>
+                            <span class="fm-muted">@e.McpAccessName</span>
                             @if (e.SourceIp is not null)
                             {
-                                <span style="color:var(--muted);"><code>@e.SourceIp</code></span>
+                                <span class="fm-muted"><code>@e.SourceIp</code></span>
                             }
                         </div>
                     }
@@ -119,7 +119,7 @@
         }
         else
         {
-            <div style="color:var(--muted);">@L["General_Loading"]</div>
+            <div class="fm-muted">@L["General_Loading"]</div>
         }
     </div>
 }
