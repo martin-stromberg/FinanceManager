@@ -120,6 +120,7 @@ namespace FinanceManager.Web
             builder.Services.AddRateLimiter(options =>
             {
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                options.AddPolicy<string, AuthLoginRateLimiterPolicy>(RateLimitPolicies.AuthLogin);
                 options.AddPolicy(RateLimitPolicies.AuthSensitive, httpContext =>
                     RateLimitPartition.GetFixedWindowLimiter(
                         httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -685,6 +686,12 @@ namespace FinanceManager.Web
                 {
                     app.Logger.LogWarning("Ignoring unparsable ReverseProxy:KnownNetworks entry '{Entry}'", network);
                 }
+            }
+            if (forwardedHeadersOptions.KnownProxies.Count == 0 && forwardedHeadersOptions.KnownIPNetworks.Count == 0)
+            {
+                // ForwardedHeadersMiddleware treats empty trust lists as unrestricted; disabling header
+                // processing preserves the documented secure default of trusting no forwarded headers.
+                forwardedHeadersOptions.ForwardedHeaders = ForwardedHeaders.None;
             }
             app.UseForwardedHeaders(forwardedHeadersOptions);
             app.UseMiddleware<RequestLoggingMiddleware>();

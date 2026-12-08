@@ -14,5 +14,6 @@
   <data name="Link_RegisterPrompt"><value>No account yet?</value></data>
   <data name="Link_RegisterNow"><value>Register now</value></data>
   <data name="Error_LoginFailed"><value>Login failed.</value></data>
+  <data name="Error_LoginRateLimited"><value>Too many sign-in attempts. Please try again in a few minutes.</value></data>
   <data name="Error_Unexpected"><value>Unexpected error: {0}</value></data>
 </root>

@@ -134,7 +134,9 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
                 // Anonymous-endpoint rate limiting shares an in-memory partition per host;
                 // keep the limit far above what serial test runs issue to avoid 429 flakes.
                 ["RateLimiting:AuthSensitive:PermitLimit"] = "100000",
-                ["RateLimiting:AuthSensitive:WindowSeconds"] = "10"
+                ["RateLimiting:AuthSensitive:WindowSeconds"] = "10",
+                ["RateLimiting:AuthLogin:PermitLimit"] = "100000",
+                ["RateLimiting:AuthLogin:WindowSeconds"] = "30"
             };
             foreach (var entry in ConfigurationOverrides)
             {
@@ -145,6 +147,8 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
 
         builder.ConfigureServices(services =>
         {
+            services.AddSingleton<IStartupFilter, RemoteIpTestStartupFilter>();
+
             // Remove specific hosted services so they do not start in tests
             var hostedToRemove = services
                 .Where(d => d.ServiceType == typeof(IHostedService) &&

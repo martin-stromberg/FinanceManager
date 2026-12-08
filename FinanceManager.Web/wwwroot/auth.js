@@ -14,12 +14,17 @@ window.fmAuthLogin = async (username, password) => {
     });
     if (!resp.ok) {
       let errText = '';
-      try { const data = await resp.json(); errText = data.error || ''; } catch { }
-      return { ok: false, error: errText };
+      let code = null;
+      try {
+        const data = await resp.json();
+        errText = data.error || '';
+        code = data.code || data.error || null;
+      } catch { }
+      return { ok: false, status: resp.status, code, error: errText };
     }
-    return { ok: true };
+    return { ok: true, status: resp.status, code: null };
   } catch (e) {
-    return { ok: false, error: e?.message || 'Network error' };
+    return { ok: false, status: 0, code: null, error: e?.message || 'Network error' };
   }
 };
 
