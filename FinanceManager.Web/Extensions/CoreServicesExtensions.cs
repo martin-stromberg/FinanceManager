@@ -115,6 +115,9 @@ namespace FinanceManager.Web
             builder.Services.AddScoped<IPostingsQueryService, PostingsQueryService>();
             builder.Services.AddScoped<Application.Postings.IPostingsQueryService>(sp => sp.GetRequiredService<IPostingsQueryService>());
             builder.Services.AddScoped<Application.Budget.IBudgetReportExportService, BudgetReportExportService>();
+            // Central whitelisted CSSOM bridge wrapper (Issue #672); components use it to apply
+            // validated data-fm-* driven custom properties after rendering.
+            builder.Services.AddScoped<IFmCssVarsInterop, FmCssVarsInterop>();
             builder.Services.AddLoadingBar(options =>
             {
                 options.Colors = new[]

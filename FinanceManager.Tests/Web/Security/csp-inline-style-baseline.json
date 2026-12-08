@@ -1,7 +1,7 @@
 {
   "files": {
     "FinanceManager.Web/Components/BackgroundTaskStatusPanel.razor": 2,
-    "FinanceManager.Web/Components/Layout/MainLayout.razor": 2,
+    "FinanceManager.Web/Components/Layout/MainLayout.razor": 1,
     "FinanceManager.Web/Components/Pages/BudgetReport.razor": 62,
     "FinanceManager.Web/Components/Pages/BudgetReportPostingOriginCell.razor": 1,
     "FinanceManager.Web/Components/Pages/BudgetReportSettingsOverlay.razor": 3,
@@ -64,7 +64,6 @@
     "FinanceManager.Web/Components/Shared/ValidationResultPanel.razor": 8,
     "FinanceManager.Web/Components/Statements/BudgetImpactSummaryPanel.razor": 12,
     "FinanceManager.Web/Components/Statements/BudgetImpactValidationPanel.razor": 12,
-    "FinanceManager.Web/Services/BudgetReportExportService.cs": 4,
     "FinanceManager.Web/Shared/QuickEdit/QuickEditTable.razor": 18,
     "FinanceManager.Web/ViewModels/SavingsPlans/SavingsPlansListViewModel.cs": 1
   }
