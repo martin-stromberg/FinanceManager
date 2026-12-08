@@ -7,15 +7,25 @@ using Microsoft.Extensions.Logging;
 namespace FinanceManager.Infrastructure.Setup;
 
 /// <summary>
-/// Runtime safety patcher that ensures schema/runtime consistency after applying migrations.
-/// Also triggers long-running background work that cannot/should not be executed inside migrations
-/// (for example: rebuilding aggregates).
+/// Hosts idempotent post-migration tasks that run after EF Core migrations have been applied.
+/// <para>
+/// This class intentionally contains <b>no schema-changing SQL</b>. Schema evolution is exclusively
+/// owned by EF Core migrations. Databases that cannot be migrated because they were created outside
+/// the migration pipeline (historical <c>EnsureCreated()</c> databases) are handled by the controlled
+/// recovery mechanism in <see cref="LegacySqliteDatabaseRecovery"/> instead of runtime patching.
+/// </para>
+/// Remaining tasks:
+/// <list type="bullet">
+/// <item><see cref="MigrateBackupStorageAsync"/>: moves legacy flat backup files into per-user directories (data/file migration, no schema change).</item>
+/// <item>Enqueue of <c>RebuildAggregates</c> background tasks when no Valuta aggregates exist (long-running work that cannot run inside migrations).</item>
+/// </list>
 /// </summary>
 public static class SchemaPatcher
 {
     /// <summary>
-    /// Apply runtime fixes after migrations have been applied. This is executed from ProgramExtensions after
+    /// Runs the idempotent post-migration tasks. This is executed from ProgramExtensions after
     /// calling <c>db.Database.Migrate()</c>. It may enqueue background tasks to rebuild aggregates if needed.
+    /// No schema-changing SQL is executed here; schema evolution is owned by EF Core migrations.
     /// </summary>
     /// <param name="serviceProvider">The service provider used to resolve required services.</param>
     /// <param name="db">The application database context.</param>
@@ -31,7 +41,7 @@ public static class SchemaPatcher
         if (serviceProvider == null) return;
         try
         {
-            await EnsureAspNetUsersColumnsAsync(db, logger);
+            // Post-migration task: move legacy flat backup files into the per-user backup directories.
             await MigrateBackupStorageAsync(serviceProvider, db, logger);
 
             var taskManager = serviceProvider.GetService(typeof(IBackgroundTaskManager)) as IBackgroundTaskManager;
@@ -170,66 +180,6 @@ public static class SchemaPatcher
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Backup storage migration failed; continuing startup");
-        }
-    }
-
-    private static async Task EnsureAspNetUsersColumnsAsync(AppDbContext db, ILogger logger)
-    {
-        try
-        {
-            var columnAdditions = new[]
-            {
-                ("ImportSplitMode", "ALTER TABLE \"AspNetUsers\" ADD COLUMN \"ImportSplitMode\" INTEGER NOT NULL DEFAULT 2;"),
-                ("ImportMaxEntriesPerDraft", "ALTER TABLE \"AspNetUsers\" ADD COLUMN \"ImportMaxEntriesPerDraft\" INTEGER NOT NULL DEFAULT 250;"),
-                ("ImportMinEntriesPerDraft", "ALTER TABLE \"AspNetUsers\" ADD COLUMN \"ImportMinEntriesPerDraft\" INTEGER NOT NULL DEFAULT 8;"),
-                ("ImportMonthlySplitThreshold", "ALTER TABLE \"AspNetUsers\" ADD COLUMN \"ImportMonthlySplitThreshold\" INTEGER;"),
-                ("BenchmarkSecurityId", "ALTER TABLE \"AspNetUsers\" ADD COLUMN \"BenchmarkSecurityId\" TEXT NULL;"),
-                ("RiskFreeRate", "ALTER TABLE \"AspNetUsers\" ADD COLUMN \"RiskFreeRate\" TEXT NOT NULL DEFAULT '0.0';"),
-                ("ShowSharpeRatio", "ALTER TABLE \"AspNetUsers\" ADD COLUMN \"ShowSharpeRatio\" INTEGER NOT NULL DEFAULT 0;"),
-                ("SymbolAttachmentId", "ALTER TABLE \"AspNetUsers\" ADD COLUMN \"SymbolAttachmentId\" TEXT NULL;"),
-                ("MassImportDialogPolicy", "ALTER TABLE \"AspNetUsers\" ADD COLUMN \"MassImportDialogPolicy\" INTEGER NOT NULL DEFAULT 1;"),
-                ("KnownContactAutoCreateEnabled", "ALTER TABLE \"AspNetUsers\" ADD COLUMN \"KnownContactAutoCreateEnabled\" INTEGER NOT NULL DEFAULT 1;")
-            };
-
-            foreach (var (columnName, sql) in columnAdditions)
-            {
-                try
-                {
-                    await db.Database.ExecuteSqlRawAsync(sql);
-                    logger.LogInformation("Added missing column {Column} to AspNetUsers", columnName);
-                }
-                catch (SqliteException ex) when (ex.Message.Contains("duplicate column name", StringComparison.OrdinalIgnoreCase))
-                {
-                    logger.LogInformation("Column {Column} already exists on AspNetUsers", columnName);
-                }
-            }
-
-            // Ensure the monthly split threshold has a value for rows that were added before the migration.
-            try
-            {
-                await db.Database.ExecuteSqlRawAsync(
-                    "UPDATE \"AspNetUsers\" SET \"ImportMonthlySplitThreshold\" = \"ImportMaxEntriesPerDraft\" WHERE \"ImportMonthlySplitThreshold\" IS NULL;");
-            }
-            catch (SqliteException ex)
-            {
-                logger.LogWarning(ex, "Could not initialize ImportMonthlySplitThreshold on AspNetUsers");
-            }
-
-            // Add missing index for BenchmarkSecurityId (idempotent).
-            try
-            {
-                await db.Database.ExecuteSqlRawAsync(
-                    "CREATE INDEX IF NOT EXISTS \"IX_AspNetUsers_BenchmarkSecurityId\" ON \"AspNetUsers\" (\"BenchmarkSecurityId\");");
-            }
-            catch (SqliteException ex)
-            {
-                logger.LogWarning(ex, "Could not create index IX_AspNetUsers_BenchmarkSecurityId");
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to ensure AspNetUsers columns");
-            throw;
         }
     }
 }
