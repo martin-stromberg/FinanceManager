@@ -67,12 +67,63 @@ namespace FinanceManager.Web
                 var accessor = sp.GetRequiredService<IHttpContextAccessor>();
                 var ctx = accessor.HttpContext;
                 var configuredBaseUri = builder.Configuration["Api:BaseAddress"];
-                var baseUri = !string.IsNullOrWhiteSpace(configuredBaseUri)
-                    ? configuredBaseUri
-                    : ctx != null
-                    ? $"{ctx.Request.Scheme}://{ctx.Request.Host.ToUriComponent()}{ctx.Request.PathBase.Value}/"
-                    : "https://localhost:5001/";
-                client.BaseAddress = new Uri(baseUri);
+                string baseUri;
+                string resolution;
+                if (!string.IsNullOrWhiteSpace(configuredBaseUri))
+                {
+                    baseUri = configuredBaseUri;
+                    resolution = "configured";
+                }
+                else
+                {
+                    // Issue #680: prefer the server's own plain-HTTP listener over the public-facing
+                    // request address. Behind a TLS-terminating reverse proxy the public derivation
+                    // produces a wrong-scheme hairpin URL whose origin-crossing redirect makes .NET
+                    // strip the Authorization header, so every internal API call fails with 401.
+                    // The resolution is deliberately server-wide and request-independent: inside a
+                    // running Blazor circuit there is typically no HttpContext at all, so a
+                    // request-dependent fallback could never repair the circuit path.
+                    var serverAddresses = sp.GetService<Microsoft.AspNetCore.Hosting.Server.IServer>()
+                        ?.Features.Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>();
+                    // An explicitly configured HTTPS port lets UseHttpsRedirection redirect even
+                    // without an HTTPS listen address - the resolver must treat that as redirect
+                    // interference, exactly like the middleware itself does.
+                    var httpsPortConfigured =
+                        !string.IsNullOrWhiteSpace(builder.Configuration["HTTPS_PORT"])
+                        || !string.IsNullOrWhiteSpace(builder.Configuration["ASPNETCORE_HTTPS_PORT"]);
+                    var loopback = InternalApiBaseAddressResolver.ResolveLoopbackBaseAddress(serverAddresses, builder.Configuration["PathBase"], httpsPortConfigured);
+                    if (loopback is not null)
+                    {
+                        baseUri = loopback;
+                        resolution = "loopback";
+                    }
+                    else if (ctx != null)
+                    {
+                        baseUri = $"{ctx.Request.Scheme}://{ctx.Request.Host.ToUriComponent()}{ctx.Request.PathBase.Value}/";
+                        resolution = "request-derived";
+                    }
+                    else
+                    {
+                        baseUri = "https://localhost:5001/";
+                        resolution = "fallback";
+                    }
+                }
+
+                // Non-sensitive diagnostic (issue #680): records which resolution path produced the
+                // internal base address, so tests/operations can prove the loopback fix is active.
+                // Never contains tokens, cookies or user data. The concrete base address is logged
+                // only for loopback targets (the server's own listener addresses, which Kestrel logs
+                // at startup anyway); for configured/request-derived non-loopback targets only the
+                // host CLASS is logged, because the concrete host can be the deployment's public
+                // host name, which must not leak into diagnostic output.
+                var baseAddressUri = new Uri(baseUri);
+                var baseAddressHostClass = InternalApiBaseAddressResolver.ClassifyBaseAddressHost(baseAddressUri);
+                sp.GetRequiredService<ILoggerFactory>().CreateLogger("InternalApiBaseAddress")
+                    .LogDebug("AuthHandoff.InternalApiBaseAddress Resolution={Resolution} HostClass={HostClass} BaseAddress={BaseAddress}",
+                        resolution,
+                        baseAddressHostClass,
+                        baseAddressHostClass == "loopback" ? baseUri : "(redacted)");
+                client.BaseAddress = baseAddressUri;
             })
                 .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
                 {

@@ -12,17 +12,23 @@ public sealed class AuthGateway
 {
     private readonly IPage _page;
     private readonly string _baseUrl;
+    private readonly string _pathPrefix;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthGateway"/> class.
     /// </summary>
     /// <param name="page">Playwright page the gateway navigates and injects cookies into.</param>
     /// <param name="baseUrl">Base URL of the application under test, used for the direct API auth calls.</param>
-    public AuthGateway(IPage page, string baseUrl)
+    /// <param name="pathPrefix">Optional PathBase prefix (e.g. <c>/finance</c>) the application is hosted under;
+    /// all application paths are prefixed with it so the gateway works against reverse-proxy subfolder hosting.</param>
+    public AuthGateway(IPage page, string baseUrl, string pathPrefix = "")
     {
         _page = page;
         _baseUrl = baseUrl;
+        _pathPrefix = pathPrefix?.TrimEnd('/') ?? string.Empty;
     }
+
+    private string AppPath(string path) => _pathPrefix + path;
 
     /// <summary>
     /// Registers a new user via the API and lands the browser on the home page authenticated as that user.
@@ -31,13 +37,13 @@ public sealed class AuthGateway
     /// <param name="password">Password to register with.</param>
     public async Task RegisterAsync(string username, string password)
     {
-        await _page.GotoAsync("/register");
+        await _page.GotoAsync(AppPath("/register"));
         await _page.Locator("#username").FillAsync(username);
         await _page.Locator("#password").FillAsync(password);
 
-        await RegisterOrLoginAsync("/api/auth/register", new RegisterRequest(username, password, null, null));
+        await RegisterOrLoginAsync(AppPath("/api/auth/register"), new RegisterRequest(username, password, null, null));
 
-        await _page.GotoAsync("/");
+        await _page.GotoAsync(AppPath("/"));
     }
 
     /// <summary>
@@ -48,13 +54,13 @@ public sealed class AuthGateway
     /// <param name="password">Password to log in with.</param>
     public async Task LoginAsync(string username, string password)
     {
-        await GotoToleratingForcedRedirectAsync("/login");
+        await GotoToleratingForcedRedirectAsync(AppPath("/login"));
         await _page.Locator("#login-user").FillAsync(username);
         await _page.Locator("#login-pass").FillAsync(password);
 
-        await BrowserApiHelper.PostJsonAsync<LoginRequest, AuthOkResponse>(_page, "/api/auth/login", new LoginRequest(username, password, null, null));
+        await BrowserApiHelper.PostJsonAsync<LoginRequest, AuthOkResponse>(_page, AppPath("/api/auth/login"), new LoginRequest(username, password, null, null));
 
-        await GotoToleratingForcedRedirectAsync("/");
+        await GotoToleratingForcedRedirectAsync(AppPath("/"));
         await _page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await _page.Locator("body").WaitForAsync();
     }
@@ -74,7 +80,7 @@ public sealed class AuthGateway
             throw new InvalidOperationException($"Login form returned HTTP {response.Status}.");
         }
 
-        await _page.WaitForURLAsync(url => !new Uri(url).AbsolutePath.Equals("/login", StringComparison.OrdinalIgnoreCase));
+        await _page.WaitForURLAsync(url => !new Uri(url).AbsolutePath.Equals(AppPath("/login"), StringComparison.OrdinalIgnoreCase));
         await _page.WaitForLoadStateAsync(LoadState.NetworkIdle);
     }
 
@@ -90,8 +96,8 @@ public sealed class AuthGateway
     public async Task<IResponse> SubmitLoginThroughUiAsync(string username, string password, string? returnUrl = null)
     {
         var loginUrl = string.IsNullOrWhiteSpace(returnUrl)
-            ? "/login"
-            : $"/login?returnUrl={Uri.EscapeDataString(returnUrl)}";
+            ? AppPath("/login")
+            : AppPath($"/login?returnUrl={Uri.EscapeDataString(returnUrl)}");
 
         if (!IsCurrentLoginPageWithoutExplicitReturnUrl(returnUrl))
         {
@@ -111,7 +117,7 @@ public sealed class AuthGateway
 
         var loginResponse = _page.WaitForResponseAsync(response =>
             Uri.TryCreate(response.Url, UriKind.Absolute, out var uri)
-            && uri.AbsolutePath.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase)
+            && uri.AbsolutePath.Equals(AppPath("/api/auth/login"), StringComparison.OrdinalIgnoreCase)
             && response.Request.Method == "POST");
 
         // Scoped to the login EditForm: the nav rail's logout control is also a
@@ -144,7 +150,7 @@ public sealed class AuthGateway
     private bool IsCurrentLoginPageWithoutExplicitReturnUrl(string? returnUrl)
         => string.IsNullOrWhiteSpace(returnUrl)
             && Uri.TryCreate(_page.Url, UriKind.Absolute, out var uri)
-            && uri.AbsolutePath.Equals("/login", StringComparison.OrdinalIgnoreCase);
+            && uri.AbsolutePath.Equals(AppPath("/login"), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Clears the browser context's cookies and navigates to the login page - the standard way E2E tests
@@ -155,7 +161,7 @@ public sealed class AuthGateway
     public async Task LogoutAsync()
     {
         await _page.Context.ClearCookiesAsync();
-        await GotoToleratingForcedRedirectAsync("/login");
+        await GotoToleratingForcedRedirectAsync(AppPath("/login"));
         await _page.Locator("form:has(#login-user) button[type=submit]").WaitForAsync();
     }
 
