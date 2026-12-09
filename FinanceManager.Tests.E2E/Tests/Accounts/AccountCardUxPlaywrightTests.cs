@@ -102,7 +102,7 @@ public sealed class AccountCardUxPlaywrightTests
         // The seeded negative-net month must produce exactly one bar with real height in the
         // lower half-row (red bar below the zero line).
         var nonZeroNegBars = await page.Locator(".bar-row.neg .bar").EvaluateAllAsync<int>(
-            "els => els.filter(e => !(e.getAttribute('style') || '').includes('height:0px')).length");
+            "els => els.filter(e => Number(e.getAttribute('data-fm-height-px') || '0') > 0).length");
         Assert.Equal(1, nonZeroNegBars);
 
         var totals = page.Locator(".chart-totals .chart-total");
@@ -459,7 +459,7 @@ public sealed class AccountCardUxPlaywrightTests
         // zero-height and the totals exist without prior-year comparison info.
         await Microsoft.Playwright.Assertions.Expect(page.Locator(".labels-row .lbl")).ToHaveCountAsync(12, new() { Timeout = 15_000 });
         var nonZeroBars = await page.Locator(".bar").EvaluateAllAsync<int>(
-            "els => els.filter(e => !(e.getAttribute('style') || '').includes('height:0px')).length");
+            "els => els.filter(e => Number(e.getAttribute('data-fm-height-px') || '0') > 0).length");
         Assert.Equal(0, nonZeroBars);
         await Microsoft.Playwright.Assertions.Expect(page.Locator(".chart-total")).ToHaveCountAsync(2);
         await TestAssert.WithContextAsync("without prior-year data the totals must not show a percentage comparison", async () => Assert.Equal(0, (await page.Locator(".chart-total .total-info").CountAsync())));

@@ -154,6 +154,7 @@ public sealed class BackgroundTaskStatusPanelTests : BunitContext
         Services.AddSingleton(apiMock.Object);
         Services.AddSingleton<ICurrentUserService>(new TestCurrentUserService { IsAuthenticated = isAuthenticated });
         Services.AddSingleton(typeof(IStringLocalizer<>), typeof(PassthroughLocalizer<>));
+        Services.AddSingleton<FinanceManager.Web.Services.IFmCssVarsInterop, FinanceManager.Tests.TestHelpers.NoOpFmCssVarsInterop>();
 
         if (jsAuthenticated.HasValue)
         {

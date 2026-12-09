@@ -41,10 +41,16 @@ function waitFor(predicate, timeoutMs = 120000, intervalMs = 500, description = 
 
 // Starts the published app. Returns a handle with baseUrl, the temp dir
 // (kept on failure for diagnosis), and stop() for cleanup.
-async function startApp({ tempPrefix = 'financemanager-screenshots-' } = {}) {
-  if (!fs.existsSync(appDll)) {
+// Options:
+//   tempPrefix  prefix of the temporary database directory
+//   appDllPath  optional absolute/relative path to a FinanceManager.Web.dll
+//               published elsewhere (e.g. a pre-migration build in a separate
+//               worktree). Defaults to the repo's own publish output.
+async function startApp({ tempPrefix = 'financemanager-screenshots-', appDllPath = null } = {}) {
+  const effectiveAppDll = appDllPath ? path.resolve(process.cwd(), appDllPath) : appDll;
+  if (!fs.existsSync(effectiveAppDll)) {
     throw new Error(
-      `Published application not found at ${appDll}. Run "dotnet publish FinanceManager.Web -c Release" first.`
+      `Published application not found at ${effectiveAppDll}. Run "dotnet publish FinanceManager.Web -c Release" first.`
     );
   }
 
@@ -56,8 +62,8 @@ async function startApp({ tempPrefix = 'financemanager-screenshots-' } = {}) {
   const baseUrl = `http://127.0.0.1:${port}`;
   const appLogFd = fs.openSync(appLogPath, 'w');
 
-  const appProcess = spawn('dotnet', [appDll], {
-    cwd: path.dirname(appDll),
+  const appProcess = spawn('dotnet', [effectiveAppDll], {
+    cwd: path.dirname(effectiveAppDll),
     env: {
       ...process.env,
       ASPNETCORE_ENVIRONMENT: 'Development',
@@ -221,6 +227,25 @@ async function apiGet(baseUrl, token, apiPath) {
   return { ok: true, status: res.status, body };
 }
 
+// Generic JSON API call (POST/PUT/PATCH/DELETE). Returns { ok, status, body }
+// with body parsed as JSON when possible (null for empty/no-content responses).
+async function apiSend(baseUrl, token, method, apiPath, payload) {
+  const res = await fetch(`${baseUrl}/${apiPath.replace(/^\//, '')}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  });
+  let body = null;
+  const text = await res.text().catch(() => '');
+  if (text) {
+    try { body = JSON.parse(text); } catch { body = text; }
+  }
+  return { ok: res.ok, status: res.status, body };
+}
+
 // Waits for the CreateDemoData background task to appear and finish.
 async function waitForDemoData(baseUrl, token) {
   const getActiveTasks = async () => {
@@ -299,6 +324,7 @@ module.exports = {
   login,
   isAdminToken,
   apiGet,
+  apiSend,
   waitForDemoData,
   resolveFirstId
 };

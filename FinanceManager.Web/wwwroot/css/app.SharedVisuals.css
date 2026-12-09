@@ -1,0 +1,145 @@
+/* =====================================================================
+   app.SharedVisuals.css - Shared visual component styles (Issue #672)
+
+   Consumption rules for the whitelisted CSSOM bridge (fm-css-vars.js):
+   continuous dynamic values are transported as registered data-fm-*
+   attributes and applied as validated --fm-* custom properties. The
+   custom properties carry bare validated numbers, so consumptions scale
+   them via calc(); the var() fallbacks are the documented prerender
+   defaults before the bridge has run.
+   ===================================================================== */
+
+/* ---------- MonthlyBudgetKpi ---------- */
+
+.budget-kpi.clickable {
+    cursor: pointer;
+}
+
+.budget-kpi .budget-kpi-error {
+    margin-bottom: 0;
+}
+
+/* Income/expense side widths (continuous percent, data-fm-width-percent).
+   Fallback 50% matches the former half/half default without data. */
+.budget-kpi .budget-side {
+    width: calc(var(--fm-width-percent, 50) * 1%);
+}
+
+/* Actual-progress fill inside the sides (data-fm-progress-percent); a
+   distinct custom property so the fill never inherits the side width. */
+.budget-kpi .budget-fill {
+    width: calc(var(--fm-progress-percent, 0) * 1%);
+}
+
+/* Saldo/soll markers and their label positions (data-fm-left-percent).
+   Pre-bridge they rest at the left edge - documented prerender default. */
+.budget-kpi .budget-saldo-marker,
+.budget-kpi .budget-soll-marker,
+.budget-kpi .budget-soll-marker-label,
+.budget-kpi .budget-result {
+    left: calc(var(--fm-left-percent, 0) * 1%);
+}
+
+/* ---------- MiniBarChart ---------- */
+
+.mini-bar-chart-bars {
+    height: calc(var(--fm-height-px, 90) * 1px);
+}
+
+/* Break the inheritance of the bars-container height into the individual
+   bars: both use the registered --fm-height-px, so without the reset a
+   missing bar value would inherit the container height (Issue #672). */
+.mini-bar-chart-row,
+.mini-bar-chart-bar-wrap {
+    --fm-height-px: initial;
+}
+
+.mini-bar-chart-bar {
+    height: calc(var(--fm-height-px, 0) * 1px);
+}
+
+/* ---------- DonutChart ---------- */
+
+/* Muted fallback for slice indexes beyond the eight-step chart palette. */
+.fm-chart-bg-muted {
+    background-color: var(--chart-muted, var(--muted));
+}
+
+/* ---------- PortfolioRiskCard gauges ---------- */
+
+.portfolio-risk-gauge-fill {
+    width: calc(var(--fm-width-percent, 0) * 1%);
+}
+
+/* ---------- UploadStatus ---------- */
+
+/* Two-class specificity so the margin beats the generic `.upload-progress`
+   rule in app.Home.css, exactly like the former inline margin did. */
+.upload-progress.upload-status-panel {
+    margin: .5rem 0;
+}
+
+.upload-status-panel .upload-status-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: .25rem;
+}
+
+.upload-status-panel .upload-status-track {
+    background: #222;
+    border: 1px solid var(--border);
+    height: 8px;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.upload-status-panel .upload-status-fill {
+    background: linear-gradient(90deg, #2d6cdf, #2da3df);
+    height: 100%;
+    width: calc(var(--fm-progress-percent, 0) * 1%);
+}
+
+.upload-status-panel .upload-status-file {
+    margin-top: .25rem;
+    font-size: .85rem;
+    opacity: .9;
+}
+
+/* Two-class specificity so the margin beats the generic `.error`/`.alert`
+   margins, exactly like the former inline margin did. */
+.error.upload-status-alert,
+.alert.upload-status-alert {
+    margin: .5rem 0;
+}
+
+.upload-status-alert .upload-status-alert-count {
+    margin-top: .25rem;
+}
+
+/* ---------- TimeSeriesTab (securities return analysis) ---------- */
+
+/* Annual return bar heights (continuous percent, data-fm-height-percent). */
+.timeseries-tab .annual-bars .bar {
+    height: calc(var(--fm-height-percent, 0) * 1%);
+}
+
+/* Discrete heatmap intensity steps (Issue #672): the former continuous
+   rgb() interpolation (white channel reduced by up to 180) is quantized
+   into five steps per sign; step N uses the exact former color of the
+   intensity N/5 so the scale endpoints are unchanged. */
+.timeseries-tab .heatmap-cell.heat-zero {
+    background: rgb(255, 255, 255);
+}
+
+.timeseries-tab .heatmap-cell.heat-pos-1 { background: rgb(219, 255, 219); }
+.timeseries-tab .heatmap-cell.heat-pos-2 { background: rgb(183, 255, 183); }
+.timeseries-tab .heatmap-cell.heat-pos-3 { background: rgb(147, 255, 147); }
+.timeseries-tab .heatmap-cell.heat-pos-4 { background: rgb(111, 255, 111); }
+.timeseries-tab .heatmap-cell.heat-pos-5 { background: rgb(75, 255, 75); }
+
+.timeseries-tab .heatmap-cell.heat-neg-1 { background: rgb(255, 219, 219); }
+.timeseries-tab .heatmap-cell.heat-neg-2 { background: rgb(255, 183, 183); }
+.timeseries-tab .heatmap-cell.heat-neg-3 { background: rgb(255, 147, 147); }
+.timeseries-tab .heatmap-cell.heat-neg-4 { background: rgb(255, 111, 111); }
+.timeseries-tab .heatmap-cell.heat-neg-5 { background: rgb(255, 75, 75); }

@@ -3,7 +3,7 @@
 @inject Microsoft.Extensions.Localization.IStringLocalizer<Pages>? Localizer
 
 <div>
-    <div style="display:grid;grid-template-columns: 1fr 1fr;gap:.75rem;">
+    <div class="budget-report-settings-grid">
         <div>
             <label>@(Localizer?["Budget_Report_Settings_AsOf"].Value ?? "As of")</label>
             <input type="month" class="form-control" value="@_asOfMonth" @onchange="OnAsOfMonthChanged" />
@@ -46,7 +46,7 @@
         <label><input type="checkbox" @bind="_showPeriodSumRow" /> @(Localizer?["Budget_Report_Settings_ShowPeriodSum"].Value ?? "Period table sum row")</label><br />
         <label><input type="checkbox" @bind="_showCategorySumRow" /> @(Localizer?["Budget_Report_Settings_ShowCategorySum"].Value ?? "Category table sum row")</label><br />
 
-        <div style="margin-top:.5rem;">
+        <div class="budget-report-settings-value-scope">
             <label>@(Localizer?["Budget_Report_Settings_CategoryValues"].Value ?? "Category values")</label>
             <select class="form-control" @bind="_categoryValueScope">
                 <option value="@BudgetReportValueScope.LastInterval">@(Localizer?["Budget_Report_ValueScope_LastInterval"].Value ?? "Last interval")</option>
@@ -55,7 +55,7 @@
         </div>
     </div>
 
-    <div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:1rem;">
+    <div class="budget-report-settings-actions">
         <button class="btn btn-primary" @onclick="ApplyAsync">@(Localizer?["Btn_Apply"].Value ?? "Apply")</button>
     </div>
 </div>

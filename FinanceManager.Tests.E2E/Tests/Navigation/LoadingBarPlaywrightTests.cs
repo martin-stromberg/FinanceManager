@@ -36,14 +36,21 @@ public sealed class LoadingBarPlaywrightTests
         var bar = page.Locator("#fm-loading-bar");
         await bar.WaitForAsync();
         Assert.Equal(1, (await bar.CountAsync()));
+        Assert.True(await bar.EvaluateAsync<bool>("el => el.hasAttribute('data-fm-loading-bar')"));
+        Assert.False(await bar.EvaluateAsync<bool>("el => el.hasAttribute('style')"));
 
         await page.EvaluateAsync("window.financeManager.loadingBar.start()");
         await page.WaitForFunctionAsync("() => document.querySelector('#fm-loading-bar')?.classList.contains('is-visible')");
         var firstSequence = await bar.GetAttributeAsync("data-sequence");
+        var selectedColor = await bar.EvaluateAsync<string>("el => el.style.getPropertyValue('--fm-loading-bar-color')");
+        var configuredColors = (await bar.GetAttributeAsync("data-loading-colors"))!.Split(',');
+        Assert.Contains(selectedColor, configuredColors);
 
         await page.EvaluateAsync("window.financeManager.loadingBar.restart()");
         Assert.Equal(1, (await bar.CountAsync()));
-        Assert.Contains("is-visible", (await bar.GetAttributeAsync("class")), StringComparison.Ordinal);
+        var classes = await bar.GetAttributeAsync("class");
+        Assert.Contains("is-visible", classes, StringComparison.Ordinal);
+        Assert.Contains("is-running", classes, StringComparison.Ordinal);
         var secondSequence = await bar.GetAttributeAsync("data-sequence");
 
         TestAssert.GreaterThan(int.Parse(secondSequence!), int.Parse(firstSequence!));
@@ -274,7 +281,7 @@ public sealed class LoadingBarPlaywrightTests
             @"() => {
                 window.__fmLoadingBarObservedVisible = false;
                 window.__fmLoadingBarObserver?.disconnect();
-                const bar = document.querySelector('[data-mst-loading-bar]') || document.querySelector('#fm-loading-bar');
+                const bar = document.querySelector('[data-fm-loading-bar]') || document.querySelector('#fm-loading-bar');
                 const markIfVisible = () => {
                     if (bar?.classList.contains('is-visible')) {
                         window.__fmLoadingBarObservedVisible = true;
@@ -296,7 +303,7 @@ public sealed class LoadingBarPlaywrightTests
                     window.__fmLoadingBarObservedVisible = false;
                     window.__fmLoadingBarObserver?.disconnect();
                     const markIfVisible = () => {
-                        const bar = document.querySelector('[data-mst-loading-bar]') || document.querySelector('#fm-loading-bar');
+                        const bar = document.querySelector('[data-fm-loading-bar]') || document.querySelector('#fm-loading-bar');
                         if (bar?.classList.contains('is-visible')) {
                             window.__fmLoadingBarObservedVisible = true;
                         }

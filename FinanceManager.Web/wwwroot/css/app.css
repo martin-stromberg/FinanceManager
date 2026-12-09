@@ -13,11 +13,6 @@
 
 html, body { margin: 0; padding: 0; }
 
-.mst-loading-bar {
-    max-width: 100vw;
-    overflow: hidden;
-}
-
 /* =====================================================
    App Shell (Icon-Rail + Topbar + Content)
    ===================================================== */
@@ -347,6 +342,20 @@ html, body { margin: 0; padding: 0; }
 .app-shell.guest-help .inner {
     max-width: 1120px;
     margin: 0 auto;
+}
+
+/* Visuell vollständig versteckt, aber für Screenreader sichtbar. Verwendet u. a. von
+   Lade-/Statusmeldungen (LoadingBar) und Visualisierungen. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 /* Visuell versteckt, aber per Tastatur fokussierbar (Skip-Links).
@@ -1325,4 +1334,87 @@ h1:focus {
     font-size: .78rem;
     line-height: 1.3;
     white-space: nowrap;
+}
+
+/* =====================================================================
+   Shared CSP migration utilities (Issue #672)
+   Small reusable classes that replace former inline styles. Feature
+   specific styles stay in their app.<Feature>.css files; the classes
+   below are only defined once because they are used across features.
+   ===================================================================== */
+
+/* Visually hidden / offscreen helper for temporary DOM elements (e.g. the
+   clipboard fallback textarea). Replaces direct element.style writes. */
+.fm-offscreen {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+/* Muted secondary text; replaces inline color:var(--muted) / #666 styles. */
+.fm-muted {
+    color: var(--muted);
+}
+
+/* Categorical chart palette classes. The finite palette is capped at 8
+   entries (--chart-1 .. --chart-8, see theme.Dark.PortfolioReport.css);
+   a unit test enforces that no additional palette classes are introduced.
+   Use .fm-chart-color-N for text/stroke color and .fm-chart-bg-N for
+   backgrounds/fills of non-SVG elements. */
+.fm-chart-color-1 { color: var(--chart-1); }
+.fm-chart-color-2 { color: var(--chart-2); }
+.fm-chart-color-3 { color: var(--chart-3); }
+.fm-chart-color-4 { color: var(--chart-4); }
+.fm-chart-color-5 { color: var(--chart-5); }
+.fm-chart-color-6 { color: var(--chart-6); }
+.fm-chart-color-7 { color: var(--chart-7); }
+.fm-chart-color-8 { color: var(--chart-8); }
+.fm-chart-bg-1 { background-color: var(--chart-1); }
+.fm-chart-bg-2 { background-color: var(--chart-2); }
+.fm-chart-bg-3 { background-color: var(--chart-3); }
+.fm-chart-bg-4 { background-color: var(--chart-4); }
+.fm-chart-bg-5 { background-color: var(--chart-5); }
+.fm-chart-bg-6 { background-color: var(--chart-6); }
+.fm-chart-bg-7 { background-color: var(--chart-7); }
+.fm-chart-bg-8 { background-color: var(--chart-8); }
+
+/* Column width tokens for generic lists. Each class maps one inventoried
+   ListColumn.Width caller value; FmWidthTokens maps the raw width string
+   to the class. Unknown widths fall back to the documented natural width. */
+.fm-w-pct-2-5 { width: 2.5%; }
+.fm-w-pct-5 { width: 5%; }
+.fm-w-pct-7 { width: 7%; }
+.fm-w-pct-8 { width: 8%; }
+.fm-w-pct-9 { width: 9%; }
+.fm-w-pct-10 { width: 10%; }
+.fm-w-pct-12 { width: 12%; }
+.fm-w-pct-14 { width: 14%; }
+.fm-w-pct-15 { width: 15%; }
+.fm-w-pct-18 { width: 18%; }
+.fm-w-pct-20 { width: 20%; }
+.fm-w-pct-22 { width: 22%; }
+.fm-w-pct-25 { width: 25%; }
+.fm-w-pct-26 { width: 26%; }
+.fm-w-pct-28 { width: 28%; }
+.fm-w-pct-30 { width: 30%; }
+.fm-w-pct-40 { width: 40%; }
+.fm-w-px-48 { width: 48px; }
+.fm-w-px-56 { width: 56px; }
+.fm-w-px-80 { width: 80px; }
+.fm-w-px-110 { width: 110px; }
+.fm-w-px-120 { width: 120px; }
+.fm-w-px-160 { width: 160px; }
+.fm-w-px-180 { width: 180px; }
+
+/* Overlay max-width tokens. fm-overlay-default reproduces the previous
+   90vH fallback; fm-overlay-xl covers the wide account-postings overlay. */
+.fm-overlay-default {
+    max-width: 90vh;
+}
+
+.fm-overlay-xl {
+    max-width: min(60rem, 95vw);
 }

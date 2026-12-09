@@ -1,5 +1,8 @@
 using Bunit;
+using FinanceManager.Tests.TestHelpers;
 using FinanceManager.Web.Components.Shared;
+using FinanceManager.Web.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FinanceManager.Tests.Components.Shared;
 
@@ -9,11 +12,19 @@ namespace FinanceManager.Tests.Components.Shared;
 /// </summary>
 public sealed class MiniBarChartTests_BarScaling : BunitContext
 {
-    private static int ParseHeightPx(string style)
+    /// <summary>
+    /// Registers the no-op CSSOM bridge fake required by the component since the Issue #672 migration.
+    /// </summary>
+    public MiniBarChartTests_BarScaling()
     {
-        var start = style.IndexOf("height:", StringComparison.Ordinal) + "height:".Length;
-        var end = style.IndexOf("px", start, StringComparison.Ordinal);
-        return int.Parse(style[start..end]);
+        Services.AddSingleton<IFmCssVarsInterop, NoOpFmCssVarsInterop>();
+    }
+
+    private static int ParseHeightPx(AngleSharp.Dom.IElement bar)
+    {
+        // CSP migration (Issue #672): the continuous bar height travels in the registered
+        // data-fm-height-px attribute instead of an inline style.
+        return int.Parse(bar.GetAttribute("data-fm-height-px")!);
     }
 
     /// <summary>
@@ -30,7 +41,7 @@ public sealed class MiniBarChartTests_BarScaling : BunitContext
             .Add(c => c.HeightPx, 100));
 
         var bar = cut.Find(".mini-bar-chart-bar.positive");
-        Assert.Equal(50, ParseHeightPx(bar.GetAttribute("style")!));
+        Assert.Equal(50, ParseHeightPx(bar));
     }
 
     /// <summary>
@@ -48,8 +59,8 @@ public sealed class MiniBarChartTests_BarScaling : BunitContext
 
         var negativeBar = cut.Find(".mini-bar-chart-bar.negative");
         var positiveBar = cut.Find(".mini-bar-chart-bar.positive");
-        Assert.Equal(50, ParseHeightPx(negativeBar.GetAttribute("style")!));
-        Assert.Equal(0, ParseHeightPx(positiveBar.GetAttribute("style")!));
+        Assert.Equal(50, ParseHeightPx(negativeBar));
+        Assert.Equal(0, ParseHeightPx(positiveBar));
     }
 
     /// <summary>
@@ -69,8 +80,8 @@ public sealed class MiniBarChartTests_BarScaling : BunitContext
             .Add(c => c.HeightPx, 100));
 
         var bars = cut.FindAll(".mini-bar-chart-bar.positive");
-        Assert.Equal(50, ParseHeightPx(bars[0].GetAttribute("style")!));
-        Assert.Equal(25, ParseHeightPx(bars[1].GetAttribute("style")!));
+        Assert.Equal(50, ParseHeightPx(bars[0]));
+        Assert.Equal(25, ParseHeightPx(bars[1]));
     }
 
     /// <summary>
@@ -88,8 +99,8 @@ public sealed class MiniBarChartTests_BarScaling : BunitContext
 
         var positiveBar = cut.Find(".mini-bar-chart-bar.positive");
         var negativeBar = cut.Find(".mini-bar-chart-bar.negative");
-        Assert.Equal(0, ParseHeightPx(positiveBar.GetAttribute("style")!));
-        Assert.Equal(0, ParseHeightPx(negativeBar.GetAttribute("style")!));
+        Assert.Equal(0, ParseHeightPx(positiveBar));
+        Assert.Equal(0, ParseHeightPx(negativeBar));
     }
 
     /// <summary>

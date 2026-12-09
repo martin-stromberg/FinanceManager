@@ -42,6 +42,9 @@ public sealed class StandardSymbolPickerPanelTests : BunitContext
         Assert.Equal($"api/attachments/{first.Id}/download", img!.GetAttribute("src"));
         Assert.Equal(first.TitleResourceKey, items[0].GetAttribute("title"));
         Assert.Contains(first.TitleResourceKey, items[0].TextContent);
+        Assert.Contains("standard-symbol-image", img.ClassList);
+        Assert.Contains("standard-symbol-title", items[0].QuerySelector("span")!.ClassList);
+        Assert.DoesNotContain("style=", cut.Markup, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

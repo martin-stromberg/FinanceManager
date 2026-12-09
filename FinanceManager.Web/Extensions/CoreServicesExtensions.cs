@@ -27,7 +27,6 @@ using FinanceManager.Web.Infrastructure.MassImport;
 using FinanceManager.Web.Services;
 using FinanceManager.Web.Services.Help;
 using FinanceManager.Web.Services.Updates;
-using msTools.Web.Blazor;
 using msTools.Updater;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -115,6 +114,9 @@ namespace FinanceManager.Web
             builder.Services.AddScoped<IPostingsQueryService, PostingsQueryService>();
             builder.Services.AddScoped<Application.Postings.IPostingsQueryService>(sp => sp.GetRequiredService<IPostingsQueryService>());
             builder.Services.AddScoped<Application.Budget.IBudgetReportExportService, BudgetReportExportService>();
+            // Central whitelisted CSSOM bridge wrapper (Issue #672); components use it to apply
+            // validated data-fm-* driven custom properties after rendering.
+            builder.Services.AddScoped<IFmCssVarsInterop, FmCssVarsInterop>();
             builder.Services.AddLoadingBar(options =>
             {
                 options.Colors = new[]

@@ -118,16 +118,17 @@ Beteiligte Komponenten:
 
 ### 8. Globale Ladeleiste
 
-Die globale Ladeleiste wird als wiederverwendbare Blazor-Komponente aus `msTools.Web.Blazor` im Dokumentrahmen gerendert. FinanceManager konfiguriert Farben, Höhe, Z-Index und mobile Positionierung hostseitig über `AddLoadingBar(...)`. Native Klick- und Submit-Listener in `financeManager.js` erkennen relevante interne Navigationen und Formularvorgänge frühzeitig; die JavaScript-Schicht liest die Farbpalette aus der gerenderten Komponente und definiert keine projektspezifischen Farben mehr. `MainLayout` startet die Leiste zusätzlich über `RegisterLocationChangingHandler` und beendet sie über `LocationChanged`; Validierungs- und Abschlussfälle stoppen sie ebenfalls über die JavaScript-Schnittstelle. Länger laufende Blazor-Aktionen werden über `LoadingBarService.RunAsync(...)` zentral umschlossen, damit auch komponenteninterne Ladevorgänge wie der Budgetbericht dieselbe globale Anzeige nutzen.
+Die globale Ladeleiste wird als lokale CSP-kompatible Blazor-Komponente im Dokumentrahmen gerendert. FinanceManager konfiguriert Element-ID, Farbpalette und die unterstützte Geometrie zentral über `AddLoadingBar(...)`; Höhe, Z-Index und mobile Positionierung stehen in `app.LoadingBar.css` statt in Inline-Styles. Native Klick- und Submit-Listener in `financeManager.js` erkennen relevante interne Navigationen und Formularvorgänge frühzeitig; die JavaScript-Schicht liest die Farbpalette aus der gerenderten Komponente und definiert keine projektspezifischen Farben mehr. `MainLayout` startet die Leiste zusätzlich über `RegisterLocationChangingHandler` und beendet sie über `LocationChanged`; Validierungs- und Abschlussfälle stoppen sie ebenfalls über die JavaScript-Schnittstelle. Länger laufende Blazor-Aktionen werden über `LoadingBarService.RunAsync(...)` zentral umschlossen, damit auch komponenteninterne Ladevorgänge wie der Budgetbericht dieselbe globale Anzeige nutzen.
 
 Beteiligte Komponenten:
-- `msTools.Web.Blazor/LoadingBar.razor` — rendert die eindeutige Ladeleisten-Instanz als wiederverwendbare Komponente.
-- `msTools.Web.Blazor/LoadingBarService.cs` — kapselt Start/Stop für Blazor-seitige async-Aktionen.
-- `msTools.Web.Blazor/LoadingBarOptions.cs` — definiert hostseitige Darstellungseinstellungen wie Farben, Höhe, Z-Index und mobile Positionierung.
-- `FinanceManager.Web/Components/App.razor` — bindet die Komponente und das globale Skript ein.
+- `FinanceManager.Web/Components/Shared/LoadingBar.razor` — rendert die eindeutige Ladeleisten-Instanz als lokale Komponente.
+- `FinanceManager.Web/Services/LoadingBarService.cs` — kapselt Start/Stop für Blazor-seitige async-Aktionen.
+- `FinanceManager.Web/Services/LoadingBarOptions.cs` — definiert hostseitige Darstellungseinstellungen wie Farben sowie das validierte Geometrieprofil.
+- `FinanceManager.Web/wwwroot/css/app.LoadingBar.css` — enthält Höhe, Positionierung, z-index, Sweep-Gradient und Animation ohne Inline-Styles.
+- `FinanceManager.Web/Components/App.razor` — bindet die Komponente, das Stylesheet und das globale Skript ein.
 - `FinanceManager.Web/Components/Layout/MainLayout.razor` — startet und beendet die Leiste beim Blazor-Navigationszyklus.
 - `FinanceManager.Web/Components/Shared/Ribbon.razor` — führt Ribbon-Aktionen über die zentrale Ladeleisten-Abstraktion aus.
-- `FinanceManager.Web/ProgramExtensions.cs` — registriert `AddLoadingBar(...)` mit der FinanceManager-Farbpalette.
+- `FinanceManager.Web/Extensions/CoreServicesExtensions.cs` — registriert `AddLoadingBar(...)` mit der FinanceManager-Farbpalette.
 - `FinanceManager.Web/wwwroot/js/financeManager.js` — stellt `financeManager.loadingBar.start`, `restart` und `stop` bereit, erkennt globale Browserereignisse und verhindert doppelte Listener.
 
 ### 9. Bestätigungsdialog oberhalb von Overlays

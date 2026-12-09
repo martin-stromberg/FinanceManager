@@ -49,16 +49,19 @@ public sealed class SecurityHeadersTests : IClassFixture<TestWebApplicationFacto
         Assert.DoesNotContain("'unsafe-inline'", scriptDirective, StringComparison.Ordinal);
     }
 
-    /// <summary>The documented, time-limited style exception remains explicit and is not broadened silently.</summary>
+    /// <summary>The final style directive permits same-origin stylesheets only and never reintroduces inline styles.</summary>
     [Fact]
-    public async Task Responses_StyleSrcRetainsDocumentedUnsafeInline()
+    public async Task Responses_StyleSrcOmitsUnsafeInline()
     {
         using var client = _factory.CreateClient();
 
         using var response = await client.GetAsync("/api/users/exists", TestContext.Current.CancellationToken);
 
         var csp = Assert.Single(response.Headers.GetValues("Content-Security-Policy"));
-        Assert.Equal("style-src 'self' 'unsafe-inline'", CspTestHelpers.GetDirective(csp, "style-src"));
+        Assert.Equal("style-src 'self'", CspTestHelpers.GetDirective(csp, "style-src"));
+        Assert.DoesNotContain("style-src-attr", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("'unsafe-hashes'", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("'unsafe-inline'", csp, StringComparison.Ordinal);
     }
 
     /// <summary>The global CSP deliberately allows LAN-HTTP deployments by omitting upgrade-insecure-requests.</summary>

@@ -1,9 +1,9 @@
-# Security-Decision-Record: CSP-Härtung gegen Inline-Scripts
+# Security-Decision-Record: CSP-Härtung gegen Inline-Scripts und Inline-Styles
 
-**Status:** verbindlich ab Issue #653
-**Datum:** 2026-12-06
+**Status:** verbindlich ab Issue #653; finaler Style-Entscheid ab Issue #672
+**Datum:** 2026-12-06, Style-Finalisierung 2026-12-08
 **Verantwortlichkeit:** Produktverantwortliche:r FinanceManager zusammen mit den jeweiligen Maintainer:innen von `FinanceManager.Web`; Änderungen an dieser Richtlinie erfordern einen dokumentierten Security-Review.
-**Neubewertung:** spätestens **2027-06-06** (ISO-Datum); eine frühere Neubewertung ist erforderlich, wenn Issue #672 abgeschlossen wird, das LoadingBar-Paket ersetzt wird oder neue browserseitige CSP-Anforderungen entstehen.
+**Neubewertung:** spätestens **2027-06-06** (ISO-Datum); eine frühere Neubewertung ist erforderlich, wenn sich browserseitige CSP-Anforderungen ändern oder ein neuer Mechanismus Inline-Styles wieder benötigen würde.
 
 ## Entscheidung
 
@@ -12,7 +12,7 @@ Die globale Content Security Policy der interaktiven FinanceManager-Oberfläche 
 ```text
 default-src 'self';
 script-src 'self' 'nonce-{response-nonce}';
-style-src 'self' 'unsafe-inline';
+style-src 'self';
 img-src 'self' data:;
 font-src 'self' data:;
 connect-src 'self' ws: wss:;
@@ -26,7 +26,7 @@ Die tatsächliche Header-Zeile ist eine einzelne, semikolonseparierte Policy; `{
 
 `script-src` enthält damit **kein** `'unsafe-inline'` mehr. Die einzige verbleibende produktive Inline-JavaScript-Fläche ist die von Blazor serverseitig gerenderte Importmap. Sie wird ausschließlich über die kryptografische Nonce derselben HTTP-Response autorisiert.
 
-`style-src 'unsafe-inline'` bleibt ausnahmsweise und zeitlich begrenzt bestehen. Das ist keine Zielarchitektur, sondern eine risikobewusste Übergangsentscheidung. Das Folge-Issue für die vollständige Entfernung ist [martin-stromberg/FinanceManager#672](https://github.com/martin-stromberg/FinanceManager/issues/672).
+`style-src` enthält ebenfalls **kein** `'unsafe-inline'` mehr. Inline-Styles werden weder über `style-src` noch über `style-src-attr`, pauschale Hashes oder `'unsafe-hashes'` wieder eingeführt. Produktive Darstellung kommt aus same-origin Stylesheets, vordefinierten Zustandsklassen und den browserverifizierten CSSOM-Wertsetzern der migrierten Komponenten.
 
 ## Nonce-Lebenszyklus
 
@@ -57,46 +57,39 @@ Mit der finalen Policy werden nonce-lose Inline-Scripts und Inline-Eventhandler 
 
 Die Nonce schützt nicht gegen jedes XSS-Szenario. Wenn Angreifer:innen serverseitig vollständige, korrekt genoncete Markup-Ausgabe kontrollieren oder bereits lesend auf die rohe Response zugreifen können, sinkt der Schutzwert. Die CSP ist deshalb eine Tiefenverteidigung und ersetzt weder Output-Encoding noch Eingabevalidierung oder die Beseitigung von Injection-Lücken.
 
-## Verbleibende Ausnahme: Inline-Styles
+## Finaler Style-Entscheid und Migrationsmechanismen
 
-### Befund
+### Entscheidung
 
-Die Inventur `Docs/features/task/issue-653-6b4b9cb75bc24dd591c80fed72bab11e-security-csp-gegen-inline-scri/inventory/inline-artefakte.md` identifiziert **825 serverseitige Inline-Style-Vorkommen in 65 Dateien**. Die automatische Ratchet-Baseline `FinanceManager.Tests/Web/Security/csp-inline-style-baseline.json` zählt bewusst rohe, reproduzierbare Regex-Treffer und kann deshalb von der semantischen Inventurzahl abweichen; sie ist dennoch verbindlich, weil sie jede Zunahme zuverlässig verhindert.
+Die frühere, aus Issue #653 dokumentierte Übergangsausnahme `style-src 'unsafe-inline'` ist mit Issue #672 vollständig entfallen. Die finale Policy erlaubt Stylesheets nur noch von derselben Origin. Inline-`style`-Attribute und serverseitig gerenderte `<style>`-Elemente sind in der normalen interaktiven Surface nicht mehr zulässig.
 
-### Restrisiko
+### Migrierte Mechanismen
 
-`style-src 'unsafe-inline'` erlaubt weiterhin Inline-CSS. Moderne Browser führen JavaScript in CSS nicht mehr direkt aus, dennoch verbleiben Risiken wie UI-Redressing, Verdecken sicherheitsrelevanter Hinweise, Exodus-of-data über von CSS ausgelöste externe Ressourcenanfragen oder gezielte Veränderung sichtbarer Bedienelemente. Die Policy begrenzt externe Ressourcen zusätzlich über `img-src`, `font-src` und `connect-src`; `object-src 'none'` und `base-uri 'self'` reduzieren weitere Missbrauchswege.
+1. Statische Inline-Styles wurden in benannte CSS-Klassen in komponentennahen Stylesheets überführt.
+2. Diskrete Zustände und Varianten werden über Modifier- oder Zustandsklassen gesteuert.
+3. Kontinuierlich dynamische Breiten, Positionen und prozentuale Visualisierungswerte werden nicht als Inline-`style`-Attribut gerendert. Sie laufen über die zentrale, validierende CSSOM-Brücke `fm-css-vars.js` und serverseitig ausgegebene `data-fm-*`-Wertattribute. Die Brücke begrenzt Werte auf definierte Zahlen-, Prozent- oder Tokenformen und verhindert CSS-Injection.
+4. Die lokale LoadingBar ersetzt das frühere externe Paket und setzt ihre zufällige Akzentfarbe ausschließlich über die im Guard hash-registrierte CSSOM-Zeile; Breite, Höhe, Position und Animation kommen aus dem externen Stylesheet.
+5. Die Blazor-Reconnect-Anzeige verwendet den frameworkseitigen benutzerdefinierten Anzeigepfad (`#components-reconnect-modal`). Dadurch erzeugt das Framework keinen Shadow DOM mit dynamischem `<style>`-Element. Sichtbarkeit, Retry, Resume und Reload werden über externe CSS-/JS-Dateien gesteuert.
+6. Die vier verbleibenden `style`-Treffer in `BudgetReportExportService.cs` sind keine Browser-Styles, sondern OpenXML-Spreadsheet-Artefakte. Sie sind hashgenau als Nicht-Browser-Ausnahme registriert; jede Änderung oder Erweiterung schlägt fehl.
 
-### Mitigationen
+### Restrisiko und Schutzgrenzen
 
-- Inline-Scripts und Inline-Eventhandler sind vollständig verboten und statisch wie browserseitig abgesichert.
-- `CspInlineArtifactGuardTests` lehnen neue Inline-Scripts, `<style>`-Elemente und JavaScript-Eventhandler ab.
-- Dieselbe Testsuite enthält einen Style-Ratchet: bestehende Inline-Style-Zahlen dürfen sinken, aber nicht steigen; neue Dateien mit Inline-Styles schlagen fehl.
-- Inline-Styles sind ausschließlich serverseitig gerenderte Bestandsartefakte; clientseitig injizierte Scripts bleiben blockiert.
-- Die Hilfe-Surface behält ihre strengere, noncefreie Policy `script-src 'self'; style-src 'self'` und ist von der Ausnahme nicht betroffen.
-- Issue #672 ist der verbindliche Abbau-Backlog.
+Durch den Wegfall von Inline-CSS entfallen die früher dokumentierten Risiken wie UI-Redressing oder das Verdecken sicherheitsrelevanter Hinweise über injizierte Style-Attribute. CSSOM-Schreibzugriffe bestehender JavaScript-Module bleiben technisch möglich, sind aber auf zwei hashgenau registrierte Zeilen und die zentrale Whitelist-Brücke begrenzt. Neue direkte Style-Schreibzugriffe, dynamische `<style>`-Elemente, `cssText`, `setAttribute('style')` und `insertRule`/`addRule` werden statisch blockiert.
 
-## Style-Backlog und LoadingBar-Blocker
-
-Der Abbau ist nicht Bestandteil von Issue #653, weil er mehr als eine mechanische Ersetzung ist:
-
-1. Das externe `msTools.Web.Blazor`-LoadingBar-Paket rendert bzw. konfiguriert Darstellung teilweise über mechanismen, die derzeit unter einem strengen `style-src` nicht ohne Paketfix oder Ersatz auskommen.
-2. Die 825 inventarisierten Vorkommen verteilen sich auf große, fachlich unterschiedliche Komponentencluster. Größere Cluster liegen u. a. in `ReportDashboard.razor`, `McpAuditPanel.razor`, `BudgetReport.razor`, `McpRightsEditor.razor` und `McpApprovalsPanel.razor`.
-3. RenderTree-Styles (`builder.AddAttribute(..., "style", ...)`) und in `AddMarkupContent` eingebettete Styles benötigen gesonderte Migrationen.
-4. Dynamische Breiten, Positionen, Fortschrittswerte und Farben müssen auf CSS-Custom-Properties, vordefinierte Klassen oder nicht-inline generierte Stylesheets umgestellt werden, ohne Visualisierungen unleserlich zu machen.
-
-Issue #672 enthält die verbindlichen Schritte Paketfix/-ersatz, clusterweise Migration, dynamische Mechanismen, Ratchet-Reduktion und finale Entfernung von `style-src 'unsafe-inline'`.
+Die CSP bleibt Tiefenverteidigung und ersetzt weiterhin weder Output-Encoding noch Eingabevalidierung oder die Beseitigung von Injection-Lücken.
 
 ## Browsermatrix- und Testnachweis
 
 Die Implementierung ist durch mehrere Ebenen abgesichert:
 
 - `CspNonceTests`: Länge, Base64-Form, Alphabet-Einschränkung, Wiederverwendung innerhalb eines `HttpContext` und Rotation über Kontexte.
-- `SecurityHeadersTests`: exakte Direktiven, kein `'unsafe-inline'` in `script-src`, genau eine Nonce-Quelle, zeitlich begrenzte Style-Ausnahme und Unverändertheit der übrigen Security-Header.
+- `SecurityHeadersTests`: exakte Direktiven, kein `'unsafe-inline'` in `script-src` oder `style-src`, kein `style-src-attr`/`'unsafe-hashes'`, genau eine Nonce-Quelle und Unverändertheit der übrigen Security-Header.
 - `CspRenderTests`: genau ein CSP-Header, bytidentischer Nonce-Vergleich zwischen Header und rohem HTML, Rotation aufeinanderfolgender Responses, Cachevermeidung sowie Produktiv-Reexecution über `/Error`.
 - `HelpSecurityMiddlewareTests`: die statische Hilfe behält ihre strengere Policy ohne Nonce und ohne `'unsafe-inline'`.
-- `CspInlineArtifactGuardTests`: statischer Guard gegen neue Inline-Scripts/Eventhandler und Ratchet für Inline-Styles.
+- `CspInlineArtifactGuardTests`: statischer Guard gegen neue Inline-Scripts/Eventhandler sowie eine leere Null-Baseline für produktive Inline-Style-Artefakte; jede neue Datei oder jeder neue direkte JS-Style-Schreibzugriff schlägt fehl.
 - `CspHardeningPlaywrightTests`: Login über die reale UI, Startseite/KPI, Listen- und Detailnavigation, Kontoanlage über die UI sowie Report-Dashboard/Ribbon/Filteroverlay ohne CSP-Verletzung in Chromium/Edge, Firefox und WebKit.
+- `ReconnectModalPlaywrightTests`: kontrollierte Circuit-Trennung und Wiederherstellung in Chromium/Edge, Firefox und WebKit sowie der blockierende Fehlerzustand ohne frameworkerzeugte `<style>`-Elemente, Shadow-DOM-Reconnect-UI oder Inline-`style`-Attribute.
+- Visuelle Baseline-/Post-Migration-Vergleiche derselben Routen in allen drei Browserfamilien dokumentieren unbeabsichtigte Layoutabweichungen bzw. bewusst bereinigte Unterschiede.
 - Dedizierter Negativ-E2E: ein injiziertes nonce-loses Inline-Script wird blockiert und setzt seinen Ausführungsmarker nicht.
 - `CspProductionReexecutionPlaywrightTests`: produktionsnahe Exception-Reexecution behält Original-, Header- und HTML-Nonce konsistent und blockiert die Importmap nicht.
 
@@ -104,10 +97,10 @@ Die Chromium/Edge-Ausführung nutzt den projektübergreifenden Standardkanal `PL
 
 ## Betriebsregeln
 
-- Neue serverseitige Inline-Scripts, `<script>` ohne `src`, `<style>`-Elemente und JavaScript-Eventhandler sind unzulässig.
-- Die Security-Headers-Policy darf `'unsafe-inline'` für `script-src` nicht wieder einführen.
+- Neue serverseitige Inline-Scripts, `<script>` ohne `src`, `<style>`-Elemente, Inline-`style`-Attribute und JavaScript-Eventhandler sind unzulässig.
+- Die Security-Headers-Policy darf `'unsafe-inline'` weder für `script-src` noch für `style-src` wieder einführen; `style-src-attr` und `'unsafe-hashes'` sind ebenfalls unzulässig.
 - Nonces dürfen nicht statisch, konfigurierbar, nutzerübergreifend oder responseübergreifend werden.
 - Jede neue HTML-Oberfläche muss denselben `HttpContext.Items`-Mechanismus verwenden; parallele Nonce-Generatoren sind unzulässig.
 - HTML-Responses dürfen nicht cachebar gemacht werden, solange sie Nonces enthalten.
-- Neue Inline-Styles sind nur dann zulässig, wenn gleichzeitig eine begründete Senkung an anderer Stelle erfolgt und die Ratchet-Baseline aktualisiert wird; der Normalfall ist `assert`-bar verboten bzw. CSS-Klassenmigration.
-- Änderungen am LoadingBar-Paket oder dessen Ersatz müssen Issue #672 berücksichtigen.
+- Dynamische Werte dürfen nur über die zentrale validierende CSSOM-Brücke oder eine ebenso streng geprüfte, browserseitig nachgewiesene Alternative gesetzt werden.
+- Änderungen an LoadingBar, Reconnect-UI oder dynamischen Visualisierungen müssen den Nullbestand der Guards und die Browsermatrix erneut nachweisen.

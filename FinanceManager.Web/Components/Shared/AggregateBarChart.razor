@@ -1,8 +1,9 @@
 @using System.Globalization
 @using FinanceManager.Web.ViewModels.Common
 @inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Components.Shared.AggregateBarChart> Localizer
+@inject FinanceManager.Web.Services.IFmCssVarsInterop CssVars
 
-<div class="@($"aggregate-chart-wrapper{(ViewModel?.Compact == true ? " compact" : string.Empty)}{(ViewModel?.RenderAsPanel == true ? " panel" : string.Empty)}{(ViewModel?.ThinBarsOnNarrow == true ? " thin-bars" : string.Empty)}")" aria-busy="@_loading">
+<div @ref="_root" class="@($"aggregate-chart-wrapper{(ViewModel?.Compact == true ? " compact" : string.Empty)}{(ViewModel?.RenderAsPanel == true ? " panel" : string.Empty)}{(ViewModel?.ThinBarsOnNarrow == true ? " thin-bars" : string.Empty)}")" aria-busy="@_loading">
     <div class="chart-panel">
     @if (!string.IsNullOrWhiteSpace(TitleToShow) || !string.IsNullOrWhiteSpace(ViewModel?.TitleIcon))
     {
@@ -36,18 +37,21 @@
         <div class="chart-legend">
             @foreach (var l in ViewModel.Legend)
             {
-                <span class="legend-item"><span class="legend-swatch" style="background:@l.Color;"></span>@l.Title</span>
+                <span class="legend-item"><span class="legend-swatch" data-fm-bar-color="@NormalizeHexColor(l.Color)"></span>@l.Title</span>
             }
         </div>
     }
 
-    <div class="chart" style="--bar-color:@(ViewModel?.PositiveColor ?? "#2d6cdf");--bar-neg:@(ViewModel?.NegativeColor ?? "#c94");--axis:@(ViewModel?.AxisColor ?? "#555");">
+    <div class="chart"
+         data-fm-positive-color="@NormalizeHexColor(ViewModel?.PositiveColor ?? "#2d6cdf")"
+         data-fm-negative-color="@NormalizeHexColor(ViewModel?.NegativeColor ?? "#c94")"
+         data-fm-color="@NormalizeHexColor(ViewModel?.AxisColor ?? "#555")">
         @if (_loading && _data.Count == 0)
         {
-            <div class="chart-skeleton" role="status" aria-live="polite" style="height:@(ViewModel?.BarsHeightPx ?? (ViewModel?.Compact == true ? 100 : 180))px;">
+            <div class="chart-skeleton" role="status" aria-live="polite" data-fm-height-px="@(ViewModel?.BarsHeightPx ?? (ViewModel?.Compact == true ? 100 : 180))">
                 @for (int i=0;i<10;i++)
                 {
-                    <div class="skeleton-bar" style="animation-delay:@(i*0.06)s"></div>
+                    <div class="skeleton-bar"></div>
                 }
                 <div class="skeleton-labels">
                     @for (int i=0;i<10;i++)
@@ -74,8 +78,8 @@
                data points stay reachable; thin-bars charts thin out bar cells and labels via
                container queries instead of scrolling (app.AggregateBarChart.css). *@
             <div class="@(thinBars ? "bars-track-outer" : "bars-scroll")">
-            <div class="bars-track" style="@(thinBars ? null : $"min-width:{GetBarTrackMinWidth()}px;")">
-                <div class="bars-wrapper" style="height:@(barsHeight)px;">
+            <div class="bars-track">
+                <div class="bars-wrapper" data-fm-height-px="@(barsHeight)">
                         @* The upper (pos) and lower (neg) half-rows share one rendering loop; only the
                            sign filter, height sign and class names differ between them. *@
                         @foreach (var upper in new[] { true, false })
@@ -96,7 +100,8 @@
                                                          role="img"
                                                          aria-label="@BuildAriaSeries(p, i, v)"
                                                          title="@BuildTooltip(p)"
-                                                         style="height:@(h)px;@SeriesColorStyle(i)"></div>
+                                                         data-fm-height-px="@(h)"
+                                                         data-fm-bar-color="@SeriesColor(i)"></div>
                                                 }
                                             }
                                         }
@@ -108,7 +113,7 @@
                                                  role="img"
                                                  aria-label="@BuildAria(p)"
                                                  title="@BuildTooltip(p)"
-                                                 style="height:@(h)px;"></div>
+                                                 data-fm-height-px="@(h)"></div>
                                         }
                                     </div>
                                 }
@@ -169,6 +174,7 @@
 @code {
     [Parameter] public AggregateBarChartViewModel? ViewModel { get; set; }
 
+    private ElementReference _root;
     private string _period = "Month";
     private bool _loading;
     private bool _multipleYears;
@@ -176,6 +182,15 @@
     private string? TitleToShow => ViewModel?.Title;
 
     private sealed record Point(DateTime PeriodStart, decimal Amount, IReadOnlyList<decimal>? Amounts, string? ShortLabel, string? LongText);
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Applies the whitelisted CSSOM bridge (Issue #672): continuous values exposed as
+        // data-fm-* attributes become validated --fm-* custom properties. Idempotent and
+        // required after every render because data updates re-render the bars.
+        await CssVars.ApplyAsync(_root);
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -203,18 +218,6 @@
         if (total <= maxLabels) { return true; }
         int step = (int)Math.Ceiling(total / (double)maxLabels);
         return index % step == 0;
-    }
-
-    /// <summary>
-    /// Minimum width of the bar track for charts that keep their scroll container
-    /// (<see cref="AggregateBarChartViewModel.ThinBarsOnNarrow"/> not set): wide enough that
-    /// every data point gets a readable bar, the rest is reachable via horizontal scroll.
-    /// </summary>
-    /// <returns>The minimum track width in pixels.</returns>
-    private int GetBarTrackMinWidth()
-    {
-        var pointCount = Math.Max(1, _data.Count);
-        return Math.Max(260, pointCount * 28);
     }
 
     private void MapFromViewModel()
@@ -329,24 +332,56 @@
     }
 
     /// <summary>
-    /// Returns an inline background override for series index <paramref name="i"/> based on the legend
-    /// colors (falls back to the theme colors for index 0/1, empty for unknown indexes).
+    /// Returns the background color for series index <paramref name="i"/> based on the legend
+    /// colors (falls back to the theme colors for index 0/1, <see langword="null"/> for unknown
+    /// indexes). Rendered as a validated <c>data-fm-bar-color</c> attribute that the CSSOM bridge
+    /// turns into a custom property (Issue #672).
     /// </summary>
     /// <param name="i">Series index inside <c>TimeSeriesPoint.Amounts</c>.</param>
-    /// <returns>An inline style fragment or <see cref="string.Empty"/>.</returns>
-    private string SeriesColorStyle(int i)
+    /// <returns>A hex color string or <see langword="null"/>.</returns>
+    private string? SeriesColor(int i)
     {
         var legend = ViewModel?.Legend;
         if (legend != null && i < legend.Count)
         {
-            return $"background:{legend[i].Color};";
+            return NormalizeHexColor(legend[i].Color);
         }
         return i switch
         {
-            0 => $"background:{ViewModel?.PositiveColor ?? "#2d6cdf"};",
-            1 => $"background:{ViewModel?.NegativeColor ?? "#c94"};",
-            _ => string.Empty
+            0 => NormalizeHexColor(ViewModel?.PositiveColor ?? "#2d6cdf"),
+            1 => NormalizeHexColor(ViewModel?.NegativeColor ?? "#c94"),
+            _ => null
         };
+    }
+
+    /// <summary>
+    /// Normalizes a hex color for the bridge validation, which only accepts strict
+    /// <c>#rrggbb</c>/<c>#rrggbbaa</c>: shorthand <c>#rgb</c> (e.g. the configured negative color
+    /// <c>#b55</c>) is expanded digit-wise. Anything else is returned unchanged — non-hex values
+    /// are rejected by the bridge and fall back to the documented CSS defaults.
+    /// </summary>
+    /// <param name="color">The configured color string.</param>
+    /// <returns>The normalized color string.</returns>
+    private static string NormalizeHexColor(string? color)
+    {
+        if (string.IsNullOrWhiteSpace(color))
+        {
+            return string.Empty;
+        }
+        var value = color.Trim();
+        if (value.Length == 4 && value[0] == '#')
+        {
+            return string.Create(7, value, static (span, src) =>
+            {
+                span[0] = '#';
+                for (var i = 0; i < 3; i++)
+                {
+                    span[1 + i * 2] = src[1 + i];
+                    span[2 + i * 2] = src[1 + i];
+                }
+            });
+        }
+        return value;
     }
 
     /// <summary>

@@ -1,15 +1,14 @@
 @using FinanceManager.Web.ViewModels.SavingsPlans
 @using Microsoft.Extensions.Localization
 
-<div class="linked-accounts-panel" style="margin-top:1.25rem;">
-    <table class="fm-table card card-table" style="width:100%;">
+<div class="linked-accounts-panel">
+    <table class="fm-table card card-table">
         <thead>
             <tr>
-                <th colspan="3" style="text-align:left;padding:.5rem .6rem;font-weight:700;font-size:1rem;border-bottom:1px solid var(--border);">
+                <th colspan="3">
                     @(Localizer?["LinkedAccounts_Section_Title"] ?? "Linked accounts")
                     <button type="button"
-                            class="icon-btn small"
-                            style="margin-left:.5rem;vertical-align:middle;"
+                            class="icon-btn small linked-accounts-info-btn"
                             title="@(Localizer?["LinkedAccounts_Info_Button"] ?? "What is this link for?")"
                             aria-expanded="@_showInfo"
                             @onclick="() => _showInfo = !_showInfo">
@@ -22,8 +21,8 @@
             @if (_showInfo)
             {
                 <tr>
-                    <td colspan="3" style="padding:.5rem .6rem;color:var(--muted);font-size:.85rem;">
-                        <ul style="margin:0;padding-left:1.1rem;">
+                    <td colspan="3" class="linked-accounts-info">
+                        <ul>
                             <li>@(Localizer?["LinkedAccounts_Info_Balance"] ?? "The savings plan balance is coupled to the balances of the linked bank accounts.")</li>
                             <li>@(Localizer?["LinkedAccounts_Info_OwnShare"] ?? "Postings assigned to the savings plan in bank statements count as the own share.")</li>
                             <li>@(Localizer?["LinkedAccounts_Info_Inflow"] ?? "The account inflow is the basis for rhythm and deficit analysis.")</li>
@@ -36,7 +35,7 @@
             @if (Vm?.LinkedAccounts == null || !Vm.LinkedAccounts.Any())
             {
                 <tr>
-                    <td colspan="3" style="padding:.5rem .6rem;color:var(--muted);font-style:italic;">
+                    <td colspan="3" class="linked-accounts-empty">
                         @(Localizer?["LinkedAccounts_Empty"] ?? "No linked accounts. The accumulated amount is computed from the plan's postings.")
                     </td>
                 </tr>
@@ -48,19 +47,19 @@
                 {
                     var accountCapture = account;
                     <tr>
-                        <td style="padding:.4rem .6rem;">
+                        <td class="linked-accounts-name">
                             @account.Name
                             @if (!string.IsNullOrWhiteSpace(account.Iban))
                             {
-                                <span style="color:var(--muted);font-family:monospace;margin-left:.5rem;">@account.Iban</span>
+                                <span class="linked-accounts-iban">@account.Iban</span>
                             }
                         </td>
                         @if (showDetails)
                         {
-                            <td style="padding:.4rem .6rem;text-align:right;white-space:nowrap;">
+                            <td class="linked-accounts-balance">
                                 @account.CurrentBalance.ToString("N2")
                             </td>
-                            <td style="padding:.4rem .6rem;text-align:right;white-space:nowrap;">
+                            <td class="linked-accounts-actions">
                                 <button type="button"
                                         class="icon-btn small"
                                         title="@(Localizer?["LinkedAccounts_OpenAccount_Button"] ?? "Open account")"
@@ -79,7 +78,7 @@
                         }
                         else
                         {
-                            <td colspan="2" style="padding:.4rem .6rem;text-align:right;white-space:nowrap;">
+                            <td colspan="2" class="linked-accounts-actions">
                                 <button type="button"
                                         class="icon-btn small"
                                         title="@(Localizer?["LinkedAccounts_OpenAccount_Button"] ?? "Open account")"
@@ -100,7 +99,7 @@
                 }
             }
             <tr>
-                <td style="padding:.5rem .6rem;">
+                <td class="linked-accounts-select-cell">
                     <select class="card-input"
                             value="@(Vm?.NewLinkedAccountId?.ToString() ?? string.Empty)"
                             @onchange="OnAccountSelected"
@@ -119,9 +118,8 @@
                         }
                     </select>
                 </td>
-                <td colspan="2" style="padding:.5rem .6rem;text-align:right;white-space:nowrap;">
+                <td colspan="2" class="linked-accounts-add-cell">
                     <button class="btn btn-sm btn-primary"
-                            style="font-size:.8rem;padding:.2rem .6rem;"
                             @onclick="AddLinkAsync"
                             disabled="@(_busy || Vm?.NewLinkedAccountId == null)">
                         @(Localizer?["LinkedAccounts_Add_Button"] ?? "Link")

@@ -7,25 +7,25 @@
 @inject NavigationManager Nav
 @inject IStringLocalizer<Pages> Localizer
 
-<div class="contact-merge-panel" style="width:100%;box-sizing:border-box;">
-    <div class="hint" style="font-size:.92rem;opacity:.85;margin-bottom:.5rem;">@Localizer["Merge_Hint"]</div>
+<div class="contact-merge-panel">
+    <div class="hint contact-merge-hint">@Localizer["Merge_Hint"]</div>
 
-    <div class="field" style="width:100%;margin-bottom:.5rem;">
-        <label style="display:block;font-size:.85rem;margin-bottom:.25rem;">@Localizer["Merge_Preference_Label"]</label>
-        <div style="display:flex;gap:.75rem;align-items:center;margin-bottom:.5rem;">
-            <label style="display:flex;align-items:center;gap:.35rem;">
+    <div class="field contact-merge-field">
+        <label class="contact-merge-field-label">@Localizer["Merge_Preference_Label"]</label>
+        <div class="contact-merge-prefs">
+            <label class="contact-merge-pref">
                 <input type="radio" name="mergePref" value="DestinationFirst" checked="@( _preference==MergePreference.DestinationFirst )" @onclick="(()=> SetPref(MergePreference.DestinationFirst))" />
                 <span>@Localizer["Merge_Preference_DestinationFirst"]</span>
             </label>
-            <label style="display:flex;align-items:center;gap:.35rem;">
+            <label class="contact-merge-pref">
                 <input type="radio" name="mergePref" value="SourceFirst" checked="@( _preference==MergePreference.SourceFirst )" @onclick="(()=> SetPref(MergePreference.SourceFirst))" />
                 <span>@Localizer["Merge_Preference_SourceFirst"]</span>
             </label>
         </div>
     </div>
 
-    <div class="field" style="width:100%;margin-bottom:.5rem;">
-        <input type="text" @bind="_filter" @bind:event="oninput" @bind:after="ApplyFilter" placeholder="@Localizer["Merge_FilterPlaceholder"]" style="width:100%;box-sizing:border-box;padding:.45rem;border:1px solid var(--border);background:transparent;color:inherit;" />
+    <div class="field contact-merge-field">
+        <input type="text" @bind="_filter" @bind:event="oninput" @bind:after="ApplyFilter" placeholder="@Localizer["Merge_FilterPlaceholder"]" class="contact-merge-filter" />
     </div>
     <div class="result-list">
         @if (_loading)
@@ -34,7 +34,7 @@
         }
         else
         {
-            <div style="max-height:360px;overflow:auto;">
+            <div class="contact-merge-results">
             @foreach (var c in _filtered)
              {
                  <div class="row @(c.Id==_selected ? "selected":"")" @onclick="() => Select(c.Id)">
@@ -51,7 +51,7 @@
     </div>
     @if (!string.IsNullOrWhiteSpace(_error))
     {
-        <div class="error" style="margin-top:.5rem;">@_error</div>
+        <div class="error contact-merge-error">@_error</div>
     }
 </div>
 

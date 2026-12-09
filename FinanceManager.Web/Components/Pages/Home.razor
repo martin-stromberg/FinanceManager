@@ -15,6 +15,7 @@
 @using Microsoft.Extensions.DependencyInjection
 @inject IServiceProvider ServiceProvider
 @inject IKpiLocalStorageCache KpiCache
+@inject IFmCssVarsInterop CssVars
 <PageTitle>@Localizer["PageTitle"]</PageTitle>
 
 <div class="card-page-content">
@@ -34,7 +35,7 @@
                 <span class="title">@Localizer["Upload_Progress_Title"]</span>
                 <span class="cnt">@_vm.UploadDone/@_vm.UploadTotal</span>
             </div>
-            <div class="bar"><div class="bar-inner" style="width:@_vm.UploadPercent%"></div></div>
+            <div class="bar"><div @ref="_uploadProgressFill" class="bar-inner" data-fm-progress-percent="@_vm.UploadPercent"></div></div>
             @if(!string.IsNullOrWhiteSpace(_vm.CurrentFileName))
             {
                 <div class="file" title="@_vm.CurrentFileName">@_vm.CurrentFileName</div>
@@ -148,7 +149,7 @@ else
                         </article>
                     }
                 </div>
-                <div class="mass-import-actions" style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.75rem;">
+                <div class="mass-import-actions">
                     <button class="btn" @onclick="ConfirmPendingMassImportAsync" disabled="@(!CanSavePendingMassImport())">@Localizer["Btn_Save"]</button>
                     <button class="btn secondary" @onclick="CancelPendingMassImport">@Localizer["Btn_Cancel"]</button>
                 </div>
@@ -162,6 +163,20 @@ else
     private Task OnActiveTabChanged(TabId id){ _activeTab = id; return Task.CompletedTask; }
 
     private FinanceManager.Web.ViewModels.Home.HomeViewModel? _vm;
+    private ElementReference _uploadProgressFill;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Whitelisted CSSOM bridge (Issue #672): the upload progress width exposed as
+        // data-fm-progress-percent becomes a validated --fm-* custom property. The bridge
+        // treats the referenced element itself as a candidate; the fill only exists while
+        // an upload is in progress.
+        if (_vm?.UploadInProgress == true)
+        {
+            await CssVars.ApplyAsync(_uploadProgressFill);
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {

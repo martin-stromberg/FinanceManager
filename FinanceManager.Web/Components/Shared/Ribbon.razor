@@ -72,9 +72,8 @@
                                            aria-label="@item.Label"
                                            title="@GetItemTitle(item)"
                                            type="button"
-                                           class="fm-ribbon-btn @(item.Size==RibbonItemSize.Large?"large":"small")"
-                                           @onclick="(()=>OnItemClick(item))"
-                                           style="@GetItemStyle(item)">
+                                           class="@("fm-ribbon-btn " + (item.Size==RibbonItemSize.Large?"large":"small") + (item.FileCallback != null ? " fm-ribbon-filehost" : null))"
+                                           @onclick="(()=>OnItemClick(item))">
                                        @RenderRibbonItemContent(item, mobileLayout: false)
                                    </button>
                                }
@@ -102,10 +101,9 @@
                                                        aria-label="@item.Label"
                                                        title="@GetItemTitle(item)"
                                                        type="button"
-                                                       class="fm-ribbon-mobile-shortcut"
+                                                       class="@("fm-ribbon-mobile-shortcut" + (item.FileCallback != null ? " fm-ribbon-filehost" : null))"
                                                        @onclick="(()=>OnItemClick(item))"
-                                                       @onclick:stopPropagation="true"
-                                                       style="@GetItemStyle(item)">
+                                                       @onclick:stopPropagation="true">
                                                    @RenderRibbonShortcutContent(item)
                                                </button>
                                            }
@@ -133,9 +131,8 @@
                                            aria-label="@item.Label"
                                            title="@GetItemTitle(item)"
                                            type="button"
-                                           class="fm-ribbon-mobile-menu-item"
-                                           @onclick="(()=>OnMobileItemClick(item))"
-                                           style="@GetItemStyle(item)">
+                                           class="@("fm-ribbon-mobile-menu-item" + (item.FileCallback != null ? " fm-ribbon-filehost" : null))"
+                                           @onclick="(()=>OnMobileItemClick(item))">
                                        @RenderRibbonItemContent(item, mobileLayout: true)
                                    </button>
                                }
@@ -328,8 +325,6 @@
         _openMobileGroupId = null;
     }
 
-    private static string? GetItemStyle(RibbonItem item) => item.FileCallback != null ? FileOverlayContainerStyle : null;
-
     private static string GetItemTitle(RibbonItem item) => !string.IsNullOrWhiteSpace(item.Tooltip) ? item.Tooltip : item.Label;
 
     private RenderFragment RenderRibbonItemContent(RibbonItem item, bool mobileLayout) => @<text>
@@ -344,7 +339,7 @@
         }
         @if (item.FileCallback != null)
         {
-            <InputFile OnChange="@(async (e) => { await item.FileCallback(e); })" multiple style="@FileOverlayInputStyle" />
+            <InputFile OnChange="@(async (e) => { await item.FileCallback(e); })" multiple class="fm-ribbon-file-input" />
         }
     </text>;
 
@@ -352,7 +347,7 @@
         <span class="icon" aria-hidden="true">@((MarkupString)item.IconSvg)</span>
         @if (item.FileCallback != null)
         {
-            <InputFile OnChange="@(async (e) => { await item.FileCallback(e); })" multiple style="@FileOverlayInputStyle" />
+            <InputFile OnChange="@(async (e) => { await item.FileCallback(e); })" multiple class="fm-ribbon-file-input" />
         }
     </text>;
 
@@ -404,7 +399,5 @@
         public bool MobileShortcut { get; set; }
     }
     private enum RibbonItemSize { Small, Large }
-    private const string FileOverlayContainerStyle = "position:relative";
-    private const string FileOverlayInputStyle = "position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;z-index:2;pointer-events:auto;cursor:pointer;";
     private string? _openMobileGroupId;
 }
