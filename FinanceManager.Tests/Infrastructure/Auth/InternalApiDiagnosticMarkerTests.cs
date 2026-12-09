@@ -34,7 +34,7 @@ public sealed class InternalApiDiagnosticMarkerTests
         };
         using var client = new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
 
-        using var response = await client.GetAsync("api/home-kpis");
+        using var response = await client.GetAsync("api/home-kpis", TestContext.Current.CancellationToken);
 
         Assert.NotNull(captured);
         Assert.True(captured!.Headers.Contains(AuthenticatedHttpClientHandler.InternalApiMarkerHeader));
@@ -69,8 +69,8 @@ public sealed class InternalApiDiagnosticMarkerTests
         };
         using var client = new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
 
-        await client.GetAsync("api/a");
-        await client.GetAsync("api/b");
+        await client.GetAsync("api/a", TestContext.Current.CancellationToken);
+        await client.GetAsync("api/b", TestContext.Current.CancellationToken);
 
         Assert.Equal(2, correlations.Count);
         Assert.NotEqual(correlations[0], correlations[1]);
