@@ -45,7 +45,7 @@ public sealed class HandoffDiagnosticsProbe
         var artifactDir = Path.Combine(GetRepoRoot(), "TestResults", "E2E", "artifacts");
         Directory.CreateDirectory(artifactDir);
         var file = Path.Combine(artifactDir, $"handoff-events-{Guid.NewGuid():N}.log");
-        await File.WriteAllLinesAsync(file, events);
+        await File.WriteAllLinesAsync(file, events, TestContext.Current.CancellationToken);
 
         // Keep the probe assertion-free but not vacuous: the file must have captured the flow.
         Assert.True(events.Count > 0, $"No AuthHandoff events captured; see server logs. File: {file}");
