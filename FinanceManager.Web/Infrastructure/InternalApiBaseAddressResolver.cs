@@ -39,9 +39,12 @@ internal static class InternalApiBaseAddressResolver
     /// instead of regressing mixed direct-TLS deployments where the request-derived HTTPS address
     /// works. The target production topology (TLS terminates at the reverse proxy, Kestrel exposes
     /// plain HTTP only, no HTTPS port known) is unaffected: no HTTPS endpoint is visible, the
-    /// redirection middleware is inert and the loopback resolution applies. Operators running mixed
-    /// listeners behind a reverse proxy must set an explicit <c>Api:BaseAddress</c> pointing at a
-    /// plain-HTTP listener - a redirect-free target cannot be derived safely in that constellation.</item>
+    /// redirection middleware is inert and the loopback resolution applies. Mixed listeners behind a
+    /// reverse proxy are outside the automatically covered topology: operators should remove the HTTPS
+    /// listener/port and run plain HTTP only behind the proxy. When mixed listeners are deliberately
+    /// retained, only a redirect-free HTTPS <c>Api:BaseAddress</c> with a server-trusted certificate can
+    /// work; an explicit plain-HTTP address would be redirected by <c>UseHttpsRedirection</c> and strip
+    /// the Authorization header again.</item>
     /// <item>Wildcard bindings (<c>*</c>, <c>+</c>, <c>0.0.0.0</c>, <c>[::]</c>) listen on all interfaces
     /// including loopback, so <c>localhost</c> is unconditionally reachable and preferred.</item>
     /// <item>Loopback bindings (<c>localhost</c>, <c>127.x</c>, <c>::1</c>) are used with their numeric/
