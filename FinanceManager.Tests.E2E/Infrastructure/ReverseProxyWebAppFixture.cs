@@ -43,9 +43,12 @@ public abstract class ReverseProxyWebAppFixtureBase : PlaywrightWebAppFixture
         base.ConfigureServerEnvironment(startInfo, webDll);
 
         // Production topology: TLS terminates at the reverse proxy, the application itself exposes
-        // a plain-HTTP internal listener only - no Kestrel HTTPS endpoint at all.
-        var httpUrl = startInfo.Environment["Kestrel__Endpoints__Http__Url"];
-        startInfo.Environment["ASPNETCORE_URLS"] = httpUrl;
+        // a plain-HTTP internal listener only - no Kestrel HTTPS endpoint at all. Crucially, the
+        // listener exists ONLY as an explicit Kestrel endpoint, exactly like appsettings.Production.json.
+        // ASPNETCORE_URLS must not mirror it: explicit Kestrel endpoints override hosting fallback
+        // addresses, and mirroring them here would let the resolver accidentally pass through the
+        // ignored IServerAddressesFeature input instead of proving the production configuration shape.
+        startInfo.Environment.Remove("ASPNETCORE_URLS");
         startInfo.Environment.Remove("Kestrel__Endpoints__Https__Url");
 
         // The heart of the positive regression: the operator configuration key must be entirely

@@ -91,7 +91,19 @@ namespace FinanceManager.Web
                     var httpsPortConfigured =
                         !string.IsNullOrWhiteSpace(builder.Configuration["HTTPS_PORT"])
                         || !string.IsNullOrWhiteSpace(builder.Configuration["ASPNETCORE_HTTPS_PORT"]);
-                    var loopback = InternalApiBaseAddressResolver.ResolveLoopbackBaseAddress(serverAddresses, builder.Configuration["PathBase"], httpsPortConfigured);
+                    // Production configures its listener through Kestrel:Endpoints. Such explicit
+                    // endpoints do not belong to IServerAddressesFeature's fallback input and must be
+                    // supplied separately; otherwise the productive plain-HTTP listener would be
+                    // invisible to the resolver exactly where issue #680 occurs.
+                    var configuredEndpointUrls = builder.Configuration.GetSection("Kestrel:Endpoints")
+                        .GetChildren()
+                        .Select(endpoint => endpoint["Url"])
+                        .OfType<string>();
+                    var loopback = InternalApiBaseAddressResolver.ResolveLoopbackBaseAddress(
+                        serverAddresses,
+                        builder.Configuration["PathBase"],
+                        httpsPortConfigured,
+                        configuredEndpointUrls);
                     if (loopback is not null)
                     {
                         baseUri = loopback;

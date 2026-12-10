@@ -60,15 +60,40 @@ internal static class InternalApiBaseAddressResolver
     /// <param name="httpsPortConfigured">Whether an HTTPS port is explicitly configured
     /// (<c>HTTPS_PORT</c>/<c>ASPNETCORE_HTTPS_PORT</c>), which enables <c>UseHttpsRedirection</c> to
     /// redirect plain-HTTP requests even without an HTTPS listen address.</param>
+    /// <param name="configuredEndpointUrls">Endpoint URLs configured under <c>Kestrel:Endpoints</c>.
+    /// Kestrel treats such endpoints as explicit listeners and ignores the fallback
+    /// <see cref="IServerAddressesFeature"/> collection, so when present they are the authoritative
+    /// listener source. This is also the production configuration shape of the application.</param>
     /// <returns>The loopback/self base address including the path base, or <c>null</c>.</returns>
-    public static string? ResolveLoopbackBaseAddress(IServerAddressesFeature? serverAddresses, string? pathBase, bool httpsPortConfigured = false)
+    public static string? ResolveLoopbackBaseAddress(
+        IServerAddressesFeature? serverAddresses,
+        string? pathBase,
+        bool httpsPortConfigured = false,
+        IEnumerable<string>? configuredEndpointUrls = null)
     {
-        if (serverAddresses is null || serverAddresses.Addresses.Count == 0)
+        var configuredEndpoints = configuredEndpointUrls?
+            .Where(url => !string.IsNullOrWhiteSpace(url))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList() ?? [];
+
+        // Explicit endpoint configuration wins over IServerAddressesFeature. The feature collection is
+        // only Kestrel's fallback input and remains populated with ignored hosting URLs when direct
+        // endpoints exist, so merging both sources would misclassify the active listener topology.
+        var listenAddresses = configuredEndpoints;
+        if (listenAddresses.Count == 0)
+        {
+            listenAddresses = serverAddresses?.Addresses
+                .Where(url => !string.IsNullOrWhiteSpace(url))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList() ?? [];
+        }
+
+        if (listenAddresses.Count == 0)
         {
             return null;
         }
 
-        if (httpsPortConfigured || serverAddresses.Addresses.Any(IsHttpsListenAddress))
+        if (httpsPortConfigured || listenAddresses.Any(IsHttpsListenAddress))
         {
             // Mixed/HTTPS-aware topology: UseHttpsRedirection can redirect the plain-HTTP self-call
             // cross-origin, which strips the Authorization header - the exact defect being fixed.
@@ -80,7 +105,7 @@ internal static class InternalApiBaseAddressResolver
         string? wildcardOrLoopbackCandidate = null;
         string? specificBindingCandidate = null;
 
-        foreach (var address in serverAddresses.Addresses)
+        foreach (var address in listenAddresses)
         {
             if (!TryParseHttpListenAddress(address, out var host, out var port, out var isWildcard))
             {

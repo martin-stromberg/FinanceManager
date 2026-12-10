@@ -204,4 +204,51 @@ public sealed class InternalApiBaseAddressResolverTests
 
         Assert.Equal("http://localhost:5000/", result);
     }
+
+    /// <summary>
+    /// Verifies the production listener shape: <c>Kestrel:Endpoints</c> supplies an explicit
+    /// plain-HTTP listener even when <see cref="IServerAddressesFeature"/> is empty. Kestrel treats
+    /// configured endpoints as direct listeners rather than feature fallback input.
+    /// </summary>
+    [Fact]
+    public void ResolveLoopbackBaseAddress_ConfiguredKestrelEndpointWithoutFeatureAddresses_ResolvesLoopback()
+    {
+        var result = InternalApiBaseAddressResolver.ResolveLoopbackBaseAddress(
+            null,
+            null,
+            httpsPortConfigured: false,
+            configuredEndpointUrls: ["http://*:5003"]);
+
+        Assert.Equal("http://localhost:5003/", result);
+    }
+
+    /// <summary>
+    /// Verifies that configured Kestrel endpoints are authoritative: hosting fallback addresses in
+    /// <see cref="IServerAddressesFeature"/> are ignored by Kestrel once direct endpoints exist and
+    /// must not influence the topology classification.
+    /// </summary>
+    [Fact]
+    public void ResolveLoopbackBaseAddress_ConfiguredKestrelEndpoint_IgnoresServerFeatureFallbackAddresses()
+    {
+        var result = InternalApiBaseAddressResolver.ResolveLoopbackBaseAddress(
+            Addresses("https://0.0.0.0:4443"),
+            null,
+            httpsPortConfigured: false,
+            configuredEndpointUrls: ["http://*:5003"]);
+
+        Assert.Equal("http://localhost:5003/", result);
+    }
+
+    /// <summary>Verifies that HTTPS endpoints supplied through <c>Kestrel:Endpoints</c> trigger the same mixed-topology safeguard as feature addresses.</summary>
+    [Fact]
+    public void ResolveLoopbackBaseAddress_ConfiguredMixedKestrelEndpoints_ReturnsNull()
+    {
+        var result = InternalApiBaseAddressResolver.ResolveLoopbackBaseAddress(
+            null,
+            null,
+            httpsPortConfigured: false,
+            configuredEndpointUrls: ["http://*:5003", "https://*:5004"]);
+
+        Assert.Null(result);
+    }
 }
