@@ -40,21 +40,12 @@ public sealed class LoginHandoffPlaywrightTests
 
         var username = $"handoff-user-{Guid.NewGuid():N}";
         const string password = "Secret123";
-        var kpiTitle = $"E2E Backend KPI {Guid.NewGuid():N}";
         await seed.EnsureUserAsync(username, password);
 
-        // Seed a unique, backend-stored KPI for this user through the browser-direct API
+        // Seed realistic, user-visible master data and standard KPI tiles through the browser-direct API
         // (cookie-authenticated), then clear the session so the real UI login is required.
         await auth.LoginAsync(username, password);
-        await BrowserApiHelper.PostJsonAsync(page, "api/home-kpis", new
-        {
-            Kind = 0, // HomeKpiKind.Predefined
-            ReportFavoriteId = (Guid?)null,
-            PredefinedType = 11, // HomeKpiPredefined.ContactsCount
-            Title = kpiTitle,
-            DisplayMode = 0, // HomeKpiDisplayMode.TotalOnly
-            SortOrder = 1
-        });
+        var expectation = await LoginHandoffDashboardEvidence.SeedRealisticDashboardDataAsync(page, string.Empty);
         await auth.LogoutAsync();
 
         // From here on only events of the real UI login count.
@@ -106,25 +97,27 @@ public sealed class LoginHandoffPlaywrightTests
             "Expected a full document reload away from /login after the UI login (category A failure: no document navigation observed). "
             + $"Navigations observed: {string.Join(" | ", navigations)}");
 
-        // Backend proof: the unique KPI title can only render when GET /api/home-kpis succeeded
-        // through the server-side internal API client with a bearer token.
-        var kpiLocator = page.Locator(".kpi-content h4", new PageLocatorOptions { HasText = kpiTitle });
+        // Backend proof: the standard count KPIs can only render their expected non-zero values when
+        // the server-side internal API client carries a bearer token. NumericKpi renders zero on failure.
         string? failureDiagnostics = null;
         try
         {
-            await kpiLocator.WaitForAsync(new LocatorWaitForOptions { Timeout = 20000 });
+            await LoginHandoffDashboardEvidence.WaitForDashboardCountsAsync(page, expectation);
         }
         catch (TimeoutException)
         {
             failureDiagnostics = BuildFailureDiagnostics(logOffset);
         }
 
-        Assert.True(failureDiagnostics is null, $"Seeded backend KPI did not become visible after the UI login.{Environment.NewLine}{failureDiagnostics}");
+        Assert.True(failureDiagnostics is null, $"Seeded backend dashboard counts did not become visible after the UI login.{Environment.NewLine}{failureDiagnostics}");
 
         // The session must not have been redirected back to the login page.
         Assert.False(
             new Uri(page.Url).AbsolutePath.Equals("/login", StringComparison.OrdinalIgnoreCase),
             $"The session was redirected back to the login page after a successful UI login: {page.Url}");
+
+        await LoginHandoffDashboardEvidence.CaptureDashboardScreenshotAsync(page, "issue680-login-direct");
+        await LoginHandoffDashboardEvidence.CaptureContactsListEvidenceAsync(page, "issue680-login-direct");
 
         // Server-side handoff evidence (non-sensitive): the persisted-state restore must have
         // resolved successfully at least once since the login.

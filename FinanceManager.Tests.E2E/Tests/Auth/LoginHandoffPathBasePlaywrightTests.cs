@@ -36,20 +36,12 @@ public sealed class LoginHandoffPathBasePlaywrightTests
 
         var username = $"handoff-pb-user-{Guid.NewGuid():N}";
         const string password = "Secret123";
-        var kpiTitle = $"E2E Backend KPI {Guid.NewGuid():N}";
         await seed.EnsureUserAsync(username, password);
 
-        // Seed a unique backend KPI through the browser-direct API, then clear the session.
+        // Seed realistic, user-visible master data and standard KPI tiles through the browser-direct API,
+        // then clear the session.
         await auth.LoginAsync(username, password);
-        await BrowserApiHelper.PostJsonAsync(page, $"{prefix}/api/home-kpis", new
-        {
-            Kind = 0, // HomeKpiKind.Predefined
-            ReportFavoriteId = (Guid?)null,
-            PredefinedType = 11, // HomeKpiPredefined.ContactsCount
-            Title = kpiTitle,
-            DisplayMode = 0, // HomeKpiDisplayMode.TotalOnly
-            SortOrder = 1
-        });
+        var expectation = await LoginHandoffDashboardEvidence.SeedRealisticDashboardDataAsync(page, prefix);
         await auth.LogoutAsync();
 
         var logOffset = _fixture.GetServerLogOffset();
@@ -86,23 +78,26 @@ public sealed class LoginHandoffPathBasePlaywrightTests
             "Expected a full document reload inside the PathBase prefix after the UI login (category A failure). "
             + $"Navigations observed: {string.Join(" | ", navigations)}");
 
-        // Backend proof: unique KPI title visible on the dashboard.
-        var kpiLocator = page.Locator(".kpi-content h4", new PageLocatorOptions { HasText = kpiTitle });
+        // Backend proof: the standard count KPIs render the backend-reported values only when the
+        // internal API client is authenticated; NumericKpi renders zero on failure.
         string? failureDiagnostics = null;
         try
         {
-            await kpiLocator.WaitForAsync(new LocatorWaitForOptions { Timeout = 20000 });
+            await LoginHandoffDashboardEvidence.WaitForDashboardCountsAsync(page, expectation);
         }
         catch (TimeoutException)
         {
             failureDiagnostics = BuildFailureDiagnostics(logOffset);
         }
 
-        Assert.True(failureDiagnostics is null, $"Seeded backend KPI did not become visible after the UI login under PathBase.{Environment.NewLine}{failureDiagnostics}");
+        Assert.True(failureDiagnostics is null, $"Seeded backend dashboard counts did not become visible after the UI login under PathBase.{Environment.NewLine}{failureDiagnostics}");
 
         Assert.False(
             new Uri(page.Url).AbsolutePath.Equals($"{prefix}/login", StringComparison.OrdinalIgnoreCase),
             $"The session was redirected back to the login page after a successful UI login: {page.Url}");
+
+        await LoginHandoffDashboardEvidence.CaptureDashboardScreenshotAsync(page, "issue680-login-pathbase-direct");
+        await LoginHandoffDashboardEvidence.CaptureContactsListEvidenceAsync(page, "issue680-login-pathbase-direct");
 
         // Server-side handoff evidence and internal-401 monitoring.
         var logsSinceLogin = await _fixture.WaitForServerLogsSinceAsync(logOffset,

@@ -30,21 +30,15 @@ internal static class LoginHandoffReverseProxyScenario
 
         var username = $"proxy-handoff-user-{Guid.NewGuid():N}";
         const string password = "Secret123";
-        var kpiTitle = $"E2E Backend KPI {Guid.NewGuid():N}";
+        var artifactBaseName = pathPrefix.Length == 0
+            ? "issue680-login-reverse-proxy-root"
+            : "issue680-login-reverse-proxy-pathbase";
         await seed.EnsureUserAsync(username, password);
 
-        // Seed a unique, backend-stored KPI for this user through the browser-direct API
+        // Seed realistic, user-visible master data and standard KPI tiles through the browser-direct API
         // (cookie-authenticated, through the proxy), then clear the session so the real UI login is required.
         await auth.LoginAsync(username, password);
-        await BrowserApiHelper.PostJsonAsync(page, pathPrefix.Length == 0 ? "api/home-kpis" : $"{pathPrefix}/api/home-kpis", new
-        {
-            Kind = 0, // HomeKpiKind.Predefined
-            ReportFavoriteId = (Guid?)null,
-            PredefinedType = 11, // HomeKpiPredefined.ContactsCount
-            Title = kpiTitle,
-            DisplayMode = 0, // HomeKpiDisplayMode.TotalOnly
-            SortOrder = 1
-        });
+        var expectation = await LoginHandoffDashboardEvidence.SeedRealisticDashboardDataAsync(page, pathPrefix);
         await auth.LogoutAsync();
 
         // KPI cache control (plan 2.3.6): clear the browser-side local storage so no stale cached KPI
@@ -167,24 +161,27 @@ internal static class LoginHandoffReverseProxyScenario
             "The auth cookie is expected to carry no Secure attribute in the untrusted-forwarded-headers default topology "
             + "(Secure = Request.IsHttps, backend connection is plain HTTP). A change here indicates a topology or cookie-policy change that must be reviewed.");
 
-        // Backend proof: the unique KPI title can only render when GET /api/home-kpis succeeded
-        // through the server-side internal API client with a bearer token.
-        var kpiLocator = page.Locator(".kpi-content h4", new PageLocatorOptions { HasText = kpiTitle });
+        // Backend proof: the standard count KPIs render the backend-reported values only when
+        // GET /api/home-kpis and the count endpoints succeed through the server-side internal API
+        // client with a bearer token. NumericKpi renders zero on failure.
         string? failureDiagnostics = null;
         try
         {
-            await kpiLocator.WaitForAsync(new LocatorWaitForOptions { Timeout = 20000 });
+            await LoginHandoffDashboardEvidence.WaitForDashboardCountsAsync(page, expectation);
         }
         catch (TimeoutException)
         {
             failureDiagnostics = BuildFailureDiagnostics(fixture, logOffset);
         }
 
-        Assert.True(failureDiagnostics is null, $"Seeded backend KPI did not become visible after the UI login through the proxy.{Environment.NewLine}{failureDiagnostics}");
+        Assert.True(failureDiagnostics is null, $"Seeded backend dashboard counts did not become visible after the UI login through the proxy.{Environment.NewLine}{failureDiagnostics}");
 
         Assert.False(
             new Uri(page.Url).AbsolutePath.EndsWith("/login", StringComparison.OrdinalIgnoreCase),
             $"The session was redirected back to the login page after a successful UI login through the proxy: {page.Url}");
+
+        await LoginHandoffDashboardEvidence.CaptureDashboardScreenshotAsync(page, artifactBaseName);
+        await LoginHandoffDashboardEvidence.CaptureContactsListEvidenceAsync(page, artifactBaseName);
 
         // Log assertions poll against the asynchronously captured stdout/stderr instead of reading
         // once (iteration 2 review): the positive diagnostic events must all be present, and the
