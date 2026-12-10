@@ -25,8 +25,8 @@ public sealed class LoginHandoffPlaywrightTests
     }
 
     /// <summary>
-    /// Verifies that a real UI login triggers a full document reload and that afterwards a unique,
-    /// backend-stored home KPI becomes visible on the dashboard - proof that the interactive circuit
+    /// Verifies that a real UI login triggers a full document reload and that afterwards realistic,
+    /// backend-seeded dashboard counts become visible - proof that the interactive circuit
     /// holds a working bearer token. Additionally asserts on the non-sensitive server-side handoff
     /// diagnostics and the absence of internal 401 responses for the dashboard endpoints.
     /// </summary>
