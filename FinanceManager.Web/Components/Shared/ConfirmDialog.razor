@@ -6,14 +6,14 @@
 {
     <div class="split-center confirm-dialog-layer" @onclick="OnBackdropClick">
         <div class="split-dialog confirm-dialog confirm-severity-@GetSeverityClass()" @onclick:stopPropagation="true" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem;">
+            <div class="dialog-header">
                 <h2 id="confirm-title">@Localizer[Request.TitleResourceKey]</h2>
                 <button class="icon-btn" title="@Localizer["Btn_Close"]" @onclick="OnCancel" aria-label="@Localizer["Btn_Close"]">
                     <svg><use href="icons/sprite.svg#clear" /></svg>
                 </button>
             </div>
             <p id="confirm-message">@(Request.MessageArgs is { Length: > 0 } args ? Localizer[Request.MessageResourceKey, args] : Localizer[Request.MessageResourceKey])</p>
-            <div class="confirm-dialog-actions" style="display:flex;justify-content:flex-end;gap:.5rem;margin-top:1rem;">
+            <div class="confirm-dialog-actions">
                 <button class="btn secondary" @ref="_cancelButtonRef" @onclick="OnCancel">@Localizer["Btn_Cancel"]</button>
                 <button class="btn btn-primary" @onclick="OnConfirm">@(Request.ConfirmButtonResourceKey is null ? Localizer["Btn_Confirm"] : Localizer[Request.ConfirmButtonResourceKey])</button>
             </div>

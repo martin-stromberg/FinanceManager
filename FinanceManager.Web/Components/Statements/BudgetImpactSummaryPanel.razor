@@ -8,12 +8,12 @@
 }
 else
 {
-    <details style="margin-top:1rem;padding:.75rem;border:1px solid var(--border);border-radius:6px;background:var(--panel-bg);">
-        <summary style="cursor:pointer;font-weight:600;list-style:none;">
+    <details class="budget-impact-panel">
+        <summary class="budget-impact-summary">
             @(Localizer?["BudgetImpact_SummaryHeader"] ?? "Budget changes")
-            <span style="font-weight:400;opacity:.8;">(@BudgetImpact.Items.Count)</span>
+            <span class="budget-impact-count">(@BudgetImpact.Items.Count)</span>
         </summary>
-        <div style="margin-top:.75rem;display:flex;flex-direction:column;gap:.5rem;">
+        <div class="budget-impact-list">
             @foreach (var hint in BudgetImpact.Items)
             {
                 var iconName = hint.HintType switch
@@ -23,26 +23,26 @@ else
                     BudgetImpactHintType.StronglyChanged => "info",
                     _ => "info"
                 };
-                var colorClass = hint.HintType switch
+                var severityClass = hint.HintType switch
                 {
-                    BudgetImpactHintType.Exceeded => "color:var(--error-color,#c0392b);",
-                    BudgetImpactHintType.AlmostExhausted => "color:var(--warning-color,#f39c12);",
-                    BudgetImpactHintType.StronglyChanged => "color:var(--info-color,#3498db);",
-                    _ => ""
+                    BudgetImpactHintType.Exceeded => "is-exceeded",
+                    BudgetImpactHintType.AlmostExhausted => "is-almost-exhausted",
+                    BudgetImpactHintType.StronglyChanged => "is-strongly-changed",
+                    _ => "is-neutral"
                 };
 
-                <div style="display:flex;align-items:start;gap:.5rem;@colorClass">
-                    <svg style="width:1.25rem;height:1.25rem;flex-shrink:0;margin-top:.125rem;"><use href="icons/sprite.svg#@iconName" /></svg>
-                    <div style="flex:1;">
-                        <div style="font-weight:600;">@hint.BudgetPurposeName (@hint.BudgetPeriod)</div>
-                        <div style="margin-top:.25rem;">
+                <div class="budget-impact-entry @severityClass">
+                    <svg class="budget-impact-icon"><use href="icons/sprite.svg#@iconName" /></svg>
+                    <div class="budget-impact-content">
+                        <div class="budget-impact-title">@hint.BudgetPurposeName (@hint.BudgetPeriod)</div>
+                        <div class="budget-impact-values">
                             <span>@(Localizer?["BudgetImpact_Before"] ?? "Before"): @hint.ActualBefore.ToString("C")</span>
-                            <span style="margin-left:.75rem;">@(Localizer?["BudgetImpact_After"] ?? "After"): @hint.ActualAfter.ToString("C")</span>
-                            <span style="margin-left:.75rem;">@(Localizer?["BudgetImpact_FulfillmentChange"] ?? "Change in target fulfillment"): @hint.Delta.ToString("P0")</span>
+                            <span class="budget-impact-value-offset">@(Localizer?["BudgetImpact_After"] ?? "After"): @hint.ActualAfter.ToString("C")</span>
+                            <span class="budget-impact-value-offset">@(Localizer?["BudgetImpact_FulfillmentChange"] ?? "Change in target fulfillment"): @hint.Delta.ToString("P0")</span>
                         </div>
                         @if (!string.IsNullOrWhiteSpace(hint.Reason))
                         {
-                            <div style="margin-top:.25rem;font-size:.9rem;opacity:.85;">@GetLocalizedMessage(hint.Reason)</div>
+                            <div class="budget-impact-reason">@GetLocalizedMessage(hint.Reason)</div>
                         }
                     </div>
                 </div>

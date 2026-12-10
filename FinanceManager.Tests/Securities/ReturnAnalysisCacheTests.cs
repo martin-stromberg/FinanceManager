@@ -1,5 +1,4 @@
 using FinanceManager.Infrastructure.Securities.ReturnAnalysis;
-using FluentAssertions;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace FinanceManager.Tests.Securities;
@@ -45,8 +44,8 @@ public sealed class ReturnAnalysisCacheTests : IDisposable
         string? result = await _sut.GetOrCreateAsync(key, Factory, TimeSpan.FromMinutes(5));
 
         // Assert
-        result.Should().Be("value");
-        callCount.Should().Be(1);
+        Assert.Equal("value", result);
+        Assert.Equal(1, callCount);
     }
 
     /// <summary>
@@ -71,8 +70,8 @@ public sealed class ReturnAnalysisCacheTests : IDisposable
         string? second = await _sut.GetOrCreateAsync(key, Factory, TimeSpan.FromMinutes(5));
 
         // Assert
-        second.Should().Be("cached-value");
-        callCount.Should().Be(1, because: "the factory must only be called once on a cache hit");
+        Assert.Equal("cached-value", second);
+        TestAssert.WithContext("the factory must only be called once on a cache hit", () => Assert.Equal(1, callCount));
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -103,8 +102,10 @@ public sealed class ReturnAnalysisCacheTests : IDisposable
         await _sut.GetOrCreateAsync(keyB, () => { callCountB++; return Task.FromResult<string?>("b2"); }, TimeSpan.FromMinutes(5));
 
         // Assert: each factory called twice (once before, once after invalidation)
-        callCountA.Should().Be(2, because: "keyA should have been evicted by the prefix invalidation");
-        callCountB.Should().Be(2, because: "keyB should have been evicted by the prefix invalidation");
+        TestAssert.WithContext("keyA should have been evicted by the prefix invalidation", () =>
+        // Assert: each factory called twice (once before, once after invalidation)
+        Assert.Equal(2, callCountA));
+        TestAssert.WithContext("keyB should have been evicted by the prefix invalidation", () => Assert.Equal(2, callCountB));
     }
 
     /// <summary>
@@ -131,8 +132,10 @@ public sealed class ReturnAnalysisCacheTests : IDisposable
         await _sut.GetOrCreateAsync(keyOther, () => { callCountOther++; return Task.FromResult<string?>("o2"); }, TimeSpan.FromMinutes(5));
 
         // Assert
-        callCountTarget.Should().Be(2, because: "target entry was invalidated and factory must be called again");
-        callCountOther.Should().Be(1, because: "other entry was NOT invalidated and should still be cached");
+        TestAssert.WithContext("target entry was invalidated and factory must be called again", () =>
+        // Assert
+        Assert.Equal(2, callCountTarget));
+        TestAssert.WithContext("other entry was NOT invalidated and should still be cached", () => Assert.Equal(1, callCountOther));
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -159,7 +162,7 @@ public sealed class ReturnAnalysisCacheTests : IDisposable
         await _sut.GetOrCreateAsync("key-null", Factory, TimeSpan.FromMinutes(5));
 
         // Assert – factory must have been called twice (null result not cached)
-        callCount.Should().Be(2);
+        Assert.Equal(2, callCount);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -188,8 +191,8 @@ public sealed class ReturnAnalysisCacheTests : IDisposable
             TimeSpan.FromMinutes(5));
 
         // Assert
-        callCount.Should().Be(1);
-        result.Should().Be("v2");
+        Assert.Equal(1, callCount);
+        Assert.Equal("v2", result);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -204,7 +207,7 @@ public sealed class ReturnAnalysisCacheTests : IDisposable
     {
         // Act & Assert
         Func<Task> act = async () => await _sut.InvalidateAsync("any-prefix");
-        await act.Should().NotThrowAsync();
+        await TestAssert.DoesNotThrowAsync(act);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -233,7 +236,7 @@ public sealed class ReturnAnalysisCacheTests : IDisposable
         Func<Task> act = async () => await Task.WhenAll(tasks);
 
         // Assert – no exception; factory called at least once (race condition documented by BUG-3)
-        await act.Should().NotThrowAsync();
-        callCount.Should().BeGreaterThanOrEqualTo(1);
+        await TestAssert.DoesNotThrowAsync(act);
+        TestAssert.GreaterThanOrEqualTo(callCount, 1);
     }
 }

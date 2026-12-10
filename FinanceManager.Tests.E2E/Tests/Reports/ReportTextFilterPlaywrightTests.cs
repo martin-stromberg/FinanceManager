@@ -51,8 +51,7 @@ public sealed class ReportTextFilterPlaywrightTests
 
         var dialog = await gateway.OpenFilterDialogAsync();
         await gateway.AddTextFilterAsync(dialog, "E2E-Textfilter");
-        (await dialog.Locator(".mk-item.line span").Filter(new LocatorFilterOptions { HasTextString = "E2E-Textfilter" }).CountAsync())
-            .Should().Be(1);
+        Assert.Equal(1, (await dialog.Locator(".mk-item.line span").Filter(new LocatorFilterOptions { HasTextString = "E2E-Textfilter" }).CountAsync()));
 
         await gateway.ApplyFilterDialogAsync(dialog);
 
@@ -61,8 +60,7 @@ public sealed class ReportTextFilterPlaywrightTests
         await dialog.Locator(".mk-item.line span").Filter(new LocatorFilterOptions { HasTextString = "E2E-Textfilter" }).WaitForAsync();
 
         await gateway.RemoveTextFilterAsync(dialog, "E2E-Textfilter");
-        (await dialog.Locator(".mk-item.line span").Filter(new LocatorFilterOptions { HasTextString = "E2E-Textfilter" }).CountAsync())
-            .Should().Be(0);
+        Assert.Equal(0, (await dialog.Locator(".mk-item.line span").Filter(new LocatorFilterOptions { HasTextString = "E2E-Textfilter" }).CountAsync()));
     }
 
     /// <summary>
@@ -122,11 +120,11 @@ public sealed class ReportTextFilterPlaywrightTests
             UseValutaDate = false,
             Filters = filters
         });
-        fav.Should().NotBeNull();
+        Assert.NotNull(fav);
 
         var kpi = await BrowserApiHelper.PostJsonAsync<HomeKpiCreateRequest, HomeKpiDto>(page, "/api/home-kpis",
             new HomeKpiCreateRequest(HomeKpiKind.ReportFavorite, fav!.Id, null, "E2E KPI", HomeKpiDisplayMode.TotalOnly, 0));
-        kpi.Should().NotBeNull();
+        Assert.NotNull(kpi);
 
         await page.GotoAsync("/");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
@@ -149,11 +147,11 @@ public sealed class ReportTextFilterPlaywrightTests
                 Filters = new ReportFavoriteFiltersDto(null, null, null, null, null, null, null, null, null,
                     BankTextFilters: new[] { "E2E-ChangedFilter" })
             });
-        updated.Should().NotBeNull();
+        Assert.NotNull(updated);
 
         await page.ReloadAsync();
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await tile.WaitForAsync();
-        (await tile.CountAsync()).Should().Be(1);
+        Assert.Equal(1, (await tile.CountAsync()));
     }
 }

@@ -12,6 +12,11 @@ public static class RateLimitPolicies
     public const string AuthSensitive = "auth-sensitive";
 
     /// <summary>
+    /// Fixed-window policy of the anonymous login endpoint, partitioned per source IP address.
+    /// </summary>
+    public const string AuthLogin = "auth-login";
+
+    /// <summary>
     /// Fixed-window policy of the <c>/mcp</c> endpoint, partitioned by the access key hint
     /// (authenticated path) resp. by client IP (unauthenticated path).
     /// </summary>

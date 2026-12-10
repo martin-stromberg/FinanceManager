@@ -1,6 +1,5 @@
 using FinanceManager.Shared.Dtos.Update;
 using FinanceManager.Web.Services.Updates;
-using FluentAssertions;
 using msTools.Updater;
 
 namespace FinanceManager.Tests.Updates;
@@ -27,16 +26,16 @@ public sealed class AutoUpdateOptionsMapperTests
 
         AutoUpdateOptionsMapper.ApplySettings(options, settings);
 
-        options.Enabled.Should().BeTrue();
-        options.SourceCheck.Interval.Should().Be(AutoUpdateOptionsMapper.DailySourceCheckIntervalMinutes);
-        options.SourceCheck.TimeRanges.Should().HaveCount(14);
-        options.ServiceName.Should().Be("svc");
-        options.ExecutablePath.Should().Be("/path/exe");
-        options.DownloadPath.Should().Be("custom-updates");
-        options.HealthTimeoutSeconds.Should().Be(90);
-        options.ScheduledInstallTime.Should().Be(new TimeOnly(3, 30));
-        options.AllowPrereleaseUpdates.Should().BeTrue();
-        options.EnableAutomaticInstallation.Should().BeTrue();
+        Assert.True(options.Enabled);
+        Assert.Equal(AutoUpdateOptionsMapper.DailySourceCheckIntervalMinutes, options.SourceCheck.Interval);
+        Assert.Equal(14, (options.SourceCheck.TimeRanges).Count());
+        Assert.Equal("svc", options.ServiceName);
+        Assert.Equal("/path/exe", options.ExecutablePath);
+        Assert.Equal("custom-updates", options.DownloadPath);
+        Assert.Equal(90, options.HealthTimeoutSeconds);
+        Assert.Equal(new TimeOnly(3, 30), options.ScheduledInstallTime);
+        Assert.True(options.AllowPrereleaseUpdates);
+        Assert.True(options.EnableAutomaticInstallation);
     }
 
     /// <summary>
@@ -54,7 +53,7 @@ public sealed class AutoUpdateOptionsMapperTests
 
         AutoUpdateOptionsMapper.ApplySettings(options, settings);
 
-        options.EnableAutomaticInstallation.Should().BeFalse();
+        Assert.False(options.EnableAutomaticInstallation);
     }
 
     /// <summary>
@@ -81,18 +80,18 @@ public sealed class AutoUpdateOptionsMapperTests
 
         var dto = AutoUpdateOptionsMapper.ToSettingsDto(options, "owner", "repo", "update.json");
 
-        dto.Enabled.Should().BeTrue();
-        dto.RepositoryOwner.Should().Be("owner");
-        dto.RepositoryName.Should().Be("repo");
-        dto.ManifestAssetName.Should().Be("update.json");
-        dto.SourceCheckStartTime.Should().Be(new TimeOnly(20, 0));
-        dto.SourceCheckEndTime.Should().Be(new TimeOnly(6, 0));
-        dto.ServiceName.Should().Be("svc");
-        dto.ExecutablePath.Should().Be("/path/exe");
-        dto.WorkingDirectory.Should().Be("custom-updates");
-        dto.HealthTimeoutSeconds.Should().Be(90);
-        dto.ScheduledInstallTime.Should().Be(new TimeOnly(3, 30));
-        dto.IncludePrereleases.Should().BeTrue();
+        Assert.True(dto.Enabled);
+        Assert.Equal("owner", dto.RepositoryOwner);
+        Assert.Equal("repo", dto.RepositoryName);
+        Assert.Equal("update.json", dto.ManifestAssetName);
+        Assert.Equal(new TimeOnly(20, 0), dto.SourceCheckStartTime);
+        Assert.Equal(new TimeOnly(6, 0), dto.SourceCheckEndTime);
+        Assert.Equal("svc", dto.ServiceName);
+        Assert.Equal("/path/exe", dto.ExecutablePath);
+        Assert.Equal("custom-updates", dto.WorkingDirectory);
+        Assert.Equal(90, dto.HealthTimeoutSeconds);
+        Assert.Equal(new TimeOnly(3, 30), dto.ScheduledInstallTime);
+        Assert.True(dto.IncludePrereleases);
     }
 
     /// <summary>
@@ -109,7 +108,7 @@ public sealed class AutoUpdateOptionsMapperTests
         AutoUpdateOptionsMapper.ApplySettings(options, original);
         var roundTripped = AutoUpdateOptionsMapper.ToSettingsDto(options, original.RepositoryOwner, original.RepositoryName, original.ManifestAssetName);
 
-        roundTripped.Should().Be(original);
+        Assert.Equal(original, roundTripped);
     }
 
     /// <summary>
@@ -127,10 +126,10 @@ public sealed class AutoUpdateOptionsMapperTests
 
         AutoUpdateOptionsMapper.ApplySettings(options, settings);
 
-        options.Source.Should().NotBeSameAs(previousSource);
-        options.Source.Should().BeOfType<AutoUpdateGithubSource>();
-        options.AllowPrereleaseUpdates.Should().BeTrue();
-        ReadGithubIncludePrereleases((AutoUpdateGithubSource)options.Source!).Should().BeTrue();
+        Assert.NotSame(previousSource, options.Source);
+        Assert.IsType<AutoUpdateGithubSource>(options.Source);
+        Assert.True(options.AllowPrereleaseUpdates);
+        Assert.True(ReadGithubIncludePrereleases((AutoUpdateGithubSource)options.Source!));
     }
 
     /// <summary>
@@ -151,8 +150,8 @@ public sealed class AutoUpdateOptionsMapperTests
 
             AutoUpdateOptionsMapper.ApplySettings(options, settings);
 
-            options.Source.Should().BeSameAs(localSource);
-            options.AllowPrereleaseUpdates.Should().BeTrue();
+            Assert.Same(localSource, options.Source);
+            Assert.True(options.AllowPrereleaseUpdates);
         }
         finally
         {
@@ -172,10 +171,10 @@ public sealed class AutoUpdateOptionsMapperTests
         var ranges = AutoUpdateOptionsMapper.BuildSourceCheckTimeRanges(new TimeOnly(20, 0), new TimeOnly(6, 0));
         var evaluator = new SourceCheckWindowEvaluator();
 
-        ranges.Should().HaveCount(14);
-        evaluator.IsWithinWindow(ranges, new DateTimeOffset(2026, 8, 3, 21, 0, 0, TimeSpan.Zero)).Should().BeTrue();
-        evaluator.IsWithinWindow(ranges, new DateTimeOffset(2026, 8, 4, 2, 0, 0, TimeSpan.Zero)).Should().BeTrue();
-        evaluator.IsWithinWindow(ranges, new DateTimeOffset(2026, 8, 4, 12, 0, 0, TimeSpan.Zero)).Should().BeFalse();
+        Assert.Equal(14, (ranges).Count());
+        Assert.True(evaluator.IsWithinWindow(ranges, new DateTimeOffset(2026, 8, 3, 21, 0, 0, TimeSpan.Zero)));
+        Assert.True(evaluator.IsWithinWindow(ranges, new DateTimeOffset(2026, 8, 4, 2, 0, 0, TimeSpan.Zero)));
+        Assert.False(evaluator.IsWithinWindow(ranges, new DateTimeOffset(2026, 8, 4, 12, 0, 0, TimeSpan.Zero)));
     }
 
     private static bool ReadGithubIncludePrereleases(AutoUpdateGithubSource source)

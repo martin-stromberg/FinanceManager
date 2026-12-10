@@ -290,7 +290,7 @@ public sealed class SavingsPlansListViewModel : BaseListViewModel<SavingsPlanLis
         var culture = CultureInfo.CurrentCulture;
 
         // calendar badge SVG template (taken from legacy SavingsPlanList)
-        var calendarSvgTemplate = @"<svg xmlns='http://www.w3.org/2000/svg' style='vertical-align:middle;' width='32' height='32' viewBox='0 0 32 32'>
+        var calendarSvgTemplate = @"<svg xmlns='http://www.w3.org/2000/svg' class='savingsplan-calendar-icon' width='32' height='32' viewBox='0 0 32 32'>
   <rect x='2' y='5' width='28' height='25' rx='3' ry='3' fill='#f0f0f0' stroke='navy' stroke-width='1' />
   <rect x='2' y='5' width='28' height='5' rx='3' ry='3' fill='navy' />
   <line x1='8' y1='2' x2='8' y2='7' stroke='navy' stroke-width='1.5' />

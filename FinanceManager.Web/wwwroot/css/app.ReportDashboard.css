@@ -136,6 +136,16 @@
     width: 80px;
 }
 
+/* Filter rows: the dividend checkbox keeps its former inline offset, and inline-row
+   labels keep their former trailing spacing (the flex gap alone is .5rem). */
+.filters-panel .dividend-chk {
+    margin-left: 1rem;
+}
+
+.filters-panel .filter-row-label {
+    margin-right: .5rem;
+}
+
 /* Posting kinds multi select */
 .multi-kind-list {
     display: flex;
@@ -232,6 +242,10 @@
 .mini-chart .bar-inner {
     width: 100%;
     border-radius: 3px 3px 0 0;
+    /* Continuous bar height arrives through the CSSOM bridge (data-fm-height-px,
+       Issue #672). Before the interactive circuit applies the bridge the neutral
+       default 0 keeps the bar invisible instead of flashing a wrong height. */
+    height: calc(var(--fm-height-px, 0) * 1px);
 }
 
 .allocation-chart {
@@ -262,6 +276,9 @@
 .allocation-bar {
     height: 100%;
     min-width: 2px;
+    /* Continuous bar width arrives through the CSSOM bridge (data-fm-width-percent,
+       Issue #672); the neutral pre-bridge default is 0. */
+    width: calc(var(--fm-width-percent, 0) * 1%);
 }
 
 .allocation-bar.pos, .bar-inner.pos { background: var(--success); }
@@ -279,10 +296,11 @@
     padding: .5rem 0;
 }
 
-.pie {
+/* The pie is an SVG built from stroke-based circle segments (no dynamic gradient CSS,
+   Issue #672); it keeps the exact outer geometry of the former 140px gradient div. */
+.pie-svg {
     width: 140px;
     height: 140px;
-    border-radius: 50%;
     flex: 0 0 auto;
 }
 
@@ -308,6 +326,69 @@
 /* Table tweaks */
 .report-table .child-label {
     padding-left: .5rem;
+}
+
+/* Numeric report columns are right-aligned through their semantic amount classes
+   (extracted from former inline styles, Issue #672). */
+.report-table .th-prev,
+.report-table .th-year,
+.report-table .th-current,
+.report-table .th-projection,
+.report-table .amt-prev,
+.report-table .amt-year,
+.report-table .amt-current,
+.report-table .amt-projection {
+    text-align: right;
+}
+
+/* First column carries the expand/collapse toggle and stays compact. */
+.report-table thead th.th-toggle {
+    width: 24px;
+}
+
+/* Entity display: symbol box plus name in one flex row. */
+.report-entity {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.report-symbol {
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 6px;
+}
+
+.report-symbol-sm {
+    width: 20px;
+    height: 20px;
+}
+
+.report-symbol img {
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+}
+
+.report-symbol-empty {
+    border-style: dashed;
+    color: var(--muted);
+}
+
+.report-symbol-empty svg {
+    width: 16px;
+    height: 16px;
+    opacity: .6;
+}
+
+.report-symbol-sm.report-symbol-empty svg {
+    width: 14px;
+    height: 14px;
 }
 
 .report-table .delta {
@@ -387,6 +468,17 @@
 .postings-table td:nth-child(4) {
     width: 7rem;
     white-space: nowrap;
+    /* Amount column is right-aligned (extracted from former inline styles, Issue #672). */
+    text-align: right;
+}
+
+.postings-table tfoot td {
+    font-weight: 600;
+}
+
+/* The totals row uses colspan for the label, so the amount cell is the last child. */
+.postings-table tfoot td:last-child {
+    text-align: right;
 }
 
 .projection-detail-header {
@@ -465,6 +557,8 @@
 .projection-detail-table td:nth-child(5) {
     width: 20%;
     white-space: nowrap;
+    /* Amount column is right-aligned (extracted from former inline styles, Issue #672). */
+    text-align: right;
 }
 
 /* Sixth column (suppress/restore action) only exists on favorite-scoped overlays. */
@@ -484,6 +578,47 @@
     margin: 1.1rem 0 .5rem;
     font-size: 1rem;
     font-weight: 600;
+}
+
+/* Filter dialog: subtype sections and text-filter entries (extracted from former
+   inline styles, Issue #672). */
+.subtype-list {
+    margin-top: .5rem;
+}
+
+.subtype-list .group-title {
+    margin-bottom: .25rem;
+}
+
+.text-filter-entry {
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+}
+
+.text-filter-remove {
+    padding: .1rem .4rem;
+}
+
+.text-filter-remove svg {
+    width: 1rem;
+    height: 1rem;
+    vertical-align: middle;
+}
+
+.text-filter-add-row {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+    margin-top: .25rem;
+}
+
+.text-filter-add-row input {
+    flex: 1;
+}
+
+.text-filter-hint {
+    margin-top: .25rem;
 }
 
 @media (max-width: 900px) {

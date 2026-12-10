@@ -6,7 +6,6 @@ using FinanceManager.Domain.Savings;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Budget;
 using FinanceManager.Shared.Dtos.Budget;
-using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -61,7 +60,7 @@ public sealed class BudgetPurposeServiceSavingsPlanActualsTests
 
         var purposes = await sut.ListOverviewAsync(owner, 0, 20, null, null, DateOnly.FromDateTime(DateTime.Today.AddMonths(-1)), DateOnly.FromDateTime(DateTime.Today.AddMonths(1)), null, CancellationToken.None);
 
-        purposes.Should().ContainSingle(p => p.ActualSum == -100m);
+        Assert.Single(purposes, p => p.ActualSum == -100m);
         conn.Dispose();
     }
 
@@ -83,7 +82,7 @@ public sealed class BudgetPurposeServiceSavingsPlanActualsTests
 
         var purposes = await sut.ListOverviewAsync(owner, 0, 20, null, null, DateOnly.FromDateTime(DateTime.Today.AddMonths(-1)), DateOnly.FromDateTime(DateTime.Today.AddMonths(1)), null, CancellationToken.None);
 
-        purposes.Should().ContainSingle(p => p.ActualSum == -100m);
+        Assert.Single(purposes, p => p.ActualSum == -100m);
         conn.Dispose();
     }
 
@@ -103,7 +102,7 @@ public sealed class BudgetPurposeServiceSavingsPlanActualsTests
 
         var purposes = await sut.ListOverviewAsync(owner, 0, 20, null, null, DateOnly.FromDateTime(DateTime.Today.AddMonths(-1)), DateOnly.FromDateTime(DateTime.Today.AddMonths(1)), null, CancellationToken.None);
 
-        purposes.Should().ContainSingle(p => p.ActualSum == -100m);
+        Assert.Single(purposes, p => p.ActualSum == -100m);
         conn.Dispose();
     }
 
@@ -130,7 +129,7 @@ public sealed class BudgetPurposeServiceSavingsPlanActualsTests
 
         var purposes = await sut.ListOverviewAsync(owner, 0, 20, null, null, DateOnly.FromDateTime(DateTime.Today.AddMonths(-1)), DateOnly.FromDateTime(DateTime.Today.AddMonths(1)), null, CancellationToken.None);
 
-        purposes.Should().ContainSingle(p => p.ActualSum == -100m);
+        Assert.Single(purposes, p => p.ActualSum == -100m);
         conn.Dispose();
     }
 }

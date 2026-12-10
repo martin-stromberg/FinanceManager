@@ -3,7 +3,6 @@ using FinanceManager.Shared.Dtos.Budget;
 using FinanceManager.Shared.Dtos.Contacts;
 using FinanceManager.Shared.Dtos.Postings;
 using FinanceManager.Shared.Dtos.SavingsPlans;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -172,19 +171,19 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
         var upload = await api.StatementDrafts_UploadAsync(ms, "statement_budget_mirror.csv", TestContext.Current.CancellationToken);
-        upload.Should().NotBeNull();
-        upload!.FirstDraft.Should().NotBeNull();
+        Assert.NotNull(upload);
+        Assert.NotNull(upload!.FirstDraft);
 
         var draftId = upload.FirstDraft!.DraftId;
         var draft = await api.StatementDrafts_GetAsync(draftId, ct: TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
-        draft!.Entries.Should().HaveCount(4);
+        Assert.NotNull(draft);
+        Assert.Equal(4, (draft!.Entries).Count());
 
         var byPurpose = draft.Entries.ToDictionary(e => e.Subject ?? string.Empty, e => e);
-        byPurpose.Should().ContainKey("Mirror -5");
-        byPurpose.Should().ContainKey("Mirror +60");
-        byPurpose.Should().ContainKey("Jahresbeitrag");
-        byPurpose.Should().ContainKey("Extra");
+        Assert.Contains("Mirror -5", byPurpose);
+        Assert.Contains("Mirror +60", byPurpose);
+        Assert.Contains("Jahresbeitrag", byPurpose);
+        Assert.Contains("Extra", byPurpose);
 
         // Assign contacts and savings plan
         var mirrorMinus5 = byPurpose["Mirror -5"];
@@ -192,18 +191,18 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
         var insurance = byPurpose["Jahresbeitrag"];
         var extra = byPurpose["Extra"];
 
-        (await api.StatementDrafts_SetEntryContactAsync(draftId, mirrorMinus5.Id, new StatementDraftSetContactRequest(selfContact.Id), TestContext.Current.CancellationToken)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntrySavingsPlanAsync(draftId, mirrorMinus5.Id, new StatementDraftSetSavingsPlanRequest(savingsPlan.Id), TestContext.Current.CancellationToken)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(draftId, mirrorMinus5.Id, new StatementDraftSetContactRequest(selfContact.Id), TestContext.Current.CancellationToken)));
+        Assert.NotNull((await api.StatementDrafts_SetEntrySavingsPlanAsync(draftId, mirrorMinus5.Id, new StatementDraftSetSavingsPlanRequest(savingsPlan.Id), TestContext.Current.CancellationToken)));
 
-        (await api.StatementDrafts_SetEntryContactAsync(draftId, mirrorPlus60.Id, new StatementDraftSetContactRequest(selfContact.Id), TestContext.Current.CancellationToken)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntrySavingsPlanAsync(draftId, mirrorPlus60.Id, new StatementDraftSetSavingsPlanRequest(savingsPlan.Id), TestContext.Current.CancellationToken)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(draftId, mirrorPlus60.Id, new StatementDraftSetContactRequest(selfContact.Id), TestContext.Current.CancellationToken)));
+        Assert.NotNull((await api.StatementDrafts_SetEntrySavingsPlanAsync(draftId, mirrorPlus60.Id, new StatementDraftSetSavingsPlanRequest(savingsPlan.Id), TestContext.Current.CancellationToken)));
 
-        (await api.StatementDrafts_SetEntryContactAsync(draftId, insurance.Id, new StatementDraftSetContactRequest(insuranceContact.Id), TestContext.Current.CancellationToken)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntryContactAsync(draftId, extra.Id, new StatementDraftSetContactRequest(selfContact.Id), TestContext.Current.CancellationToken)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(draftId, insurance.Id, new StatementDraftSetContactRequest(insuranceContact.Id), TestContext.Current.CancellationToken)));
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(draftId, extra.Id, new StatementDraftSetContactRequest(selfContact.Id), TestContext.Current.CancellationToken)));
 
         var book = await api.StatementDrafts_BookAsync(draftId, forceWarnings: true, ct: TestContext.Current.CancellationToken);
-        book.Should().NotBeNull();
-        book!.Success.Should().BeTrue();
+        Assert.NotNull(book);
+        Assert.True(book!.Success);
 
         var asOf = new DateOnly(2026, 1, 31);
 
@@ -224,8 +223,8 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
         // issue.md/requirement.md they are reported as their own "cost-neutral" category, not as regular
         // Unbudgeted (Kind=Unbudgeted is only for postings without a match that are NOT self-contact/cost-neutral
         // transfers). The core requirement for this scenario is validated via the unbudgeted postings endpoint below.
-        report.Categories.Should().Contain(c => c.Kind == BudgetReportCategoryRowKind.UnbudgetedSelfCostNeutral);
-        report.Categories.Should().NotContain(c => c.Kind == BudgetReportCategoryRowKind.Unbudgeted);
+        Assert.Contains(report.Categories, c => c.Kind == BudgetReportCategoryRowKind.UnbudgetedSelfCostNeutral);
+        Assert.DoesNotContain(report.Categories, c => c.Kind == BudgetReportCategoryRowKind.Unbudgeted);
 
         var from = new DateTime(2025, 2, 1);
         var to = new DateTime(2026, 1, 31, 23, 59, 59);
@@ -236,11 +235,11 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
         // sign for its ExactPostings valuation; it is therefore shown against that purpose (as an unvalued
         // match, not counted) instead of the generic Unbudgeted list - a posting shown at a purpose must not
         // also be listed here. Only "Extra", which matches no purpose at all, remains.
-        unbudgeted.Should().HaveCount(1);
-        unbudgeted.Should().OnlyContain(p => p.ContactId == selfContact.Id);
-        unbudgeted.Should().ContainSingle(p => p.Subject == "Extra" && p.Amount == 12.34m);
-        unbudgeted.Should().NotContain(p => p.Subject == "Mirror +60");
-        unbudgeted.Should().NotContain(p => p.Subject == "Mirror -5");
+        Assert.Equal(1, (unbudgeted).Count());
+        Assert.All(unbudgeted, p => Assert.True(p.ContactId == selfContact.Id));
+        Assert.Single(unbudgeted, p => p.Subject == "Extra" && p.Amount == 12.34m);
+        Assert.DoesNotContain(unbudgeted, p => p.Subject == "Mirror +60");
+        Assert.DoesNotContain(unbudgeted, p => p.Subject == "Mirror -5");
     }
 
     /// <summary>
@@ -303,19 +302,19 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
         var upload = await api.StatementDrafts_UploadAsync(ms, "statement_budget_pattern.csv", TestContext.Current.CancellationToken);
-        upload.Should().NotBeNull();
+        Assert.NotNull(upload);
         var draftId = upload!.FirstDraft!.DraftId;
 
         var draft = await api.StatementDrafts_GetAsync(draftId, ct: TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
         foreach (var entry in draft!.Entries)
         {
             await api.StatementDrafts_SetEntryContactAsync(draftId, entry.Id, new StatementDraftSetContactRequest(contact.Id), TestContext.Current.CancellationToken);
         }
 
         var book = await api.StatementDrafts_BookAsync(draftId, forceWarnings: true, ct: TestContext.Current.CancellationToken);
-        book.Should().NotBeNull();
-        book!.Success.Should().BeTrue();
+        Assert.NotNull(book);
+        Assert.True(book!.Success);
 
         var report = await api.Budgets_GetReportAsync(new BudgetReportRequest(
             AsOfDate: new DateOnly(2026, 1, 31),
@@ -328,10 +327,10 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
             CategoryValueScope: BudgetReportValueScope.TotalRange,
             IncludePurposeRows: true,
             DateBasis: BudgetReportDateBasis.BookingDate), TestContext.Current.CancellationToken);
-        report.Should().NotBeNull();
+        Assert.NotNull(report);
         var categoryRow = report.Categories.Single(x => x.Id == category.Id);
         var purposeRow = categoryRow.Purposes.Single(x => x.Id == purpose.Id);
-        purposeRow.Actual.Should().Be(-60m);
+        Assert.Equal(-60m, purposeRow.Actual);
     }
 
     /// <summary>
@@ -394,19 +393,19 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
         var upload = await api.StatementDrafts_UploadAsync(ms, "statement_budget_pattern_regex.csv", TestContext.Current.CancellationToken);
-        upload.Should().NotBeNull();
+        Assert.NotNull(upload);
         var draftId = upload!.FirstDraft!.DraftId;
 
         var draft = await api.StatementDrafts_GetAsync(draftId, ct: TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
         foreach (var entry in draft!.Entries)
         {
             await api.StatementDrafts_SetEntryContactAsync(draftId, entry.Id, new StatementDraftSetContactRequest(contact.Id), TestContext.Current.CancellationToken);
         }
 
         var book = await api.StatementDrafts_BookAsync(draftId, forceWarnings: true, ct: TestContext.Current.CancellationToken);
-        book.Should().NotBeNull();
-        book!.Success.Should().BeTrue();
+        Assert.NotNull(book);
+        Assert.True(book!.Success);
 
         var report = await api.Budgets_GetReportAsync(new BudgetReportRequest(
             AsOfDate: new DateOnly(2026, 1, 31),
@@ -419,10 +418,10 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
             CategoryValueScope: BudgetReportValueScope.TotalRange,
             IncludePurposeRows: true,
             DateBasis: BudgetReportDateBasis.BookingDate), TestContext.Current.CancellationToken);
-        report.Should().NotBeNull();
+        Assert.NotNull(report);
         var categoryRow = report.Categories.Single(x => x.Id == category.Id);
         var purposeRow = categoryRow.Purposes.Single(x => x.Id == purpose.Id);
-        purposeRow.Actual.Should().Be(-60m);
+        Assert.Equal(-60m, purposeRow.Actual);
     }
 
     /// <summary>
@@ -463,8 +462,8 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
             SavingsPlanExpectation: SavingsPlanExpectation.Optional,
             SecurityProcessingEnabled: true),
             ct);
-        account.Should().NotBeNull();
-        account.SecurityProcessingEnabled.Should().BeTrue();
+        Assert.NotNull(account);
+        Assert.True(account.SecurityProcessingEnabled);
 
         var selfContact = (await api.Contacts_ListAsync(type: ContactType.Self, all: true, ct: ct)).Single();
         var bankContactId = account.BankContactId;
@@ -490,17 +489,17 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
         var securityCategoryAktien = await api.SecurityCategories_CreateAsync(new SecurityCategoryRequest { Name = "Aktien" }, ct);
 
         var statementDraft = await api.StatementDrafts_CreateAsync(null, ct);
-        statementDraft.Should().NotBeNull();
-        (await api.StatementDrafts_SetAccountAsync(statementDraft!.DraftId, account.Id, ct)).Should().NotBeNull();
+        Assert.NotNull(statementDraft);
+        Assert.NotNull((await api.StatementDrafts_SetAccountAsync(statementDraft!.DraftId, account.Id, ct)));
 
         async Task<Guid> AddFullEntryAsync(DateTime bookingDate, DateTime valutaDate, decimal amount, string subject, string recipientName, string description)
         {
             var added = await api.StatementDrafts_AddEntryAsync(statementDraft.DraftId, new StatementDraftAddEntryRequest(bookingDate, amount, subject), ct);
-            added.Should().NotBeNull();
+            Assert.NotNull(added);
             var entry = added!.Entries.Last();
             var updated = await api.StatementDrafts_UpdateEntryCoreAsync(statementDraft.DraftId, entry.Id,
                 new StatementDraftUpdateEntryCoreRequest(bookingDate, valutaDate, amount, subject, recipientName, "EUR", description), ct);
-            updated.Should().NotBeNull();
+            Assert.NotNull(updated);
             return entry.Id;
         }
 
@@ -523,7 +522,7 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry1 = await AddFullEntryAsync(aug3, aug3, -75.00m,
             "Vertragskonto 1234567890, Musterweg 1, Musterstadt, Energie", "Stadtwerke Musterstadt GmbH", "Lastschrift");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry1, new StatementDraftSetContactRequest(stadtwerkeContact.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry1, new StatementDraftSetContactRequest(stadtwerkeContact.Id), ct)));
 
         #endregion
 
@@ -541,8 +540,8 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry2 = await AddFullEntryAsync(aug3, aug3, -10.50m,
             "Rueckstellung Muster Krankenversiche rung Zahnzusatzversicherung", "Max Mustermann", "Dauerauftrag / Terminueberweisung");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry2, new StatementDraftSetContactRequest(selfContact.Id), ct)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry2, new StatementDraftSetSavingsPlanRequest(zahnzusatzSavingsPlan.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry2, new StatementDraftSetContactRequest(selfContact.Id), ct)));
+        Assert.NotNull((await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry2, new StatementDraftSetSavingsPlanRequest(zahnzusatzSavingsPlan.Id), ct)));
 
         #endregion
 
@@ -560,7 +559,7 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry3 = await AddFullEntryAsync(aug3, aug3, -20.93m,
             "LV 12345678901 20,93. EUR BTR. 08/2 6", "Nordstern Lebensversicherung AG", "Lastschrift");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry3, new StatementDraftSetContactRequest(axaContact.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry3, new StatementDraftSetContactRequest(axaContact.Id), ct)));
 
         #endregion
 
@@ -581,8 +580,8 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry4 = await AddFullEntryAsync(aug3, aug3, -18.36m,
             "Rueckstellung Rundfunkgebuehr", "Max Mustermann", "Dauerauftrag / Terminueberweisung");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry4, new StatementDraftSetContactRequest(selfContact.Id), ct)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry4, new StatementDraftSetSavingsPlanRequest(rundfunkSavingsPlan.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry4, new StatementDraftSetContactRequest(selfContact.Id), ct)));
+        Assert.NotNull((await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry4, new StatementDraftSetSavingsPlanRequest(rundfunkSavingsPlan.Id), ct)));
 
         #endregion
 
@@ -603,8 +602,8 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry5 = await AddFullEntryAsync(aug3, aug3, -3.82m,
             "Rueckstellung Musterversicherung Krankenh austagegeld", "Max Mustermann", "Dauerauftrag / Terminueberweisung");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry5, new StatementDraftSetContactRequest(selfContact.Id), ct)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry5, new StatementDraftSetSavingsPlanRequest(krankenhaustagegeldSavingsPlan.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry5, new StatementDraftSetContactRequest(selfContact.Id), ct)));
+        Assert.NotNull((await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry5, new StatementDraftSetSavingsPlanRequest(krankenhaustagegeldSavingsPlan.Id), ct)));
 
         #endregion
 
@@ -622,8 +621,8 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry6 = await AddFullEntryAsync(aug3, aug3, -10.00m,
             "1234509876 10,00", "Musterbausparkasse Nordwest", "Lastschrift");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry6, new StatementDraftSetContactRequest(selfContact.Id), ct)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry6, new StatementDraftSetSavingsPlanRequest(bausparenSavingsPlan.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry6, new StatementDraftSetContactRequest(selfContact.Id), ct)));
+        Assert.NotNull((await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry6, new StatementDraftSetSavingsPlanRequest(bausparenSavingsPlan.Id), ct)));
 
         #endregion
 
@@ -641,7 +640,7 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry7 = await AddFullEntryAsync(aug3, aug3, -20.64m,
             "BU - Vorsorge Plus L987654321 01.08 .2026", "Rheinstern Leben AG", "Lastschrift");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry7, new StatementDraftSetContactRequest(provinzialContact.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry7, new StatementDraftSetContactRequest(provinzialContact.Id), ct)));
 
         #endregion
 
@@ -659,7 +658,7 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry8 = await AddFullEntryAsync(aug3, aug3, -649.42m,
             "WOHNUNGSMIETE MUSTERWEG 20", "Erika Musterfrau", "Dauerauftrag / Terminueberweisung");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry8, new StatementDraftSetContactRequest(landlordContact.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry8, new StatementDraftSetContactRequest(landlordContact.Id), ct)));
 
         #endregion
 
@@ -680,8 +679,8 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry9 = await AddFullEntryAsync(aug3, aug3, -13.01m,
             "Rueckstellung Musterkasse Muster stadt Unfallversicherung", "Max Mustermann", "Dauerauftrag / Terminueberweisung");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry9, new StatementDraftSetContactRequest(selfContact.Id), ct)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry9, new StatementDraftSetSavingsPlanRequest(unfallSavingsPlan.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry9, new StatementDraftSetContactRequest(selfContact.Id), ct)));
+        Assert.NotNull((await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry9, new StatementDraftSetSavingsPlanRequest(unfallSavingsPlan.Id), ct)));
 
         #endregion
 
@@ -699,7 +698,7 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry10 = await AddFullEntryAsync(aug3, aug3, -15.00m,
             "12--0000-0000000 12-000000 Einzug 1 5 12/12 15.00 EUR 01.08.26-31.08.26", "FitStudio Deutschland GmbH", "Lastschrift");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry10, new StatementDraftSetContactRequest(fitxContact.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry10, new StatementDraftSetContactRequest(fitxContact.Id), ct)));
 
         #endregion
 
@@ -717,8 +716,8 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry11 = await AddFullEntryAsync(aug3, aug3, -5.21m,
             "Rueckstellung Nordkasse Hausratversich erung", "Max Mustermann", "Dauerauftrag / Terminueberweisung");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry11, new StatementDraftSetContactRequest(selfContact.Id), ct)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry11, new StatementDraftSetSavingsPlanRequest(hausratSavingsPlan.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry11, new StatementDraftSetContactRequest(selfContact.Id), ct)));
+        Assert.NotNull((await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry11, new StatementDraftSetSavingsPlanRequest(hausratSavingsPlan.Id), ct)));
 
         #endregion
 
@@ -735,9 +734,9 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry12 = await AddFullEntryAsync(aug3, new DateTime(2026, 07, 31), 8.37m,
             "Zins/Dividende ISIN US0000000001 MUSTERCORP", "", "Zins / Dividende WP");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry12, new StatementDraftSetContactRequest(bankContactId), ct)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntrySecurityAsync(statementDraft.DraftId, entry12,
-            new StatementDraftSetEntrySecurityRequest(musterCorpSecurity.Id, SecurityTransactionType.Dividend, null, null, 1.18m), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry12, new StatementDraftSetContactRequest(bankContactId), ct)));
+        Assert.NotNull((await api.StatementDrafts_SetEntrySecurityAsync(statementDraft.DraftId, entry12,
+            new StatementDraftSetEntrySecurityRequest(musterCorpSecurity.Id, SecurityTransactionType.Dividend, null, null, 1.18m), ct)));
 
         #endregion
 
@@ -755,8 +754,8 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry13 = await AddFullEntryAsync(aug3, aug3, -4.63m,
             "Rueckstellung Nordkasse Haftpflichtve rsicherung", "Max Mustermann", "Dauerauftrag / Terminueberweisung");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry13, new StatementDraftSetContactRequest(selfContact.Id), ct)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry13, new StatementDraftSetSavingsPlanRequest(haftpflichtSavingsPlan.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry13, new StatementDraftSetContactRequest(selfContact.Id), ct)));
+        Assert.NotNull((await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry13, new StatementDraftSetSavingsPlanRequest(haftpflichtSavingsPlan.Id), ct)));
 
         #endregion
 
@@ -764,7 +763,7 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry14 = await AddFullEntryAsync(aug4, aug4, 5000.00m,
             "Transfer Testbausparkasse", "Max Mustermann", "Gutschrift");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry14, new StatementDraftSetContactRequest(selfContact.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry14, new StatementDraftSetContactRequest(selfContact.Id), ct)));
 
         #endregion
 
@@ -781,9 +780,9 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry15 = await AddFullEntryAsync(aug4, new DateTime(2026, 07, 31), 9.67m,
             "Zins/Dividende ISIN US0000000002 BEISPIELAG", "", "Zins / Dividende WP");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry15, new StatementDraftSetContactRequest(bankContactId), ct)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntrySecurityAsync(statementDraft.DraftId, entry15,
-            new StatementDraftSetEntrySecurityRequest(beispielAGSecurity.Id, SecurityTransactionType.Dividend, null, null, 1.36m), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry15, new StatementDraftSetContactRequest(bankContactId), ct)));
+        Assert.NotNull((await api.StatementDrafts_SetEntrySecurityAsync(statementDraft.DraftId, entry15,
+            new StatementDraftSetEntrySecurityRequest(beispielAGSecurity.Id, SecurityTransactionType.Dividend, null, null, 1.36m), ct)));
 
         #endregion
 
@@ -791,7 +790,7 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry16 = await AddFullEntryAsync(aug4, aug4, -5000.00m,
             "Transfer Testbausparkasse", "Max Mustermann Testbausparkasse", "Überweisung");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry16, new StatementDraftSetContactRequest(selfContact.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry16, new StatementDraftSetContactRequest(selfContact.Id), ct)));
 
         #endregion
 
@@ -808,8 +807,8 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry17 = await AddFullEntryAsync(aug4, aug4, -139.00m,
             "Sparrate 123456789 SPARKASSE MUSTERLAND OST", "Max Mustermann", "Lastschrift");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry17, new StatementDraftSetContactRequest(selfContact.Id), ct)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry17, new StatementDraftSetSavingsPlanRequest(sVorsorgeSavingsPlan.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry17, new StatementDraftSetContactRequest(selfContact.Id), ct)));
+        Assert.NotNull((await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry17, new StatementDraftSetSavingsPlanRequest(sVorsorgeSavingsPlan.Id), ct)));
 
         #endregion
 
@@ -822,16 +821,16 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         var entry18 = await AddFullEntryAsync(aug4, aug4, -200.00m,
             "Sparplan Allgemein", "Max Mustermann Testbausparkasse", "Dauerauftrag / Terminueberweisung");
-        (await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry18, new StatementDraftSetContactRequest(selfContact.Id), ct)).Should().NotBeNull();
-        (await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry18, new StatementDraftSetSavingsPlanRequest(sparplanAllgemeinSavingsPlan.Id), ct)).Should().NotBeNull();
+        Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(statementDraft.DraftId, entry18, new StatementDraftSetContactRequest(selfContact.Id), ct)));
+        Assert.NotNull((await api.StatementDrafts_SetEntrySavingsPlanAsync(statementDraft.DraftId, entry18, new StatementDraftSetSavingsPlanRequest(sparplanAllgemeinSavingsPlan.Id), ct)));
 
         #endregion
 
         #region Buchen
 
         var book = await api.StatementDrafts_BookAsync(statementDraft.DraftId, forceWarnings: true, ct);
-        book.Should().NotBeNull();
-        book!.Success.Should().BeTrue();
+        Assert.NotNull(book);
+        Assert.True(book!.Success);
 
         #endregion
 
@@ -843,66 +842,66 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
         async Task<PostingServiceDto> GetSingleContactPostingAsync(Guid contactId, decimal amount, string subject)
         {
             var postings = await api.Postings_GetContactAsync(contactId, 0, 100, null, checkFrom, checkTo, ct);
-            return postings.Should().ContainSingle(p => p.Amount == amount && p.Subject == subject).Subject;
+            return Assert.Single(postings, p => p.Amount == amount && p.Subject == subject);
         }
 
         async Task<PostingServiceDto> GetSingleSavingsPlanPostingAsync(Guid savingsPlanId, decimal amount, string subject)
         {
             var postings = await api.Postings_GetSavingsPlanAsync(savingsPlanId, 0, 100, checkFrom, checkTo, null, ct);
-            return postings.Should().ContainSingle(p => p.Amount == amount && p.Subject == subject).Subject;
+            return Assert.Single(postings, p => p.Amount == amount && p.Subject == subject);
         }
 
         void AssertCore(PostingServiceDto posting, PostingKind kind, DateTime bookingDate, DateTime valutaDate, string? recipientName, string description)
         {
-            posting.Kind.Should().Be(kind);
-            posting.BookingDate.Should().Be(bookingDate);
-            posting.ValutaDate.Should().Be(valutaDate);
-            posting.RecipientName.Should().Be(recipientName);
-            posting.Description.Should().Be(description);
-            posting.IsReversed.Should().BeFalse();
-            posting.IsReversal.Should().BeFalse();
+            Assert.Equal(kind, posting.Kind);
+            Assert.Equal(bookingDate, posting.BookingDate);
+            Assert.Equal(valutaDate, posting.ValutaDate);
+            Assert.Equal(recipientName, posting.RecipientName);
+            Assert.Equal(description, posting.Description);
+            Assert.False(posting.IsReversed);
+            Assert.False(posting.IsReversal);
         }
 
         // Posten 1: Stadtwerke
         var posting1 = await GetSingleContactPostingAsync(stadtwerkeContact.Id, -75.00m, "Vertragskonto 1234567890, Musterweg 1, Musterstadt, Energie");
         AssertCore(posting1, PostingKind.Contact, aug3, aug3, "Stadtwerke Musterstadt GmbH", "Lastschrift");
-        posting1.ContactId.Should().Be(stadtwerkeContact.Id);
+        Assert.Equal(stadtwerkeContact.Id, posting1.ContactId);
 
         // Posten 2: Zahnzusatzversicherung (Kontakt- und Sparplanposten)
         var posting2Contact = await GetSingleContactPostingAsync(selfContact.Id, -10.50m, "Rueckstellung Muster Krankenversiche rung Zahnzusatzversicherung");
         AssertCore(posting2Contact, PostingKind.Contact, aug3, aug3, "Max Mustermann", "Dauerauftrag / Terminueberweisung");
-        posting2Contact.ContactId.Should().Be(selfContact.Id);
-        posting2Contact.SavingsPlanId.Should().BeNull("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does");
+        Assert.Equal(selfContact.Id, posting2Contact.ContactId);
+        TestAssert.WithContext("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does", () => Assert.Null(posting2Contact.SavingsPlanId));
         var posting2SavingsPlan = await GetSingleSavingsPlanPostingAsync(zahnzusatzSavingsPlan.Id, 10.50m, "Rueckstellung Muster Krankenversiche rung Zahnzusatzversicherung");
         AssertCore(posting2SavingsPlan, PostingKind.SavingsPlan, aug3, aug3, "Max Mustermann", "Dauerauftrag / Terminueberweisung");
-        posting2SavingsPlan.SavingsPlanId.Should().Be(zahnzusatzSavingsPlan.Id);
-        posting2SavingsPlan.GroupId.Should().Be(posting2Contact.GroupId);
+        Assert.Equal(zahnzusatzSavingsPlan.Id, posting2SavingsPlan.SavingsPlanId);
+        Assert.Equal(posting2Contact.GroupId, posting2SavingsPlan.GroupId);
 
         // Posten 3: Nordstern
         var posting3 = await GetSingleContactPostingAsync(axaContact.Id, -20.93m, "LV 12345678901 20,93. EUR BTR. 08/2 6");
         AssertCore(posting3, PostingKind.Contact, aug3, aug3, "Nordstern Lebensversicherung AG", "Lastschrift");
-        posting3.ContactId.Should().Be(axaContact.Id);
+        Assert.Equal(axaContact.Id, posting3.ContactId);
 
         // Posten 4: Rundfunkgebuehr
         var posting4Contact = await GetSingleContactPostingAsync(selfContact.Id, -18.36m, "Rueckstellung Rundfunkgebuehr");
         AssertCore(posting4Contact, PostingKind.Contact, aug3, aug3, "Max Mustermann", "Dauerauftrag / Terminueberweisung");
-        posting4Contact.SavingsPlanId.Should().BeNull("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does");
+        TestAssert.WithContext("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does", () => Assert.Null(posting4Contact.SavingsPlanId));
         var posting4SavingsPlan = await GetSingleSavingsPlanPostingAsync(rundfunkSavingsPlan.Id, 18.36m, "Rueckstellung Rundfunkgebuehr");
-        posting4SavingsPlan.GroupId.Should().Be(posting4Contact.GroupId);
+        Assert.Equal(posting4Contact.GroupId, posting4SavingsPlan.GroupId);
 
         // Posten 5: Musterversicherung Krankenhaustagegeld
         var posting5Contact = await GetSingleContactPostingAsync(selfContact.Id, -3.82m, "Rueckstellung Musterversicherung Krankenh austagegeld");
         AssertCore(posting5Contact, PostingKind.Contact, aug3, aug3, "Max Mustermann", "Dauerauftrag / Terminueberweisung");
-        posting5Contact.SavingsPlanId.Should().BeNull("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does");
+        TestAssert.WithContext("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does", () => Assert.Null(posting5Contact.SavingsPlanId));
         var posting5SavingsPlan = await GetSingleSavingsPlanPostingAsync(krankenhaustagegeldSavingsPlan.Id, 3.82m, "Rueckstellung Musterversicherung Krankenh austagegeld");
-        posting5SavingsPlan.GroupId.Should().Be(posting5Contact.GroupId);
+        Assert.Equal(posting5Contact.GroupId, posting5SavingsPlan.GroupId);
 
         // Posten 6: LBS Bausparen
         var posting6Contact = await GetSingleContactPostingAsync(selfContact.Id, -10.00m, "1234509876 10,00");
         AssertCore(posting6Contact, PostingKind.Contact, aug3, aug3, "Musterbausparkasse Nordwest", "Lastschrift");
-        posting6Contact.SavingsPlanId.Should().BeNull("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does");
+        TestAssert.WithContext("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does", () => Assert.Null(posting6Contact.SavingsPlanId));
         var posting6SavingsPlan = await GetSingleSavingsPlanPostingAsync(bausparenSavingsPlan.Id, 10.00m, "1234509876 10,00");
-        posting6SavingsPlan.GroupId.Should().Be(posting6Contact.GroupId);
+        Assert.Equal(posting6Contact.GroupId, posting6SavingsPlan.GroupId);
 
         // Posten 7: Rheinstern
         var posting7 = await GetSingleContactPostingAsync(provinzialContact.Id, -20.64m, "BU - Vorsorge Plus L987654321 01.08 .2026");
@@ -914,9 +913,9 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         // Posten 9: Musterkasse Musterstadt Unfallversicherung
         var posting9Contact = await GetSingleContactPostingAsync(selfContact.Id, -13.01m, "Rueckstellung Musterkasse Muster stadt Unfallversicherung");
-        posting9Contact.SavingsPlanId.Should().BeNull("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does");
+        TestAssert.WithContext("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does", () => Assert.Null(posting9Contact.SavingsPlanId));
         var posting9SavingsPlan = await GetSingleSavingsPlanPostingAsync(unfallSavingsPlan.Id, 13.01m, "Rueckstellung Musterkasse Muster stadt Unfallversicherung");
-        posting9SavingsPlan.GroupId.Should().Be(posting9Contact.GroupId);
+        Assert.Equal(posting9Contact.GroupId, posting9SavingsPlan.GroupId);
 
         // Posten 10: FitStudio
         var posting10 = await GetSingleContactPostingAsync(fitxContact.Id, -15.00m, "12--0000-0000000 12-000000 Einzug 1 5 12/12 15.00 EUR 01.08.26-31.08.26");
@@ -924,62 +923,62 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
 
         // Posten 11: Nordkasse Hausratversicherung
         var posting11Contact = await GetSingleContactPostingAsync(selfContact.Id, -5.21m, "Rueckstellung Nordkasse Hausratversich erung");
-        posting11Contact.SavingsPlanId.Should().BeNull("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does");
+        TestAssert.WithContext("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does", () => Assert.Null(posting11Contact.SavingsPlanId));
         var posting11SavingsPlan = await GetSingleSavingsPlanPostingAsync(hausratSavingsPlan.Id, 5.21m, "Rueckstellung Nordkasse Hausratversich erung");
-        posting11SavingsPlan.GroupId.Should().Be(posting11Contact.GroupId);
+        Assert.Equal(posting11Contact.GroupId, posting11SavingsPlan.GroupId);
 
         // Posten 12: Dividende Muster Corp (Kontakt- und Wertpapierposten, Brutto/Steuer-Split)
         var posting12Contact = await GetSingleContactPostingAsync(bankContactId, 8.37m, "Zins/Dividende ISIN US0000000001 MUSTERCORP");
         AssertCore(posting12Contact, PostingKind.Contact, aug3, new DateTime(2026, 07, 31), null, "Zins / Dividende WP");
-        posting12Contact.SecurityId.Should().BeNull("Contact-kind postings never carry a SecurityId - only the linked Security-kind postings do");
+        TestAssert.WithContext("Contact-kind postings never carry a SecurityId - only the linked Security-kind postings do", () => Assert.Null(posting12Contact.SecurityId));
         var musterCorpPostings = await api.Postings_GetSecurityAsync(musterCorpSecurity.Id, 0, 100, checkFrom, checkTo, ct);
-        musterCorpPostings.Should().HaveCount(2);
-        var posting12Dividend = musterCorpPostings.Should().ContainSingle(p => p.SecuritySubType == SecurityPostingSubType.Dividend).Subject;
-        posting12Dividend.Amount.Should().Be(9.55m);
-        var posting12Tax = musterCorpPostings.Should().ContainSingle(p => p.SecuritySubType == SecurityPostingSubType.Tax).Subject;
-        posting12Tax.Amount.Should().Be(-1.18m);
-        posting12Dividend.GroupId.Should().Be(posting12Contact.GroupId);
-        posting12Tax.GroupId.Should().Be(posting12Contact.GroupId);
+        Assert.Equal(2, (musterCorpPostings).Count());
+        var posting12Dividend = Assert.Single(musterCorpPostings, p => p.SecuritySubType == SecurityPostingSubType.Dividend);
+        Assert.Equal(9.55m, posting12Dividend.Amount);
+        var posting12Tax = Assert.Single(musterCorpPostings, p => p.SecuritySubType == SecurityPostingSubType.Tax);
+        Assert.Equal(-1.18m, posting12Tax.Amount);
+        Assert.Equal(posting12Contact.GroupId, posting12Dividend.GroupId);
+        Assert.Equal(posting12Contact.GroupId, posting12Tax.GroupId);
 
         // Posten 13: Nordkasse Haftpflichtversicherung
         var posting13Contact = await GetSingleContactPostingAsync(selfContact.Id, -4.63m, "Rueckstellung Nordkasse Haftpflichtve rsicherung");
-        posting13Contact.SavingsPlanId.Should().BeNull("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does");
+        TestAssert.WithContext("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does", () => Assert.Null(posting13Contact.SavingsPlanId));
         var posting13SavingsPlan = await GetSingleSavingsPlanPostingAsync(haftpflichtSavingsPlan.Id, 4.63m, "Rueckstellung Nordkasse Haftpflichtve rsicherung");
-        posting13SavingsPlan.GroupId.Should().Be(posting13Contact.GroupId);
+        Assert.Equal(posting13Contact.GroupId, posting13SavingsPlan.GroupId);
 
         // Posten 14: Transfer Testbausparkasse +5000 (Selbstkontakt)
         var posting14 = await GetSingleContactPostingAsync(selfContact.Id, 5000.00m, "Transfer Testbausparkasse");
         AssertCore(posting14, PostingKind.Contact, aug4, aug4, "Max Mustermann", "Gutschrift");
-        posting14.GroupId.Should().NotBe(Guid.Empty);
+        Assert.NotEqual(Guid.Empty, posting14.GroupId);
 
         // Posten 15: Dividende Beispiel AG
         var posting15Contact = await GetSingleContactPostingAsync(bankContactId, 9.67m, "Zins/Dividende ISIN US0000000002 BEISPIELAG");
         AssertCore(posting15Contact, PostingKind.Contact, aug4, new DateTime(2026, 07, 31), null, "Zins / Dividende WP");
-        posting15Contact.SecurityId.Should().BeNull("Contact-kind postings never carry a SecurityId - only the linked Security-kind postings do");
+        TestAssert.WithContext("Contact-kind postings never carry a SecurityId - only the linked Security-kind postings do", () => Assert.Null(posting15Contact.SecurityId));
         var beispielAGPostings = await api.Postings_GetSecurityAsync(beispielAGSecurity.Id, 0, 100, checkFrom, checkTo, ct);
-        beispielAGPostings.Should().HaveCount(2);
-        var posting15Dividend = beispielAGPostings.Should().ContainSingle(p => p.SecuritySubType == SecurityPostingSubType.Dividend).Subject;
-        posting15Dividend.Amount.Should().Be(11.03m);
-        var posting15Tax = beispielAGPostings.Should().ContainSingle(p => p.SecuritySubType == SecurityPostingSubType.Tax).Subject;
-        posting15Tax.Amount.Should().Be(-1.36m);
+        Assert.Equal(2, (beispielAGPostings).Count());
+        var posting15Dividend = Assert.Single(beispielAGPostings, p => p.SecuritySubType == SecurityPostingSubType.Dividend);
+        Assert.Equal(11.03m, posting15Dividend.Amount);
+        var posting15Tax = Assert.Single(beispielAGPostings, p => p.SecuritySubType == SecurityPostingSubType.Tax);
+        Assert.Equal(-1.36m, posting15Tax.Amount);
 
         // Posten 16: Transfer Testbausparkasse -5000 (Selbstkontakt)
         var posting16 = await GetSingleContactPostingAsync(selfContact.Id, -5000.00m, "Transfer Testbausparkasse");
         AssertCore(posting16, PostingKind.Contact, aug4, aug4, "Max Mustermann Testbausparkasse", "Überweisung");
-        posting16.GroupId.Should().NotBe(posting14.GroupId, "each booked transfer forms its own mirror group, even though both share the same subject");
+        TestAssert.WithContext("each booked transfer forms its own mirror group, even though both share the same subject", () => Assert.NotEqual(posting14.GroupId, posting16.GroupId));
 
         // Posten 17: Sparrate S-Vorsorge
         var posting17Contact = await GetSingleContactPostingAsync(selfContact.Id, -139.00m, "Sparrate 123456789 SPARKASSE MUSTERLAND OST");
-        posting17Contact.SavingsPlanId.Should().BeNull("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does");
+        TestAssert.WithContext("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does", () => Assert.Null(posting17Contact.SavingsPlanId));
         var posting17SavingsPlan = await GetSingleSavingsPlanPostingAsync(sVorsorgeSavingsPlan.Id, 139.00m, "Sparrate 123456789 SPARKASSE MUSTERLAND OST");
-        posting17SavingsPlan.GroupId.Should().Be(posting17Contact.GroupId);
+        Assert.Equal(posting17Contact.GroupId, posting17SavingsPlan.GroupId);
 
         // Posten 18: Sparplan Allgemein (Selbstkontakt + Sparplan, aber ohne Budgetzweck)
         var posting18Contact = await GetSingleContactPostingAsync(selfContact.Id, -200.00m, "Sparplan Allgemein");
         AssertCore(posting18Contact, PostingKind.Contact, aug4, aug4, "Max Mustermann Testbausparkasse", "Dauerauftrag / Terminueberweisung");
-        posting18Contact.SavingsPlanId.Should().BeNull("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does");
+        TestAssert.WithContext("Contact-kind postings never carry a SavingsPlanId - only the linked SavingsPlan-kind posting does", () => Assert.Null(posting18Contact.SavingsPlanId));
         var posting18SavingsPlan = await GetSingleSavingsPlanPostingAsync(sparplanAllgemeinSavingsPlan.Id, 200.00m, "Sparplan Allgemein");
-        posting18SavingsPlan.GroupId.Should().Be(posting18Contact.GroupId);
+        Assert.Equal(posting18Contact.GroupId, posting18SavingsPlan.GroupId);
 
         #endregion
 
@@ -998,9 +997,9 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
             DateBasis: BudgetReportDateBasis.BookingDate);
 
         var report = await api.Budgets_GetReportAsync(reportRequest, ct);
-        report.Should().NotBeNull();
+        Assert.NotNull(report);
         var rawReport = await api.Budgets_GetReportRawAsync(reportRequest, ct);
-        rawReport.Should().NotBeNull();
+        Assert.NotNull(rawReport);
 
         // Full-field check of a BudgetReportPurposeDto row: Name, Budget (the rule-derived expectation
         // summed over all 12 months of the report range), Actual, and the values Budget/Actual imply -
@@ -1010,14 +1009,14 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
         // SourceType/SourceId, which the previous version of this test never checked at all.
         void AssertPurposeRow(BudgetReportPurposeDto row, string expectedName, decimal expectedBudget, decimal expectedActual, BudgetSourceType expectedSourceType, Guid expectedSourceId)
         {
-            row.Name.Should().Be(expectedName);
-            row.Budget.Should().Be(expectedBudget);
-            row.Actual.Should().Be(expectedActual);
+            Assert.Equal(expectedName, row.Name);
+            Assert.Equal(expectedBudget, row.Budget);
+            Assert.Equal(expectedActual, row.Actual);
             var expectedDelta = expectedActual - expectedBudget;
-            row.Delta.Should().Be(expectedDelta);
-            row.DeltaPct.Should().Be(expectedBudget == 0m ? 0m : expectedDelta / Math.Abs(expectedBudget));
-            row.SourceType.Should().Be(expectedSourceType);
-            row.SourceId.Should().Be(expectedSourceId);
+            Assert.Equal(expectedDelta, row.Delta);
+            Assert.Equal(expectedBudget == 0m ? 0m : expectedDelta / Math.Abs(expectedBudget), row.DeltaPct);
+            Assert.Equal(expectedSourceType, row.SourceType);
+            Assert.Equal(expectedSourceId, row.SourceId);
         }
 
         // Steuer / Rueckstellung Rundfunkgebuehr: Monatsregel -18.36 (Tag 1, x12 = -220.32) und
@@ -1084,16 +1083,16 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
         // zugeordnet, wenn der Bericht (wie die echte UI per Default) ueber mehrere Monate (Months: 12)
         // abgefragt wird - anders als bei einer einmonatigen Abfrage (siehe oben), bei der der Posten
         // gar keinem Budgetzweck zugeordnet wird.
-        var nordsternPosting = nordsternRawPurpose.Postings.Should().ContainSingle(p => p.Amount == -20.93m && p.PostingId == posting3.Id).Subject;
-        nordsternPosting.IsValuedForBudgetPurpose.Should().BeTrue();
+        var nordsternPosting = Assert.Single(nordsternRawPurpose.Postings, p => p.Amount == -20.93m && p.PostingId == posting3.Id);
+        Assert.True(nordsternPosting.IsValuedForBudgetPurpose);
         // Budget: 12 natuerliche Monatsvorkommen (Tag 11) x -20.93 = -251.16. Das 13. (hereinragende)
         // Vorkommen vom Vormonat wird - seit der Korrektur - NICHT mitgezaehlt (siehe
         // MonthlyBudgetExpectationPosting.IsCarriedOverFromPriorPeriod/BudgetedDisplayAmount), da es sonst
         // gemeinsam mit dem natuerlichen ersten Monatsvorkommen im selben Berichtsmonat doppelt zaehlen wuerde.
         AssertPurposeRow(nordsternPurposeRow, "Nordstern Berufsunfähigkeit", -251.16m, -20.93m, BudgetSourceType.Contact, axaContact.Id);
 
-        var rheinsternPosting = rheinsternRawPurpose.Postings.Should().ContainSingle(p => p.Amount == -20.64m && p.PostingId == posting7.Id).Subject;
-        rheinsternPosting.IsValuedForBudgetPurpose.Should().BeTrue();
+        var rheinsternPosting = Assert.Single(rheinsternRawPurpose.Postings, p => p.Amount == -20.64m && p.PostingId == posting7.Id);
+        Assert.True(rheinsternPosting.IsValuedForBudgetPurpose);
         AssertPurposeRow(rheinsternPurposeRow, "Rheinstern Berufsunfähigkeit", -247.68m, -20.64m, BudgetSourceType.Contact, provinzialContact.Id);
 
         // Ein Posten, der bereits korrekt seinem Budgetzweck zugeordnet ist (siehe oben), darf NICHT
@@ -1101,12 +1100,10 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
         // Budgetbericht.ExpandRuleOccurrences (siehe Klassenkommentar) schlugen beide Assertions fehl, da
         // der eng auf einen Monat begrenzte "unbudgeted"-Bericht die von Ende Juli hereinreichende
         // Regel-Periode nicht kannte.
-        nordsternAlsoInUnbudgeted.Should().BeFalse(
-            "der Nordstern-Posten vom 03.08. ist bereits korrekt seinem Budgetzweck zugeordnet und darf nicht zusaetzlich " +
-            "unter den nicht budgetierten Posten gefuehrt werden");
-        rheinsternAlsoInUnbudgeted.Should().BeFalse(
-            "der Rheinstern-Posten vom 03.08. ist bereits korrekt seinem Budgetzweck zugeordnet und darf nicht zusaetzlich " +
-            "unter den nicht budgetierten Posten gefuehrt werden");
+        TestAssert.WithContext("der Nordstern-Posten vom 03.08. ist bereits korrekt seinem Budgetzweck zugeordnet und darf nicht zusaetzlich " +
+            "unter den nicht budgetierten Posten gefuehrt werden", () => Assert.False(nordsternAlsoInUnbudgeted));
+        TestAssert.WithContext("der Rheinstern-Posten vom 03.08. ist bereits korrekt seinem Budgetzweck zugeordnet und darf nicht zusaetzlich " +
+            "unter den nicht budgetierten Posten gefuehrt werden", () => Assert.False(rheinsternAlsoInUnbudgeted));
 
         // Zweiter, urspruenglich unabhaengig gemeldeter Fehler: mit CategoryValueScope.LastInterval (dem
         // Default der echten UI) zeigte der Bericht fuer August bei Nordstern Budget=-20.93/Actual=0/
@@ -1118,9 +1115,9 @@ public sealed class ApiClientBudgetReportUnbudgetedMirrorTests : IClassFixture<T
         var lastIntervalReport = await api.Budgets_GetReportAsync(lastIntervalRequest, ct);
         var lastIntervalNordstern = lastIntervalReport.Categories.Single(c => c.Id == budgetCategoryVersicherungen!.Id)
             .Purposes.Single(p => p.Id == budgetPurposeAxa.Id);
-        lastIntervalNordstern.Budget.Should().Be(-20.93m);
-        lastIntervalNordstern.Actual.Should().Be(-20.93m);
-        lastIntervalNordstern.Delta.Should().Be(0.00m);
+        Assert.Equal(-20.93m, lastIntervalNordstern.Budget);
+        Assert.Equal(-20.93m, lastIntervalNordstern.Actual);
+        Assert.Equal(0.00m, lastIntervalNordstern.Delta);
 
         #endregion
     }

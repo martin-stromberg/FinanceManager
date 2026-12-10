@@ -2,7 +2,7 @@
 @inject FinanceManager.Shared.IApiClient Api
 @inject IStringLocalizer<Pages> Localizer
 
-<div style="min-width:320px;">
+<div class="security-prices-backfill">
     <div class="row">
         <label>@Localizer["Dlg_From"]</label>
         <input type="date" @bind-value="FromDate" @bind-value:event="onchange" />

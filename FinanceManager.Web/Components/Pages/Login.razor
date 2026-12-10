@@ -1,6 +1,7 @@
 @page "/login"
 @rendermode InteractiveServer
 @using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Http
 @inject IJSRuntime JS
 @using FinanceManager.Application.Users
 @using FinanceManager.Web.Infrastructure.Auth
@@ -30,7 +31,7 @@
         <InputText id="login-pass" @bind-Value="_model.Password" Type="password" autocomplete="current-password" />
         <ValidationMessage For="() => _model.Password" />
     </div>
-    <div style="margin-top:1.25rem;">
+    <div class="auth-form-actions">
         <button type="submit" disabled="@_busy">
             @(_busy ? Localizer["Button_Wait"] : Localizer["Button_Login"])
         </button>
@@ -38,6 +39,8 @@
 </EditForm>
 
 @code {
+    private const string LoginRateLimitedErrorCode = "Err_LoginRateLimited";
+
     private readonly LoginVm _model = new();
     private bool _busy;
     private string? _error;
@@ -73,9 +76,14 @@
             var result = await JS.InvokeAsync<AuthJsResult>("fmAuthLogin", username, password);
             if (!result.ok)
             {
-                _error = string.IsNullOrWhiteSpace(result.error)
-                    ? Localizer["Error_LoginFailed"]
-                    : result.error;
+                var isRateLimited = result.status == StatusCodes.Status429TooManyRequests
+                    || string.Equals(result.code, LoginRateLimitedErrorCode, StringComparison.Ordinal)
+                    || string.Equals(result.error, LoginRateLimitedErrorCode, StringComparison.Ordinal);
+                _error = isRateLimited
+                    ? Localizer["Error_LoginRateLimited"]
+                    : string.IsNullOrWhiteSpace(result.error)
+                        ? Localizer["Error_LoginFailed"]
+                        : result.error;
             }
             else
             {
@@ -105,6 +113,8 @@
     private sealed class AuthJsResult
     {
         public bool ok { get; set; }
+        public int status { get; set; }
+        public string? code { get; set; }
         public string? error { get; set; }
     }
 }

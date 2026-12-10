@@ -64,22 +64,22 @@ public sealed class StatementDraftEntriesStatusColumnE2ETests
         await Assertions.Expect(page.Locator(".card-embedded-list table.fm-table tbody tr")).ToHaveCountAsync(4, new() { Timeout = 15000 });
 
         var headerCell = page.Locator(".card-embedded-list table.fm-table thead tr th").Last;
-        (await headerCell.InnerTextAsync()).Trim().Should().Be("Status");
+        Assert.Equal("Status", (await headerCell.InnerTextAsync()).Trim());
 
         var actualTexts = new List<string>();
         foreach (var (status, entry) in seeded.Entries)
         {
             var text = (await DesktopStatusCell(page, entry.Recipient).InnerTextAsync()).Trim();
-            text.Should().Be(expected[status]);
+            Assert.Equal(expected[status], text);
             actualTexts.Add(text);
         }
 
-        actualTexts.Should().NotContain("AlreadyBooked");
+        Assert.DoesNotContain("AlreadyBooked", actualTexts);
         if (culture == "de-DE")
         {
-            actualTexts.Should().NotContain("Open");
-            actualTexts.Should().NotContain("Announced");
-            actualTexts.Should().NotContain("Accounted");
+            Assert.DoesNotContain("Open", actualTexts);
+            Assert.DoesNotContain("Announced", actualTexts);
+            Assert.DoesNotContain("Accounted", actualTexts);
         }
 
         foreach (var (status, entry) in seeded.Entries)
@@ -87,11 +87,11 @@ public sealed class StatementDraftEntriesStatusColumnE2ETests
             var rowClass = await DesktopRow(page, entry.Recipient).GetAttributeAsync("class");
             if (status == StatementDraftEntryStatus.AlreadyBooked)
             {
-                (rowClass ?? string.Empty).Should().Contain("muted-row");
+                Assert.Contains("muted-row", (rowClass ?? string.Empty), StringComparison.Ordinal);
             }
             else
             {
-                (rowClass ?? string.Empty).Should().NotContain("muted-row");
+                Assert.DoesNotContain("muted-row", (rowClass ?? string.Empty), StringComparison.Ordinal);
             }
         }
     }
@@ -122,15 +122,15 @@ public sealed class StatementDraftEntriesStatusColumnE2ETests
         foreach (var (status, entry) in seeded.Entries)
         {
             var text = (await QuickEditStatusCell(page, entry.EntryId).InnerTextAsync()).Trim();
-            text.Should().Be(expected[status]);
+            Assert.Equal(expected[status], text);
             if (!string.Equals(expected[status], status.ToString(), StringComparison.Ordinal))
             {
-                text.Should().NotBe(status.ToString());
+                Assert.NotEqual(status.ToString(), text);
             }
         }
 
         var alreadyBookedRowClass = await page.Locator($"#qe_row_{seeded.Entries[StatementDraftEntryStatus.AlreadyBooked].EntryId}").GetAttributeAsync("class");
-        (alreadyBookedRowClass ?? string.Empty).Should().Contain("muted-row");
+        Assert.Contains("muted-row", (alreadyBookedRowClass ?? string.Empty), StringComparison.Ordinal);
     }
 
     private sealed record SeededStatusEntry(Guid EntryId, string Recipient);
