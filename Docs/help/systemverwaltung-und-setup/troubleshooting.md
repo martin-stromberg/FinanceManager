@@ -119,6 +119,33 @@
 
 > **Hinweis:** Direkter HTTP-Zugriff im LAN benötigt keine Konfiguration und bleibt funktionsfähig.
 
+## Anmeldung erfolgreich, aber die Oberfläche lädt keine Daten (interne 401)
+
+**Symptom:** Der Login ist serverseitig erfolgreich und das Auth-Cookie wird gesetzt, aber die Oberfläche zeigt anschließend keine Daten bzw. kehrt auf die Anmeldeseite zurück. Im Serverlog erscheinen interne API-Aufrufe mit `401` ohne jede Token-Validierungsfehlermeldung (`Bearer was not authenticated`).
+
+**Ursache:** Die serverseitigen internen API-Aufrufe erreichen die Anwendung ohne Bearer-Token. Typische Konstellationen:
+
+1. Die Anwendung läuft in einer veralteten Programmversion hinter einem TLS-terminierenden Reverse-Proxy: Die internen Aufrufe nahmen den öffentlichen Umweg über den Proxy („Hairpin"), dessen origin-übergreifender HTTP→HTTPS-Redirect den `Authorization`-Header verwirft. Behoben — interne Aufrufe zielen in der plain-HTTP-Topologie automatisch direkt auf den eigenen Listener (siehe [Server-Installation](server-installation.md), Abschnitt B).
+2. `Api:BaseAddress` ist explizit auf eine öffentliche oder anderweitig redirectende Adresse gesetzt — der konfigurierte Wert hat stets Vorrang und umgeht damit die automatische Listener-Adressierung.
+3. Gemischte Topologie: Die Anwendung lauscht gleichzeitig auf HTTP **und** HTTPS (oder ein HTTPS-Port ist konfiguriert) hinter einem TLS-terminierenden Proxy. In dieser Kombination kann keine sichere interne Adresse automatisch abgeleitet werden; ohne explizite Konfiguration bleibt der öffentliche Umweg bestehen.
+
+**Lösung:**
+1. Die Programmversion aktualisieren, falls sie den Loopback-Fix noch nicht enthält.
+2. Ein gesetztes `Api:BaseAddress` prüfen: In der Standard-Reverse-Proxy-Topologie leer lassen oder direkt auf den internen plain-HTTP-Listener zeigen lassen (z. B. `Api__BaseAddress=http://127.0.0.1:5003` — bei Unterpfad-Betrieb inklusive PathBase, z. B. `http://127.0.0.1:5003/finance`).
+3. Bei gemischten HTTP+HTTPS-Listenern hinter einem TLS-terminierenden Proxy: Diese Topologie ist nicht automatisch abgedeckt. Ein plain-HTTP-Wert in `Api:BaseAddress` ist hier **keine** funktionierende Lösung, weil `UseHttpsRedirection` auch den explizit adressierten plain-HTTP-Self-Call auf HTTPS redirecten und .NET dabei den `Authorization`-Header erneut verwerfen würde. Empfohlen ist, den internen HTTPS-Listener/HTTPS-Port zu entfernen und die Anwendung plain-HTTP-only hinter dem Proxy zu betreiben (danach greift die automatische Listener-Adressierung); erst dann `Api:BaseAddress` wie unter 2. leer lassen oder auf den plain-HTTP-Listener zeigen. Wo gemischte Listener bewusst beibehalten werden (Betreiberfall ohne produktseitig garantierte Abhilfe), müsste `Api:BaseAddress` eine HTTPS-Adresse ohne weiteren Redirect und mit für die Server-Zertifikatsvalidierung passendem/vertrauenswürdigem Zertifikat sein — typischerweise die öffentliche HTTPS-Adresse, sofern Hairpin/DNS/Zertifikat funktionieren; zusätzlich muss die Forwarded-Headers-Vertrauenskonfiguration (`ReverseProxy:KnownProxies`/`KnownNetworks`) korrekt sein, damit öffentlicher HTTPS-Verkehr nicht selbst falsch redirectet wird (Details siehe [Server-Installation](server-installation.md), Abschnitt B). Anschließend die Anwendung neu starten.
+
+**Diagnose:** Zur produktiven Nachdiagnose kann die nicht-sensitive `AuthHandoff.*`-Diagnose auf Debug-Level aktiviert werden. Sie protokolliert ausschließlich boolesche Zustände (z. B. Token vorhanden ja/nein), Auflösungs- und Host-Klassen der internen Basisadresse sowie Pfadklassen, in denen GUIDs, numerische IDs und IBANs maskiert sind; Query-Werte werden grundsätzlich nicht protokolliert. Tokens, Cookies, Handoff-Keys und Benutzer-IDs sind niemals Teil dieser Ereignisse. Im Produktionsdefault ist die Diagnose inert (Debug-Level unterhalb der konfigurierten Schwellwerte). Aktivierung per Environment-Variablen und Neustart:
+
+```bash
+Logging__LogLevel__FinanceManager.Web.Infrastructure.Auth=Debug
+Logging__LogLevel__FinanceManager.Web.Infrastructure.RequestLoggingMiddleware=Debug
+Logging__LogLevel__InternalApiBaseAddress=Debug
+```
+
+Das Ereignis `AuthHandoff.InternalApiBaseAddress` zeigt je Client-Erzeugung den Auflösungspfad (`configured`/`loopback`/`request-derived`/`fallback`); `Resolution=loopback` belegt die aktive Listener-Adressierung. Nach der Diagnose sollten die Variablen wieder entfernt werden.
+
+> **Hinweis:** Die interne Listener-Adressierung ist unabhängig von der Forwarded-Headers-Konfiguration — der Login funktioniert auch ohne eingetragene `ReverseProxy:KnownProxies`/`KnownNetworks`. Diese Konfiguration bleibt dennoch erforderlich, damit Client-IP und Protokoll korrekt übernommen werden (Rate-Limits, IP-Sperren, Cookie-`Secure`-Attribut) — siehe vorheriger Abschnitt.
+
 ## Backup-Datei kann nach dem Update nicht heruntergeladen werden
 
 **Symptom:** Ein vor dem Update erstelltes Backup lässt sich nicht herunterladen oder wiederherstellen (`404`).

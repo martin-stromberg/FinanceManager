@@ -71,6 +71,8 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
     private readonly Dictionary<PlaywrightBrowserEngine, IBrowser> _browsers = new();
     private Process? _server;
     private string? _baseUrl;
+    private string? _directBaseUrl;
+    private int _httpPort;
     private string? _dbPath;
     private string? _updatesSourceDir;
     private string? _updatesWorkingDir;
@@ -78,8 +80,11 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
     private string? _releaseMetadataPath;
     private string? _originalReleaseMetadata;
     private EventHandler? _processExitHandler;
-    private readonly StringBuilder _serverOutput = new();
-    private readonly StringBuilder _serverError = new();
+    // Single ordered capture for stdout AND stderr (iteration 2 review, log-windowing fix): both
+    // streams are appended to the same builder under one lock in arrival order. Separate per-stream
+    // buffers made offset-based windowing inconsistent, because the concatenation order (stdout
+    // followed by stderr) does not match the summed offset once stderr content exists.
+    private readonly StringBuilder _serverLog = new();
 
     /// <summary>
     /// The base URL of the running test server (e.g. <c>https://127.0.0.1:{port}</c>), for navigating to
@@ -87,6 +92,11 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
     /// </summary>
     /// <returns>The result.</returns>
     public string BaseUrl => _baseUrl ?? throw new InvalidOperationException("The Playwright server is not initialized.");
+
+    /// <summary>The plain-HTTP loopback base address the server also listens on (used by the internal API client).</summary>
+    public string InternalHttpBaseAddress => _httpPort == 0
+        ? throw new InvalidOperationException("The Playwright server is not initialized.")
+        : $"http://127.0.0.1:{_httpPort}/";
 
     /// <summary>
     /// Filesystem path to the SQLite database backing the running test server, for seeding data directly
@@ -103,7 +113,9 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
     public virtual async ValueTask InitializeAsync()
     {
         var port = GetFreePort();
-        _baseUrl = $"https://127.0.0.1:{port}";
+        _httpPort = port + 1;
+        _directBaseUrl = GetDirectBaseUrl(port, _httpPort);
+        _baseUrl = _directBaseUrl;
         _dbPath = Path.Combine(Path.GetTempPath(), $"financemanager-e2e-{Guid.NewGuid():N}.db");
         _updatesSourceDir = Path.Combine(Path.GetTempPath(), $"financemanager-e2e-update-source-{Guid.NewGuid():N}");
         _updatesWorkingDir = Path.Combine(Path.GetTempPath(), $"financemanager-e2e-update-working-{Guid.NewGuid():N}");
@@ -366,6 +378,12 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
         startInfo.Environment["RateLimiting__AuthLogin__WindowSeconds"] = "30";
         startInfo.Environment["Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command"] = "Information";
         startInfo.Environment["Logging__LogLevel__Microsoft.Extensions.Http"] = "Information";
+        // Non-sensitive auth handoff diagnostics (issue #680): the provider logs scope/cookie/cache
+        // booleans at Debug level; the handler type lives in the global namespace, hence the short category.
+        startInfo.Environment["Logging__LogLevel__FinanceManager.Web.Infrastructure.Auth"] = "Debug";
+        startInfo.Environment["Logging__LogLevel__AuthenticatedHttpClientHandler"] = "Debug";
+        startInfo.Environment["Logging__LogLevel__FinanceManager.Web.Infrastructure.RequestLoggingMiddleware"] = "Debug";
+        startInfo.Environment["Logging__LogLevel__InternalApiBaseAddress"] = "Debug";
         startInfo.Environment["E2E__AccountStatisticsFaultInjectionEnabled"] = "true";
         startInfo.Environment["E2E__AccountStatisticsFaultFile"] = _accountStatisticsFaultFile;
         startInfo.Environment["ConnectionStrings__Default"] = $"Data Source={dbPath}";
@@ -391,9 +409,9 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
         {
             if (!string.IsNullOrWhiteSpace(e.Data))
             {
-                lock (_serverOutput)
+                lock (_serverLog)
                 {
-                    _serverOutput.AppendLine(e.Data);
+                    _serverLog.AppendLine(e.Data);
                 }
             }
         };
@@ -401,9 +419,9 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
         {
             if (!string.IsNullOrWhiteSpace(e.Data))
             {
-                lock (_serverError)
+                lock (_serverLog)
                 {
-                    _serverError.AppendLine(e.Data);
+                    _serverLog.AppendLine(e.Data);
                 }
             }
         };
@@ -419,6 +437,28 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
     /// <param name="webDll">The resolved application assembly path.</param>
     protected virtual void ConfigureServerEnvironment(ProcessStartInfo startInfo, string webDll)
     {
+    }
+
+    /// <summary>
+    /// The address of the application server itself, used for the readiness probe and as the forward
+    /// target of test proxies - independent of the public URL browsers navigate to. Specialized
+    /// fixtures that change the listener layout (e.g. plain-HTTP-only behind a test reverse proxy)
+    /// override this together with <see cref="ConfigureServerEnvironment"/>.
+    /// </summary>
+    /// <param name="port">The primary (HTTPS in the default layout) port.</param>
+    /// <param name="httpPort">The plain-HTTP port (<paramref name="port"/> + 1).</param>
+    /// <returns>The direct application base URL.</returns>
+    protected virtual string GetDirectBaseUrl(int port, int httpPort) => $"https://127.0.0.1:{port}";
+
+    /// <summary>
+    /// Redirects the public base URL used for browser contexts and navigation away from the direct
+    /// application address - used by the reverse-proxy fixtures once their forwarder is listening,
+    /// so browsers and API helpers talk to the proxy exactly like a production client.
+    /// </summary>
+    /// <param name="publicBaseUrl">The public base URL to advertise through <see cref="BaseUrl"/>.</param>
+    protected void SetPublicBaseUrl(string publicBaseUrl)
+    {
+        _baseUrl = publicBaseUrl.TrimEnd('/');
     }
 
     private async Task WaitForServerAsync()
@@ -443,7 +483,7 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
 
             try
             {
-                using var response = await client.GetAsync($"{BaseUrl}/login");
+                using var response = await client.GetAsync($"{_directBaseUrl}/login");
                 if (response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.Redirect || response.StatusCode == HttpStatusCode.RedirectKeepVerb)
                 {
                     return;
@@ -457,20 +497,125 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
             await Task.Delay(1000);
         }
 
-        throw new TimeoutException($"The Playwright test server did not become ready at {BaseUrl}. Logs: {GetServerLogs()}", lastError);
+        throw new TimeoutException($"The Playwright test server did not become ready at {_directBaseUrl}. Logs: {GetServerLogs()}", lastError);
     }
 
     internal string GetServerLogs()
     {
-        lock (_serverOutput)
-            lock (_serverError)
+        lock (_serverLog)
+        {
+            return _serverLog.ToString();
+        }
+    }
+
+    /// <summary>
+    /// Captures the current cumulative server-log length as a marker, so a test can later retrieve only
+    /// the output appended after this point via <see cref="GetServerLogsSince"/> (issue #680 diagnostics).
+    /// The capture is a single ordered stream, so the offset is an exact cut position.
+    /// </summary>
+    /// <returns>The cumulative character count of the captured server output.</returns>
+    internal int GetServerLogOffset()
+    {
+        lock (_serverLog)
+        {
+            return _serverLog.Length;
+        }
+    }
+
+    /// <summary>
+    /// Returns the server output appended since the offset captured with <see cref="GetServerLogOffset"/>.
+    /// Note that stdout/stderr of the child process are drained asynchronously - tests asserting the
+    /// presence of log events should use <see cref="WaitForServerLogsSinceAsync"/> instead of a
+    /// one-shot read, because the expected events may not have been captured yet at the moment the
+    /// browser-side state is reached.
+    /// </summary>
+    /// <param name="offset">Offset previously returned by <see cref="GetServerLogOffset"/>.</param>
+    /// <returns>The server output appended after the offset.</returns>
+    internal string GetServerLogsSince(int offset)
+    {
+        lock (_serverLog)
+        {
+            return _serverLog.Length <= offset ? string.Empty : _serverLog.ToString(offset, _serverLog.Length - offset);
+        }
+    }
+
+    /// <summary>
+    /// Polls the server output captured since <paramref name="offset"/> until
+    /// <paramref name="condition"/> accepts it or the timeout elapses, then returns the final snapshot
+    /// (iteration 2 review: log assertions must synchronize against the asynchronous stdout/stderr
+    /// capture instead of reading once and flaking). This is condition-driven polling, not a fixed
+    /// sleep: a satisfied condition returns immediately.
+    /// </summary>
+    /// <param name="offset">Offset previously returned by <see cref="GetServerLogOffset"/>.</param>
+    /// <param name="condition">Predicate evaluated against each snapshot; typically a set of regex matches.</param>
+    /// <param name="timeout">Maximum wait time; defaults to 15 seconds.</param>
+    /// <returns>The final log snapshot - the satisfying one when the condition was met in time, otherwise the last observed one.</returns>
+    internal async Task<string> WaitForServerLogsSinceAsync(int offset, Func<string, bool> condition, TimeSpan? timeout = null)
+    {
+        var deadline = DateTimeOffset.UtcNow + (timeout ?? TimeSpan.FromSeconds(15));
+        var snapshot = GetServerLogsSince(offset);
+        while (!condition(snapshot) && DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(200);
+            snapshot = GetServerLogsSince(offset);
+        }
+
+        return snapshot;
+    }
+
+    /// <summary>
+    /// Polls the server output captured since <paramref name="offset"/> until the capture has remained
+    /// unchanged for a full quiet period, then returns the stabilized snapshot (iteration 3 review:
+    /// negative log assertions such as "no internal 401" must not be evaluated on an early positive
+    /// snapshot, because concurrent internal requests may still be in flight or still sitting in the
+    /// asynchronous stdout/stderr drain). This is condition-driven polling, not a fixed sleep: the
+    /// method returns as soon as the log has been silent for <paramref name="quietPeriod"/>.
+    /// <para>
+    /// Intended use: first synchronize the positive expectations with
+    /// <see cref="WaitForServerLogsSinceAsync"/>, THEN call this method and evaluate both positive and
+    /// negative assertions on its returned snapshot. The quiet window closes only when no further
+    /// request-correlated output arrives; classification events are written after their response
+    /// completed, so any in-flight internal request extends the window until its outcome (including
+    /// a late 401) is captured.
+    /// </para>
+    /// <para>
+    /// Known limitation: the quiet criterion applies to the entire ordered capture. Background
+    /// services of this application only log on failure (verified for the seeded E2E configuration;
+    /// the security-price worker is disabled), and Blazor circuit retention produces no periodic
+    /// output, so once browser traffic ends the capture genuinely goes quiet. Should a future
+    /// keepalive-style periodic log line ever appear, the bounded <paramref name="timeout"/> prevents
+    /// an endless wait - the method then returns the last observed snapshot, which is strictly no
+    /// worse than the previous one-shot read, and the degradation must be re-evaluated.
+    /// </para>
+    /// </summary>
+    /// <param name="offset">Offset previously returned by <see cref="GetServerLogOffset"/>.</param>
+    /// <param name="quietPeriod">Duration the capture must remain unchanged before returning; defaults to 1 second.</param>
+    /// <param name="timeout">Maximum overall wait time; defaults to 15 seconds.</param>
+    /// <returns>The stabilized log snapshot after the quiet period, or the last observed snapshot on timeout.</returns>
+    internal async Task<string> WaitForServerLogQuietSinceAsync(int offset, TimeSpan? quietPeriod = null, TimeSpan? timeout = null)
+    {
+        var quiet = quietPeriod ?? TimeSpan.FromSeconds(1);
+        var deadline = DateTimeOffset.UtcNow + (timeout ?? TimeSpan.FromSeconds(15));
+        var snapshot = GetServerLogsSince(offset);
+        var lastChange = DateTimeOffset.UtcNow;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(150);
+            var current = GetServerLogsSince(offset);
+            if (!string.Equals(current, snapshot, StringComparison.Ordinal))
             {
-                return string.Join(Environment.NewLine, new[]
-                {
-                _serverOutput.ToString(),
-                _serverError.ToString()
-            }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                snapshot = current;
+                lastChange = DateTimeOffset.UtcNow;
+                continue;
             }
+
+            if (DateTimeOffset.UtcNow - lastChange >= quiet)
+            {
+                return current;
+            }
+        }
+
+        return snapshot;
     }
 
     private static string GetArtifactDirectory()
