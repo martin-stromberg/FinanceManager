@@ -55,6 +55,18 @@ public sealed class KpiLocalStorageE2ETests
         var expectedListKey = $"fm.kpi.{user.Id}.home.kpi.list";
         var expectedNumericKey = $"fm.kpi.{user.Id}.home.kpi.numeric-{kpi.Id}";
 
+        await page.WaitForFunctionAsync(
+            """
+            ([listKey, numericKey]) => {
+                const listValue = localStorage.getItem(listKey);
+                const numericValue = localStorage.getItem(numericKey);
+                return typeof listValue === 'string' && listValue.length > 0
+                    && typeof numericValue === 'string' && numericValue.length > 0;
+            }
+            """,
+            new[] { expectedListKey, expectedNumericKey },
+            new() { Timeout = 10000 });
+
         var listValue = await GetLocalStorageItemAsync(page, expectedListKey);
         listValue.Should().NotBeNullOrWhiteSpace("home KPI list should be cached in localStorage");
 
@@ -90,6 +102,11 @@ public sealed class KpiLocalStorageE2ETests
             State = WaitForSelectorState.Visible,
             Timeout = 10000
         });
+
+        await page.WaitForFunctionAsync(
+            "() => Object.keys(localStorage).some(k => k.startsWith('fm.kpi.'))",
+            null,
+            new() { Timeout = 10000 });
 
         var anyKpiKey = await page.EvaluateAsync<bool>("""
             () => Object.keys(localStorage).some(k => k.startsWith('fm.kpi.'))

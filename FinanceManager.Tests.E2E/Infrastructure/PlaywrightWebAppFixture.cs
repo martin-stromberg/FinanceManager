@@ -335,6 +335,7 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
         startInfo.Environment["RateLimiting__AuthSensitive__PermitLimit"] = "100000";
         startInfo.Environment["Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command"] = "Information";
         startInfo.Environment["Logging__LogLevel__Microsoft.Extensions.Http"] = "Information";
+        startInfo.Environment["Logging__LogLevel__FinanceManager.Web.Services.KpiLocalStorageCache"] = "Debug";
         startInfo.Environment["E2E__AccountStatisticsFaultInjectionEnabled"] = "true";
         startInfo.Environment["E2E__AccountStatisticsFaultFile"] = _accountStatisticsFaultFile;
         startInfo.Environment["ConnectionStrings__Default"] = $"Data Source={dbPath}";
