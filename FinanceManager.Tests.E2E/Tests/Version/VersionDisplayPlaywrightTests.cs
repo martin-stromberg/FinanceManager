@@ -40,7 +40,7 @@ public sealed class VersionDisplayPlaywrightTests
         await loginStatus.WaitForAsync();
         var text = await loginStatus.InnerTextAsync();
 
-        text.Should().NotContain(user.Id.ToString());
-        text.Should().Match(t => t.Contains("Version unbekannt") || System.Text.RegularExpressions.Regex.IsMatch(t, @"\d+\.\d+\.\d+"));
+        Assert.DoesNotContain(user.Id.ToString(), text, StringComparison.Ordinal);
+        Assert.True(text.Contains("Version unbekannt") || System.Text.RegularExpressions.Regex.IsMatch(text, @"\d+\.\d+\.\d+"));
     }
 }

@@ -28,13 +28,13 @@
     var grantsEditable = resultingApprovalMode == McpApprovalMode.Granular && !revoked && !Provider.IsSaving;
 
     @* ---- Genehmigungsmodus (Klartext + Kill-Switch-Bezug, F-0504) ---- *@
-    <div style="margin-bottom:.6rem;">
-        <span style="color:var(--muted);">@L["Mcp_Rights_ApprovalMode"]</span>
+    <div class="mcp-approval-mode">
+        <span class="fm-muted">@L["Mcp_Rights_ApprovalMode"]</span>
         <strong> @McpAccessText.ApprovalMode(L, Provider.ResultingApprovalMode)</strong>
-        <div style="color:var(--muted);font-size:.85rem;margin-top:.15rem;">
+        <div class="mcp-note mcp-mt-1">
             @L[ApprovalModeDescKey(Provider.ResultingApprovalMode)]
         </div>
-        <div style="color:var(--muted);font-size:.85rem;margin-top:.15rem;">
+        <div class="mcp-note mcp-mt-1">
             @L["Mcp_Approval_KillSwitchHint"]
         </div>
     </div>
@@ -42,34 +42,34 @@
     @* ---- Vorab-Freigaben (Expertenmodus, granulare Genehmigung) ---- *@
     @if (grantsVisible)
     {
-        <div class="mcp-grants-section" style="margin-bottom:1rem;border:1px solid var(--border,#444);border-radius:6px;padding:.6rem .75rem;">
-            <h5 style="margin:0 0 .4rem 0;">
+        <div class="mcp-grants-section">
+            <h5>
                 @L["Mcp_Grants_Title"]
                 @if (Provider.IsGrantsDirty)
                 {
                     <DirtyBadge Area="grants" />
                 }
             </h5>
-            <div style="color:var(--muted);font-size:.85rem;margin-bottom:.4rem;">
+            <div class="mcp-note mcp-mb-2">
                 @L["Mcp_Grants_Hint"]
             </div>
-            <div style="color:var(--muted);font-size:.85rem;margin-bottom:.5rem;">
+            <div class="mcp-note mcp-mb-3">
                 @L["Mcp_Grants_FinalHint"]
             </div>
             @if (grantModeConflict)
             {
-                <div class="mcp-grants-mode-conflict" style="color:var(--warning,#b58900);font-size:.85rem;margin-bottom:.5rem;">
+                <div class="mcp-grants-mode-conflict">
                     @L["Mcp_Grants_ModeConflictHint"]
                 </div>
             }
-            <div style="overflow-x:auto;">
-                <table class="fm-table" style="font-size:.85rem;border-collapse:collapse;">
+            <div class="mcp-table-scroll">
+                <table class="fm-table mcp-matrix-table">
                     <thead>
                         <tr>
-                            <th style="text-align:left;padding:.25rem .4rem;">@L["Mcp_Rights_DataType"]</th>
+                            <th>@L["Mcp_Rights_DataType"]</th>
                             @foreach (var r in GrantableRights)
                             {
-                                <th style="text-align:center;padding:.25rem .4rem;">@McpAccessText.RightKind(L, r)</th>
+                                <th>@McpAccessText.RightKind(L, r)</th>
                             }
                         </tr>
                     </thead>
@@ -82,10 +82,10 @@
                                 continue;
                             }
                             <tr>
-                                <td style="padding:.25rem .4rem;">@McpAccessText.DataType(L, dt.DataType)</td>
+                                <td>@McpAccessText.DataType(L, dt.DataType)</td>
                                 @foreach (var r in GrantableRights)
                                 {
-                                    <td style="text-align:center;padding:.15rem .3rem;">
+                                    <td>
                                         @if (dt.AllowedRights.Contains(r))
                                         {
                                             <input type="checkbox"
@@ -97,7 +97,7 @@
                                         }
                                         else
                                         {
-                                            <span style="opacity:.35;">—</span>
+                                            <span class="mcp-cell-na">—</span>
                                         }
                                     </td>
                                 }
@@ -108,7 +108,7 @@
             </div>
             @if (!Provider.IsGrantsDirty && !revoked)
             {
-                <div style="margin-top:.5rem;color:var(--muted);font-size:.85rem;">@L["Mcp_Grants_EditHint"]</div>
+                <div class="mcp-note mcp-mt-3">@L["Mcp_Grants_EditHint"]</div>
             }
         </div>
     }
@@ -119,19 +119,19 @@
         <div class="mcp-matrix-section">
             @if (Provider.IsMatrixDirty)
             {
-                <div style="margin-bottom:.35rem;">
+                <div class="mcp-badge-row">
                     <DirtyBadge Area="matrix" />
                 </div>
             }
-            <div style="overflow-x:auto;">
-                <table class="fm-table" style="font-size:.85rem;border-collapse:collapse;">
+            <div class="mcp-table-scroll">
+                <table class="fm-table mcp-matrix-table">
                     <thead>
                         <tr>
-                            <th style="text-align:left;padding:.25rem .4rem;">@L["Mcp_Rights_DataType"]</th>
+                            <th>@L["Mcp_Rights_DataType"]</th>
                             @foreach (var r in opts.RightKinds)
                             {
-                                <th style="text-align:center;padding:.25rem .4rem;">
-                                    @McpAccessText.RightKind(L, r)<span class="icon-btn" role="img" aria-label="@McpAccessText.RightKind(L, r)" title="@McpAccessText.RightKindInfo(L, r)" style="display:inline-block;vertical-align:text-bottom;margin-left:.2rem;cursor:help;opacity:.55;"><svg style="width:.85rem;height:.85rem;"><use href="icons/sprite.svg#info" /></svg></span>
+                                <th>
+                                    @McpAccessText.RightKind(L, r)<span class="icon-btn mcp-info-icon" role="img" aria-label="@McpAccessText.RightKind(L, r)" title="@McpAccessText.RightKindInfo(L, r)"><svg><use href="icons/sprite.svg#info" /></svg></span>
                                 </th>
                             }
                         </tr>
@@ -140,11 +140,11 @@
                         @foreach (var dt in opts!.DataTypes)
                         {
                             <tr>
-                                <td style="padding:.25rem .4rem;">@McpAccessText.DataType(L, dt.DataType)</td>
+                                <td>@McpAccessText.DataType(L, dt.DataType)</td>
                                 @foreach (var r in opts.RightKinds)
                                 {
                                     var allowed = dt.AllowedRights.Contains(r);
-                                    <td style="text-align:center;padding:.15rem .3rem;">
+                                    <td>
                                         @if (allowed)
                                         {
                                             <input type="checkbox"
@@ -156,7 +156,7 @@
                                         }
                                         else
                                         {
-                                            <span title="@L[LockedReasonKey(dt.DataType, r)]" style="opacity:.35;">—</span>
+                                            <span title="@L[LockedReasonKey(dt.DataType, r)]" class="mcp-cell-na">—</span>
                                         }
                                     </td>
                                 }
@@ -166,35 +166,35 @@
                 </table>
             </div>
 
-            <div style="margin-top:.5rem;color:var(--muted);font-size:.85rem;">
+            <div class="mcp-note mcp-mt-3">
                 @L["Mcp_Matrix_ReadImplication"]
             </div>
-            <div style="margin-top:.25rem;color:var(--muted);font-size:.85rem;">
+            <div class="mcp-note mcp-mt-2">
                 @L["Mcp_Rights_CapHint"]
             </div>
 
             @if (hasLevelConflict)
             {
-                <div class="mcp-matrix-level-conflict" style="margin-top:.5rem;color:var(--warning,#b58900);font-size:.85rem;">
+                <div class="mcp-matrix-level-conflict">
                     @L["Mcp_Matrix_LevelConflictHint"]
                 </div>
             }
 
-            <div style="margin-top:.6rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;">
+            <div class="mcp-matrix-actions">
                 @if (canCustomize && !editable)
                 {
                     <button type="button" class="btn" disabled="@_busy" @onclick="StartIndividualEditAsync">
                         @L["Mcp_Matrix_Customize"]
                     </button>
-                    <span style="color:var(--muted);font-size:.85rem;">@L["Mcp_Matrix_ReadOnly"]</span>
+                    <span class="mcp-note">@L["Mcp_Matrix_ReadOnly"]</span>
                 }
                 else if (editable && !Provider.IsMatrixDirty)
                 {
-                    <span style="color:var(--muted);font-size:.85rem;">@L["Mcp_Matrix_EditHint"]</span>
+                    <span class="mcp-note">@L["Mcp_Matrix_EditHint"]</span>
                 }
                 else if (!editable && !canCustomize && !revoked)
                 {
-                    <span style="color:var(--muted);font-size:.85rem;">@L["Mcp_Matrix_ReadOnly"]</span>
+                    <span class="mcp-note">@L["Mcp_Matrix_ReadOnly"]</span>
                 }
             </div>
         </div>
@@ -204,19 +204,19 @@
         @* Fallback ohne Options: flache Effektiv-Anzeige wie bisher *@
         @if (access.EffectiveScopes.Count > 0)
         {
-            <table class="fm-table" style="width:100%;font-size:.9rem;">
+            <table class="fm-table mcp-scopes-table">
                 <thead>
                     <tr>
-                        <th style="text-align:left;padding:.25rem .4rem;">@L["Mcp_Rights_DataType"]</th>
-                        <th style="text-align:left;padding:.25rem .4rem;">@L["Mcp_Rights_Right"]</th>
+                        <th>@L["Mcp_Rights_DataType"]</th>
+                        <th>@L["Mcp_Rights_Right"]</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var scope in access.EffectiveScopes)
                     {
                         <tr>
-                            <td style="padding:.25rem .4rem;">@McpAccessText.DataType(L, scope.DataType)</td>
-                            <td style="padding:.25rem .4rem;">@McpAccessText.RightKind(L, scope.Right)</td>
+                            <td>@McpAccessText.DataType(L, scope.DataType)</td>
+                            <td>@McpAccessText.RightKind(L, scope.Right)</td>
                         </tr>
                     }
                 </tbody>
@@ -224,29 +224,29 @@
         }
         else
         {
-            <div style="color:var(--muted);font-size:.9rem;">@L["Mcp_Rights_Empty"]</div>
+            <div class="mcp-muted-md">@L["Mcp_Rights_Empty"]</div>
         }
-        <div style="margin-top:.5rem;color:var(--muted);font-size:.85rem;">@L["Mcp_Rights_CapHint"]</div>
+        <div class="mcp-note mcp-mt-3">@L["Mcp_Rights_CapHint"]</div>
     }
 
     @* ---- Einschränkungen / Filterverwaltung (F-0503) ---- *@
-    <div class="mcp-filters-section" style="margin-top:1rem;">
-        <h5 style="margin:0 0 .4rem 0;">
+    <div class="mcp-filters-section">
+        <h5>
             @L["Mcp_Section_Filters"]
             @if (Provider.IsFiltersDirty)
             {
                 <DirtyBadge Area="filters" />
             }
         </h5>
-        <div style="color:var(--muted);font-size:.85rem;margin-bottom:.4rem;">
+        <div class="mcp-note mcp-mb-2">
             @L["Mcp_Filters_Hint"]
         </div>
-        <div style="color:var(--muted);font-size:.85rem;margin-bottom:.5rem;">
+        <div class="mcp-note mcp-mb-3">
             @L["Mcp_Filters_Indirect"]
         </div>
         @if (Provider.Drafts.HasUnpersistedNewTuples)
         {
-            <div class="mcp-filters-newscopes-hint" style="color:var(--muted);font-size:.85rem;margin-bottom:.5rem;">
+            <div class="mcp-filters-newscopes-hint">
                 @L["Mcp_Filters_NewScopesAfterSave"]
             </div>
         }
@@ -256,7 +256,7 @@
         }
         @if (persistedRows.Count == 0)
         {
-            <div style="color:var(--muted);font-size:.9rem;">@L["Mcp_Filters_NeedsIndividual"]</div>
+            <div class="mcp-muted-md">@L["Mcp_Filters_NeedsIndividual"]</div>
         }
         else if (opts is not null)
         {
@@ -265,30 +265,29 @@
                 var filterCount = CountSetFilters(scope);
                 var rowRemoved = !Provider.Drafts.MatrixDraftContains(scope.DataType, scope.Right);
                 var rowEditable = editable && !rowRemoved;
-                var rowOpacity = rowRemoved ? "0.65" : "1";
                 var rowRemovedText = rowRemoved ? "true" : "false";
-                <details data-mcp-removed-row="@rowRemovedText" style="border:1px solid var(--border,#444);border-radius:6px;padding:.5rem .75rem;margin-bottom:.4rem;opacity:@rowOpacity;">
-                    <summary style="cursor:pointer;">
+                <details data-mcp-removed-row="@rowRemovedText" class="mcp-filter-row@(rowRemoved ? " is-removed" : string.Empty)">
+                    <summary>
                         @McpAccessText.DataType(L, scope.DataType) — @McpAccessText.RightKind(L, scope.Right)
-                        <span style="color:var(--muted);font-size:.85rem;">(@filterCount @L["Mcp_Filters_Set"])</span>
+                        <span class="mcp-note">(@filterCount @L["Mcp_Filters_Set"])</span>
                         @if (rowRemoved)
                         {
-                            <span class="mcp-filter-row-removed" style="color:var(--warning,#b58900);font-size:.85rem;margin-left:.4rem;">
+                            <span class="mcp-filter-row-removed">
                                 @L["Mcp_Filters_RemovedWithSave"]
                             </span>
                         }
                     </summary>
-                    <div style="display:flex;flex-direction:column;gap:.5rem;margin-top:.5rem;">
+                    <div class="mcp-filter-body">
                         @foreach (var dim in opts.FilterDimensions)
                         {
-                            <fieldset style="border:none;padding:0;margin:0;">
-                                <legend style="font-size:.85rem;color:var(--muted);padding:0;">
+                            <fieldset class="mcp-filter-dimension">
+                                <legend>
                                     @McpAccessText.DataType(L, DimensionDataType(dim))
                                 </legend>
-                                <div style="display:flex;flex-wrap:wrap;gap:.35rem .9rem;">
+                                <div class="mcp-filter-options">
                                     @foreach (var opt in DimensionOptions(dim, scope))
                                     {
-                                        <label style="display:flex;gap:.3rem;align-items:center;font-size:.9rem;color:@(opt.Known ? "inherit" : "var(--muted)");">
+                                        <label class="mcp-filter-option@(opt.Known ? string.Empty : " is-unknown")">
                                             <input type="checkbox"
                                                    data-mcp-scope-id="@scope.Id"
                                                    data-mcp-dimension="@dim"
@@ -302,7 +301,7 @@
                                 </div>
                             </fieldset>
                         }
-                        <div style="color:var(--muted);font-size:.8rem;">@L["Mcp_Filters_Unclassified"]</div>
+                        <div class="mcp-note-xs">@L["Mcp_Filters_Unclassified"]</div>
                     </div>
                 </details>
             }

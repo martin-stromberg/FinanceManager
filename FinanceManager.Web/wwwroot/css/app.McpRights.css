@@ -1,0 +1,502 @@
+/* Issue #672 Paket 5d/5e/5f: external styles for McpRightsEditor, McpApprovalsPanel and
+   McpAccessExtrasPanel. Replaces the former inline styles 1:1; discrete states are
+   modifier classes (is-*). */
+
+/* ---- shared panel shells ---- */
+
+.mcp-approvals,
+.mcp-access-extras {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    margin-top: 1.25rem;
+}
+
+.mcp-section {
+    border: 1px solid var(--border, #444);
+    border-radius: 6px;
+    padding: .75rem 1rem;
+}
+
+.mcp-section.is-muted {
+    color: var(--muted);
+}
+
+.mcp-section.is-compact {
+    padding: .6rem 1rem;
+}
+
+.mcp-section > h4 {
+    margin: 0 0 .5rem 0;
+}
+
+/* amber warning banners (pre-approved access, TLS hint) */
+.mcp-alert-banner {
+    padding: .6rem .9rem;
+    border: 1px solid rgba(230, 160, 60, .5);
+    background: rgba(230, 160, 60, .08);
+    border-radius: 6px;
+}
+
+.mcp-tls-warning {
+    padding: .5rem .75rem;
+    margin-bottom: .5rem;
+    border: 1px solid rgba(230, 160, 60, .35);
+    background: rgba(230, 160, 60, .05);
+    border-radius: 6px;
+}
+
+/* ---- text hints ---- */
+
+.mcp-note {
+    color: var(--muted);
+    font-size: .85rem;
+}
+
+.mcp-note-xs {
+    color: var(--muted);
+    font-size: .8rem;
+}
+
+.mcp-muted-md {
+    color: var(--muted);
+    font-size: .9rem;
+}
+
+/* spacing helpers scoped to the MCP panels */
+.mcp-mt-1 { margin-top: .15rem; }
+.mcp-mt-2 { margin-top: .25rem; }
+.mcp-mt-3 { margin-top: .5rem; }
+.mcp-mt-4 { margin-top: .6rem; }
+.mcp-mb-2 { margin-bottom: .4rem; }
+.mcp-mb-3 { margin-bottom: .5rem; }
+
+/* ---- rights editor: approval mode ---- */
+
+.mcp-approval-mode {
+    margin-bottom: .6rem;
+}
+
+/* ---- rights editor: grants (pre-approval expert matrix) ---- */
+
+.mcp-grants-section {
+    margin-bottom: 1rem;
+    border: 1px solid var(--border, #444);
+    border-radius: 6px;
+    padding: .6rem .75rem;
+}
+
+.mcp-grants-section > h5,
+.mcp-filters-section > h5 {
+    margin: 0 0 .4rem 0;
+}
+
+.mcp-grants-mode-conflict {
+    color: var(--warning, #b58900);
+    font-size: .85rem;
+    margin-bottom: .5rem;
+}
+
+/* ---- rights editor: matrix / scopes tables ---- */
+
+.mcp-table-scroll {
+    overflow-x: auto;
+}
+
+.fm-table.mcp-matrix-table {
+    font-size: .85rem;
+    border-collapse: collapse;
+}
+
+.fm-table.mcp-matrix-table th,
+.fm-table.mcp-matrix-table td {
+    padding: .25rem .4rem;
+}
+
+.fm-table.mcp-matrix-table th:not(:first-child),
+.fm-table.mcp-matrix-table td:not(:first-child) {
+    text-align: center;
+}
+
+.fm-table.mcp-matrix-table td:not(:first-child) {
+    padding: .15rem .3rem;
+}
+
+/* fallback flat scopes table (no options loaded) */
+.fm-table.mcp-scopes-table {
+    font-size: .9rem;
+}
+
+.fm-table.mcp-scopes-table th,
+.fm-table.mcp-scopes-table td {
+    padding: .25rem .4rem;
+    text-align: left;
+}
+
+/* dimmed dash for right combinations the server matrix does not allow */
+.mcp-cell-na {
+    opacity: .35;
+}
+
+.mcp-badge-row {
+    margin-bottom: .35rem;
+}
+
+/* info icon inside the matrix column headers */
+.mcp-info-icon {
+    display: inline-block;
+    vertical-align: text-bottom;
+    margin-left: .2rem;
+    cursor: help;
+    opacity: .55;
+}
+
+.mcp-info-icon svg {
+    width: .85rem;
+    height: .85rem;
+}
+
+.mcp-matrix-level-conflict {
+    margin-top: .5rem;
+    color: var(--warning, #b58900);
+    font-size: .85rem;
+}
+
+.mcp-matrix-actions {
+    margin-top: .6rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+}
+
+/* ---- rights editor: filter rows ---- */
+
+.mcp-filters-section {
+    margin-top: 1rem;
+}
+
+.mcp-filters-newscopes-hint {
+    color: var(--muted);
+    font-size: .85rem;
+    margin-bottom: .5rem;
+}
+
+.mcp-filter-row {
+    border: 1px solid var(--border, #444);
+    border-radius: 6px;
+    padding: .5rem .75rem;
+    margin-bottom: .4rem;
+}
+
+/* matrix tuple removed in the draft: the row stays visible but dimmed until save */
+.mcp-filter-row.is-removed {
+    opacity: .65;
+}
+
+.mcp-filter-row > summary {
+    cursor: pointer;
+}
+
+.mcp-filter-row-removed {
+    color: var(--warning, #b58900);
+    font-size: .85rem;
+    margin-left: .4rem;
+}
+
+.mcp-filter-body {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    margin-top: .5rem;
+}
+
+.mcp-filter-dimension {
+    border: none;
+    padding: 0;
+    margin: 0;
+}
+
+.mcp-filter-dimension legend {
+    font-size: .85rem;
+    color: var(--muted);
+    padding: 0;
+}
+
+.mcp-filter-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem .9rem;
+}
+
+.mcp-filter-option {
+    display: flex;
+    gap: .3rem;
+    align-items: center;
+    font-size: .9rem;
+}
+
+/* value no longer resolvable (e.g. deleted category) — shown muted so it can be removed */
+.mcp-filter-option.is-unknown {
+    color: var(--muted);
+}
+
+/* ---- approvals panel: filter toolbar / view toggle ---- */
+
+.mcp-filter-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    align-items: end;
+}
+
+.mcp-view-toggle {
+    display: flex;
+    gap: .4rem;
+}
+
+/* selected inbox/history view button */
+.mcp-view-toggle .btn.is-selected {
+    border-color: var(--accent, #4c8dff);
+}
+
+.mcp-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    font-size: .9rem;
+}
+
+.mcp-status-select {
+    min-width: 10rem;
+}
+
+.mcp-access-select {
+    min-width: 11rem;
+}
+
+.mcp-tool-input {
+    width: 12rem;
+}
+
+/* ---- approvals panel: batch bar / result ---- */
+
+.mcp-batch-bar {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+}
+
+.mcp-batch-result {
+    font-size: .85rem;
+}
+
+/* failed items of a batch operation */
+.mcp-batch-error {
+    color: #e66;
+}
+
+/* ---- approvals panel: request list ---- */
+
+.mcp-request-row {
+    border-top: 1px solid var(--border, #333);
+    padding: .4rem 0;
+}
+
+.mcp-request-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+}
+
+.mcp-request-time {
+    color: var(--muted);
+    font-size: .85rem;
+    min-width: 8rem;
+}
+
+.mcp-status-badge {
+    font-size: .75rem;
+    padding: .05rem .4rem;
+    border: 1px solid var(--border, #555);
+    border-radius: 10px;
+    color: var(--muted);
+}
+
+.mcp-status-badge.is-pending {
+    color: #e6a03c;
+}
+
+.mcp-status-badge.is-approved {
+    color: #4c8dff;
+}
+
+.mcp-status-badge.is-executed {
+    color: #7cc37c;
+}
+
+.mcp-status-badge.is-failed,
+.mcp-status-badge.is-rejected {
+    color: #e66;
+}
+
+.mcp-destructive-badge {
+    font-size: .75rem;
+    padding: .05rem .4rem;
+    border: 1px solid #a33;
+    border-radius: 10px;
+    color: #e88;
+}
+
+.mcp-expiry {
+    font-size: .8rem;
+    color: var(--muted);
+}
+
+/* less than 24h remaining */
+.mcp-expiry.is-soon {
+    color: #e6a03c;
+}
+
+.mcp-detail-toggle {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: .8rem;
+    cursor: pointer;
+}
+
+/* ---- approvals panel: detail view ---- */
+
+.mcp-request-detail {
+    margin: .4rem 0 .4rem 2rem;
+    font-size: .9rem;
+}
+
+.mcp-request-detail.is-loading {
+    font-size: inherit;
+    color: var(--muted);
+}
+
+.mcp-detail-table {
+    border-collapse: collapse;
+}
+
+.mcp-detail-table td:first-child {
+    color: var(--muted);
+    padding: .1rem .6rem .1rem 0;
+}
+
+.fm-table.mcp-effect-table {
+    margin-top: .25rem;
+}
+
+.fm-table.mcp-effect-table td:first-child {
+    color: var(--muted);
+    padding: .1rem .6rem .1rem 0;
+}
+
+.mcp-reason-quote {
+    border-left: 3px solid #e6a03c;
+    padding: .2rem .6rem;
+    font-style: italic;
+}
+
+.mcp-payload-pre {
+    margin: .25rem 0 0;
+    padding: .5rem;
+    border: 1px solid var(--border, #444);
+    border-radius: 6px;
+    overflow: auto;
+    max-height: 12rem;
+    font-size: .8rem;
+}
+
+.mcp-payload-pre.is-result {
+    max-height: 10rem;
+}
+
+.mcp-detail-actions {
+    margin-top: .6rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+}
+
+.mcp-comment-input {
+    flex: 1;
+    min-width: 14rem;
+}
+
+.mcp-load-more {
+    margin-top: .6rem;
+}
+
+/* ---- extras panel: facts / usage / monitoring ---- */
+
+.mcp-fact-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: .95rem;
+}
+
+.mcp-fact-row.is-wide {
+    gap: 1.25rem;
+}
+
+.mcp-level-row {
+    margin-bottom: .4rem;
+}
+
+.mcp-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.mcp-chip-list {
+    margin-top: .2rem;
+}
+
+.mcp-tool-chip {
+    display: inline-block;
+    margin: .1rem .3rem .1rem 0;
+    padding: .1rem .45rem;
+    border: 1px solid var(--border, #555);
+    border-radius: 10px;
+    font-size: .8rem;
+}
+
+.mcp-recent-calls {
+    margin-top: .2rem;
+    font-size: .85rem;
+}
+
+.mcp-recent-call {
+    display: flex;
+    gap: .6rem;
+    padding: .15rem 0;
+    border-top: 1px solid var(--border, #333);
+}
+
+.mcp-recent-time {
+    color: var(--muted);
+    min-width: 8.5rem;
+}
+
+/* non-success call results are highlighted amber, success stays muted */
+.mcp-call-result {
+    color: var(--muted);
+}
+
+.mcp-call-result.is-non-success {
+    color: #e6a03c;
+}
+
+.mcp-monitor-history {
+    margin-top: .35rem;
+    color: var(--muted);
+    font-size: .8rem;
+}

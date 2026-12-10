@@ -1,0 +1,255 @@
+/* Issue #672, packages 7d-7f: statement validation, securities import,
+   overlay forms and symbol panels. Values mirror the replaced inline styles. */
+
+/* Budget-impact summary/validation panels */
+.budget-impact-panel {
+    margin-top: 1rem;
+    padding: .75rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel-bg);
+}
+
+.budget-impact-summary {
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+}
+
+.budget-impact-count {
+    font-weight: 400;
+    opacity: .8;
+}
+
+.budget-impact-list {
+    margin-top: .75rem;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.budget-impact-entry {
+    display: flex;
+    align-items: start;
+    gap: .5rem;
+}
+
+.budget-impact-entry.is-exceeded {
+    color: var(--error-color, #c0392b);
+}
+
+.budget-impact-entry.is-almost-exhausted {
+    color: var(--warning-color, #f39c12);
+}
+
+.budget-impact-entry.is-strongly-changed {
+    color: var(--info-color, #3498db);
+}
+
+.budget-impact-entry.is-neutral {
+    color: inherit;
+}
+
+.budget-impact-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+    margin-top: .125rem;
+}
+
+.budget-impact-content {
+    flex: 1;
+}
+
+.budget-impact-title {
+    font-weight: 600;
+}
+
+.budget-impact-values {
+    margin-top: .25rem;
+}
+
+.budget-impact-value-offset {
+    margin-left: .75rem;
+}
+
+.budget-impact-reason {
+    margin-top: .25rem;
+    font-size: .9rem;
+    opacity: .85;
+}
+
+/* Validation result panel */
+.validation-result-panel {
+    padding: .5rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel-bg);
+}
+
+.validation-result-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: .4rem;
+}
+
+.validation-result-title {
+    font-weight: 600;
+}
+
+.validation-result-status {
+    margin-bottom: .5rem;
+}
+
+.validation-result-list {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.validation-result-item {
+    margin: .25rem 0;
+}
+
+.validation-result-related-link {
+    margin-left: .5rem;
+}
+
+.validation-result-actions {
+    display: flex;
+    gap: .5rem;
+    margin-top: .6rem;
+    justify-content: flex-end;
+}
+
+/* Security price CSV import */
+.security-price-import {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.security-price-import-hint {
+    font-size: .9rem;
+    opacity: .85;
+}
+
+.security-price-import-picker {
+    align-self: flex-start;
+    cursor: pointer;
+}
+
+.security-price-import-input {
+    display: none;
+}
+
+.security-price-import-picker-label {
+    margin-left: .4rem;
+}
+
+.security-price-import-file-name {
+    font-size: .85rem;
+}
+
+.security-price-import-actions {
+    display: flex;
+    gap: .5rem;
+}
+
+.security-price-import-result {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: .65rem;
+}
+
+.security-price-import-errors {
+    margin: .4rem 0 0 1rem;
+}
+
+/* Security price backfill dialog */
+.security-prices-backfill {
+    min-width: 320px;
+}
+
+/* Assign-statement overlay */
+.assign-statement-overlay {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.assign-statement-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+}
+
+/* Set-password overlay */
+.set-password-form {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.set-password-actions {
+    display: flex;
+    gap: .5rem;
+    justify-content: flex-end;
+}
+
+/* Standard symbol picker */
+.standard-symbol-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+    gap: .75rem;
+    padding: .25rem;
+}
+
+.standard-symbol-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .35rem;
+    padding: .6rem .4rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+/* The former inline background/color won in every interaction state. Keep the
+   picker neutral over the global dark-theme button hover rule as well. */
+.standard-symbol-item:hover:not(:disabled),
+.standard-symbol-item:active:not(:disabled),
+.standard-symbol-item:focus:not(:disabled) {
+    background: transparent;
+    color: inherit;
+}
+
+.standard-symbol-image {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+}
+
+.standard-symbol-title {
+    font-size: .7rem;
+    opacity: .85;
+    text-align: center;
+}
+
+/* Full-size entity symbol preview */
+.symbol-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: .5rem;
+}
+
+.symbol-preview-image {
+    max-width: min(60vw, 32rem);
+    max-height: 60vh;
+    object-fit: contain;
+    border-radius: 8px;
+}

@@ -12,7 +12,6 @@ using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Contacts;
 using FinanceManager.Shared.Dtos.Postings;
 using FinanceManager.Shared.Dtos.Users;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -139,15 +138,15 @@ public class ApiClientBackupsWithDemoDataTests : IClassFixture<TestWebApplicatio
 
         // create backup via API
         var created = await api.Backups_CreateAsync(TestContext.Current.CancellationToken);
-        created.Should().NotBeNull();
+        Assert.NotNull(created);
 
         var allBackups = await api.Backups_ListAsync(TestContext.Current.CancellationToken);
-        allBackups.Should().ContainSingle(b => b.Id == created.Id);
+        Assert.Single(allBackups, b => b.Id == created.Id);
 
         // download backup stream
         var stream = await api.Backups_DownloadAsync(created.Id, TestContext.Current.CancellationToken);
-        stream.Should().NotBeNull();
-        stream!.Length.Should().BeGreaterThan(0);
+        Assert.NotNull(stream);
+        TestAssert.GreaterThan(stream!.Length, 0);
 
         // create a new contact after the backup (this should be removed by restore)
         using (var scope = _factory.Services.CreateScope())
@@ -158,7 +157,7 @@ public class ApiClientBackupsWithDemoDataTests : IClassFixture<TestWebApplicatio
 
         // start apply backup
         var status = await api.Backups_StartApplyAsync(created.Id, new BackupRestoreRequestDto(created.FileName, created.FileName), TestContext.Current.CancellationToken);
-        status.Running.Should().BeTrue();
+        Assert.True(status.Running);
 
         // run background task runner to process the restore
         using (var cts = new CancellationTokenSource())
@@ -495,7 +494,7 @@ public class ApiClientBackupsWithDemoDataTests : IClassFixture<TestWebApplicatio
         var jsonOptions = new System.Text.Json.JsonSerializerOptions { WriteIndented = false, PropertyNameCaseInsensitive = true };
         var beforeJson = System.Text.Json.JsonSerializer.Serialize(sortedBefore, jsonOptions);
         var afterJson = System.Text.Json.JsonSerializer.Serialize(sortedAfter, jsonOptions);
-        beforeJson.Should().BeEquivalentTo(afterJson);
+        Assert.Equal(afterJson, beforeJson);
     }
 
     private static Snapshot AlignBeforeSnapshot(Snapshot before, Snapshot after, Dictionary<Guid, Guid> contactIdMap, Dictionary<Guid, Guid> accountIdMap, Dictionary<Guid, Guid> attachmentIdMap)

@@ -322,7 +322,7 @@
 else
 {
     var hasPixelWidths = vm.Columns?.Any(c => !string.IsNullOrWhiteSpace(c.Width) && c.Width.Trim().EndsWith("px", StringComparison.OrdinalIgnoreCase)) ?? false;
-    <table class="fm-table wide @(hasPixelWidths ? "fixed-layout" : null)">
+    <table class="fm-table wide quick-edit-table @(hasPixelWidths ? "fixed-layout" : null)">
         <thead>
             <tr>
                 @{
@@ -342,13 +342,13 @@ else
                 @* Headers aligned with quick-edit columns: BookingDate, Valuta, Amount, BookingDescription, Recipient, Purpose, Actions *@
                 <th>@(localizer != null ? localizer["List_Th_BookingDate"].Value : "Booking date")</th>
                 <th>@(localizer != null ? localizer["List_Th_Valuta"].Value : "Valuta")</th>
-                <th style="text-align:right;">@(localizer != null ? localizer["List_Th_Amount"].Value : "Amount")</th>
+                <th class="qe-col-amount">@(localizer != null ? localizer["List_Th_Amount"].Value : "Amount")</th>
                 <th>@(localizer != null ? localizer["List_Th_BookingDescription"].Value : "Booking description")</th>
                 <th>@(localizer != null ? localizer["List_Th_Recipient"].Value : "Recipient")</th>
                 <th>@(localizer != null ? localizer["List_Th_Purpose"].Value : "Purpose")</th>
                 <th>@(localizer != null ? localizer["List_Th_PostingType"].Value : "Posting type")</th>
                 <th>@(localizer != null ? localizer["List_Th_Status"].Value : "Status")</th>
-                <th style="width:6rem">@(localizer != null ? (localizer["List_Th_Actions"].ResourceNotFound ? "Actions" : localizer["List_Th_Actions"].Value) : "Actions")</th>
+                <th class="qe-col-actions">@(localizer != null ? (localizer["List_Th_Actions"].ResourceNotFound ? "Actions" : localizer["List_Th_Actions"].Value) : "Actions")</th>
             </tr>
         </thead>
         <tbody>
@@ -362,15 +362,14 @@ else
                 var rec = records.FirstOrDefault(r => (r.Item as FinanceManager.Web.ViewModels.StatementDrafts.StatementDraftEntryItem)?.Id == item.Id);
                 var editable = vm.IsRowEditable(item);
                 var isMuted = item.Status == FinanceManager.Shared.Dtos.Statements.StatementDraftEntryStatus.AlreadyBooked;
-                var rowStyle = isMuted ? "cursor:pointer;opacity:.6;" : "cursor:pointer;";
                 var rowClass = item.IsPlaceholder ? "quick-edit-placeholder-row" : isMuted ? "muted-row" : item.IsNew ? "quick-edit-new-row" : null;
 
-                <tr id="qe_row_@item.Id" @key="item.Id" class="@rowClass" style="@rowStyle">
+                <tr id="qe_row_@item.Id" @key="item.Id" class="qe-row @rowClass">
                     @* Booking date *@
-                    <td style="text-align:left;vertical-align:middle;">
+                    <td>
                         @if (rec != null && !string.IsNullOrWhiteSpace(rec.Hint))
                         {
-                            <span style="color:#ffc107;margin-right:.25rem;font-weight:bold;cursor:help;" title="@rec.Hint">!</span>
+                            <span class="qe-hint-badge" title="@rec.Hint">!</span>
                         }
                         @if (editable)
                         {
@@ -388,7 +387,7 @@ else
                     </td>
 
                     @* Valuta (value date) *@
-                    <td style="text-align:left;vertical-align:middle;">
+                    <td>
                         @if (editable)
                         {
                             var editVal = vm.GetEditValue(item.Id, "ValutaDate");
@@ -410,7 +409,7 @@ else
                     </td>
 
                     @* Amount *@
-                    <td style="text-align:right;vertical-align:middle;">
+                    <td class="qe-cell-amount">
                         @if (editable)
                         {
                             <input id="qe_amount_@item.Id" class="form-control form-control-sm text-end" data-fm-quickedit-keepalive value="@((vm.GetEditValue(item.Id, "Amount") as decimal?)?.ToString())" @oninput="(e) => OnAmountChanged(e, item.Id)" @onblur="async (e) => await OnRowBlur(item.Id)" @onkeydown='(e) => OnKeyDown(e, item.Id, "Amount")' />
@@ -422,7 +421,7 @@ else
                     </td>
 
                     @* Booking description *@
-                    <td style="vertical-align:middle;">
+                    <td>
                         @if (editable)
                         {
                             <input id="qe_description_@item.Id" class="form-control form-control-sm" data-fm-quickedit-keepalive value='@(vm.GetEditValue(item.Id, "BookingDescription") as string ?? item.BookingDescription ?? string.Empty)' @oninput="@(e => OnBookingDescriptionChanged(e, item.Id))" @onblur="async (e) => await OnRowBlur(item.Id)" @onkeydown='(e) => OnKeyDown(e, item.Id, "BookingDescription")' />
@@ -434,7 +433,7 @@ else
                     </td>
 
                     @* Recipient *@
-                    <td style="vertical-align:middle;">
+                    <td>
                         @if (editable)
                         {
                             <input id="qe_recipient_@item.Id" class="form-control form-control-sm" data-fm-quickedit-keepalive value='@(vm.GetEditValue(item.Id, "RecipientName") as string ?? item.RecipientName ?? string.Empty)' placeholder='@(vm.RecipientPlaceholder ?? string.Empty)' @oninput="(e) => OnRecipientChanged(e, item.Id)" @onblur="async (e) => await OnRowBlur(item.Id)" @onkeydown='(e) => OnKeyDown(e, item.Id, "RecipientName")' />
@@ -446,7 +445,7 @@ else
                     </td>
 
                     @* Purpose / Subject (Verwendungszweck) *@
-                    <td style="vertical-align:middle;">
+                    <td>
                         @if (editable)
                         {
                             <input id="qe_subject_@item.Id" class="form-control form-control-sm" data-fm-quickedit-keepalive value='@(vm.GetEditValue(item.Id, "Subject") as string ?? item.Subject ?? string.Empty)' @oninput="(e) => OnSubjectChanged(e, item.Id)" @onblur="async (e) => await OnRowBlur(item.Id)" @onkeydown='(e) => OnKeyDown(e, item.Id, "Subject")' />
@@ -463,30 +462,30 @@ else
                                     BudgetImpactHintType.StronglyChanged => "info",
                                     _ => "info"
                                 };
-                                var budgetColorStyle = budgetSeverity switch
+                                var budgetSeverityClass = budgetSeverity switch
                                 {
-                                    BudgetImpactHintType.Exceeded => "color:var(--error-color,#c0392b);",
-                                    BudgetImpactHintType.AlmostExhausted => "color:var(--warning-color,#f39c12);",
-                                    BudgetImpactHintType.StronglyChanged => "color:var(--info-color,#3498db);",
-                                    _ => ""
+                                    BudgetImpactHintType.Exceeded => "is-exceeded",
+                                    BudgetImpactHintType.AlmostExhausted => "is-almost-exhausted",
+                                    BudgetImpactHintType.StronglyChanged => "is-strongly-changed",
+                                    _ => null
                                 };
-                                <span class="budget-impact-badge" style="display:inline-flex;vertical-align:middle;margin-left:.25rem;@budgetColorStyle" title="@GetBudgetTooltip(item.BudgetImpact)">
-                                    <svg style="width:1rem;height:1rem;" aria-hidden="true"><use href="icons/sprite.svg#@budgetIconName" /></svg>
+                                <span class="budget-impact-badge @budgetSeverityClass" title="@GetBudgetTooltip(item.BudgetImpact)">
+                                    <svg aria-hidden="true"><use href="icons/sprite.svg#@budgetIconName" /></svg>
                                 </span>
                             }
                         }
                     </td>
 
                     @* Posting type (read-only; manual changes happen on the entry card) *@
-                    <td class="qe-posting-type" style="vertical-align:middle;">
+                    <td class="qe-posting-type">
                         <span>@vm.GetPostingTypeText(item)</span>
                     </td>
 
-                    <td class="qe-status" style="vertical-align:middle;">
+                    <td class="qe-status">
                         <span>@vm.GetStatusText(item)</span>
                     </td>
 
-                    <td style="vertical-align:middle;display:flex;gap:.25rem;align-items:center;">
+                    <td class="qe-actions">
                         @if (!item.IsPlaceholder && !item.IsNew)
                         {
                             var openEntryLabel = localizer != null ? (localizer["QuickEdit_OpenEntry"].ResourceNotFound ? "Open entry" : localizer["QuickEdit_OpenEntry"].Value) : "Open entry";
@@ -508,7 +507,7 @@ else
                         @* Show Reset Dup only for items marked as AlreadyBooked (duplicate) *@
                         @if (isMuted)
                         {
-                            <button type="button" class="btn btn-sm btn-outline-secondary" title="@(localizer != null ? localizer["Ribbon_ResetDuplicate"].Value : "Reset duplicate status")" style="pointer-events:auto;" @onclick:stopPropagation="true" @onclick:preventDefault="true" @onclick="@(() => ResetDuplicateStatus(item.Id))" @onpointerdown="@(() => ResetDuplicateStatus(item.Id))" @onblur="async (e) => await OnRowBlur(item.Id)">@(localizer != null ? localizer["Ribbon_ResetDuplicate"].Value : "Reset Dup")</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary qe-reset-duplicate" title="@(localizer != null ? localizer["Ribbon_ResetDuplicate"].Value : "Reset duplicate status")" @onclick:stopPropagation="true" @onclick:preventDefault="true" @onclick="@(() => ResetDuplicateStatus(item.Id))" @onpointerdown="@(() => ResetDuplicateStatus(item.Id))" @onblur="async (e) => await OnRowBlur(item.Id)">@(localizer != null ? localizer["Ribbon_ResetDuplicate"].Value : "Reset Dup")</button>
                         }
                     </td>
                 </tr>
@@ -516,14 +515,14 @@ else
                 @if (rec != null && !string.IsNullOrWhiteSpace(rec.Hint))
                 {
                     <tr>
-                        <td colspan="@renderedCols" style="padding:.25rem .6rem .75rem .6rem;color:var(--muted);font-size:.9rem;">@((localizer != null) ? (localizer[rec.Hint] ?? rec.Hint) : rec.Hint)</td>
+                        <td colspan="@renderedCols" class="qe-hint-cell">@((localizer != null) ? (localizer[rec.Hint] ?? rec.Hint) : rec.Hint)</td>
                     </tr>
                 }
             }
 
             @if (vm.Loading)
             {
-                <tr><td colspan="99" style="opacity:.6;">@("Loading...")</td></tr>
+                <tr><td colspan="99" class="qe-loading-cell">@("Loading...")</td></tr>
             }
         </tbody>
     </table>

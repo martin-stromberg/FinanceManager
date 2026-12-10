@@ -1,5 +1,4 @@
 using FinanceManager.Application.Securities.ReturnAnalysis;
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanceManager.Tests.Securities;
@@ -47,11 +46,11 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate(transactions);
 
         // Assert
-        result.TotalCostBasis.Should().Be(0m);
-        result.RealizedGains.Should().Be(0m);
-        result.RemainingLots.Should().BeEmpty();
-        result.TotalSharesHeld.Should().Be(0m);
-        result.HasOversellWarning.Should().BeFalse();
+        Assert.Equal(0m, result.TotalCostBasis);
+        Assert.Equal(0m, result.RealizedGains);
+        Assert.Empty(result.RemainingLots);
+        Assert.Equal(0m, result.TotalSharesHeld);
+        Assert.False(result.HasOversellWarning);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -72,13 +71,13 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate(transactions);
 
         // Assert
-        result.TotalCostBasis.Should().Be(1_000m);
-        result.TotalSharesHeld.Should().Be(10m);
-        result.RemainingLots.Should().HaveCount(1);
-        result.RemainingLots[0].Quantity.Should().Be(10m);
-        result.RemainingLots[0].CostPerUnit.Should().Be(100m);
-        result.RealizedGains.Should().Be(0m);
-        result.HasOversellWarning.Should().BeFalse();
+        Assert.Equal(1_000m, result.TotalCostBasis);
+        Assert.Equal(10m, result.TotalSharesHeld);
+        Assert.Equal(1, (result.RemainingLots).Count());
+        Assert.Equal(10m, result.RemainingLots[0].Quantity);
+        Assert.Equal(100m, result.RemainingLots[0].CostPerUnit);
+        Assert.Equal(0m, result.RealizedGains);
+        Assert.False(result.HasOversellWarning);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -108,18 +107,18 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate(transactions);
 
         // Assert
-        result.TotalSharesHeld.Should().Be(7m);   // 2 + 5
-        result.RemainingLots.Should().HaveCount(2);
+        Assert.Equal(7m, result.TotalSharesHeld);   // 2 + 5
+        Assert.Equal(2, (result.RemainingLots).Count());
 
         // First remaining lot: 2 shares from the original 10@100 lot
         FifoLot firstLot = result.RemainingLots[0];
-        firstLot.Quantity.Should().Be(2m);
-        firstLot.CostPerUnit.Should().BeApproximately(100m, 0.01m);
+        Assert.Equal(2m, firstLot.Quantity);
+        TestAssert.EqualWithinTolerance(100m, firstLot.CostPerUnit, 0.01m);
 
         // Second remaining lot: 5 shares from the 5@120 lot
         FifoLot secondLot = result.RemainingLots[1];
-        secondLot.Quantity.Should().Be(5m);
-        secondLot.CostPerUnit.Should().BeApproximately(120m, 0.01m);
+        Assert.Equal(5m, secondLot.Quantity);
+        TestAssert.EqualWithinTolerance(120m, secondLot.CostPerUnit, 0.01m);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -146,9 +145,9 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate(transactions);
 
         // Assert
-        result.RealizedGains.Should().Be(200m);
-        result.TotalSharesHeld.Should().Be(0m);
-        result.RemainingLots.Should().BeEmpty();
+        Assert.Equal(200m, result.RealizedGains);
+        Assert.Equal(0m, result.TotalSharesHeld);
+        Assert.Empty(result.RemainingLots);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -178,9 +177,9 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate(transactions);
 
         // Assert
-        result.TotalCostBasis.Should().Be(1_020m);
-        result.RemainingLots.Should().HaveCount(1);
-        result.RemainingLots[0].CostPerUnit.Should().Be(102m);
+        Assert.Equal(1_020m, result.TotalCostBasis);
+        Assert.Equal(1, (result.RemainingLots).Count());
+        Assert.Equal(102m, result.RemainingLots[0].CostPerUnit);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -208,9 +207,9 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate(transactions);
 
         // Assert
-        result.HasOversellWarning.Should().BeTrue();
-        result.OversellWarningMessage.Should().NotBeNullOrWhiteSpace();
-        result.TotalSharesHeld.Should().Be(0m);
+        Assert.True(result.HasOversellWarning);
+        Assert.False(string.IsNullOrWhiteSpace(result.OversellWarningMessage));
+        Assert.Equal(0m, result.TotalSharesHeld);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -240,9 +239,9 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate(transactions);
 
         // Assert
-        result.TotalCostBasis.Should().Be(1_000m);
-        result.TotalSharesHeld.Should().Be(10m);
-        result.RemainingLots.Should().HaveCount(1);
+        Assert.Equal(1_000m, result.TotalCostBasis);
+        Assert.Equal(10m, result.TotalSharesHeld);
+        Assert.Equal(1, (result.RemainingLots).Count());
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -274,9 +273,9 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate(transactions);
 
         // Assert: FIFO consumed the first lot (idFirst, cost=500); second lot (cost=600) remains
-        result.TotalSharesHeld.Should().Be(5m);
-        result.RemainingLots.Should().HaveCount(1);
-        result.RemainingLots[0].CostPerUnit.Should().BeApproximately(120m, 0.01m); // 600/5
+        Assert.Equal(5m, result.TotalSharesHeld);
+        Assert.Equal(1, (result.RemainingLots).Count());
+        TestAssert.EqualWithinTolerance(120m, result.RemainingLots[0].CostPerUnit, 0.01m); // 600/5
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -305,9 +304,9 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate(transactions);
 
         // Assert
-        result.RealizedGains.Should().Be(150m);
-        result.TotalSharesHeld.Should().Be(0m);
-        result.RemainingLots.Should().BeEmpty();
+        Assert.Equal(150m, result.RealizedGains);
+        Assert.Equal(0m, result.TotalSharesHeld);
+        Assert.Empty(result.RemainingLots);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -334,9 +333,9 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate(transactions);
 
         // Assert
-        result.TotalSharesHeld.Should().Be(0m);
-        result.RemainingLots.Should().BeEmpty();
-        result.HasOversellWarning.Should().BeFalse();
+        Assert.Equal(0m, result.TotalSharesHeld);
+        Assert.Empty(result.RemainingLots);
+        Assert.False(result.HasOversellWarning);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -357,9 +356,9 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate([tx]);
 
         // Assert
-        result.RemainingLots.Should().BeEmpty();
-        result.TotalSharesHeld.Should().Be(0m);
-        result.TotalCostBasis.Should().Be(0m);
+        Assert.Empty(result.RemainingLots);
+        Assert.Equal(0m, result.TotalSharesHeld);
+        Assert.Equal(0m, result.TotalCostBasis);
     }
 
     /// <summary>
@@ -375,8 +374,8 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate([tx]);
 
         // Assert
-        result.RemainingLots.Should().BeEmpty();
-        result.TotalSharesHeld.Should().Be(0m);
+        Assert.Empty(result.RemainingLots);
+        Assert.Equal(0m, result.TotalSharesHeld);
     }
 
     /// <summary>
@@ -393,8 +392,8 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate([buy, sell]);
 
         // Assert – sell is skipped; 10 shares still held
-        result.TotalSharesHeld.Should().Be(10m);
-        result.HasOversellWarning.Should().BeFalse();
+        Assert.Equal(10m, result.TotalSharesHeld);
+        Assert.False(result.HasOversellWarning);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -416,9 +415,9 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate([fee]);
 
         // Assert – standalone fee is included in TotalCostBasis and exposed as StandaloneFeeTotal
-        result.TotalCostBasis.Should().Be(10m);
-        result.StandaloneFeeTotal.Should().Be(10m);
-        result.RemainingLots.Should().BeEmpty();
+        Assert.Equal(10m, result.TotalCostBasis);
+        Assert.Equal(10m, result.StandaloneFeeTotal);
+        Assert.Empty(result.RemainingLots);
     }
 
     /// <summary>
@@ -438,9 +437,9 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate([buy, sell, fee]);
 
         // Assert – no crash; all lots consumed; no oversell warning
-        result.RemainingLots.Should().BeEmpty();
-        result.TotalSharesHeld.Should().Be(0m);
-        result.HasOversellWarning.Should().BeFalse();
+        Assert.Empty(result.RemainingLots);
+        Assert.Equal(0m, result.TotalSharesHeld);
+        Assert.False(result.HasOversellWarning);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -464,9 +463,9 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate([buy, fee1, fee2]);
 
         // Assert – 1000 + 5 + 3 = 1008; no standalone fees
-        result.TotalCostBasis.Should().Be(1_008m);
-        result.StandaloneFeeTotal.Should().Be(0m);
-        result.TotalSharesHeld.Should().Be(10m);
+        Assert.Equal(1_008m, result.TotalCostBasis);
+        Assert.Equal(0m, result.StandaloneFeeTotal);
+        Assert.Equal(10m, result.TotalSharesHeld);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -502,18 +501,18 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate([buy1, fee1, buy2, fee2]);
 
         // Assert
-        result.TotalCostBasis.Should().Be(1_635m);       // 1020 (lot1) + 600 (lot2) + 15 (standalone)
-        result.StandaloneFeeTotal.Should().Be(15m);
-        result.TotalSharesHeld.Should().Be(15m);         // 10 + 5
-        result.RemainingLots.Should().HaveCount(2);
+        Assert.Equal(1_635m, result.TotalCostBasis);       // 1020 (lot1) + 600 (lot2) + 15 (standalone)
+        Assert.Equal(15m, result.StandaloneFeeTotal);
+        Assert.Equal(15m, result.TotalSharesHeld);         // 10 + 5
+        Assert.Equal(2, (result.RemainingLots).Count());
 
         // Lot1: 10 shares, cost = 1020 (buy 1000 + linked fee 20)
-        result.RemainingLots[0].Quantity.Should().Be(10m);
-        result.RemainingLots[0].CostPerUnit.Should().Be(102m);   // 1020 / 10
+        Assert.Equal(10m, result.RemainingLots[0].Quantity);
+        Assert.Equal(102m, result.RemainingLots[0].CostPerUnit);   // 1020 / 10
 
         // Lot2: 5 shares, cost = 600
-        result.RemainingLots[1].Quantity.Should().Be(5m);
-        result.RemainingLots[1].CostPerUnit.Should().Be(120m);   // 600 / 5
+        Assert.Equal(5m, result.RemainingLots[1].Quantity);
+        Assert.Equal(120m, result.RemainingLots[1].CostPerUnit);   // 600 / 5
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -536,10 +535,10 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate([buy1, buy2, sell]);
 
         // Assert
-        result.HasOversellWarning.Should().BeTrue();
-        result.OversellWarningMessage.Should().NotBeNullOrEmpty();
-        result.TotalSharesHeld.Should().Be(0m);
-        result.RemainingLots.Should().BeEmpty();
+        Assert.True(result.HasOversellWarning);
+        Assert.False(string.IsNullOrEmpty(result.OversellWarningMessage));
+        Assert.Equal(0m, result.TotalSharesHeld);
+        Assert.Empty(result.RemainingLots);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -562,10 +561,10 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate([buy1, sell, buy2]);
 
         // Assert
-        result.TotalSharesHeld.Should().Be(5m);
-        result.RemainingLots.Should().HaveCount(1);
-        result.TotalCostBasis.Should().Be(600m);
-        result.HasOversellWarning.Should().BeFalse();
+        Assert.Equal(5m, result.TotalSharesHeld);
+        Assert.Equal(1, (result.RemainingLots).Count());
+        Assert.Equal(600m, result.TotalCostBasis);
+        Assert.False(result.HasOversellWarning);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -591,7 +590,7 @@ public sealed class FifoCostBasisCalculatorTests
         FifoCostBasisResult result = _sut.Calculate([sell, buy]);
 
         // Assert
-        result.TotalSharesHeld.Should().Be(2m);
-        result.HasOversellWarning.Should().BeFalse();
+        Assert.Equal(2m, result.TotalSharesHeld);
+        Assert.False(result.HasOversellWarning);
     }
 }

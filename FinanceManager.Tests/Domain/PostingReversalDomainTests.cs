@@ -1,6 +1,5 @@
 using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Postings;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.Postings;
 
@@ -46,10 +45,10 @@ public sealed class PostingReversalDomainTests
         original.SetReversedBy(reversal, UserId);
 
         // Assert
-        original.IsReversed.Should().BeTrue();
-        original.ReversedByPostingId.Should().Be(reversal.Id);
-        original.ReversedByUserId.Should().Be(UserId);
-        original.ReversedAtUtc.Should().NotBeNull();
+        Assert.True(original.IsReversed);
+        Assert.Equal(reversal.Id, original.ReversedByPostingId);
+        Assert.Equal(UserId, original.ReversedByUserId);
+        Assert.NotNull(original.ReversedAtUtc);
     }
 
     /// <summary>
@@ -66,8 +65,8 @@ public sealed class PostingReversalDomainTests
         reversal.SetReversalFor(original);
 
         // Assert
-        reversal.IsReversal.Should().BeTrue();
-        reversal.ReversalForPostingId.Should().Be(original.Id);
+        Assert.True(reversal.IsReversal);
+        Assert.Equal(original.Id, reversal.ReversalForPostingId);
     }
 
     /// <summary>
@@ -80,10 +79,10 @@ public sealed class PostingReversalDomainTests
         var posting = CreatePosting(50m, "NotYetReversed");
 
         // Act & Assert
-        posting.IsReversed.Should().BeFalse();
-        posting.ReversedByPostingId.Should().BeNull();
-        posting.ReversedByUserId.Should().BeNull();
-        posting.ReversedAtUtc.Should().BeNull();
+        Assert.False(posting.IsReversed);
+        Assert.Null(posting.ReversedByPostingId);
+        Assert.Null(posting.ReversedByUserId);
+        Assert.Null(posting.ReversedAtUtc);
     }
 
     /// <summary>
@@ -96,8 +95,8 @@ public sealed class PostingReversalDomainTests
         var posting = CreatePosting(75m, "NotAReversal");
 
         // Act & Assert
-        posting.IsReversal.Should().BeFalse();
-        posting.ReversalForPostingId.Should().BeNull();
+        Assert.False(posting.IsReversal);
+        Assert.Null(posting.ReversalForPostingId);
     }
 
     /// <summary>
@@ -116,7 +115,7 @@ public sealed class PostingReversalDomainTests
         var act = () => original.SetReversedBy(reversal2, UserId);
 
         // Assert
-        act.Should().Throw<InvalidOperationException>();
+        Assert.ThrowsAny<InvalidOperationException>(act);
     }
 
     /// <summary>
@@ -135,6 +134,6 @@ public sealed class PostingReversalDomainTests
         var act = () => reversal.SetReversalFor(original2);
 
         // Assert
-        act.Should().Throw<InvalidOperationException>();
+        Assert.ThrowsAny<InvalidOperationException>(act);
     }
 }

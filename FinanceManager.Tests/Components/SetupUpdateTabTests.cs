@@ -7,7 +7,6 @@ using FinanceManager.Web;
 using FinanceManager.Web.Components.Pages.Setup;
 using FinanceManager.Web.Services;
 using FinanceManager.Web.ViewModels.Setup;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
@@ -55,9 +54,9 @@ public sealed class SetupUpdateTabTests : BunitContext
     [Fact]
     public void ShouldReloadAfterHealth_RequiresObservedOutage()
     {
-        SetupUpdateTab.ShouldReloadAfterHealth(outageObserved: false, healthSuccessful: true).Should().BeFalse();
-        SetupUpdateTab.ShouldReloadAfterHealth(outageObserved: true, healthSuccessful: false).Should().BeFalse();
-        SetupUpdateTab.ShouldReloadAfterHealth(outageObserved: true, healthSuccessful: true).Should().BeTrue();
+        Assert.False(SetupUpdateTab.ShouldReloadAfterHealth(outageObserved: false, healthSuccessful: true));
+        Assert.False(SetupUpdateTab.ShouldReloadAfterHealth(outageObserved: true, healthSuccessful: false));
+        Assert.True(SetupUpdateTab.ShouldReloadAfterHealth(outageObserved: true, healthSuccessful: true));
     }
 
     /// <summary>
@@ -74,7 +73,7 @@ public sealed class SetupUpdateTabTests : BunitContext
 
         var render = Render<SetupUpdateTab>(parameters => parameters.Add(p => p.ViewModel, vm));
 
-        render.Markup.Should().Contain(localizer["Msg_Loading"].Value);
+        Assert.Contains(localizer["Msg_Loading"].Value, render.Markup, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -99,7 +98,7 @@ public sealed class SetupUpdateTabTests : BunitContext
 
         var render = Render<SetupUpdateTab>(parameters => parameters.Add(p => p.ViewModel, vm));
 
-        render.Markup.Should().Contain(localizer["Msg_Update_WaitingForRestart"].Value);
+        Assert.Contains(localizer["Msg_Update_WaitingForRestart"].Value, render.Markup, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -123,17 +122,17 @@ public sealed class SetupUpdateTabTests : BunitContext
 
         render.WaitForAssertion(() =>
         {
-            render.Markup.Should().NotContain(localizer["SetupUpdate_Lbl_ExecutablePath"].Value);
-            render.Markup.Should().NotContain(localizer["SetupUpdate_Lbl_RepositoryOwner"].Value);
-            render.Markup.Should().NotContain(localizer["SetupUpdate_Lbl_RepositoryName"].Value);
-            render.Markup.Should().NotContain(localizer["SetupUpdate_Lbl_ManifestAssetName"].Value);
-            render.Markup.Should().NotContain(localizer["SetupUpdate_Lbl_WorkingDirectory"].Value);
-            render.Markup.Should().NotContain(localizer["SetupUpdate_Lbl_HealthTimeout"].Value);
-            render.Markup.Should().NotContain("type=\"number\"");
-            render.Markup.Should().NotContain(localizer["SetupUpdate_Btn_SaveSettings"].Value);
-            render.Markup.Should().NotContain(localizer["SetupUpdate_Btn_CheckNow"].Value);
-            render.Markup.Should().NotContain(localizer["SetupUpdate_Btn_Install"].Value);
-            render.Markup.Should().NotContain(localizer["SetupUpdate_Btn_ResetLock"].Value);
+            Assert.DoesNotContain(localizer["SetupUpdate_Lbl_ExecutablePath"].Value, render.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain(localizer["SetupUpdate_Lbl_RepositoryOwner"].Value, render.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain(localizer["SetupUpdate_Lbl_RepositoryName"].Value, render.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain(localizer["SetupUpdate_Lbl_ManifestAssetName"].Value, render.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain(localizer["SetupUpdate_Lbl_WorkingDirectory"].Value, render.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain(localizer["SetupUpdate_Lbl_HealthTimeout"].Value, render.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain("type=\"number\"", render.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain(localizer["SetupUpdate_Btn_SaveSettings"].Value, render.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain(localizer["SetupUpdate_Btn_CheckNow"].Value, render.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain(localizer["SetupUpdate_Btn_Install"].Value, render.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain(localizer["SetupUpdate_Btn_ResetLock"].Value, render.Markup, StringComparison.Ordinal);
         });
     }
 
@@ -158,19 +157,19 @@ public sealed class SetupUpdateTabTests : BunitContext
 
         render.WaitForAssertion(() =>
         {
-            render.Markup.Should().Contain(localizer["SetupUpdate_Lbl_IncludePrereleases"].Value);
-            render.Markup.Should().Contain(localizer["SetupUpdate_Lbl_SourceCheckStartTime"].Value);
-            render.Markup.Should().Contain(localizer["SetupUpdate_Lbl_SourceCheckEndTime"].Value);
-            render.FindAll("input[type=checkbox]").Should().HaveCountGreaterThanOrEqualTo(2);
-            render.FindAll("input[type=time]").Should().HaveCount(3);
+            Assert.Contains(localizer["SetupUpdate_Lbl_IncludePrereleases"].Value, render.Markup, StringComparison.Ordinal);
+            Assert.Contains(localizer["SetupUpdate_Lbl_SourceCheckStartTime"].Value, render.Markup, StringComparison.Ordinal);
+            Assert.Contains(localizer["SetupUpdate_Lbl_SourceCheckEndTime"].Value, render.Markup, StringComparison.Ordinal);
+            TestAssert.GreaterThanOrEqualTo((render.FindAll("input[type=checkbox]")).Count(), 2);
+            Assert.Equal(3, (render.FindAll("input[type=time]")).Count());
         });
 
         render.FindAll("input[type=checkbox]")[1].Change(true);
         render.FindAll("input[type=time]")[0].Change("21:00");
 
-        vm.Settings!.IncludePrereleases.Should().BeTrue();
-        vm.Settings.SourceCheckStartTime.Should().Be(new TimeOnly(21, 0));
-        vm.Dirty.Should().BeTrue();
+        Assert.True(vm.Settings!.IncludePrereleases);
+        Assert.Equal(new TimeOnly(21, 0), vm.Settings.SourceCheckStartTime);
+        Assert.True(vm.Dirty);
     }
 
     /// <summary>
@@ -192,8 +191,8 @@ public sealed class SetupUpdateTabTests : BunitContext
 
         render.WaitForAssertion(() =>
         {
-            render.Markup.Should().Contain(localizer["UpdateStatusKind_Ready"].Value);
-            render.Markup.Should().NotContain($">{UpdateStatusKind.Ready}<");
+            Assert.Contains(localizer["UpdateStatusKind_Ready"].Value, render.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain($">{UpdateStatusKind.Ready}<", render.Markup, StringComparison.Ordinal);
         });
     }
 
@@ -224,12 +223,12 @@ public sealed class SetupUpdateTabTests : BunitContext
             await Task.Delay(10, Xunit.TestContext.Current.CancellationToken);
         }
 
-        vm.Busy.Should().BeTrue();
+        Assert.True(vm.Busy);
         var resetLockAction = vm.GetRibbon(localizer)!
             .SelectMany(register => register.Items)
             .Single(action => action.Id == "UpdateResetLock");
 
-        resetLockAction.Disabled.Should().BeFalse();
+        Assert.False(resetLockAction.Disabled);
 
         checkTask.SetResult(new UpdateCheckResultDto(false, status, null));
         await busyTask;
@@ -286,7 +285,7 @@ public sealed class SetupUpdateTabTests : BunitContext
             await Task.Delay(100, Xunit.TestContext.Current.CancellationToken);
         }
 
-        vm.LastErrorCode.Should().Be("Err_Update_HealthTimeout");
-        vm.InstallPhase.Should().Be("Msg_Update_Installing");
+        Assert.Equal("Err_Update_HealthTimeout", vm.LastErrorCode);
+        Assert.Equal("Msg_Update_Installing", vm.InstallPhase);
     }
 }

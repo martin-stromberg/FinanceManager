@@ -4,7 +4,6 @@ using FinanceManager.Shared;
 using FinanceManager.Web.Components.Shared;
 using FinanceManager.Web.ViewModels.Common;
 using FinanceManager.Web.ViewModels.Postings.Common;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
@@ -139,13 +138,13 @@ public sealed class PostingsCardViewModelLinkedTests
 
         // Act
         var action = FindLinkedAction(vm, "OpenAccount");
-        action.Should().NotBeNull();
+        Assert.NotNull(action);
         await action!.Callback!();
 
         // Assert
-        var evt = events.Should().ContainSingle().Which;
-        evt.Action.Should().Be("OpenPostings");
-        evt.Payload.Should().StartWith($"card/accounts/{accountId}");
+        var evt = Assert.Single(events);
+        Assert.Equal("OpenPostings", evt.Action);
+        Assert.StartsWith($"card/accounts/{accountId}", evt.Payload, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -167,13 +166,13 @@ public sealed class PostingsCardViewModelLinkedTests
 
         // Act
         var action = FindLinkedAction(vm, "OpenContact");
-        action.Should().NotBeNull();
+        Assert.NotNull(action);
         await action!.Callback!();
 
         // Assert
-        var evt = events.Should().ContainSingle().Which;
-        evt.Action.Should().Be("OpenPostings");
-        evt.Payload.Should().StartWith($"card/contacts/{contactId}");
+        var evt = Assert.Single(events);
+        Assert.Equal("OpenPostings", evt.Action);
+        Assert.StartsWith($"card/contacts/{contactId}", evt.Payload, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -195,13 +194,13 @@ public sealed class PostingsCardViewModelLinkedTests
 
         // Act
         var action = FindLinkedAction(vm, "OpenSavingsPlan");
-        action.Should().NotBeNull();
+        Assert.NotNull(action);
         await action!.Callback!();
 
         // Assert
-        var evt = events.Should().ContainSingle().Which;
-        evt.Action.Should().Be("OpenPostings");
-        evt.Payload.Should().StartWith($"card/savings-plans/{savingsPlanId}");
+        var evt = Assert.Single(events);
+        Assert.Equal("OpenPostings", evt.Action);
+        Assert.StartsWith($"card/savings-plans/{savingsPlanId}", evt.Payload, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -223,13 +222,13 @@ public sealed class PostingsCardViewModelLinkedTests
 
         // Act
         var action = FindLinkedAction(vm, "OpenSecurity");
-        action.Should().NotBeNull();
+        Assert.NotNull(action);
         await action!.Callback!();
 
         // Assert
-        var evt = events.Should().ContainSingle().Which;
-        evt.Action.Should().Be("OpenPostings");
-        evt.Payload.Should().StartWith($"card/securities/{securityId}");
+        var evt = Assert.Single(events);
+        Assert.Equal("OpenPostings", evt.Action);
+        Assert.StartsWith($"card/securities/{securityId}", evt.Payload, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -251,17 +250,17 @@ public sealed class PostingsCardViewModelLinkedTests
 
         // Act
         var action = FindLinkedAction(vm, "OpenAttachments");
-        action.Should().NotBeNull();
+        Assert.NotNull(action);
         await action!.Callback!();
 
         // Assert
-        var evt = events.Should().ContainSingle().Which;
-        evt.Action.Should().Be("OpenAttachments");
-        var spec = evt.PayloadObject.Should().BeOfType<BaseViewModel.UiOverlaySpec>().Which;
-        spec.ComponentType.Should().Be(typeof(AttachmentsPanel));
-        spec.Parameters.Should().NotBeNull();
-        spec.Parameters!["ParentKind"].Should().Be(AttachmentEntityKind.Posting);
-        spec.Parameters["ParentId"].Should().Be(postingId);
+        var evt = Assert.Single(events);
+        Assert.Equal("OpenAttachments", evt.Action);
+        var spec = Assert.IsType<BaseViewModel.UiOverlaySpec>(evt.PayloadObject);
+        Assert.Equal(typeof(AttachmentsPanel), spec.ComponentType);
+        Assert.NotNull(spec.Parameters);
+        Assert.Equal(AttachmentEntityKind.Posting, spec.Parameters!["ParentKind"]);
+        Assert.Equal(postingId, spec.Parameters["ParentId"]);
     }
 
     /// <summary>
@@ -281,10 +280,12 @@ public sealed class PostingsCardViewModelLinkedTests
         await vm.InitializeAsync(postingId);
 
         // Assert — only the account link exists
-        FindLinkedAction(vm, "OpenAccount")!.Disabled.Should().BeFalse("the account link is set");
-        FindLinkedAction(vm, "OpenContact")!.Disabled.Should().BeTrue("the contact link is missing");
-        FindLinkedAction(vm, "OpenSavingsPlan")!.Disabled.Should().BeTrue("the savings plan link is missing");
-        FindLinkedAction(vm, "OpenSecurity")!.Disabled.Should().BeTrue("the security link is missing");
+        TestAssert.WithContext("the account link is set", () =>
+        // Assert — only the account link exists
+        Assert.False(FindLinkedAction(vm, "OpenAccount")!.Disabled));
+        TestAssert.WithContext("the contact link is missing", () => Assert.True(FindLinkedAction(vm, "OpenContact")!.Disabled));
+        TestAssert.WithContext("the savings plan link is missing", () => Assert.True(FindLinkedAction(vm, "OpenSavingsPlan")!.Disabled));
+        TestAssert.WithContext("the security link is missing", () => Assert.True(FindLinkedAction(vm, "OpenSecurity")!.Disabled));
     }
 
     /// <summary>
@@ -308,10 +309,10 @@ public sealed class PostingsCardViewModelLinkedTests
         await vm.InitializeAsync(postingId);
 
         // Assert — every linked navigation action is enabled
-        FindLinkedAction(vm, "OpenAccount")!.Disabled.Should().BeFalse();
-        FindLinkedAction(vm, "OpenContact")!.Disabled.Should().BeFalse();
-        FindLinkedAction(vm, "OpenSavingsPlan")!.Disabled.Should().BeFalse();
-        FindLinkedAction(vm, "OpenSecurity")!.Disabled.Should().BeFalse();
+        Assert.False(FindLinkedAction(vm, "OpenAccount")!.Disabled);
+        Assert.False(FindLinkedAction(vm, "OpenContact")!.Disabled);
+        Assert.False(FindLinkedAction(vm, "OpenSavingsPlan")!.Disabled);
+        Assert.False(FindLinkedAction(vm, "OpenSecurity")!.Disabled);
     }
 
     /// <summary>
@@ -328,12 +329,11 @@ public sealed class PostingsCardViewModelLinkedTests
         await vm.InitializeAsync(Guid.Empty);
 
         // Assert
-        FindLinkedAction(vm, "OpenAccount")!.Disabled.Should().BeTrue();
-        FindLinkedAction(vm, "OpenContact")!.Disabled.Should().BeTrue();
-        FindLinkedAction(vm, "OpenSavingsPlan")!.Disabled.Should().BeTrue();
-        FindLinkedAction(vm, "OpenSecurity")!.Disabled.Should().BeTrue();
-        FindLinkedAction(vm, "OpenAttachments")!.Disabled.Should().BeTrue(
-            "no attachments overlay may be opened without a loaded posting");
+        Assert.True(FindLinkedAction(vm, "OpenAccount")!.Disabled);
+        Assert.True(FindLinkedAction(vm, "OpenContact")!.Disabled);
+        Assert.True(FindLinkedAction(vm, "OpenSavingsPlan")!.Disabled);
+        Assert.True(FindLinkedAction(vm, "OpenSecurity")!.Disabled);
+        TestAssert.WithContext("no attachments overlay may be opened without a loaded posting", () => Assert.True(FindLinkedAction(vm, "OpenAttachments")!.Disabled));
     }
 
     /// <summary>
@@ -354,10 +354,12 @@ public sealed class PostingsCardViewModelLinkedTests
 
         // Act — invoke the callback directly, bypassing the disabled-button guard
         var action = FindLinkedAction(vm, "OpenContact");
-        action.Should().NotBeNull();
+        Assert.NotNull(action);
         await action!.Callback!();
 
         // Assert
-        events.Should().BeEmpty("a null link id must not raise any UI action");
+        TestAssert.WithContext("a null link id must not raise any UI action", () =>
+        // Assert
+        Assert.Empty(events));
     }
 }

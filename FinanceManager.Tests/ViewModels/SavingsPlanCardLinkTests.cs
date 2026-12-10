@@ -4,7 +4,6 @@ using FinanceManager.Shared.Dtos.Accounts;
 using FinanceManager.Shared.Dtos.SavingsPlans;
 using FinanceManager.Web.ViewModels.Common;
 using FinanceManager.Web.ViewModels.SavingsPlans;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
@@ -97,10 +96,10 @@ public sealed class SavingsPlanCardLinkTests
 
         await vm.LoadAsync(planId);
 
-        vm.LinkedAccounts.Should().ContainSingle(a => a.Id == linked.Id);
-        vm.LinkableAccounts.Should().ContainSingle(a => a.Id == other.Id);
-        vm.HasLinkedAccounts.Should().BeTrue();
-        vm.CanReportActualBalance.Should().BeFalse();
+        Assert.Single(vm.LinkedAccounts, a => a.Id == linked.Id);
+        Assert.Single(vm.LinkableAccounts, a => a.Id == other.Id);
+        Assert.True(vm.HasLinkedAccounts);
+        Assert.False(vm.CanReportActualBalance);
     }
 
     /// <summary>
@@ -119,9 +118,9 @@ public sealed class SavingsPlanCardLinkTests
 
         await vm.LoadAsync(planId);
 
-        vm.LinkableAccounts.Should().ContainSingle(a => a.Id == savings.Id);
-        vm.LinkableAccounts.Should().NotContain(a => a.Type == AccountType.Giro);
-        vm.LinkableAccounts.Should().NotContain(a => a.Type == AccountType.CreditCard);
+        Assert.Single(vm.LinkableAccounts, a => a.Id == savings.Id);
+        Assert.DoesNotContain(vm.LinkableAccounts, a => a.Type == AccountType.Giro);
+        Assert.DoesNotContain(vm.LinkableAccounts, a => a.Type == AccountType.CreditCard);
     }
 
     /// <summary>
@@ -141,8 +140,8 @@ public sealed class SavingsPlanCardLinkTests
 
         vm.OpenLinkedAccount(linked.Id);
 
-        action.Should().Be("OpenAccountDetails");
-        param.Should().Be(linked.Id.ToString());
+        Assert.Equal("OpenAccountDetails", action);
+        Assert.Equal(linked.Id.ToString(), param);
     }
 
     /// <summary>
@@ -166,10 +165,10 @@ public sealed class SavingsPlanCardLinkTests
 
         var ok = await vm.AddAccountLinkAsync(TestContext.Current.CancellationToken);
 
-        ok.Should().BeTrue();
+        Assert.True(ok);
         apiMock.Verify(a => a.SavingsPlans_AddAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()), Times.Once);
-        vm.LinkedAccounts.Should().ContainSingle(a => a.Id == account.Id);
-        vm.NewLinkedAccountId.Should().BeNull();
+        Assert.Single(vm.LinkedAccounts, a => a.Id == account.Id);
+        Assert.Null(vm.NewLinkedAccountId);
     }
 
     /// <summary>
@@ -184,7 +183,7 @@ public sealed class SavingsPlanCardLinkTests
         var account = NewAccount(Guid.NewGuid());
         SetupLoad(apiMock, planId, new[] { account.Id }, new[] { account });
         await vm.LoadAsync(planId);
-        vm.CanReportActualBalance.Should().BeFalse();
+        Assert.False(vm.CanReportActualBalance);
 
         apiMock.Setup(a => a.SavingsPlans_RemoveAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
@@ -194,8 +193,8 @@ public sealed class SavingsPlanCardLinkTests
         await vm.RemoveAccountLinkAsync(account.Id, TestContext.Current.CancellationToken);
 
         apiMock.Verify(a => a.SavingsPlans_RemoveAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()), Times.Once);
-        vm.HasLinkedAccounts.Should().BeFalse();
-        vm.CanReportActualBalance.Should().BeTrue();
+        Assert.False(vm.HasLinkedAccounts);
+        Assert.True(vm.CanReportActualBalance);
     }
 
     /// <summary>
@@ -248,7 +247,7 @@ public sealed class SavingsPlanCardLinkTests
         await vm.RemoveAccountLinkAsync(account.Id, TestContext.Current.CancellationToken);
 
         apiMock.Verify(a => a.SavingsPlans_RemoveAccountLinkAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-        vm.HasLinkedAccounts.Should().BeTrue();
+        Assert.True(vm.HasLinkedAccounts);
     }
 
     /// <summary>
@@ -265,17 +264,17 @@ public sealed class SavingsPlanCardLinkTests
         await vm.LoadAsync(planId);
 
         var enabled = FindActualReportAction(vm);
-        enabled.Should().NotBeNull();
-        enabled!.Disabled.Should().BeFalse();
-        enabled.Tooltip.Should().BeNull();
+        Assert.NotNull(enabled);
+        Assert.False(enabled!.Disabled);
+        Assert.Null(enabled.Tooltip);
 
         apiMock.Setup(a => a.SavingsPlans_GetLinkedAccountsAsync(planId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new[] { account.Id });
         await vm.LoadLinkedAccountsAsync(TestContext.Current.CancellationToken);
 
         var disabled = FindActualReportAction(vm);
-        disabled!.Disabled.Should().BeTrue();
-        disabled.Tooltip.Should().NotBeNull();
+        Assert.True(disabled!.Disabled);
+        Assert.NotNull(disabled.Tooltip);
     }
 
     /// <summary>
@@ -296,7 +295,7 @@ public sealed class SavingsPlanCardLinkTests
 
         var ok = await vm.ReportActualBalanceAsync(50m, TestContext.Current.CancellationToken);
 
-        ok.Should().BeTrue();
+        Assert.True(ok);
         apiMock.Verify(a => a.SavingsPlans_ReportActualBalanceAsync(
             planId, It.IsAny<SavingsPlanActualReportRequest>(), It.IsAny<CancellationToken>()), Times.Once);
         apiMock.Verify(a => a.SavingsPlans_GetAsync(planId, It.IsAny<CancellationToken>()), Times.Exactly(2));
@@ -317,8 +316,8 @@ public sealed class SavingsPlanCardLinkTests
 
         var ok = await vm.ReportActualBalanceAsync(50m, TestContext.Current.CancellationToken);
 
-        ok.Should().BeFalse();
-        vm.LastError.Should().NotBeNullOrEmpty();
+        Assert.False(ok);
+        Assert.False(string.IsNullOrEmpty(vm.LastError));
         apiMock.Verify(a => a.SavingsPlans_ReportActualBalanceAsync(
             It.IsAny<Guid>(), It.IsAny<SavingsPlanActualReportRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -339,17 +338,12 @@ public sealed class SavingsPlanCardLinkTests
 
         var registers = vm.GetRibbonRegisters(new DummyLocalizer());
 
-        registers.Should().NotBeNull();
+        Assert.NotNull(registers);
         var actionsRegister = registers!.Single(r => r.Kind == UiRibbonRegisterKind.Actions);
-        actionsRegister.Tabs!.Select(t => t.Title).Should().Equal(
-            "Ribbon_Group_Navigation",
-            "Ribbon_Group_Manage",
-            "Ribbon_Group_Analysis",
-            "Ribbon_Group_Bookings",
-            "Ribbon_Group_Linked");
+        Assert.Equal(new[] { "Ribbon_Group_Navigation", "Ribbon_Group_Manage", "Ribbon_Group_Analysis", "Ribbon_Group_Bookings", "Ribbon_Group_Linked" }, actionsRegister.Tabs!.Select(t => t.Title));
 
         var allTabs = registers!.SelectMany(r => r.Tabs ?? Enumerable.Empty<UiRibbonTab>()).ToList();
-        allTabs[^1].Title.Should().Be("Ribbon_Group_Linked");
+        Assert.Equal("Ribbon_Group_Linked", allTabs[^1].Title);
     }
 
     private static UiRibbonTab FindTab(SavingsPlanCardViewModel vm, string title)
@@ -379,15 +373,15 @@ public sealed class SavingsPlanCardLinkTests
         var manage = FindTab(vm, "Ribbon_Group_Manage");
         var ids = manage.Items.Select(i => i.Id).ToList();
         var saveIndex = ids.IndexOf("Save");
-        saveIndex.Should().BeGreaterThanOrEqualTo(0);
-        ids.IndexOf("Reset").Should().Be(saveIndex + 1);
+        TestAssert.GreaterThanOrEqualTo(saveIndex, 0);
+        Assert.Equal(saveIndex + 1, ids.IndexOf("Reset"));
 
         var reset = manage.Items[saveIndex + 1];
-        reset.Size.Should().Be(UiRibbonItemSize.Small);
-        reset.IconSvg.Should().Contain("#undo");
-        reset.Label.Should().Be("Ribbon_Reset");
-        reset.MobileShortcut.Should().BeFalse();
-        reset.Disabled.Should().BeTrue();
+        Assert.Equal(UiRibbonItemSize.Small, reset.Size);
+        Assert.Contains("#undo", reset.IconSvg, StringComparison.Ordinal);
+        Assert.Equal("Ribbon_Reset", reset.Label);
+        Assert.False(reset.MobileShortcut);
+        Assert.True(reset.Disabled);
     }
 
     /// <summary>
@@ -404,16 +398,16 @@ public sealed class SavingsPlanCardLinkTests
 
         var nameField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SavingsPlan_Name");
         vm.ValidateFieldValue(nameField, "Changed name");
-        vm.HasPendingChanges.Should().BeTrue();
-        vm.Model.Name.Should().Be("Changed name");
+        Assert.True(vm.HasPendingChanges);
+        Assert.Equal("Changed name", vm.Model.Name);
 
         var reset = FindAction(vm, "Reset");
-        reset.Disabled.Should().BeFalse();
+        Assert.False(reset.Disabled);
         await reset.Callback!();
 
-        vm.HasPendingChanges.Should().BeFalse();
-        vm.Model.Name.Should().Be("Plan A");
-        vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SavingsPlan_Name").Text.Should().Be("Plan A");
+        Assert.False(vm.HasPendingChanges);
+        Assert.Equal("Plan A", vm.Model.Name);
+        Assert.Equal("Plan A", vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SavingsPlan_Name").Text);
         apiMock.Verify(a => a.SavingsPlans_GetAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -435,14 +429,14 @@ public sealed class SavingsPlanCardLinkTests
         vm.ValidateFieldValue(nameField, "Changed name");
 
         var ok = await vm.SaveAsync(TestContext.Current.CancellationToken);
-        ok.Should().BeFalse();
-        vm.Model.Name.Should().Be("Changed name");
+        Assert.False(ok);
+        Assert.Equal("Changed name", vm.Model.Name);
 
         await FindAction(vm, "Reset").Callback!();
 
-        vm.Model.Name.Should().Be("Plan A");
-        vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SavingsPlan_Name").Text.Should().Be("Plan A");
-        vm.HasPendingChanges.Should().BeFalse();
+        Assert.Equal("Plan A", vm.Model.Name);
+        Assert.Equal("Plan A", vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SavingsPlan_Name").Text);
+        Assert.False(vm.HasPendingChanges);
     }
 
     /// <summary>
@@ -457,7 +451,7 @@ public sealed class SavingsPlanCardLinkTests
         var planId = Guid.NewGuid();
         SetupLoad(apiMock, planId, Array.Empty<Guid>(), Array.Empty<AccountDto>());
         await vm.LoadAsync(planId);
-        vm.Model.Name.Should().Be("Plan A");
+        Assert.Equal("Plan A", vm.Model.Name);
 
         // the same VM instance is reused for another id whose entity does not exist
         var missingId = Guid.NewGuid();
@@ -468,13 +462,13 @@ public sealed class SavingsPlanCardLinkTests
         // register a pending change so Reset is enabled (the card record is empty after the failed load)
         var field = new CardField("Card_Caption_SavingsPlan_Name", CardFieldKind.Text, text: "draft", editable: true);
         vm.ValidateFieldValue(field, "draft");
-        vm.HasPendingChanges.Should().BeTrue();
+        Assert.True(vm.HasPendingChanges);
 
         await FindAction(vm, "Reset").Callback!();
 
         // a stale baseline would restore "Plan A"; the cleared baseline yields the fresh initial state
-        vm.Model.Name.Should().BeEmpty();
-        vm.HasPendingChanges.Should().BeFalse();
+        Assert.Empty(vm.Model.Name);
+        Assert.False(vm.HasPendingChanges);
     }
 
     /// <summary>
@@ -489,17 +483,17 @@ public sealed class SavingsPlanCardLinkTests
             .ReturnsAsync(new List<SavingsPlanCategoryDto>());
         vm.SetInitValue("PrefillPlan");
         await vm.LoadAsync(Guid.Empty);
-        vm.Model.Name.Should().Be("PrefillPlan");
+        Assert.Equal("PrefillPlan", vm.Model.Name);
 
         var nameField = vm.CardRecord!.Fields.First(f => f.LabelKey == "Card_Caption_SavingsPlan_Name");
         vm.ValidateFieldValue(nameField, "Other name");
-        vm.Model.Name.Should().Be("Other name");
+        Assert.Equal("Other name", vm.Model.Name);
 
         await FindAction(vm, "Reset").Callback!();
 
-        vm.Model.Name.Should().Be("PrefillPlan");
-        vm.Model.Type.Should().Be(SavingsPlanType.OneTime);
-        vm.HasPendingChanges.Should().BeFalse();
+        Assert.Equal("PrefillPlan", vm.Model.Name);
+        Assert.Equal(SavingsPlanType.OneTime, vm.Model.Type);
+        Assert.False(vm.HasPendingChanges);
         apiMock.Verify(a => a.SavingsPlans_GetAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         apiMock.Verify(a => a.SavingsPlans_CreateAsync(It.IsAny<SavingsPlanCreateRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }

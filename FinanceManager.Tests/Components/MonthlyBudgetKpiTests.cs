@@ -32,6 +32,7 @@ public sealed class MonthlyBudgetKpiTests : BunitContext
         Services.AddLocalization(options => options.ResourcesPath = "Resources");
         Services.AddSingleton(typeof(IStringLocalizer<Pages>), new PagesStringLocalizer());
         Services.AddSingleton(TimeProvider.System);
+        Services.AddSingleton<IFmCssVarsInterop, FinanceManager.Tests.TestHelpers.NoOpFmCssVarsInterop>();
     }
 
     /// <summary>

@@ -9,6 +9,7 @@ Diese Dokumentation ergänzt die [README](../README.md) um Details für Entwickl
 - [Konfiguration](#konfiguration)
 - [Authentifizierung und Sitzungserhaltung](#authentifizierung-und-sitzungserhaltung)
 - [Relevante Endpunkte](#relevante-endpunkte)
+- [Datenbankmigrationen und Legacy-Recovery](#datenbankmigrationen-und-legacy-recovery)
 - [Tests](#tests)
 - [Git-Hooks und Codequalität](#git-hooks-und-codequalit%C3%A4t)
 
@@ -16,7 +17,9 @@ Diese Dokumentation ergänzt die [README](../README.md) um Details für Entwickl
 
 ### Voraussetzungen
 
-- [.NET SDK 10.0](https://dotnet.microsoft.com)
+- [.NET SDK 10.0](https://dotnet.microsoft.com) oder neuer innerhalb der .NET-10-Linie (mindestens `10.0.100`)
+
+Die SDK-Auswahl ist über [`global.json`](../global.json) festgelegt: `10.0.100` ist die Untergrenze, `rollForward: latestFeature` erlaubt neuere Patches und Feature-Bänder innerhalb der .NET-10-Linie, und `allowPrerelease: false` schließt Vorabversionen aus. Ein installiertes .NET-11-SDK wird dadurch im Repository nicht mehr unbeabsichtigt ausgewählt. Die CI verwendet mit `10.0.x` dieselbe Updatepolitik; ohne ein installiertes .NET-10-SDK können `dotnet`-Befehle im Repository nicht ausgeführt werden.
 
 Für release-nahe Aufgaben zusätzlich:
 
@@ -42,6 +45,12 @@ Beim Start der Webanwendung werden in `Program.cs` und `ProgramExtensions.cs` un
 - gespeicherte Update-Einstellungen angewendet,
 - Middleware, Authentifizierung und Routing konfiguriert.
 
+## Datenbankmigrationen und Legacy-Recovery
+
+Schemaänderungen werden ausschließlich als EF-Core-Migrationen per `dotnet ef migrations add <Name>` erzeugt. Der frühere Laufzeit-`SchemaPatcher` enthält keine schemaändernden SQL-Anweisungen mehr; er führt nur noch die dokumentierten Post-Migration-Tasks für den Backup-Dateiumzug und das Einreihen von Aggregate-Rebuilds aus.
+
+Beim Anwendungsstart prüft `ApplyMigrationsAndSeed` SQLite-Datenbanken zusätzlich auf historische `EnsureCreated`-Bestände ohne verwertbare `__EFMigrationsHistory`. Solche Dateien werden nicht mehr einfach als Startfehler behandelt: Die vorhandene Datei wird unter einem `*.legacy-<zeitstempel>.db`-Namen erhalten, eine neue Datenbank wird vollständig per EF-Migrationen erzeugt und gemeinsame Tabellen/Spalten werden übernommen. Die detaillierte Upgrade-Matrix liegt im Projektartefakt `Docs/projects/task/issue-675-6199ee8ece17477898cd7c1e08733b0d-maintenance-bundle/upgrade-matrix.md`.
+
 ## Demodaten lokal testen
 
 Der Demodaten-Bestand lässt sich lokal ohne externe Dienste erzeugen:
@@ -65,7 +74,7 @@ Die wichtigsten Standardwerte stammen aus `FinanceManager.Web/appsettings.json`,
 | `Jwt:LifetimeMinutes` | `30` | Gültigkeitsdauer der JWT-/Auth-Sitzung |
 | `Jwt:MinimumRenewalWindowMinutes` | `5` | Positive Untergrenze des Erneuerungsfensters; effektiv gilt das Maximum aus Untergrenze und halber Tokenlaufzeit |
 | `DataProtection:KeysPath` | leer | Optionaler persistenter Speicherort für Data-Protection-Keys |
-| `Api:BaseAddress` | leer | Basisadresse für API-/Security.txt-bezogene Fallbacks |
+| `Api:BaseAddress` | leer | Explizite Basisadresse des serverseitigen internen API-Clients (Betreiber-Override, siehe Hinweis zur internen Adressierung unten) sowie Fallback für `security.txt`-`Canonical` |
 | `BackgroundTasks:Enabled` | `true` | Aktiviert den Background-Task-Runner |
 | `Workers:SecurityPriceWorker:Enabled` | `true` | Aktiviert den Kurs-Worker |
 | `Updates:Enabled` | `false` | Aktiviert die Update-Funktionen |
@@ -98,6 +107,7 @@ Die wichtigsten Standardwerte stammen aus `FinanceManager.Web/appsettings.json`,
 - Wenn `security.txt` keinen expliziten `Canonical`-Wert hat, erwartet der Fallback `Api:BaseAddress` eine gültige absolute URI.
 - Für geschützte persistierte Secrets, z. B. AlphaVantage-Zugangsdaten, sollte `DataProtection:KeysPath` auf einen persistenten Speicher zeigen.
 - Läuft die Anwendung hinter einem Reverse-Proxy, müssen dessen Adressen über `ReverseProxy:KnownProxies`/`ReverseProxy:KnownNetworks` eingetragen werden — sonst werden Forwarded-Headers ignoriert und Client-IP sowie Schema fallen auf die direkte Verbindung zurück. Direkter HTTP-Zugriff im LAN funktioniert ohne diese Konfiguration.
+- **Interne Adressierung des serverseitigen API-Clients:** Ist `Api:BaseAddress` nicht konfiguriert und lauscht die Anwendung ausschließlich auf plain HTTP (typische Self-Host-Topologie hinter einem TLS-terminierenden Reverse-Proxy), zielen interne API-Aufrufe serverweit und request-unabhängig auf den eigenen HTTP-Listener (Loopback-Auflösung in `InternalApiBaseAddressResolver`). Die Listener-Erkennung nutzt zuerst explizite `Kestrel:Endpoints`-URLs — die Produktionskonfiguration definiert ihren Listener auf diesem Weg — und erst ohne solche Endpunkte die generische `urls`-Konfiguration über `IServerAddressesFeature`; das spiegelt Kestrels Vorrangregel für explizite Endpunkte. Das verhindert öffentliche Hairpin-Aufrufe über den Proxy, deren origin-übergreifende HTTP→HTTPS-Redirects den `Authorization`-Header verwerfen würden (verhaltensbedingt durch .NET-`HttpClient`-Redirect-Behandlung) — jeder interne Aufruf käme sonst ohne Bearer-Token an und scheiterte mit 401. Ein explizit konfiguriertes `Api:BaseAddress` hat weiterhin Vorrang. In HTTPS-only- oder gemischten HTTP+HTTPS-Topologien bleibt das bisherige request-abgeleitete Verhalten erhalten (der Resolver liefert dann `null`), weil `UseHttpsRedirection` dort den Loopback-Self-Call ebenfalls auf HTTPS umleiten könnte. Gemischte HTTP+HTTPS-Listener **hinter** einem TLS-terminierenden Proxy sind keine automatisch abgedeckte Topologie. **Empfohlen ist, den internen HTTPS-Listener bzw. konfigurierten HTTPS-Port zu entfernen und plain-HTTP-only hinter dem Proxy zu betreiben** — dann greift die Loopback-Ableitung wieder sicher. Ein plain-HTTP-Wert in `Api:BaseAddress` ist in der gemischten Topologie dagegen **keine** funktionierende Lösung, weil `UseHttpsRedirection` in Production aktiv ist, einen HTTPS-Port kennt und auch den explizit adressierten plain-HTTP-Self-Call auf HTTPS redirecten würde — .NET würde den `Authorization`-Header erneut strippen. Wo gemischte Listener bewusst betrieben werden (Betreiberfall/Architekturentscheidung, keine produktseitig garantierte Abhilfe), müsste eine deployment-spezifische explizite Konfiguration eine HTTPS-Adresse ohne weiteren Redirect und mit für die Server-Zertifikatsvalidierung vertrauenswürdigem/passendem Zertifikat verwenden — typischerweise der öffentliche HTTPS-Endpunkt, sofern Hairpin/DNS/Zertifikat funktionieren; zusätzlich muss die Forwarded-Headers-Vertrauenskonfiguration (`ReverseProxy:KnownProxies`/`KnownNetworks`) korrekt sein, damit öffentlicher HTTPS-Verkehr nicht selbst falsch redirectet wird.
 - `DetailedErrors` und die `E2E:*`-Testschalter werden nur noch unter `Development` ausgewertet und sind in produktiven Konfigurationen wirkungslos.
 
 Typische Environment-Variablen sind beispielsweise:

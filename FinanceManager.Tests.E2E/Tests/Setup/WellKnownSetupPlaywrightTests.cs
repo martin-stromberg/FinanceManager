@@ -45,7 +45,7 @@ public sealed class WellKnownSetupPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         var toggle = page.Locator("button.setup-section-toggle").Filter(new LocatorFilterOptions { HasText = "Well-Known" });
-        (await toggle.CountAsync()).Should().Be(1);
+        Assert.Equal(1, (await toggle.CountAsync()));
         await ExpandSectionAsync(page, toggle);
 
         // Wait for the tab to settle: either the edit field or a load error must appear.
@@ -56,7 +56,7 @@ public sealed class WellKnownSetupPlaywrightTests
         if (await errorBox.CountAsync() > 0)
         {
             var errorText = await errorBox.InnerTextAsync();
-            errorText.Should().BeNullOrWhiteSpace($"the well-known setup tab reported a load error: {errorText}");
+            TestAssert.WithContext($"the well-known setup tab reported a load error: {errorText}", () => Assert.True(string.IsNullOrWhiteSpace(errorText)));
         }
 
         await input.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 5000 });
@@ -77,7 +77,7 @@ public sealed class WellKnownSetupPlaywrightTests
         if (await successBox.CountAsync() == 0)
         {
             var saveErrorText = await page.Locator(".setup-wellknown-tab div.error").InnerTextAsync();
-            saveErrorText.Should().BeNullOrWhiteSpace($"the well-known settings save failed: {saveErrorText}");
+            TestAssert.WithContext($"the well-known settings save failed: {saveErrorText}", () => Assert.True(string.IsNullOrWhiteSpace(saveErrorText)));
         }
 
         try
@@ -90,9 +90,9 @@ public sealed class WellKnownSetupPlaywrightTests
             using var client = new HttpClient(handler) { BaseAddress = new Uri(_fixture.BaseUrl) };
             var response = await client.GetAsync("/.well-known/change-password", TestContext.Current.CancellationToken);
 
-            response.StatusCode.Should().Be(HttpStatusCode.Found);
-            response.Headers.Location.Should().NotBeNull();
-            response.Headers.Location!.OriginalString.Should().Be("/account/password");
+            Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+            Assert.NotNull(response.Headers.Location);
+            Assert.Equal("/account/password", response.Headers.Location!.OriginalString);
         }
         finally
         {
@@ -123,14 +123,14 @@ public sealed class WellKnownSetupPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         var toggle = page.Locator("button.setup-section-toggle").Filter(new LocatorFilterOptions { HasText = "Well-Known" });
-        (await toggle.CountAsync()).Should().Be(1);
+        Assert.Equal(1, (await toggle.CountAsync()));
         await ExpandSectionAsync(page, toggle);
 
         // The admin-only hint is rendered and the edit input is absent.
         var section = page.Locator("section.setup-section-accordion-item").Filter(new LocatorFilterOptions { HasText = "Well-Known" });
         await Microsoft.Playwright.Assertions.Expect(section)
             .ToContainTextAsync(AdminOnlyText, new LocatorAssertionsToContainTextOptions { Timeout = 15000 });
-        (await page.Locator("#wellknown-changepasswordurl").CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await page.Locator("#wellknown-changepasswordurl").CountAsync()));
     }
 
     private static readonly System.Text.RegularExpressions.Regex AdminOnlyText =
@@ -158,7 +158,8 @@ public sealed class WellKnownSetupPlaywrightTests
             await page.WaitForTimeoutAsync(700);
         }
 
-        (await toggle.GetAttributeAsync("aria-expanded")).Should().NotBeNull("the setup section did not expand");
+        await TestAssert.WithContextAsync("the setup section did not expand", async () =>
+        Assert.NotNull((await toggle.GetAttributeAsync("aria-expanded"))));
     }
 
     private async Task ResetChangePasswordUrlAsync()

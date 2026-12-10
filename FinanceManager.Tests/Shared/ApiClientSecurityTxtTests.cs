@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using FinanceManager.Shared;
 using FinanceManager.Tests.TestHelpers;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.ApiClientTests;
 
@@ -34,10 +33,10 @@ public sealed class ApiClientSecurityTxtTests
 
         var result = await api.GetSecurityTxtSettingsAsync(TestContext.Current.CancellationToken);
 
-        result.Should().BeEquivalentTo(expected);
-        capturedRequest.Should().NotBeNull();
-        capturedRequest!.Method.Should().Be(HttpMethod.Get);
-        capturedRequest.RequestUri!.AbsolutePath.Should().Be("/api/admin/security-txt");
+        Assert.Equivalent(expected, result, strict: true);
+        Assert.NotNull(capturedRequest);
+        Assert.Equal(HttpMethod.Get, capturedRequest!.Method);
+        Assert.Equal("/api/admin/security-txt", capturedRequest.RequestUri!.AbsolutePath);
     }
 
     /// <summary>Verifies UpdateSecurityTxtSettingsAsync issues a PUT against /api/admin/security-txt with the supplied request payload.</summary>
@@ -54,9 +53,9 @@ public sealed class ApiClientSecurityTxtTests
 
         await api.UpdateSecurityTxtSettingsAsync(request, TestContext.Current.CancellationToken);
 
-        capturedRequest.Should().NotBeNull();
-        capturedRequest!.Method.Should().Be(HttpMethod.Put);
-        capturedRequest.RequestUri!.AbsolutePath.Should().Be("/api/admin/security-txt");
+        Assert.NotNull(capturedRequest);
+        Assert.Equal(HttpMethod.Put, capturedRequest!.Method);
+        Assert.Equal("/api/admin/security-txt", capturedRequest.RequestUri!.AbsolutePath);
     }
 
     /// <summary>Ensures a non-success HTTP response from the security.txt endpoint propagates as an HttpRequestException instead of returning a null or default settings object.</summary>
@@ -67,6 +66,6 @@ public sealed class ApiClientSecurityTxtTests
 
         var act = () => api.GetSecurityTxtSettingsAsync();
 
-        await act.Should().ThrowAsync<HttpRequestException>();
+        await Assert.ThrowsAnyAsync<HttpRequestException>(act);
     }
 }
