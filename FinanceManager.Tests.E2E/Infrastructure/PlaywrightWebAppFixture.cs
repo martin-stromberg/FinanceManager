@@ -378,6 +378,7 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
         startInfo.Environment["RateLimiting__AuthLogin__WindowSeconds"] = "30";
         startInfo.Environment["Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command"] = "Information";
         startInfo.Environment["Logging__LogLevel__Microsoft.Extensions.Http"] = "Information";
+        startInfo.Environment["Logging__LogLevel__FinanceManager.Web.Services.KpiLocalStorageCache"] = "Debug";
         // Non-sensitive auth handoff diagnostics (issue #680): the provider logs scope/cookie/cache
         // booleans at Debug level; the handler type lives in the global namespace, hence the short category.
         startInfo.Environment["Logging__LogLevel__FinanceManager.Web.Infrastructure.Auth"] = "Debug";
