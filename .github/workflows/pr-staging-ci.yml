@@ -31,7 +31,7 @@ jobs:
       is_backmerge: ${{ steps.check.outputs.is_backmerge }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -70,10 +70,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
@@ -119,18 +119,18 @@ jobs:
     timeout-minutes: 75
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
       - name: Setup Node.js
-        # Keeps npm ci / npx playwright on the Node version declared in package.json
+        # Keeps npm ci / the Playwright CLI on the Node version declared in package.json
         # (engines.node >= 26.13, required by semantic-release); without this step they would
         # run on the runner's default Node and npm would emit EBADENGINE warnings.
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
           cache: npm
@@ -139,7 +139,7 @@ jobs:
         run: npm ci
 
       - name: Install Playwright Browsers
-        run: npx playwright@1.65.2 install --with-deps
+        run: node node_modules/playwright/cli.js install --with-deps
 
       - name: Restore dependencies
         run: dotnet restore
@@ -213,7 +213,7 @@ jobs:
 
       - name: Upload coverage report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-report-pr
           path: coverage-report/
@@ -221,7 +221,7 @@ jobs:
 
       - name: Upload regular test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-regular-pr
           path: |
@@ -231,7 +231,7 @@ jobs:
 
       - name: Upload E2E test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-e2e-pr
           path: |
@@ -242,7 +242,7 @@ jobs:
         # See PlaywrightWebAppFixture.GetArtifactDirectory(): writes to <repo-root>/TestResults/E2E/artifacts,
         # not under FinanceManager.Tests.E2E/TestResults like the trx logger output above.
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-traces-pr
           path: TestResults/E2E/artifacts/

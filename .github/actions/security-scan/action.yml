@@ -2,10 +2,12 @@ name: Security scan
 
 description: >
   Runs `dotnet list package --vulnerable` against the given solution, evaluates the output
-  for known vulnerabilities and fails (exit 1) if any are found. Assumes the caller has
-  already run `dotnet restore` for the solution. Used both as Gate 2 of the "static-checks"
-  job (pr-staging-ci.yml / staging-ci.yml) and by the standalone weekly security-scan.yml
-  workflow, so this logic only exists once instead of being duplicated between them.
+  for known vulnerabilities and fails (exit 1) if any are found. Optionally runs the
+  repository's npm audit gate against the root package-lock.json when scan-npm is enabled.
+  Assumes the caller has already run `dotnet restore` for the solution. Used both as Gate 2
+  of the "static-checks" job (pr-staging-ci.yml / staging-ci.yml) and by the standalone
+  weekly security-scan.yml workflow, so this logic only exists once instead of being
+  duplicated between them.
 
 inputs:
   solution-path:
@@ -16,6 +18,18 @@ inputs:
     description: Name of the uploaded scan-log artifact.
     required: false
     default: vulnerable-packages-scan
+  scan-npm:
+    description: Whether to run the npm audit gate against the root package-lock.json.
+    required: false
+    default: 'false'
+  npm-exceptions-path:
+    description: Path to the npm audit exception configuration.
+    required: false
+    default: .github/security/npm-audit-exceptions.json
+  npm-artifact-name:
+    description: Name of the uploaded npm scan artifact.
+    required: false
+    default: npm-audit-scan
 
 runs:
   using: composite
@@ -23,20 +37,168 @@ runs:
     - name: Scan for vulnerable packages
       shell: pwsh
       run: |
-        $output = dotnet list "${{ inputs.solution-path }}" package --vulnerable --include-transitive 2>&1 | Tee-Object -Variable scanOutput
-        $scanOutput | Out-File -FilePath vulnerable-packages-scan.log -Encoding utf8
+        function Write-NuGetScanArtifact {
+          param(
+            [string]$Status,
+            [string]$Message,
+            [array]$Findings,
+            [string]$ScanJson,
+            [string]$StandardError,
+            [object]$DotnetExitCode
+          )
 
-        if ($scanOutput -match "has the following vulnerable packages" -or $scanOutput -match "Severity") {
-          Write-Host "::error::Vulnerable NuGet packages found. See the scan output above or artifact '${{ inputs.artifact-name }}'."
+          $lines = @(
+            "NuGet vulnerability scan"
+            'Command: dotnet list "${{ inputs.solution-path }}" package --vulnerable --include-transitive --format json --output-version 1'
+            "dotnet list exit code: $DotnetExitCode"
+            "Status: $Status"
+            "Vulnerability entries: $($Findings.Count)"
+          )
+
+          if (-not [string]::IsNullOrWhiteSpace($Message)) {
+            $lines += ""
+            $lines += "Message: $Message"
+          }
+
+          if ($Findings.Count -gt 0) {
+            $lines += ""
+            $lines += "Vulnerable packages:"
+            foreach ($finding in $Findings) {
+              $lines += "- $($finding.Id) $($finding.ResolvedVersion) [$($finding.Severity)] ($($finding.PackageType), $($finding.Project), $($finding.Framework)): $($finding.AdvisoryUrl)"
+            }
+          }
+
+          $lines += ""
+          $lines += "Standard error output:"
+          $lines += if ([string]::IsNullOrWhiteSpace($StandardError)) { "<empty>" } else { $StandardError }
+          $lines += ""
+          $lines += "Raw JSON output:"
+          $lines += if ([string]::IsNullOrWhiteSpace($ScanJson)) { "<empty>" } else { $ScanJson }
+          $lines | Out-File -FilePath vulnerable-packages-scan.log -Encoding utf8
+        }
+
+        $nugetScanModulePath = [System.IO.Path]::GetFullPath((Join-Path '${{ github.action_path }}' 'NuGetVulnerabilityScan.psm1'))
+        try {
+          Import-Module $nugetScanModulePath -Force -ErrorAction Stop
+        } catch {
+          Write-NuGetScanArtifact -Status "scan-error" -Message "NuGet scan evaluator could not be loaded: $($_.Exception.Message)" -Findings @() -ScanJson "" -StandardError "" -DotnetExitCode "not executed"
+          Write-Host "::error::NuGet vulnerability scan evaluator could not be loaded. Treating this as a scan/configuration error; see artifact '${{ inputs.artifact-name }}'."
           exit 1
         }
 
-        Write-Host "No vulnerable packages found."
+        $nugetStdoutPath = Join-Path ([System.IO.Path]::GetTempPath()) "nuget-vulnerability-scan-$([guid]::NewGuid()).stdout.json"
+        $nugetStderrPath = Join-Path ([System.IO.Path]::GetTempPath()) "nuget-vulnerability-scan-$([guid]::NewGuid()).stderr.log"
+
+        try {
+          dotnet list "${{ inputs.solution-path }}" package --vulnerable --include-transitive --format json --output-version 1 > $nugetStdoutPath 2> $nugetStderrPath
+          $dotnetListExitCode = $LASTEXITCODE
+
+          $scanJson = if (Test-Path -LiteralPath $nugetStdoutPath) { Get-Content -LiteralPath $nugetStdoutPath -Raw } else { "" }
+          $scanStandardError = if (Test-Path -LiteralPath $nugetStderrPath) { Get-Content -LiteralPath $nugetStderrPath -Raw } else { "" }
+
+          if ($dotnetListExitCode -ne 0) {
+            Write-NuGetScanArtifact -Status "scan-error" -Message "The dotnet list command failed." -Findings @() -ScanJson $scanJson -StandardError $scanStandardError -DotnetExitCode $dotnetListExitCode
+            Write-Host "::error::NuGet vulnerability scan command failed with exit code $dotnetListExitCode. Treating this as a scan/configuration error; see artifact '${{ inputs.artifact-name }}'."
+            exit 1
+          }
+
+          try {
+            if ([string]::IsNullOrWhiteSpace($scanJson)) {
+              throw "The scan output was empty."
+            }
+            $scanReport = ConvertFrom-Json -InputObject $scanJson -Depth 100 -ErrorAction Stop
+          } catch {
+            Write-NuGetScanArtifact -Status "scan-error" -Message "The scan output is not valid JSON: $($_.Exception.Message)" -Findings @() -ScanJson $scanJson -StandardError $scanStandardError -DotnetExitCode $dotnetListExitCode
+            Write-Host "::error::NuGet vulnerability scan produced invalid JSON. Treating this as a scan/configuration error; see artifact '${{ inputs.artifact-name }}'."
+            exit 1
+          }
+
+          try {
+            $vulnerabilityFindings = @(Get-NuGetVulnerabilityFindings -ScanReport $scanReport)
+          } catch {
+            Write-NuGetScanArtifact -Status "scan-error" -Message "The scan output does not match the machine-readable NuGet report schema: $($_.Exception.Message)" -Findings @() -ScanJson $scanJson -StandardError $scanStandardError -DotnetExitCode $dotnetListExitCode
+            Write-Host "::error::NuGet vulnerability scan produced an invalid machine-readable report. Treating this as a scan/configuration error; see artifact '${{ inputs.artifact-name }}'."
+            exit 1
+          }
+
+          if ($vulnerabilityFindings.Count -gt 0) {
+            Write-NuGetScanArtifact -Status "fail" -Message "Vulnerable NuGet packages found." -Findings $vulnerabilityFindings -ScanJson $scanJson -StandardError $scanStandardError -DotnetExitCode $dotnetListExitCode
+            Write-Host "::error::Vulnerable NuGet packages found ($($vulnerabilityFindings.Count) vulnerability entries). See artifact '${{ inputs.artifact-name }}'."
+            exit 1
+          }
+
+          Write-NuGetScanArtifact -Status "pass" -Message "No vulnerable packages found." -Findings @() -ScanJson $scanJson -StandardError $scanStandardError -DotnetExitCode $dotnetListExitCode
+          Write-Host "No vulnerable packages found."
+        } finally {
+          Remove-Item -LiteralPath $nugetStdoutPath, $nugetStderrPath -Force -ErrorAction SilentlyContinue
+        }
+
+    - name: Scan npm dependencies
+      if: always() && inputs.scan-npm == 'true'
+      shell: pwsh
+      run: |
+        $missing = @()
+        if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+          $missing += "node"
+        }
+        if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+          $missing += "npm"
+        }
+        if (-not (Test-Path -LiteralPath "package-lock.json")) {
+          $missing += "package-lock.json"
+        }
+        if (-not (Test-Path -LiteralPath "${{ inputs.npm-exceptions-path }}")) {
+          $missing += "${{ inputs.npm-exceptions-path }}"
+        }
+
+        if ($missing.Count -gt 0) {
+          $message = "scan-npm requires Node/npm, package-lock.json and the configured exceptions file. Missing: $($missing -join ', ')"
+          Write-Host "::error::$message"
+          $message | Out-File -FilePath npm-audit-scan.log -Encoding utf8
+          $errorReport = [ordered]@{
+            generatedAt = (Get-Date).ToUniversalTime().ToString("O")
+            threshold = "high"
+            status = "fail"
+            error = $message
+            counts = @{
+              packages = 0
+              gateRelevantPackages = 0
+              unmitigatedHighCriticalAdvisories = 0
+              exceptedHighCriticalAdvisories = 0
+              reportOnlyAdvisories = 0
+              raw = $null
+            }
+            activeExceptions = @()
+            remainingFindings = @()
+            reportOnlyFindings = @()
+            packages = @{}
+            audit = $null
+          }
+          ($errorReport | ConvertTo-Json -Depth 10) | Out-File -FilePath npm-audit-report.json -Encoding utf8
+          exit 1
+        }
+
+        node scripts/audit-npm-security.mjs --exceptions-path "${{ inputs.npm-exceptions-path }}"
+        $exitCode = $LASTEXITCODE
+        if ($exitCode -ne 0) {
+          Write-Host "::error::npm audit security scan failed. See the scan output above or artifact '${{ inputs.npm-artifact-name }}'."
+          exit $exitCode
+        }
 
     - name: Upload scan log
       if: always()
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ inputs.artifact-name }}
         path: vulnerable-packages-scan.log
+        retention-days: 14
+
+    - name: Upload npm scan log
+      if: always() && inputs.scan-npm == 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.npm-artifact-name }}
+        path: |
+          npm-audit-scan.log
+          npm-audit-report.json
         retention-days: 14
