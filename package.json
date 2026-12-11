@@ -6,13 +6,14 @@
   },
   "scripts": {
     "release": "semantic-release",
-    "test:release-version": "node --test scripts/resolve-release-version.test.mjs scripts/generate-update-manifest.test.mjs"
+    "test:release-version": "node --test scripts/resolve-release-version.test.mjs scripts/generate-update-manifest.test.mjs scripts/audit-npm-security.test.mjs scripts/workflow-security.test.mjs"
   },
   "devDependencies": {
     "@semantic-release/commit-analyzer": "13.0.1",
     "@semantic-release/github": "12.0.11",
     "@semantic-release/release-notes-generator": "14.1.1",
     "conventional-changelog-conventionalcommits": "9.3.1",
-    "semantic-release": "26.0.1"
+    "playwright": "1.65.1",
+    "semantic-release": "26.0.2"
   }
 }
