@@ -9,7 +9,6 @@ using FinanceManager.Application.Securities.TrendReversal;
 using FinanceManager.Shared.Dtos.Common;
 using FinanceManager.Shared.Dtos.Securities;
 using FinanceManager.Web.Controllers;
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
@@ -121,10 +120,10 @@ public sealed class SecuritiesControllerTests
 
         var result = await controller.CreateAsync(request, CancellationToken.None);
 
-        var created = result.Should().BeOfType<CreatedAtRouteResult>().Subject;
-        var dto = created.Value.Should().BeOfType<SecurityDto>().Subject;
-        dto.Region.Should().Be("Nordamerika");
-        dto.Sector.Should().Be("Technologie");
+        var created = Assert.IsType<CreatedAtRouteResult>(result);
+        var dto = Assert.IsType<SecurityDto>(created.Value);
+        Assert.Equal("Nordamerika", dto.Region);
+        Assert.Equal("Technologie", dto.Sector);
         service.Verify(s => s.CreateAsync(currentUser.UserId, request.Name, request.Identifier, request.Description, request.AlphaVantageCode, request.CurrencyCode, request.CategoryId, It.IsAny<CancellationToken>(), "Nordamerika", "Technologie"), Times.Once);
     }
 
@@ -140,7 +139,7 @@ public sealed class SecuritiesControllerTests
 
         var result = await controller.CreateAsync(request, CancellationToken.None);
 
-        result.Should().BeOfType<ObjectResult>().Which.Value.Should().BeOfType<ValidationProblemDetails>();
+        Assert.IsType<ValidationProblemDetails>(Assert.IsType<ObjectResult>(result).Value);
         service.Verify(s => s.CreateAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>(), It.IsAny<string?>(), It.IsAny<string?>()), Times.Never);
     }
 
@@ -159,7 +158,7 @@ public sealed class SecuritiesControllerTests
 
         var result = await controller.CreateAsync(request, CancellationToken.None);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     /// <summary>
@@ -185,10 +184,10 @@ public sealed class SecuritiesControllerTests
 
         var result = await controller.UpdateAsync(securityId, request, CancellationToken.None);
 
-        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
-        var dto = ok.Value.Should().BeOfType<SecurityDto>().Subject;
-        dto.Region.Should().Be("Europa");
-        dto.Sector.Should().Be("Pharma");
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var dto = Assert.IsType<SecurityDto>(ok.Value);
+        Assert.Equal("Europa", dto.Region);
+        Assert.Equal("Pharma", dto.Sector);
     }
 
     /// <summary>
@@ -207,7 +206,7 @@ public sealed class SecuritiesControllerTests
 
         var result = await controller.UpdateAsync(securityId, request, CancellationToken.None);
 
-        result.Should().BeOfType<NotFoundResult>();
+        Assert.IsType<NotFoundResult>(result);
     }
 
     /// <summary>
@@ -225,7 +224,7 @@ public sealed class SecuritiesControllerTests
 
         var result = await controller.GetTrendReversalAsync(securityId, CancellationToken.None);
 
-        result.Should().BeOfType<NotFoundResult>();
+        Assert.IsType<NotFoundResult>(result);
         trendReversal.Verify(t => t.GetAsync(securityId, currentUser.UserId, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

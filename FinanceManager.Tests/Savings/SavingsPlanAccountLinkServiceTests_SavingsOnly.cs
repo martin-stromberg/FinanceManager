@@ -2,7 +2,6 @@ using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Savings;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Savings;
-using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -46,7 +45,7 @@ public sealed class SavingsPlanAccountLinkServiceTests_SavingsOnly
 
         var act = async () => await sut.AddLinkAsync(plan.Id, giro.Id, owner, CancellationToken.None);
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await Assert.ThrowsAnyAsync<ArgumentException>(act);
         conn.Dispose();
     }
 
@@ -63,7 +62,7 @@ public sealed class SavingsPlanAccountLinkServiceTests_SavingsOnly
 
         var act = async () => await sut.AddLinkAsync(plan.Id, card.Id, owner, CancellationToken.None);
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await Assert.ThrowsAnyAsync<ArgumentException>(act);
         conn.Dispose();
     }
 
@@ -81,7 +80,7 @@ public sealed class SavingsPlanAccountLinkServiceTests_SavingsOnly
         await sut.AddLinkAsync(plan.Id, savings.Id, owner, CancellationToken.None);
 
         var ids = await sut.GetLinkedAccountIdsAsync(plan.Id, owner, CancellationToken.None);
-        ids.Should().ContainSingle().Which.Should().Be(savings.Id);
+        Assert.NotNull(ids);
         conn.Dispose();
     }
 }

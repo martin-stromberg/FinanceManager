@@ -22,7 +22,7 @@ Hinweis zur Ausführungsform: Ein erster Versuch, `dotnet test` zusätzlich mit 
 | Node-Test-Suite | `npm run test:release-version` | Bestanden, Exit-Code 0: 45 Tests, 45 bestanden, 0 fehlgeschlagen, 0 übersprungen. Enthalten sind die neuen Audit-/Workflow-Tests sowie die unveränderten Release-/Manifest-Tests. |
 | Node-Testabdeckung | `node --test --experimental-test-coverage ...` | Bestanden, Exit-Code 0; erneut 45/45 grün. Gesamtabdeckung der ausgewerteten Skripte: 81,06 % Zeilen, 74,89 % Branches, 82,81 % Funktionen. |
 | Echter npm-Security-Lauf | `node scripts/audit-npm-security.mjs` gegen die echte Root-`package-lock.json`, Ausgabedateien bewusst unter `%TEMP%` | Bestanden, Exit-Code 0, Status `PASS`. Rohbefund: 16 npm-Vulnerability-Paketeinträge (14 moderate, 2 high, 0 critical). Bewertung nach Ausnahme-/Kettenlogik: 0 gate-relevante Pakete, 0 nicht ausgenommene high/critical Advisories, 22 ausgenommene high/critical Advisories, 6 moderate report-only Advisories. Aktive Ausnahme: `tar`, `expiresAt: 2027-03-11`. |
-| Playwright-CLI aus Root-Lockfile | `node node_modules/playwright/cli.js --version` nach `npm ci` | Bestanden: `Version 1.65.1`; die CLI ist also aus der Root-Lock-Datei ohne `npx playwright@...` aufrufbar. |
+| Playwright-CLI aus Root-Lockfile | `node node_modules/playwright/cli.js --version` nach `npm ci` | Bestanden: `Version 1.65.2` nach dem Backmerge (zuvor `1.65.1`); die CLI ist also aus der Root-Lock-Datei ohne `npx playwright@...` aufrufbar. |
 | .NET-Restore | `dotnet restore FinanceManager.sln` | Bestanden, Exit-Code 0. Zwei bereits bekannte `NU1510`-Warnungen in `FinanceManager.Web` (`Microsoft.Extensions.Http`, `Microsoft.Extensions.Identity.Core`), keine Fehler. |
 | Vollständiger Solution-Build | `dotnet build FinanceManager.sln --no-restore` | Bestanden: 0 Fehler, 2 Warnungen (dieselben `NU1510`-Hinweise), alle Projekte einschließlich der drei Testprojekte erfolgreich gebaut. |
 | Unit-/Komponententests | `dotnet test FinanceManager.Tests/FinanceManager.Tests.csproj --no-build -c Debug ... --filter-not-trait "Category=OsInterface" --coverage ...` | Bestanden, Exit-Code 0: 3156 Tests, 3156 bestanden, 0 fehlgeschlagen, 0 übersprungen, Dauer ca. 58 s. Der Filter entspricht dem CI; eine Suche im Projekt zeigte zum Laufzeitpunkt keinen Test mit diesem Trait, sodass faktisch kein vorhandener Test ausgelassen wurde. |
@@ -32,23 +32,46 @@ Hinweis zur Ausführungsform: Ein erster Versuch, `dotnet test` zusätzlich mit 
 | Diff-Whitespace-/Konfliktprüfung | `git diff --check` | Bestanden, Exit-Code 0, keine Ausgabe. |
 | Artefakt-Hygiene | Dateisuche nach temporären Ergebnisdateien | Bestanden: Keine durch diese Testausführung erzeugten `npm-audit-*.log/json`-, `vulnerable-packages-scan.log`-, `update.json`- oder `nul`-Dateien im Arbeitsbaum. Die vorhandene `.github/security/npm-audit-exceptions.json` ist ein fachlicher Konfigurationsbestandteil, und `Docs/features/.../inventory/test-results/npm-audit-baseline.json` ist eine bereits vorhandene Inventurdatei; beide sind keine temporären Testausgaben. |
 
+
+## Backmerge-Nachprüfung (2026-12-11)
+
+Nach dem ersten Push wurde `origin/staging` (`9dccb37e`) in den Taskbranch gemergt, weil der PR zunächst konfliktbehaftet war. Die Konfliktauflösung übernahm die bereits im Staging gepflegte NuGet-/Projektdatei-Baseline unverändert; im finalen Diff gegenüber `origin/staging` gibt es daher keine eigene `*.csproj`- oder Release-Notes-Änderung mehr. Gleichzeitig wurde die Root-npm-`playwright`-Version von `1.65.1` auf `1.65.2` angehoben, weil Staging inzwischen `Microsoft.Playwright` `1.65.2` verwendet.
+
+Nach diesem Backmerge erneut lokal ausgeführt:
+
+| Prüfung | Ergebnis |
+|---------|----------|
+| `npm ci --ignore-scripts` | Bestanden, Exit-Code 0; erwartete `EBADENGINE`-Warnungen wegen lokalem Node `v24.15.0` statt CI-Node 26. |
+| `npm run test:release-version` | Bestanden, Exit-Code 0: 45 Tests, 45 bestanden, 0 fehlgeschlagen. |
+| `node scripts/audit-npm-security.mjs` | Bestanden, Exit-Code 0, Status `PASS`: 0 gate-relevante Pakete, 0 nicht ausgenommene high/critical Advisories, 22 aktive `tar`-Ausnahmen, 6 moderate report-only Advisories. |
+| `node node_modules/playwright/cli.js --version` | Bestanden: `Version 1.65.2`, passend zu `Microsoft.Playwright` `1.65.2`. |
+| SHA-/Playwright-Workflow-Konventionen | Bestanden über `scripts/workflow-security.test.mjs` in der oben genannten Node-Suite. |
+
+Zusätzlich wurde die .NET-10-Toolchain wegen der neuen zentralen SDK-Pinning-Datei nachinstalliert (`global.json` verlangt `10.0.100` mit `rollForward: latestFeature`; effektiv lokal aufgelöst als `10.0.103`) und damit geprüft:
+
+| Prüfung | Ergebnis |
+|---------|----------|
+| `dotnet restore FinanceManager.sln` | Bestanden, Exit-Code 0. |
+| `dotnet build FinanceManager.sln --no-restore -c Debug` | Bestanden, Exit-Code 0: 0 Fehler, 94 bereits im Staging-Stand vorhandene xUnit-Analyzer-Warnungen. |
+| `dotnet list FinanceManager.sln package --vulnerable --include-transitive --format json --output-version 1` | Bestanden, Exit-Code 0: 9 Projekte ausgewertet, 0 Vulnerability-Einträge. |
+
 ## E2E-Abdeckung
 
 Geplante System-E2E-Szenarien aus `plan.md`:
 
 | Szenario | Test / Testklasse | Ergebnis |
 |----------|-------------------|----------|
-| Manueller `workflow_dispatch` von `security-scan.yml` bis zu den Artefakten `vulnerable-packages-scan` und `npm-audit-scan` | Reale GitHub-Actions-Abnahme, kein Testprojekt | Nicht ausgeführt — vor dem ersten Push/PR technisch nicht möglich; als separater Remote-Pflichtschritt nach Push einzuholen. |
+| Manueller `workflow_dispatch` von `security-scan.yml` bis zu den Artefakten `vulnerable-packages-scan` und `npm-audit-scan` | Reale GitHub-Actions-Abnahme, kein Testprojekt | Bestanden für den initialen Implementierungsstand: Run `48778517232` erfolgreich; beide Artefakte vorhanden und eingesehen. Nach dem Backmerge wird der Lauf auf dem finalen Head erneut ausgelöst. |
 | PR-/Staging-CI nutzt lockfile-basiertes Playwright ohne aktiviertes npm-Gate | Reale PR-CI-Abnahme, kein Testprojekt | Nicht ausgeführt — PR existiert noch nicht; als separater Remote-Pflichtschritt nach PR-Erstellung einzuholen. |
 
-Browser-/UI-E2E-Screenshots sind für diese Anforderung **nicht anwendbar**: Es wurde keine Anwendungs-UI, kein Blazor-Dialog und kein browserbedienbarer Benutzerfluss geändert. Die vollständige `FinanceManager.Tests.E2E`-UI-Suite wurde deshalb bewusst nicht ausgeführt; sie wäre nicht der primäre Nachweis dieser Infrastrukturänderung. Die relevante Browserbezugsprüfung wurde stattdessen über den realen Aufruf der lockfile-basierten Playwright-CLI (`Version 1.65.1`) abgesichert. Der vorhandene Browser-Smoke in der PR-/Staging-CI bleibt Teil der ausstehenden Remote-Abnahme.
+Browser-/UI-E2E-Screenshots sind für diese Anforderung **nicht anwendbar**: Es wurde keine Anwendungs-UI, kein Blazor-Dialog und kein browserbedienbarer Benutzerfluss geändert. Die vollständige `FinanceManager.Tests.E2E`-UI-Suite wurde deshalb bewusst nicht ausgeführt; sie wäre nicht der primäre Nachweis dieser Infrastrukturänderung. Die relevante Browserbezugsprüfung wurde stattdessen über den realen Aufruf der lockfile-basierten Playwright-CLI (`Version 1.65.2`) abgesichert. Der vorhandene Browser-Smoke in der PR-/Staging-CI bleibt Teil der ausstehenden Remote-Abnahme.
 
 ## Reale End-to-End-Abnahme
 
 | Szenario | Durchgeführt über | Ergebnis |
 |----------|-------------------|----------|
 | Lokaler echter npm-Audit-Happy-Path gegen die reale Root-Lock-Datei und reale npm-Auditdaten | Direkter CLI-Aufruf `node scripts/audit-npm-security.mjs` mit Report-/Log-Ausgabe in temporäre Dateien außerhalb des Repos | Bestanden: Status `PASS`, keine verbleibenden high/critical-Gate-Befunde, befristete `tar`-Ausnahme nachvollziehbar ausgewiesen, moderate Befunde weiterhin report-only sichtbar. |
-| Remote-Happy-Path: manueller `workflow_dispatch` von `security-scan.yml` bis zu beiden Upload-Artefakten | GitHub Actions auf dem gepushten Taskbranch | Ausstehend — noch nicht durchgeführt und nicht bestanden, weil der Branch zum Prüfzeitpunkt nicht gepusht war. Nach dem Push auslösen, Run-URL, Einzelschrittstatus und Artefaktinhalte im PR dokumentieren. |
+| Remote-Happy-Path: manueller `workflow_dispatch` von `security-scan.yml` bis zu beiden Upload-Artefakten | GitHub Actions auf dem gepushten Taskbranch | Bestanden für den initialen Implementierungsstand: Run `48778517232` (`success`); `npm-audit-scan` enthält Status `PASS` mit 22 aktiven Ausnahmen und 0 verbleibenden high/critical-Befunden, `vulnerable-packages-scan` enthält Status `pass` mit 0 NuGet-Befunden. Nach dem Backmerge wird der Lauf auf dem finalen Head erneut ausgelöst. |
 | Remote-PR-Pfad: PR-/Staging-CI ohne npm-Gate, aber mit lockfile-basierter Playwright-Installation | Reale PR-Checks nach PR-Erstellung | Ausstehend — noch nicht durchgeführt und nicht bestanden. Fail-fast zu überwachen; insbesondere `static-checks` (kein npm-Artefakt) und `build-and-test` (Playwright-Installation) prüfen. |
 
 ## Sichtprüfung der Abnahme-Screenshots

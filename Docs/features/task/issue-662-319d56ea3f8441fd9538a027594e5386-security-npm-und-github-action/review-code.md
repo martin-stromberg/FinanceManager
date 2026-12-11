@@ -20,8 +20,18 @@ Alle früheren Befunde sind behoben und wurden in dieser Iteration aktiv gegenge
 - **Composite-Action-/Artefaktverhalten:** Scanfehler-Pfade (Modul-Import, dotnet-Exit, invalides JSON, Schemaverletzung) schreiben jeweils das Artefakt vor `exit 1`; die Uploads laufen mit `if: always()` und die Artefaktnamen kollidieren nicht (ein Aufruf pro Job). Der npm-Schritt prüft Node/npm/Lockfile/Ausnahmedatei vorab fail-closed und schreibt auch im Fehlerfall Report und Log.
 - **End-to-end-Verifikation des npm-Gates:** Direkter Lauf von `node scripts/audit-npm-security.mjs` gegen die echte `package-lock.json` und die echte Ausnahmedatei: `Status: PASS`, 22 exakt ausgenommene tar-high/critical-Advisories, 0 unmitigierte, 6 moderate report-only Befunde — Ausnahmedatei und Evaluierung greifen wie geplant ineinander.
 - **SHA-Pinning verifiziert:** Die gepinnten SHAs stimmen mit den kommentierten exakten Tags upstream überein (`git ls-remote`: `actions/checkout` v7.0.1 = `3d3c42e5…`, `actions/setup-node` v7.2.0 = `8fccf151…`, `actions/setup-dotnet` v6.1.0 = `0f4a354d…`, `actions/upload-artifact` v7.0.2 = `cf430e03…`). Der Guard-Test deckt alle `.github/workflows/*.yml` und `.github/actions/*/action.yml` ab; lokale `uses: ./.github/actions/...` bleiben zulässig.
-- **Playwright-Konsistenz:** Root-`playwright` `1.65.1` (package.json, damit lockfile-persistiert) stimmt mit `Microsoft.Playwright` `1.65.1` überein; die Workflows verwenden `node node_modules/playwright/cli.js install --with-deps` statt der früheren Ad-hoc-Version `@1.64.1`; kein `npx playwright@` mehr vorhanden.
-- **NuGet-/npm-Manifeste:** Die Paketupdates 10.0.15 → 10.0.16 sind konsistent über alle csproj-Dateien; die Neuaufnahmen `Microsoft.Bcl.Cryptography`/`Microsoft.Extensions.Validation` 10.0.16 existieren auf NuGet und sind plausible transitive-Absicherungen; `semantic-release` 26.0.2 und die Lock-Datei passen zusammen.
+- **Playwright-Konsistenz:** Root-`playwright` `1.65.2` (package.json, damit lockfile-persistiert) stimmt nach dem Backmerge mit `Microsoft.Playwright` `1.65.2` überein; die Workflows verwenden `node node_modules/playwright/cli.js install --with-deps` statt der früheren Ad-hoc-Version `@1.64.1`; kein `npx playwright@` mehr vorhanden.
+- **npm-Manifeste:** `semantic-release` 26.0.2, `playwright`/`playwright-core` 1.65.2 und die Lock-Datei passen zusammen. Die ursprünglich ebenfalls enthaltenen NuGet-Patchupdates sind nach dem Backmerge keine eigene Branch-Änderung mehr, weil sie bereits parallel in `origin/staging` eingeflossen waren; die Konfliktauflösung übernahm die Staging-Projektdateien unverändert.
+
+
+## Backmerge-Nachprüfung gegen origin/staging
+
+Nach dem Merge von `origin/staging` (`9dccb37e`) wurde der finale effektive Diff erneut geprüft:
+
+- Die Konfliktauflösung ist konsistent: Workflow-Konflikte behalten die lockfile-basierte Playwright-Installation; alle Projektdatei-Konflikte übernehmen unverändert den bereits gepatchten Staging-Stand. Im finalen Diff existieren keine `*.csproj`- oder `Docs/RELEASE_NOTES.md`-Änderungen mehr.
+- Die Anpassung auf `playwright`/`Microsoft.Playwright` `1.65.2` ist in Root-`package.json`, Root-Lockfile und Betreiberdokumentation konsistent; `scripts/workflow-security.test.mjs` bleibt grün.
+- `changes.log`, `license-check.md` und `test-results.md` wurden an den finalen Diff angepasst; es wird keine NuGet-Baseline mehr als eigene Änderung dieses Branches behauptet.
+- Keine neuen Codebefunde aus dem Backmerge.
 
 ## Geprüfte Dateien
 

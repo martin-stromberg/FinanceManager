@@ -4,6 +4,8 @@
 
 **Status:** Vollständig umgesetzt
 
+> Backmerge-Hinweis (2026-12-11): Dieses Plan-Review beschreibt die vollständige initiale Implementierung vor dem später erforderlichen Merge von `origin/staging`. Im finalen Branch-Diff sind die NuGet-Patchupdates nicht mehr als eigene Änderung enthalten, weil sie parallel bereits in Staging eingeflossen sind; die Konfliktauflösung und die angepasste Playwright-Version `1.65.2` sind in `review-code.md` und `test-results.md` nachdokumentiert.
+
 ## Umgesetzte Planelemente
 
 - [x] `scripts/audit-npm-security.mjs` (Node-Skript / npm-Audit-Gateway) — angelegt; enthält die geplanten Funktionen `extractAdvisoryId` (`scripts/audit-npm-security.mjs:10`), `loadExceptions` (`:102`), `evaluateAuditReport` (`:191`), `renderReport` (`:396`) und `main` (`:519`).

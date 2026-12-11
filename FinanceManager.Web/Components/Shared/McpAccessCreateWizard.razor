@@ -5,59 +5,59 @@
 @inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> L
 @inject IApiClient Api
 
-<div class="mcp-wizard" style="display:flex;flex-direction:column;gap:.9rem;max-width:44rem;">
+<div class="mcp-wizard">
 @if (_disabled)
 {
-    <div style="padding:.6rem .75rem;border:1px solid var(--border,#444);border-radius:6px;color:var(--muted);">
+    <div class="mcp-wizard-disabled">
         @L["Mcp_Disabled_Hint"]
     </div>
-    <div style="display:flex;gap:.5rem;justify-content:flex-end;">
+    <div class="mcp-dialog-actions">
         <button type="button" class="btn" @onclick="Cancel">@L["Btn_Cancel"]</button>
     </div>
 }
 else
 {
-    <div class="mcp-wizard-steps" style="display:flex;gap:.75rem;font-size:.9rem;color:var(--muted);">
-        <span style="@(StepStyle(0))">1. @L["McpWizard_Step_MasterData"]</span>
-        <span style="@(StepStyle(1))">2. @L["McpWizard_Step_Level"]</span>
-        <span style="@(StepStyle(2))">3. @L["McpWizard_Step_Token"]</span>
+    <div class="mcp-wizard-steps">
+        <span class="@StepClass(0)">1. @L["McpWizard_Step_MasterData"]</span>
+        <span class="@StepClass(1)">2. @L["McpWizard_Step_Level"]</span>
+        <span class="@StepClass(2)">3. @L["McpWizard_Step_Token"]</span>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(_error))
     {
-        <div style="color:#e66;padding:.5rem;border:1px solid rgba(230,102,102,.2);background:rgba(230,102,102,.04);border-radius:4px;">@_error</div>
+        <div class="mcp-wizard-error">@_error</div>
     }
 
     @if (_showTlsWarning)
     {
-        <div style="padding:.6rem .75rem;border:1px solid rgba(230,160,60,.35);background:rgba(230,160,60,.05);border-radius:6px;">
+        <div class="mcp-tls-warning">
             @L["Mcp_Token_TlsWarning"]
         </div>
     }
 
     @if (_step == 0)
     {
-        <div style="display:flex;flex-direction:column;gap:.6rem;">
-            <label style="display:flex;flex-direction:column;gap:.25rem;">
+        <div class="mcp-form-fields">
+            <label class="mcp-form-field">
                 <span>@L["McpWizard_Name"]</span>
                 <input class="card-input" @bind="_name" />
             </label>
-            <label style="display:flex;flex-direction:column;gap:.25rem;">
+            <label class="mcp-form-field">
                 <span>@L["McpWizard_Description"]</span>
                 <input class="card-input" @bind="_description" />
             </label>
 
             <details>
                 <summary>@L["McpWizard_Advanced"]</summary>
-                <div style="display:flex;flex-direction:column;gap:.6rem;margin-top:.5rem;">
-                    <label style="display:flex;flex-direction:column;gap:.25rem;">
+                <div class="mcp-wizard-advanced">
+                    <label class="mcp-form-field">
                         <span>@L["McpWizard_ExpiresUtc"]</span>
                         <input class="card-input" type="date" @bind="_expiresUtc" />
                     </label>
-                    <label style="display:flex;flex-direction:column;gap:.25rem;">
+                    <label class="mcp-form-field">
                         <span>@L["McpWizard_AllowedIpRanges"]</span>
                         <input class="card-input" @bind="_allowedIpRanges" />
-                        <small style="color:var(--muted);">@L["Mcp_Card_AllowedIpRanges_Hint"]</small>
+                        <small class="mcp-field-hint">@L["Mcp_Card_AllowedIpRanges_Hint"]</small>
                     </label>
                 </div>
             </details>
@@ -65,45 +65,44 @@ else
     }
     else if (_step == 1)
     {
-        <div style="display:flex;flex-direction:column;gap:.5rem;">
+        <div class="mcp-level-list">
             @foreach (var lvl in _levels)
             {
                 var selected = _level == lvl.Level;
                 <button type="button"
-                        class="mcp-level-card"
-                        style="text-align:left;padding:.6rem .75rem;border-radius:6px;border:1px solid @(selected ? "var(--accent,#6cf)" : "var(--border,#444)");background:@(selected ? "rgba(100,160,255,.10)" : "var(--panel-bg,transparent)");color:var(--text,#e2e6ea);cursor:pointer;"
+                        class="mcp-level-card @(selected ? "is-selected" : null)"
                         @onclick="() => _level = lvl.Level">
-                    <div style="font-weight:600;color:var(--text,#e2e6ea);">@LevelName(lvl)</div>
-                    <div style="font-size:.9rem;color:var(--muted);margin-top:.15rem;">@LevelDescription(lvl)</div>
+                    <div class="mcp-level-card-name">@LevelName(lvl)</div>
+                    <div class="mcp-level-card-desc">@LevelDescription(lvl)</div>
                 </button>
             }
 
             @if (_level >= (short)McpAccessLevel.Sachbearbeiter)
             {
-                <fieldset style="border:1px solid var(--border,#444);border-radius:6px;padding:.6rem .75rem;">
-                    <legend style="padding:0 .4rem;">@L["McpWizard_ApprovalMode"]</legend>
-                    <label style="display:flex;gap:.5rem;align-items:flex-start;margin-bottom:.35rem;">
+                <fieldset class="mcp-approval-fieldset">
+                    <legend>@L["McpWizard_ApprovalMode"]</legend>
+                    <label class="mcp-choice-row">
                         <input type="radio" name="mcp-approval" checked="@(_approvalMode == (short)McpApprovalMode.PerAction)" @onchange="() => _approvalMode = (short)McpApprovalMode.PerAction" />
                         <span>
                             @McpAccessText.ApprovalMode(L, (short)McpApprovalMode.PerAction)
-                            <small style="display:block;color:var(--muted);">@L["Mcp_ApprovalModeDesc_PerAction"]</small>
+                            <small class="mcp-field-hint">@L["Mcp_ApprovalModeDesc_PerAction"]</small>
                         </span>
                     </label>
-                    <label style="display:flex;gap:.5rem;align-items:flex-start;">
+                    <label class="mcp-choice-row">
                         <input type="radio" name="mcp-approval" checked="@(_approvalMode == (short)McpApprovalMode.PreApproved)" @onchange="() => _approvalMode = (short)McpApprovalMode.PreApproved" />
                         <span>
                             @McpAccessText.ApprovalMode(L, (short)McpApprovalMode.PreApproved)
-                            <small style="display:block;color:var(--muted);">@L["Mcp_ApprovalModeDesc_PreApproved"]</small>
+                            <small class="mcp-field-hint">@L["Mcp_ApprovalModeDesc_PreApproved"]</small>
                         </span>
                     </label>
-                    <label style="display:flex;gap:.5rem;align-items:flex-start;">
+                    <label class="mcp-choice-row">
                         <input type="radio" name="mcp-approval" checked="@(_approvalMode == (short)McpApprovalMode.Granular)" @onchange="() => _approvalMode = (short)McpApprovalMode.Granular" />
                         <span>
                             @McpAccessText.ApprovalMode(L, (short)McpApprovalMode.Granular)
-                            <small style="display:block;color:var(--muted);">@L["Mcp_ApprovalModeDesc_Granular"]</small>
+                            <small class="mcp-field-hint">@L["Mcp_ApprovalModeDesc_Granular"]</small>
                         </span>
                     </label>
-                    <small style="display:block;color:var(--muted);margin-top:.4rem;">@L["Mcp_Approval_KillSwitchHint"]</small>
+                    <small class="mcp-approval-hint">@L["Mcp_Approval_KillSwitchHint"]</small>
                 </fieldset>
             }
         </div>
@@ -117,7 +116,7 @@ else
 
     @if (_step < 2)
     {
-        <div style="display:flex;gap:.5rem;justify-content:flex-end;">
+        <div class="mcp-dialog-actions">
             <button type="button" class="btn" @onclick="Cancel">@L["Btn_Cancel"]</button>
             @if (_step > 0)
             {
@@ -203,10 +202,10 @@ else
         }
     }
 
-    private string StepStyle(int step)
+    private string StepClass(int step)
         => step == _step
-            ? "font-weight:600;color:var(--fg,#eee);"
-            : "opacity:.7;";
+            ? "mcp-wizard-step is-active"
+            : "mcp-wizard-step";
 
     private string LevelName(McpAccessLevelDto lvl)
     {

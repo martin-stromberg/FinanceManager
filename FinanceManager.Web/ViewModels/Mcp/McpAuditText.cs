@@ -62,6 +62,23 @@ public static class McpAuditText
         };
 
     /// <summary>
+    /// Returns the modifier CSS class for the category badge of an entry
+    /// (Issue #672: discrete state colors as modifier classes instead of inline styles).
+    /// Neutral categories (ToolCall, AccessEvent) return an empty string and use the
+    /// badge base color; the colors match the former <see cref="CategoryColor"/> mapping.
+    /// </summary>
+    /// <param name="category">Category value from the DTO.</param>
+    /// <returns>Modifier class or empty string for the neutral default.</returns>
+    public static string CategoryCssClass(short category)
+        => (McpAuditCategory)category switch
+        {
+            McpAuditCategory.SecurityEvent => "mcp-audit-category--securityevent",
+            McpAuditCategory.DataChange => "mcp-audit-category--datachange",
+            McpAuditCategory.ApprovalEvent => "mcp-audit-category--approvalevent",
+            _ => string.Empty
+        };
+
+    /// <summary>
     /// Builds the localized one-line event text of a timeline row (audit-konzept.md §6.1:
     /// "verständliche Darstellung"). Known event types get dedicated templates; everything
     /// else falls back to the generic "<c>{eventType}</c>" template.

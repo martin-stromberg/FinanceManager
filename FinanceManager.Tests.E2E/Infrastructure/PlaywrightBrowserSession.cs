@@ -13,6 +13,7 @@ public sealed class PlaywrightBrowserSession : IAsyncDisposable
     private readonly bool _artifactCaptureEnabled;
     private readonly bool _traceEnabled;
     private readonly Func<ValueTask>? _onDispose;
+    private readonly object _browserMessagesGate = new();
     private readonly List<string> _browserMessages = new();
 
     /// <summary>
@@ -37,17 +38,46 @@ public sealed class PlaywrightBrowserSession : IAsyncDisposable
         _onDispose = onDispose;
         Page = page;
 
-        if (_artifactCaptureEnabled)
-        {
-            Page.Console += (_, message) => _browserMessages.Add($"console.{message.Type}: {message.Text}");
-            Page.PageError += (_, error) => _browserMessages.Add($"pageerror: {error}");
-        }
+        Page.Console += CaptureConsoleMessage;
+        Page.PageError += CapturePageError;
     }
 
     /// <summary>
     /// The Playwright page this session drives.
     /// </summary>
     public IPage Page { get; }
+
+    /// <summary>
+    /// Browser console messages and uncaught page errors captured since session creation. Each read
+    /// returns a synchronized snapshot because Playwright can continue to append browser events while
+    /// a test enumerates the messages.
+    /// </summary>
+    public IReadOnlyList<string> BrowserMessages
+    {
+        get
+        {
+            lock (_browserMessagesGate)
+            {
+                return _browserMessages.ToArray();
+            }
+        }
+    }
+
+    private void CaptureConsoleMessage(object? sender, IConsoleMessage message)
+    {
+        lock (_browserMessagesGate)
+        {
+            _browserMessages.Add($"console.{message.Type}: {message.Text}");
+        }
+    }
+
+    private void CapturePageError(object? sender, string error)
+    {
+        lock (_browserMessagesGate)
+        {
+            _browserMessages.Add($"pageerror: {error}");
+        }
+    }
 
     /// <summary>
     /// Captures any enabled diagnostic artifacts (screenshot, HTML snapshot, browser log, trace) for the
@@ -69,9 +99,10 @@ public sealed class PlaywrightBrowserSession : IAsyncDisposable
                 var html = await Page.ContentAsync();
                 await File.WriteAllTextAsync($"{_artifactPrefix}.html", html);
 
-                if (_browserMessages.Count > 0)
+                var browserMessages = BrowserMessages;
+                if (browserMessages.Count > 0)
                 {
-                    await File.WriteAllLinesAsync($"{_artifactPrefix}.browser.log", _browserMessages);
+                    await File.WriteAllLinesAsync($"{_artifactPrefix}.browser.log", browserMessages);
                 }
             }
 

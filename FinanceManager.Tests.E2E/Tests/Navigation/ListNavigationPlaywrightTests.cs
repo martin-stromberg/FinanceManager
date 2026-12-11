@@ -97,13 +97,13 @@ public sealed class ListNavigationPlaywrightTests
         var selector = $"#{shortcutId}";
         var shortcut = page.Locator(selector);
         await shortcut.WaitForAsync(new() { State = WaitForSelectorState.Visible });
-        (await shortcut.GetAttributeAsync("aria-label")).Should().NotBeNullOrWhiteSpace();
-        (await shortcut.Locator(".text,.text-inline").CountAsync()).Should().Be(0);
+        Assert.False(string.IsNullOrWhiteSpace((await shortcut.GetAttributeAsync("aria-label"))));
+        Assert.Equal(0, (await shortcut.Locator(".text,.text-inline").CountAsync()));
 
         await page.Locator($".fm-ribbon-mobile-group-header:has({selector}) .fm-ribbon-mobile-group-toggle").ClickAsync();
 
         await page.Locator(selector).WaitForAsync(new() { State = WaitForSelectorState.Detached });
-        (await page.Locator(selector).CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await page.Locator(selector).CountAsync()));
     }
 
     private async Task ClickAccountRowShouldNavigateToDetailPageAsync(
@@ -160,11 +160,11 @@ public sealed class ListNavigationPlaywrightTests
             page,
             $"/api/contacts/{created.Id}",
             new ContactUpdateRequest("Kontakt Bearbeitet", ContactType.Bank, null, "E2E Update", false));
-        updated.Name.Should().Be("Kontakt Bearbeitet");
+        Assert.Equal("Kontakt Bearbeitet", updated.Name);
 
         await BrowserApiHelper.PostJsonAsync(page, $"/api/contacts/{created.Id}/aliases", new AliasCreateRequest("E2E-ALIAS"));
         var aliases = await BrowserApiHelper.GetJsonAsync<IReadOnlyList<AliasNameDto>>(page, $"/api/contacts/{created.Id}/aliases");
-        aliases.Should().ContainSingle(x => x.Pattern == "E2E-ALIAS");
+        Assert.Single(aliases, x => x.Pattern == "E2E-ALIAS");
     }
 
     /// <summary>
@@ -207,7 +207,7 @@ public sealed class ListNavigationPlaywrightTests
         var created = await BrowserApiHelper.PostJsonAsync<ContactCreateRequest, ContactDto>(page, "/api/contacts", request);
         var detail = await BrowserApiHelper.GetJsonAsync<StatementDraftDetailDto>(page, $"/api/statement-drafts/{draftId}?headerOnly=false");
 
-        detail.Entries.Should().ContainSingle(x => x.Id == entryId && x.ContactId == created.Id);
+        Assert.Single(detail.Entries, x => x.Id == entryId && x.ContactId == created.Id);
     }
 
     /// <summary>
@@ -284,10 +284,10 @@ public sealed class ListNavigationPlaywrightTests
                 SavingsPlanExpectation: created.SavingsPlanExpectation,
                 SecurityProcessingEnabled: created.SecurityProcessingEnabled,
                 Archived: false));
-        updated.Name.Should().Be(updatedName);
+        Assert.Equal(updatedName, updated.Name);
 
         var deleteStatus = await BrowserApiHelper.DeleteAsync(page, $"/api/accounts/{created.Id}");
-        deleteStatus.Should().BeOneOf(200, 204);
+        Assert.Contains(deleteStatus, new[] { 200, 204 });
     }
 
     /// <summary>
@@ -317,11 +317,11 @@ public sealed class ListNavigationPlaywrightTests
             page,
             $"/api/savings-plans/{created.Id}",
             new SavingsPlanCreateRequest("Plan B", SavingsPlanType.Recurring, 200m, DateTime.UtcNow.Date.AddMonths(12), SavingsPlanInterval.Monthly, null, "CN-123"));
-        updated.Name.Should().Be("Plan B");
+        Assert.Equal("Plan B", updated.Name);
 
         await BrowserApiHelper.PostNoContentAsync(page, $"/api/savings-plans/{created.Id}/archive");
         var deletedStatus = await BrowserApiHelper.DeleteAsync(page, $"/api/savings-plans/{created.Id}");
-        deletedStatus.Should().BeOneOf(200, 204);
+        Assert.Contains(deletedStatus, new[] { 200, 204 });
     }
 
     /// <summary>
@@ -362,7 +362,7 @@ public sealed class ListNavigationPlaywrightTests
                 CurrencyCode = "EUR",
                 Description = "E2E"
             });
-        updated.Name.Should().Be("Security Bearbeitet");
+        Assert.Equal("Security Bearbeitet", updated.Name);
 
         await page.GotoAsync($"/list/securities/prices/{created.Id}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
@@ -375,11 +375,11 @@ public sealed class ListNavigationPlaywrightTests
             "text/csv",
             Encoding.UTF8.GetBytes(csv),
             new Dictionary<string, string> { ["provider"] = "ing" });
-        import.Inserted.Should().BeGreaterThan(0);
+        TestAssert.GreaterThan(import.Inserted, 0);
 
         await BrowserApiHelper.PostNoContentAsync(page, $"/api/securities/{created.Id}/archive");
         var deletedStatus = await BrowserApiHelper.DeleteAsync(page, $"/api/securities/{created.Id}");
-        deletedStatus.Should().BeOneOf(200, 204);
+        Assert.Contains(deletedStatus, new[] { 200, 204 });
     }
 
     private async Task EnsureAuthenticatedAsync(IPage page, string userPrefix)
@@ -415,7 +415,7 @@ public sealed class ListNavigationPlaywrightTests
             fileName,
             "text/csv",
             Encoding.UTF8.GetBytes(csv));
-        upload.FirstDraft.Should().NotBeNull();
+        Assert.NotNull(upload.FirstDraft);
 
         var draftId = upload.FirstDraft!.DraftId;
         var detail = await BrowserApiHelper.GetJsonAsync<StatementDraftDetailDto>(page, $"/api/statement-drafts/{draftId}?headerOnly=false");

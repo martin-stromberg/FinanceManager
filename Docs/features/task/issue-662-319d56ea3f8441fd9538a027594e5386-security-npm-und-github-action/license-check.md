@@ -9,39 +9,13 @@
 - Projektlizenz: MIT (Quelle: `LICENSE`)
 - Vertriebsmodell: Weitergabe/Open-Source-Release (Quelle: `README.md`, öffentliches GitHub-Repository `martin-stromberg/FinanceManager`, MIT-Lizenzbadge und Lizenzdatei). Die Anwendung kann zusätzlich als Netzwerkdienst betrieben werden; es wurden jedoch keine AGPL- oder sonstigen netzwerkcopyleftierten Abhängigkeiten festgestellt.
 
-Prüfgegenstand waren die im Branch gegenüber dem Merge-Base `527aaaf781d61a88420700bb7c82b80b93d5a912` (`staging`) neuen oder versionsveränderten Abhängigkeiten aus `package.json`/`package-lock.json`, den geänderten `*.csproj`-Dateien sowie den geänderten, extern versioniert referenzierten GitHub Actions. Der aktuelle Arbeitsstand des Branches wurde einbezogen.
+Prüfgegenstand waren die im finalen Branch-Diff gegenüber dem aktualisierten `origin/staging` neuen oder versionsveränderten Abhängigkeiten aus `package.json`/`package-lock.json` sowie den geänderten, extern versioniert referenzierten GitHub Actions. Nach dem Backmerge von `origin/staging` enthält der Branch keine eigene NuGet-Versionsänderung mehr: Die 10.0.16-Sicherheitsbaseline und die Transitive-Pins waren bereits parallel im Staging-Stand eingeflossen. Der aktuelle Arbeitsstand des Branches wurde einbezogen.
 
 ## Abhängigkeiten
 
-### NuGet: direkte Paketreferenzen und ausdrückliche Transitive-Pins
+### NuGet
 
-| Paket | Version | Neu/geändert in diesem Branch | Lizenz | Kategorie | Bewertung |
-|-------|---------|-------------------------------|--------|-----------|-----------|
-| Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.15 → 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.15 → 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-| Microsoft.AspNetCore.Mvc.Core | 2.3.14 → 2.3.15 | Ja | Apache-2.0 (`licenseUrl` zeigt auf ASP.NET Core 2.0 License) | Permissiv | Unauffällig |
-| Microsoft.AspNetCore.Mvc.Testing | 10.0.15 → 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-| Microsoft.AspNetCore.WebUtilities | 10.0.15 → 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-| Microsoft.Bcl.Cryptography | neu: 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-| Microsoft.EntityFrameworkCore | 10.0.15 → 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-| Microsoft.EntityFrameworkCore.Design | 10.0.15 → 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-| Microsoft.EntityFrameworkCore.InMemory | 10.0.15 → 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-| Microsoft.EntityFrameworkCore.Relational | 10.0.15 → 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-| Microsoft.EntityFrameworkCore.Sqlite | 10.0.15 → 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-| Microsoft.Extensions.Http | 10.0.15 → 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-| Microsoft.Extensions.Identity.Core | 10.0.15 → 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-| Microsoft.Extensions.Validation | neu: 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-| System.Security.Cryptography.Xml | 10.0.15 → 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
-
-### NuGet: mit den Patchupdates geänderte transitive Pakete
-
-Die NuGet-Projektdateien verwenden keine `packages.lock.json`. Die aktuell aufgelöste 10.0.16-Closure wurde daher aus den vorhandenen `obj/project.assets.json`-Dateien ermittelt. Alle nachfolgenden transitiv aufgelösten `Microsoft.*`-/`System.*`-Pakete der Version 10.0.16 enthalten in ihren jeweiligen NuGet-Nuspec-Metadaten die Lizenzexpression `MIT`, sind permissiv lizenziert und im MIT-lizenzierten Open-Source-Projekt unauffällig:
-
-`Microsoft.AspNetCore.App.Internal.Assets`, `Microsoft.AspNetCore.TestHost`, `Microsoft.Data.Sqlite.Core`, `Microsoft.EntityFrameworkCore.Abstractions`, `Microsoft.EntityFrameworkCore.Analyzers`, `Microsoft.EntityFrameworkCore.Sqlite.Core`, `Microsoft.Extensions.Configuration`, `Microsoft.Extensions.Configuration.Abstractions`, `Microsoft.Extensions.Configuration.Binder`, `Microsoft.Extensions.Configuration.CommandLine`, `Microsoft.Extensions.Configuration.EnvironmentVariables`, `Microsoft.Extensions.Configuration.FileExtensions`, `Microsoft.Extensions.Configuration.Json`, `Microsoft.Extensions.Configuration.UserSecrets`, `Microsoft.Extensions.DependencyInjection`, `Microsoft.Extensions.DependencyModel`, `Microsoft.Extensions.Diagnostics`, `Microsoft.Extensions.Diagnostics.Abstractions`, `Microsoft.Extensions.FileProviders.Physical`, `Microsoft.Extensions.FileSystemGlobbing`, `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.Identity.Stores`, `Microsoft.Extensions.Logging`, `Microsoft.Extensions.Logging.Configuration`, `Microsoft.Extensions.Logging.Console`, `Microsoft.Extensions.Logging.Debug`, `Microsoft.Extensions.Logging.EventLog`, `Microsoft.Extensions.Logging.EventSource`, `Microsoft.Extensions.Options.ConfigurationExtensions`, `Microsoft.Net.Http.Headers`, `System.Diagnostics.EventLog`, `System.Security.Cryptography.Pkcs`.
-
-| Paket | Version | Neu/geändert in diesem Branch | Lizenz | Kategorie | Bewertung |
-|-------|---------|-------------------------------|--------|-----------|-----------|
-| Oben aufgeführte transitive Microsoft/System-Pakete | 10.0.16 | Ja | MIT | Permissiv | Unauffällig |
+Im finalen Branch-Diff gibt es keine neue oder versionsveränderte NuGet-Abhängigkeit. Die zuvor in dieser Aufgabe vorgesehene 10.0.16-Bereinigung war beim Backmerge bereits Bestandteil von `origin/staging`; die Konfliktauflösung übernahm daher unverändert die Staging-Projektdateien. Eine erneute Lizenzbewertung unveränderter NuGet-Pakete war nicht erforderlich.
 
 ### npm: direkte Pakete und geänderte transitive Pakete
 
@@ -49,9 +23,9 @@ Die npm-Pakete sind ausschließlich Entwicklungs-/Release- bzw. Testwerkzeuge (`
 
 | Paket | Version | Neu/geändert in diesem Branch | Lizenz | Kategorie | Bewertung |
 |-------|---------|-------------------------------|--------|-----------|-----------|
-| playwright | neu: 1.65.1 | Ja, direkt | Apache-2.0 | Permissiv | Unauffällig |
+| playwright | neu: 1.65.2 | Ja, direkt | Apache-2.0 | Permissiv | Unauffällig |
 | semantic-release | 26.0.1 → 26.0.2 | Ja, direkt | MIT | Permissiv | Unauffällig |
-| playwright-core | neu: 1.65.1 | Ja, transitiv | Apache-2.0 | Permissiv | Unauffällig |
+| playwright-core | neu: 1.65.2 | Ja, transitiv | Apache-2.0 | Permissiv | Unauffällig |
 | @semantic-release/core | 1.0.0-beta.13 → 1.0.0 | Ja, transitiv | MIT | Permissiv | Unauffällig |
 | conventional-changelog-angular | 9.4.0 → 9.4.1 | Ja, transitiv | ISC | Permissiv | Unauffällig |
 | conventional-commits-parser | 7.1.4 → 7.1.5 | Ja, transitiv | MIT | Permissiv | Unauffällig |
@@ -80,6 +54,6 @@ Keine Unstimmigkeiten.
 
 ## Einschränkungen der Prüfung
 
-- NuGet verwendet in diesem Repository keine Lockdateien. Die transitive NuGet-Prüfung basiert deshalb auf den aktuell vorhandenen `obj/project.assets.json`-Auflösungen und den lokalen NuGet-Nuspec-Metadaten; eine vollständige differenzielle transitive Basisaufstellung von `staging` ist ohne erneuten Restore des Basisbranches nicht möglich. Die direkt geänderten Pakete und die im aktuellen Restore auf 10.0.16 gezogene Microsoft/System-Closure wurden dennoch vollständig auf ihre Lizenzmetadaten geprüft.
+- NuGet-Pakete wurden nicht erneut bewertet, weil der finale Diff keine NuGet-Änderung enthält.
 - Die npm-Lizenzen stammen aus den maschinellen `license`-Feldern in `package-lock.json`; für jedes neue/geänderte npm-Paket im Lockfile-Diff lag eine solche Angabe vor.
 - Die GitHub-Actions-Lizenzen wurden über die Lizenzmetadaten der jeweiligen `actions/*`-Repositories ermittelt. Es wurde nur die Lizenzvereinbarkeit der versionierten Action-Referenzierung bewertet, nicht die Sicherheits- oder Vertrauenswürdigkeit einzelner Action-Revisionen.

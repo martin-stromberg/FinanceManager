@@ -6,19 +6,19 @@
 @inject IConfirmationService ConfirmationService
 @inject IStringLocalizer<ContactDetail> Localizer
 
-<div class="contact-aliases" style="padding:1rem;border:1px solid var(--border);border-radius:.5rem;background:var(--panel-bg);margin-top:.75rem;">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin-bottom:.75rem;">
-        <div style="font-weight:600;">@Localizer["LabelAliases"]</div>
+<div class="contact-aliases">
+    <div class="contact-aliases-header">
+        <div class="contact-aliases-title">@Localizer["LabelAliases"]</div>
     </div>
 
-    <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.75rem;">
-        <input value="@_newAlias" @oninput="OnAliasInput" placeholder="@Localizer["PlaceholderNewAlias"]" style="flex:1;min-width:12rem;padding:.45rem;border:1px solid var(--border);background:transparent;color:inherit;" />
+    <div class="contact-aliases-add">
+        <input value="@_newAlias" @oninput="OnAliasInput" placeholder="@Localizer["PlaceholderNewAlias"]" class="contact-aliases-input" />
         <button class="btn" @onclick="AddAliasAsync" disabled="@(_busy || ContactId == Guid.Empty)">@Localizer["BtnAddAlias"]</button>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(_error))
     {
-        <div class="error" style="margin-bottom:.75rem;">@_error</div>
+        <div class="error contact-aliases-error">@_error</div>
     }
 
     @if (_loading)
@@ -27,14 +27,14 @@
     }
     else if (_aliases.Count == 0)
     {
-        <div style="opacity:.7;">@Localizer["None"]</div>
+        <div class="contact-aliases-empty">@Localizer["None"]</div>
     }
     else
     {
-        <div style="display:flex;flex-direction:column;gap:.35rem;">
+        <div class="contact-aliases-list">
             @foreach (var alias in _aliases)
             {
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;padding:.4rem .5rem;border:1px solid var(--border);border-radius:.4rem;">
+                <div class="contact-alias-row">
                     <span>@alias.Pattern</span>
                     <button class="icon-btn" title="@Localizer["BtnDeleteAlias"]" @onclick="() => DeleteAliasAsync(alias.Id)" disabled="@_busy">
                         <svg><use href="icons/sprite.svg#delete" /></svg>

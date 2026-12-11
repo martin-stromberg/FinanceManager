@@ -1,6 +1,5 @@
 using FinanceManager.Application;
 using FinanceManager.Shared;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
@@ -38,8 +37,8 @@ public sealed class SetupSecurityTxtViewModelTests_ErrorHandling
 
         await vm.LoadAsync(TestContext.Current.CancellationToken);
 
-        vm.Busy.Should().BeFalse();
-        vm.Error.Should().Be("Security.txt settings are unavailable.");
+        Assert.False(vm.Busy);
+        Assert.Equal("Security.txt settings are unavailable.", vm.Error);
     }
 
     /// <summary>
@@ -66,8 +65,8 @@ public sealed class SetupSecurityTxtViewModelTests_ErrorHandling
 
         await vm.SaveAsync(TestContext.Current.CancellationToken);
 
-        vm.Busy.Should().BeFalse();
-        vm.SaveError.Should().Be("Security.txt settings could not be saved.");
+        Assert.False(vm.Busy);
+        Assert.Equal("Security.txt settings could not be saved.", vm.SaveError);
     }
 
     /// <summary>
@@ -85,7 +84,7 @@ public sealed class SetupSecurityTxtViewModelTests_ErrorHandling
 
         var act = () => vm.LoadAsync();
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(act);
     }
 
     /// <summary>
@@ -112,7 +111,7 @@ public sealed class SetupSecurityTxtViewModelTests_ErrorHandling
 
         var act = () => vm.SaveAsync();
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(act);
     }
 
     /// <summary>
@@ -138,8 +137,8 @@ public sealed class SetupSecurityTxtViewModelTests_ErrorHandling
 
         await vm.SaveAsync(TestContext.Current.CancellationToken);
 
-        vm.SaveError.Should().NotBeNullOrWhiteSpace();
-        vm.SavedOk.Should().BeFalse();
+        Assert.False(string.IsNullOrWhiteSpace(vm.SaveError));
+        Assert.False(vm.SavedOk);
         apiMock.Verify(a => a.UpdateSecurityTxtSettingsAsync(It.IsAny<SecurityTxtSettingsUpdateRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

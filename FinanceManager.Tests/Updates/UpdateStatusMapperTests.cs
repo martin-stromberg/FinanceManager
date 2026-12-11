@@ -1,6 +1,5 @@
 using FinanceManager.Shared.Dtos.Update;
 using FinanceManager.Web.Services.Updates;
-using FluentAssertions;
 using Moq;
 using msTools.Updater;
 
@@ -49,9 +48,9 @@ public sealed class UpdateStatusMapperTests
 
         var result = await mapper.MapAsync(snapshot, TestContext.Current.CancellationToken);
 
-        result.Status.Should().Be(UpdateStatusKind.NoUpdate);
-        result.AvailableVersion.Should().BeNull();
-        result.AvailableUpdate.Should().BeNull();
+        Assert.Equal(UpdateStatusKind.NoUpdate, result.Status);
+        Assert.Null(result.AvailableVersion);
+        Assert.Null(result.AvailableUpdate);
     }
 
     /// <summary>
@@ -87,10 +86,10 @@ public sealed class UpdateStatusMapperTests
 
         var result = await mapper.MapAsync(snapshot, TestContext.Current.CancellationToken);
 
-        result.Status.Should().Be(UpdateStatusKind.Available);
-        result.AvailableVersion.Should().Be("1.21.0-RC.2");
-        result.AvailableUpdate.Should().NotBeNull();
-        result.AvailableUpdate!.Version.Should().Be("1.21.0-RC.2");
+        Assert.Equal(UpdateStatusKind.Available, result.Status);
+        Assert.Equal("1.21.0-RC.2", result.AvailableVersion);
+        Assert.NotNull(result.AvailableUpdate);
+        Assert.Equal("1.21.0-RC.2", result.AvailableUpdate!.Version);
     }
 
     private static UpdateStatusMapper CreateMapper()

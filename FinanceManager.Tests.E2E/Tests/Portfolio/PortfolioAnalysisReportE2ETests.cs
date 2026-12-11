@@ -48,7 +48,7 @@ public sealed class PortfolioAnalysisReportE2ETests
         var tileGrid = page.Locator(".portfolio-tile-grid");
         await tileGrid.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
 
-        (await page.Locator(".portfolio-tile").CountAsync()).Should().BeGreaterThan(0);
+        TestAssert.GreaterThan((await page.Locator(".portfolio-tile").CountAsync()), 0);
     }
 
     /// <summary>
@@ -74,7 +74,7 @@ public sealed class PortfolioAnalysisReportE2ETests
         await page.Locator("button#PortfolioAnalysisReport").ClickAsync();
 
         await page.WaitForURLAsync(url => url.Contains("/portfolio/analysis-report"), new() { Timeout = 15_000 });
-        page.Url.Should().Contain("/portfolio/analysis-report");
+        Assert.Contains("/portfolio/analysis-report", page.Url, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -114,7 +114,7 @@ public sealed class PortfolioAnalysisReportE2ETests
         var tileGrid = page.Locator(".portfolio-tile-grid");
         await tileGrid.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
 
-        (await page.Locator(".portfolio-tile-title", new() { HasText = "Cashflow" }).CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await page.Locator(".portfolio-tile-title", new() { HasText = "Cashflow" }).CountAsync()));
     }
 
     /// <summary>
@@ -159,7 +159,7 @@ public sealed class PortfolioAnalysisReportE2ETests
         var tileGridB = pageB.Locator(".portfolio-tile-grid");
         await tileGridB.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
 
-        (await pageB.Locator(".portfolio-tile-title", new() { HasText = "Cashflow" }).CountAsync()).Should().BeGreaterThan(0);
+        TestAssert.GreaterThan((await pageB.Locator(".portfolio-tile-title", new() { HasText = "Cashflow" }).CountAsync()), 0);
     }
 
     /// <summary>
@@ -186,10 +186,10 @@ public sealed class PortfolioAnalysisReportE2ETests
         var yieldBasisSelect = page.Locator("select#dev-yield-basis");
         await yieldBasisSelect.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
 
-        (await page.Locator("svg.portfolio-bar-line-chart-svg").CountAsync()).Should().Be(1);
-        (await page.Locator("rect.portfolio-bar-line-chart-bar").CountAsync()).Should().BeGreaterThan(0);
-        (await page.Locator("g.portfolio-bar-line-chart-point title").CountAsync()).Should().BeGreaterThan(0);
-        (await page.Locator("table.portfolio-dev-table tbody tr").CountAsync()).Should().BeGreaterThan(0);
+        Assert.Equal(1, (await page.Locator("svg.portfolio-bar-line-chart-svg").CountAsync()));
+        TestAssert.GreaterThan((await page.Locator("rect.portfolio-bar-line-chart-bar").CountAsync()), 0);
+        TestAssert.GreaterThan((await page.Locator("g.portfolio-bar-line-chart-point title").CountAsync()), 0);
+        TestAssert.GreaterThan((await page.Locator("table.portfolio-dev-table tbody tr").CountAsync()), 0);
     }
 
     /// <summary>
@@ -221,8 +221,8 @@ public sealed class PortfolioAnalysisReportE2ETests
 
         await Microsoft.Playwright.Assertions.Expect(footnote).Not.ToHaveTextAsync(footnoteBefore!);
         await Microsoft.Playwright.Assertions.Expect(page.Locator("svg.portfolio-grouped-bar-chart-svg")).ToHaveCountAsync(1);
-        (await page.Locator("svg.portfolio-bar-line-chart-svg").CountAsync()).Should().Be(0);
-        (await page.Locator("table.portfolio-dev-table thead th").CountAsync()).Should().Be(4);
+        Assert.Equal(0, (await page.Locator("svg.portfolio-bar-line-chart-svg").CountAsync()));
+        Assert.Equal(4, (await page.Locator("table.portfolio-dev-table thead th").CountAsync()));
     }
 
     /// <summary>
@@ -258,7 +258,7 @@ public sealed class PortfolioAnalysisReportE2ETests
         await restoredBasis.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
         await Microsoft.Playwright.Assertions.Expect(restoredBasis).ToHaveValueAsync("InvestedCapital");
         await Microsoft.Playwright.Assertions.Expect(page.Locator("select#dev-period-filter")).ToHaveValueAsync("Last5Years");
-        (await page.Locator("table.portfolio-dev-table tbody tr").CountAsync()).Should().Be(5);
+        Assert.Equal(5, (await page.Locator("table.portfolio-dev-table tbody tr").CountAsync()));
     }
 
     /// <summary>
@@ -284,7 +284,7 @@ public sealed class PortfolioAnalysisReportE2ETests
 
         var rows = page.Locator("table.portfolio-dev-table tbody tr");
         await rows.First.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
-        (await rows.CountAsync()).Should().Be(7);
+        Assert.Equal(7, (await rows.CountAsync()));
 
         await page.Locator("select#dev-period-filter").SelectOptionAsync("Last5Years");
         await Microsoft.Playwright.Assertions.Expect(rows).ToHaveCountAsync(5);
@@ -315,14 +315,14 @@ public sealed class PortfolioAnalysisReportE2ETests
         var wrap = page.Locator(".portfolio-dev-table-wrap");
         await wrap.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
 
-        (await wrap.EvaluateAsync<bool>("el => el.scrollWidth <= el.clientWidth")).Should().BeTrue();
-        (await page.Locator("table.portfolio-dev-table thead th:visible").CountAsync()).Should().Be(4);
+        Assert.True((await wrap.EvaluateAsync<bool>("el => el.scrollWidth <= el.clientWidth")));
+        Assert.Equal(4, (await page.Locator("table.portfolio-dev-table thead th:visible").CountAsync()));
 
         await page.Locator("select#dev-yield-basis").SelectOptionAsync("InvestedCapital");
         await Microsoft.Playwright.Assertions.Expect(page.Locator("svg.portfolio-grouped-bar-chart-svg")).ToHaveCountAsync(1);
 
-        (await page.Locator(".portfolio-dev-table-wrap").EvaluateAsync<bool>("el => el.scrollWidth <= el.clientWidth")).Should().BeTrue();
-        (await page.Locator("table.portfolio-dev-table thead th:visible").CountAsync()).Should().Be(4);
+        Assert.True((await page.Locator(".portfolio-dev-table-wrap").EvaluateAsync<bool>("el => el.scrollWidth <= el.clientWidth")));
+        Assert.Equal(4, (await page.Locator("table.portfolio-dev-table thead th:visible").CountAsync()));
     }
 
     /// <summary>
@@ -373,7 +373,7 @@ public sealed class PortfolioAnalysisReportE2ETests
 
         var empty = page.Locator(".portfolio-tile:has(.portfolio-dev-filters) .mini-bar-chart-empty");
         await empty.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
-        (await page.Locator("table.portfolio-dev-table").CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await page.Locator("table.portfolio-dev-table").CountAsync()));
     }
 
     /// <summary>
@@ -408,7 +408,7 @@ public sealed class PortfolioAnalysisReportE2ETests
 
         var tileGrid = page.Locator(".portfolio-tile-grid");
         await tileGrid.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
-        (await page.Locator(".portfolio-dev-filters").CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await page.Locator(".portfolio-dev-filters").CountAsync()));
     }
 
     /// <summary>Seeds one security with yearly buys, dividends and December prices for the given year range.</summary>

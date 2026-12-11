@@ -33,7 +33,7 @@ public sealed class RegistrationGatePlaywrightTests
         await page.GotoAsync("/register");
         await page.WaitForFunctionAsync("() => location.pathname.toLowerCase() === '/login'");
 
-        page.Url.Should().Contain("/login");
+        Assert.Contains("/login", page.Url, StringComparison.Ordinal);
     }
 
     /// <summary>The registration API rejects a non-first-user sign-up with 403 and the stable error code.</summary>
@@ -60,7 +60,7 @@ public sealed class RegistrationGatePlaywrightTests
             }
             """);
 
-        outcome.GetProperty("status").GetInt32().Should().Be(403);
-        outcome.GetProperty("body").GetString().Should().Contain("Err_RegistrationDisabled");
+        Assert.Equal(403, outcome.GetProperty("status").GetInt32());
+        Assert.Contains("Err_RegistrationDisabled", outcome.GetProperty("body").GetString(), StringComparison.Ordinal);
     }
 }

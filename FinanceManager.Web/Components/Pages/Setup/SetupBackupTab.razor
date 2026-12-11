@@ -6,28 +6,28 @@
 @using Microsoft.Extensions.DependencyInjection
 
 <div class="setup-tab setup-backup-tab">
-    <h4 style="margin-top:0;">@Localizer["SetupBackup_Titel"]</h4>
+    <h4 class="tab-heading">@Localizer["SetupBackup_Titel"]</h4>
 
     @* Ribbon supplies actions; keep a hidden fallback input for upload *@
-    <div style="display:none;">
+    <div class="setup-backup-fallback">
         <InputFile id="backupFileInput" OnChange="OnBackupUploadSelected" />
         <button @onclick="(()=> _vm!.CreateAsync())">@Localizer["SetupBackup_Btn_CreateFallback"]</button>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(_vm?.LastError))
     {
-        <div class="error" style="margin-top:.5rem;">@_vm!.LastError</div>
+        <div class="error error-margin">@_vm!.LastError</div>
     }
 
-    <div class="table-responsive" style="margin-top:.75rem;">
+    <div class="table-responsive setup-backup-table-wrap">
         <table class="fm-table">
             <thead>
                 <tr>
-                    <th style="width:11rem;">@Localizer["SetupBackup_Th_Created"]</th>
+                    <th class="setup-backup-created-column">@Localizer["SetupBackup_Th_Created"]</th>
                     <th>@Localizer["SetupBackup_Th_File"]</th>
-                    <th style="width:6rem;">@Localizer["SetupBackup_Th_Size"]</th>
-                    <th style="width:6rem;">@Localizer["SetupBackup_Th_Source"]</th>
-                    <th style="width:1%;white-space:nowrap;">@Localizer["SetupBackup_Th_Actions"]</th>
+                    <th class="setup-backup-size-column">@Localizer["SetupBackup_Th_Size"]</th>
+                    <th class="setup-backup-source-column">@Localizer["SetupBackup_Th_Source"]</th>
+                    <th class="setup-backup-actions-column">@Localizer["SetupBackup_Th_Actions"]</th>
                 </tr>
             </thead>
             <tbody>
@@ -48,7 +48,7 @@
                             <td>@b.FileName</td>
                             <td>@FormatSize(b.SizeBytes)</td>
                             <td>@b.Source</td>
-                            <td style="white-space:nowrap;display:flex;gap:.25rem;">
+                            <td class="setup-backup-row-actions">
                                 <button class="icon-btn" title="@Localizer["Ribbon_Restore"]" disabled="@(_vm!.Busy || _vm!.HasActiveRestore)" @onclick:stopPropagation @onclick="() => ShowRestoreDialog(b)">
                                     <svg class="icon"><use href="icons/sprite.svg#restore" /></svg>
                                 </button>
@@ -128,7 +128,7 @@
             </dl>
             <label for="restoreConfirmation">@Localizer["SetupBackup_RestoreConfirm_Label"]</label>
             <input id="restoreConfirmation" class="form-control" @bind="_restoreConfirmationText" @bind:event="oninput" autocomplete="off" />
-            <div style="display:flex;justify-content:flex-end;gap:.5rem;margin-top:1rem;">
+            <div class="setup-backup-restore-actions">
                 <button type="button" class="btn secondary" @onclick="CancelRestoreDialog">@Localizer["Btn_Cancel"]</button>
                 <button type="button" class="btn danger" disabled="@(!RestoreConfirmationMatches || _vm!.Busy)" @onclick="ConfirmRestoreAsync">@Localizer["Ribbon_Restore"]</button>
             </div>

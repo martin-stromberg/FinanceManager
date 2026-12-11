@@ -2,13 +2,13 @@
 @using FinanceManager.Web.ViewModels.SavingsPlans
 @inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> Localizer
 
-<div style="display:flex;flex-direction:column;gap:0.5rem;">
-    <p style="margin:0;color:var(--muted);">
+<div class="savings-plan-actual-report">
+    <p class="savings-plan-actual-report-description">
         @Localizer["ActualReport_Description"]
     </p>
     @if (!string.IsNullOrWhiteSpace(_error))
     {
-        <p style="margin:0;color:var(--danger, #c00);">@_error</p>
+        <p class="savings-plan-actual-report-error">@_error</p>
     }
     <input type="text"
            class="card-input"
@@ -17,7 +17,7 @@
            @bind="_balanceText"
            @bind:event="oninput"
            disabled="@_busy" />
-    <div style="display:flex;gap:.5rem;justify-content:flex-end;">
+    <div class="savings-plan-actual-report-actions">
         <button type="button" class="btn" @onclick="Close" disabled="@_busy">@Localizer["Btn_Cancel"]</button>
         <button type="button" class="btn btn-primary" @onclick="SubmitAsync" disabled="@_busy">@Localizer["Btn_Save"]</button>
     </div>

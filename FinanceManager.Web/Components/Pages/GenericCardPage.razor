@@ -13,13 +13,13 @@
 
 @if (Provider == null)
 {
-    <p style="opacity:.7;">@(Localizer?["Generic_NoProvider"].Value ?? "No provider")</p>
+    <p class="generic-no-provider">@(Localizer?["Generic_NoProvider"].Value ?? "No provider")</p>
 }
 else
 {
     @if (!string.IsNullOrEmpty(Provider.LastError))
     {
-        <div class="error-msg" style="color:#e66;margin:.5rem 0;padding:.5rem;border:1px solid rgba(230,102,102,.2);background:rgba(230,102,102,.04);border-radius:4px;">@Provider.LastError</div>
+        <div class="error-msg card-error-banner">@Provider.LastError</div>
     }
 
     @if (Provider.Loading)
@@ -28,14 +28,14 @@ else
     }
     else if (Provider.CardRecord is not null)
     {
-        <div class="card-view card-view-responsive" style="margin-top:1.25rem;width:100%;">
+        <div class="card-view card-view-responsive">
             @if (Provider.HasCardFieldPendingChanges)
             {
-                <div class="card-dirty-badge-wrap" style="margin-bottom:.35rem;">
+                <div class="card-dirty-badge-wrap">
                     <DirtyBadge Area="card" />
                 </div>
             }
-            <table class="fm-table card card-table" style="width:100%;">
+            <table class="fm-table card card-table">
                 <tbody>
                     @if (Provider.CardRecord.Rows != null)
                     {
@@ -45,15 +45,15 @@ else
                             <tr>
                                 @foreach (var f in row.Fields)
                                 {
-                                    <td class="card-row-cell" style="padding:.5rem .6rem;vertical-align:top;width:@(row.Fields.Count == 1 ? "100%" : "50%");">
-                                        <div class="card-cell-label" style="font-weight:600;display:flex;align-items:center;gap:.35rem;">
+                                    <td class="card-row-cell @(row.Fields.Count == 1 ? "card-row-cell-full" : "card-row-cell-half")">
+                                        <div class="card-cell-label">
                                             <span>@(Localizer?[f.LabelKey] ?? f.LabelKey)</span>
                                         </div>
-                                        <div class="card-cell-value" style="margin-top:.25rem;">
+                                        <div class="card-cell-value">
                                             <div class="card-field-wrap">
                                                 @if (!string.IsNullOrWhiteSpace(f.Icon))
                                                 {
-                                                    <svg class="icon card-field-icon" style="width:16px;height:16px;flex:none;" aria-hidden="true"><use href="icons/sprite.svg#@f.Icon"></use></svg>
+                                                    <svg class="icon card-field-icon" aria-hidden="true"><use href="icons/sprite.svg#@f.Icon"></use></svg>
                                                 }
                                                 <div class="card-field-control">
                                                     @RenderEditableField(f)
@@ -62,7 +62,7 @@ else
                                         </div>
                                         @if (!string.IsNullOrWhiteSpace(f.InfoText))
                                         {
-                                            <div class="card-cell-info" style="margin-top:.15rem;color:var(--muted);font-size:.85rem;">@((Localizer != null) ? LocalizeInline(Localizer?[f.InfoText] ?? f.InfoText) : LocalizeInline(f.InfoText))</div>
+                                            <div class="card-cell-info">@((Localizer != null) ? LocalizeInline(Localizer?[f.InfoText] ?? f.InfoText) : LocalizeInline(f.InfoText))</div>
                                         }
                                     </td>
                                 }
@@ -70,7 +70,7 @@ else
                             @if (row.Fields.Any(f => !string.IsNullOrWhiteSpace(f.Hint)))
                             {
                                 <tr>
-                                    <td colspan="@row.Fields.Count" style="padding:.25rem .6rem .75rem .6rem;color:var(--muted);font-size:.9rem;">
+                                    <td colspan="@row.Fields.Count" class="fm-row-hint">
                                         @foreach (var f in row.Fields)
                                         {
                                             @if (!string.IsNullOrWhiteSpace(f.Hint))
@@ -88,13 +88,13 @@ else
                         @foreach (var f in Provider.CardRecord.Fields)
                         {
                             <tr>
-                                <th style="width:30%;text-align:left;vertical-align:top;padding:.5rem .6rem;font-weight:600;">@(Localizer?[f.LabelKey] ?? f.LabelKey)</th>
-                                <td style="padding:.5rem .6rem;">@RenderEditableField(f)</td>
+                                <th class="card-flat-label">@(Localizer?[f.LabelKey] ?? f.LabelKey)</th>
+                                <td class="card-flat-value">@RenderEditableField(f)</td>
                             </tr>
                             @if (!string.IsNullOrWhiteSpace(f.Hint))
                             {
                                 <tr>
-                                    <td colspan="2" style="padding:.25rem .6rem .75rem .6rem;color:var(--muted);font-size:.9rem;">@((Localizer != null) ? LocalizeInline(Localizer?[f.Hint] ?? f.Hint) : LocalizeInline(f.Hint))</td>
+                                    <td colspan="2" class="fm-row-hint">@((Localizer != null) ? LocalizeInline(Localizer?[f.Hint] ?? f.Hint) : LocalizeInline(f.Hint))</td>
                                 </tr>
                             }
                         }
@@ -109,7 +109,7 @@ else
        of the normal paged list so the inline editor becomes visible. *@
     @if (Provider?.EmbeddedList is FinanceManager.Web.ViewModels.Common.BaseListViewModel emb)
     {
-        <div class="card-embedded-list" style="margin-top:1.25rem;">
+        <div class="card-embedded-list">
             @if (emb is FinanceManager.Web.ViewModels.StatementDrafts.StatementDraftEntriesListViewModel sd && sd.IsQuickEditActive)
             {
                 <QuickEditTable ViewModel="sd" />
@@ -185,7 +185,7 @@ else
                 {
                     builder.OpenElement(1, "img");
                     builder.AddAttribute(2, "src", $"api/attachments/{f.SymbolId}/download");
-                    builder.AddAttribute(3, "style", "width:36px;height:36px;object-fit:contain;border-radius:6px;border:1px solid var(--border);");
+                    builder.AddAttribute(3, "class", "card-symbol-image");
                     builder.CloseElement();
                 }
                 break;
@@ -300,7 +300,7 @@ else
         if (!string.IsNullOrEmpty(f.LookupType))
         {
             builder.OpenElement(0, "div");
-            builder.AddAttribute(1, "style", "position:relative;display:inline-block;width:100%;");
+            builder.AddAttribute(1, "class", "lookup-wrap");
             builder.OpenElement(2, "input");
             builder.AddAttribute(3, "value", f.Text ?? string.Empty);
             builder.AddAttribute(4, "class", "card-input");
@@ -314,8 +314,7 @@ else
             if (f.AllowAdd)
             {
                 builder.OpenElement(30, "button");
-                builder.AddAttribute(31, "class", "icon-btn");
-                builder.AddAttribute(32, "style", "position:absolute;right:0;top:0;height:100%;");
+                builder.AddAttribute(32, "class", "icon-btn lookup-add-btn");
                 builder.AddAttribute(33, "title", Localizer?["Ribbon_Add"].Value ?? "Add");
                 // When clicked, navigate to card page for creating new entity. We pass back payload so after save the new card triggers navigation back.
                 builder.AddAttribute(34, "onclick", EventCallback.Factory.Create(this, (Action)(() => OpenCreateForLookup(f))));
@@ -327,13 +326,11 @@ else
             {
                 builder.OpenElement(20, "div");
                 builder.AddAttribute(21, "class", "lookup-overlay");
-                builder.AddAttribute(22, "style", "position:absolute;left:0;right:0;z-index:20;background:var(--panel-bg);border:1px solid var(--border);max-height:200px;overflow:auto;margin-top:.25rem;border-radius:4px;padding:.25rem;");
                 int seq = 23;
                 foreach (var item in list)
                 {
                     builder.OpenElement(seq++, "div");
                     builder.AddAttribute(seq++, "class", "lookup-item");
-                    builder.AddAttribute(seq++, "style", "padding:.3rem .5rem;cursor:pointer;");
                     var id = item.Key; var name = item.Name;
                     builder.AddAttribute(seq++, "onpointerdown", EventCallback.Factory.Create<Microsoft.AspNetCore.Components.Web.PointerEventArgs>(this, (Microsoft.AspNetCore.Components.Web.PointerEventArgs _) => OnSelectLookupAsync(f, id, name)));
                     builder.AddContent(seq++, name);
@@ -357,20 +354,28 @@ else
                 break;
             case CardFieldKind.Symbol:
                 builder.OpenElement(0, "div");
-                builder.AddAttribute(1, "style", "display:flex;align-items:center;gap:.5rem;");
+                builder.AddAttribute(1, "class", "card-symbol-editor");
                 builder.OpenElement(2, "div");
-                builder.AddAttribute(3, "style", "width:36px;height:36px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:6px;");
+                builder.AddAttribute(3, "class", "card-symbol-box");
                 if (f.SymbolId.HasValue)
                 {
                     builder.OpenElement(4, "img");
                     builder.AddAttribute(5, "src", $"api/attachments/{f.SymbolId}/download");
                     builder.AddAttribute(6, "alt", "symbol");
-                    builder.AddAttribute(7, "style", "max-width:100%;max-height:100%;display:block;");
+                    builder.AddAttribute(7, "class", "card-symbol-preview");
                     builder.CloseElement();
                 }
                 else
                 {
-                    builder.AddMarkupContent(8, "<div style=\"width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--muted);\"><svg style=\"width:18px;height:18px;opacity:.6;\"><use href=\"icons/sprite.svg#image\" /></svg></div>");
+                    builder.OpenElement(8, "div");
+                    builder.AddAttribute(9, "class", "card-symbol-placeholder");
+                    builder.OpenElement(10, "svg");
+                    builder.AddAttribute(11, "class", "card-symbol-placeholder-icon");
+                    builder.OpenElement(12, "use");
+                    builder.AddAttribute(13, "href", "icons/sprite.svg#image");
+                    builder.CloseElement();
+                    builder.CloseElement();
+                    builder.CloseElement();
                 }
                 builder.CloseElement();
                 builder.OpenComponent<InputFile>(9);

@@ -1,0 +1,233 @@
+/* Issue #672 migration styles (Paket 5b): MCP audit panel.
+   Former inline styles of Components/Shared/McpAuditPanel.razor, values preserved 1:1.
+   Discrete state colors (category badge, result status, integrity verdict, filter toggle)
+   are modifier classes; everything is scoped under .mcp-audit so other MCP surfaces
+   sharing generic class names (e.g. .mcp-section) are not affected. */
+
+.mcp-audit {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    margin-top: 1.25rem;
+}
+
+.mcp-audit .mcp-section {
+    border: 1px solid var(--border, #444);
+    border-radius: 6px;
+    padding: .75rem 1rem;
+}
+
+.mcp-audit .mcp-section > h4 {
+    margin: 0 0 .5rem 0;
+}
+
+.mcp-audit-disabled-hint {
+    color: var(--muted);
+}
+
+.mcp-audit-muted {
+    color: var(--muted);
+}
+
+/* --- Filter bar (ui-konzept.md section 4.5) --- */
+
+.mcp-audit-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    align-items: end;
+}
+
+.mcp-audit-filters label {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    font-size: .9rem;
+}
+
+.mcp-audit-filters label > span {
+    color: var(--muted);
+}
+
+.mcp-audit-access-filter {
+    min-width: 11rem;
+}
+
+.mcp-audit-category-filter {
+    min-width: 10rem;
+}
+
+.mcp-audit-result-filter {
+    min-width: 9rem;
+}
+
+.mcp-audit-tool-filter {
+    width: 11rem;
+}
+
+.mcp-audit-correlation-filter {
+    width: 15rem;
+}
+
+.mcp-audit-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .6rem;
+    align-items: center;
+}
+
+.mcp-audit-filter-actions .btn.is-active {
+    border-color: var(--accent, #4c8dff);
+}
+
+/* --- Integrity + export --- */
+
+.mcp-audit-integrity-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+}
+
+.mcp-audit-integrity-result {
+    margin-top: .5rem;
+}
+
+.mcp-audit-integrity-result.is-intact {
+    color: #7cc37c;
+}
+
+.mcp-audit-integrity-result.is-broken {
+    color: #e66;
+}
+
+.mcp-audit-integrity-gaps {
+    margin-top: .25rem;
+    color: #e66;
+    font-size: .9rem;
+}
+
+/* --- Timeline grouped by day --- */
+
+.mcp-audit-day-header {
+    margin: .6rem 0 .25rem;
+    color: var(--muted);
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.mcp-audit-entry {
+    border-top: 1px solid var(--border, #333);
+    padding: .35rem 0;
+}
+
+.mcp-audit-entry-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: baseline;
+    cursor: pointer;
+}
+
+.mcp-audit-entry-time {
+    color: var(--muted);
+    font-size: .85rem;
+    min-width: 4.5rem;
+}
+
+.mcp-audit-category-badge {
+    font-size: .75rem;
+    padding: .05rem .4rem;
+    border: 1px solid var(--border, #555);
+    border-radius: 10px;
+    color: var(--muted);
+}
+
+.mcp-audit-category-badge.mcp-audit-category--datachange {
+    color: #7cc37c;
+}
+
+.mcp-audit-category-badge.mcp-audit-category--approvalevent {
+    color: #9db8ff;
+}
+
+.mcp-audit-category-badge.mcp-audit-category--securityevent {
+    color: #e6a03c;
+}
+
+.mcp-audit-entry-result {
+    font-size: .8rem;
+    color: #e6a03c;
+}
+
+.mcp-audit-entry-result.is-success {
+    color: var(--muted);
+}
+
+.mcp-audit-entry-toggle {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: .8rem;
+}
+
+/* --- Entry detail --- */
+
+.mcp-audit-detail {
+    margin: .4rem 0 .4rem 5rem;
+    font-size: .9rem;
+}
+
+.mcp-audit-detail-loading {
+    margin: .4rem 0 .4rem 5rem;
+    color: var(--muted);
+}
+
+.mcp-audit-detail-table {
+    border-collapse: collapse;
+}
+
+.mcp-audit-detail-table tr > td:first-child {
+    color: var(--muted);
+    padding: .1rem .6rem .1rem 0;
+}
+
+.mcp-audit-detail-table tr > td.mcp-audit-detail-label-top {
+    vertical-align: top;
+}
+
+.mcp-audit-detail-hash {
+    word-break: break-all;
+}
+
+.mcp-audit-detail-subheading {
+    margin-top: .5rem;
+    color: var(--muted);
+}
+
+.mcp-audit-changes-table {
+    margin-top: .25rem;
+    width: 100%;
+}
+
+.mcp-audit-changes-table th {
+    text-align: left;
+}
+
+.mcp-audit-change-value {
+    word-break: break-all;
+}
+
+.mcp-audit-payload {
+    margin: .25rem 0 0;
+    padding: .5rem;
+    border: 1px solid var(--border, #444);
+    border-radius: 6px;
+    overflow: auto;
+    max-height: 16rem;
+    font-size: .8rem;
+}
+
+.mcp-audit-loadmore {
+    margin-top: .6rem;
+}

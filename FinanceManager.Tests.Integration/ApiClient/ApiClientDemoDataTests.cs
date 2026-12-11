@@ -10,7 +10,6 @@ using FinanceManager.Shared.Dtos.Accounts;
 using FinanceManager.Shared.Dtos.Postings;
 using FinanceManager.Shared.Dtos.Reports;
 using FinanceManager.Shared.Dtos.Securities;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -93,7 +92,7 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
             .Where(x => x.OwnerUserId == userId)
             .Select(x => x.Name)
             .ToListAsync(CancellationToken.None);
-        contacts.Should().Contain(new[]
+        var expectedContactNames = new[]
         {
             "Mama",
             "Telkommi",
@@ -107,45 +106,46 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
             "Bäckerei Kramphove",
             "Bäckerei Feiping",
             "Bäckerei Schlonz"
-        });
+        };
+        Assert.All(expectedContactNames, item => Assert.Contains(item, contacts));
 
         var savingsPlans = await db.SavingsPlans
             .AsNoTracking()
             .Where(x => x.OwnerUserId == userId)
             .Select(x => new { x.Name, x.TargetAmount, x.ContractNumber })
             .ToListAsync(CancellationToken.None);
-        savingsPlans.Should().Contain(x => x.Name == "SDAC Gebühr" && x.TargetAmount == 99.00m && !string.IsNullOrWhiteSpace(x.ContractNumber));
-        savingsPlans.Should().Contain(x => x.Name == "Hausratversicherung" && x.TargetAmount == 62.60m && !string.IsNullOrWhiteSpace(x.ContractNumber));
-        savingsPlans.Should().Contain(x => x.Name == "Auto" && x.TargetAmount == 14000.00m);
-        savingsPlans.Should().Contain(x => x.Name == "Urlaub" && x.TargetAmount == null);
+        Assert.Contains(savingsPlans, x => x.Name == "SDAC Gebühr" && x.TargetAmount == 99.00m && !string.IsNullOrWhiteSpace(x.ContractNumber));
+        Assert.Contains(savingsPlans, x => x.Name == "Hausratversicherung" && x.TargetAmount == 62.60m && !string.IsNullOrWhiteSpace(x.ContractNumber));
+        Assert.Contains(savingsPlans, x => x.Name == "Auto" && x.TargetAmount == 14000.00m);
+        Assert.Contains(savingsPlans, x => x.Name == "Urlaub" && x.TargetAmount == null);
 
         var budgetPurposes = await db.BudgetPurposes
             .AsNoTracking()
             .Where(x => x.OwnerUserId == userId)
             .Select(x => new { x.Name, x.ValuationType })
             .ToListAsync(CancellationToken.None);
-        budgetPurposes.Should().Contain(x => x.Name == "Gehalt");
-        budgetPurposes.Should().Contain(x => x.Name == "Rückstellung Hausratversicherung");
-        budgetPurposes.Should().Contain(x => x.Name == "Hausratversicherung");
-        budgetPurposes.Should().Contain(x => x.Name == "Rückstellung SDAC");
-        budgetPurposes.Should().Contain(x => x.Name == "SDAC");
-        budgetPurposes.Should().Contain(x => x.Name == "Wohnungsmiete");
-        budgetPurposes.Should().Contain(x => x.Name == "Supermärkte & Einzelhandel" && x.ValuationType == BudgetValuationType.TotalBudget);
-        budgetPurposes.Should().Contain(x => x.Name == "Bäckereien & Cafés" && x.ValuationType == BudgetValuationType.TotalBudget);
+        Assert.Contains(budgetPurposes, x => x.Name == "Gehalt");
+        Assert.Contains(budgetPurposes, x => x.Name == "Rückstellung Hausratversicherung");
+        Assert.Contains(budgetPurposes, x => x.Name == "Hausratversicherung");
+        Assert.Contains(budgetPurposes, x => x.Name == "Rückstellung SDAC");
+        Assert.Contains(budgetPurposes, x => x.Name == "SDAC");
+        Assert.Contains(budgetPurposes, x => x.Name == "Wohnungsmiete");
+        Assert.Contains(budgetPurposes, x => x.Name == "Supermärkte & Einzelhandel" && x.ValuationType == BudgetValuationType.TotalBudget);
+        Assert.Contains(budgetPurposes, x => x.Name == "Bäckereien & Cafés" && x.ValuationType == BudgetValuationType.TotalBudget);
 
         var securities = await db.Securities
             .AsNoTracking()
             .Where(x => x.OwnerUserId == userId)
             .Select(x => new { x.Id, x.Name, x.Identifier, x.CurrencyCode, x.AlphaVantageCode, x.Region, x.Sector, x.Description })
             .ToListAsync(CancellationToken.None);
-        securities.Should().Contain(x => x.Name == "USHSIV-MSCI WLD"
+        Assert.Contains(securities, x => x.Name == "USHSIV-MSCI WLD"
                                          && x.Identifier == "LU00ABACAD96"
                                          && x.CurrencyCode == "EUR"
                                          && string.IsNullOrEmpty(x.AlphaVantageCode)
                                          && x.Region == "Global"
                                          && x.Sector == "MSCI World"
                                          && x.Description == "UShares MSCI World ETF");
-        securities.Should().Contain(x => x.Name == "Inländische Post AG"
+        Assert.Contains(securities, x => x.Name == "Inländische Post AG"
                                          && x.Identifier == "DE0001112026"
                                          && x.CurrencyCode == "EUR"
                                          && x.Region == "DE"
@@ -168,10 +168,10 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
             .OrderBy(x => x.Date)
             .ToListAsync(CancellationToken.None);
 
-        worldPrices.Should().HaveCount(expectedBusinessDays);
-        postPrices.Should().HaveCount(expectedBusinessDays);
-        worldPrices.First().Close.Should().Be(11.36m);
-        postPrices.First().Close.Should().Be(44.25m);
+        Assert.Equal(expectedBusinessDays, (worldPrices).Count());
+        Assert.Equal(expectedBusinessDays, (postPrices).Count());
+        Assert.Equal(11.36m, worldPrices.First().Close);
+        Assert.Equal(44.25m, postPrices.First().Close);
 
         var homeKpis = await db.HomeKpis
             .AsNoTracking()
@@ -179,14 +179,8 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
             .OrderBy(x => x.SortOrder)
             .Select(x => new { x.Kind, x.PredefinedType, x.DisplayMode, x.SortOrder })
             .ToListAsync(CancellationToken.None);
-        homeKpis.Should().HaveCount(6);
-        homeKpis.Should().Equal(
-            new { Kind = HomeKpiKind.Predefined, PredefinedType = (HomeKpiPredefined?)HomeKpiPredefined.AccountsAggregates, DisplayMode = HomeKpiDisplayMode.TotalOnly, SortOrder = 0 },
-            new { Kind = HomeKpiKind.Predefined, PredefinedType = (HomeKpiPredefined?)HomeKpiPredefined.SavingsPlanAggregates, DisplayMode = HomeKpiDisplayMode.TotalOnly, SortOrder = 1 },
-            new { Kind = HomeKpiKind.Predefined, PredefinedType = (HomeKpiPredefined?)HomeKpiPredefined.SecuritiesDividends, DisplayMode = HomeKpiDisplayMode.TotalOnly, SortOrder = 2 },
-            new { Kind = HomeKpiKind.Predefined, PredefinedType = (HomeKpiPredefined?)HomeKpiPredefined.MonthlyBudget, DisplayMode = HomeKpiDisplayMode.TotalOnly, SortOrder = 3 },
-            new { Kind = HomeKpiKind.Predefined, PredefinedType = (HomeKpiPredefined?)HomeKpiPredefined.OpenStatementDraftsCount, DisplayMode = HomeKpiDisplayMode.TotalOnly, SortOrder = 4 },
-            new { Kind = HomeKpiKind.ReportFavorite, PredefinedType = (HomeKpiPredefined?)null, DisplayMode = HomeKpiDisplayMode.TotalOnly, SortOrder = 5 });
+        Assert.Equal(6, (homeKpis).Count());
+        Assert.Equal(new[] { new { Kind = HomeKpiKind.Predefined, PredefinedType = (HomeKpiPredefined?)HomeKpiPredefined.AccountsAggregates, DisplayMode = HomeKpiDisplayMode.TotalOnly, SortOrder = 0 }, new { Kind = HomeKpiKind.Predefined, PredefinedType = (HomeKpiPredefined?)HomeKpiPredefined.SavingsPlanAggregates, DisplayMode = HomeKpiDisplayMode.TotalOnly, SortOrder = 1 }, new { Kind = HomeKpiKind.Predefined, PredefinedType = (HomeKpiPredefined?)HomeKpiPredefined.SecuritiesDividends, DisplayMode = HomeKpiDisplayMode.TotalOnly, SortOrder = 2 }, new { Kind = HomeKpiKind.Predefined, PredefinedType = (HomeKpiPredefined?)HomeKpiPredefined.MonthlyBudget, DisplayMode = HomeKpiDisplayMode.TotalOnly, SortOrder = 3 }, new { Kind = HomeKpiKind.Predefined, PredefinedType = (HomeKpiPredefined?)HomeKpiPredefined.OpenStatementDraftsCount, DisplayMode = HomeKpiDisplayMode.TotalOnly, SortOrder = 4 }, new { Kind = HomeKpiKind.ReportFavorite, PredefinedType = (HomeKpiPredefined?)null, DisplayMode = HomeKpiDisplayMode.TotalOnly, SortOrder = 5 } }, homeKpis);
 
         var reportFavorites = await db.ReportFavorites
             .AsNoTracking()
@@ -203,7 +197,7 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
                 x.CompareProjection
             })
             .ToListAsync(CancellationToken.None);
-        reportFavorites.Should().ContainSingle(x =>
+        Assert.Single(reportFavorites, x =>
             x.Name == "Contacts Monthly Analysis"
             && x.PostingKind == PostingKind.Contact
             && x.Interval == ReportInterval.Month
@@ -211,7 +205,7 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
             && x.ComparePrevious
             && x.CompareYear
             && !x.CompareProjection);
-        reportFavorites.Should().ContainSingle(x =>
+        Assert.Single(reportFavorites, x =>
             x.Name == "Securities Projection"
             && x.PostingKind == PostingKind.Security
             && x.Interval == ReportInterval.Month
@@ -219,7 +213,7 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
             && !x.ComparePrevious
             && !x.CompareYear
             && x.CompareProjection);
-        reportFavorites.Should().ContainSingle(x =>
+        Assert.Single(reportFavorites, x =>
             x.Name == "Zinsen (Jährlich)"
             && x.PostingKind == PostingKind.Bank
             && x.Interval == ReportInterval.Year
@@ -238,7 +232,7 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
         var interestKpi = await db.HomeKpis
             .AsNoTracking()
             .SingleAsync(x => x.OwnerUserId == userId && x.Kind == HomeKpiKind.ReportFavorite, CancellationToken.None);
-        interestKpi.ReportFavoriteId.Should().Be(interestFavoriteId);
+        Assert.Equal(interestFavoriteId, interestKpi.ReportFavoriteId);
 
         // The yearly interest report relies on quarterly "Zinsgutschrift" postings and the
         // December year-end interest; both must exist in the seeded history.
@@ -252,22 +246,22 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
             .Where(x => x.Kind == PostingKind.Bank && x.AccountId.HasValue && ownAccountIds.Contains(x.AccountId.Value))
             .Select(x => x.Subject)
             .ToListAsync(CancellationToken.None);
-        bankSubjects.Should().Contain(x => x != null && x.Contains("Zinsgutschrift", StringComparison.OrdinalIgnoreCase));
-        bankSubjects.Should().Contain(x => x != null && x.Contains("Jahresendzinsen", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(bankSubjects, x => x != null && x.Contains("Zinsgutschrift", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(bankSubjects, x => x != null && x.Contains("Jahresendzinsen", StringComparison.OrdinalIgnoreCase));
 
         var buys = await db.Postings
             .AsNoTracking()
             .Where(x => x.Kind == PostingKind.Security && x.SecuritySubType == SecurityPostingSubType.Buy)
             .Where(x => x.SecurityId == worldSecurityId || x.SecurityId == postSecurityId)
             .ToListAsync(CancellationToken.None);
-        buys.Should().ContainSingle(x => x.SecurityId == worldSecurityId);
-        buys.Should().ContainSingle(x => x.SecurityId == postSecurityId);
+        Assert.Single(buys, x => x.SecurityId == worldSecurityId);
+        Assert.Single(buys, x => x.SecurityId == postSecurityId);
 
         var firstMonth = referenceMonthStart.AddMonths(-23);
         var expectedWorldBuyMonthStart = firstMonth.AddMonths(2);
         var worldBuy = buys.Single(x => x.SecurityId == worldSecurityId);
-        worldBuy.BookingDate.Year.Should().Be(expectedWorldBuyMonthStart.Year);
-        worldBuy.BookingDate.Month.Should().Be(expectedWorldBuyMonthStart.Month);
+        Assert.Equal(expectedWorldBuyMonthStart.Year, worldBuy.BookingDate.Year);
+        Assert.Equal(expectedWorldBuyMonthStart.Month, worldBuy.BookingDate.Month);
 
         var worldDividends = await db.Postings
             .AsNoTracking()
@@ -275,8 +269,8 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
             .Where(x => x.SecurityId == worldSecurityId)
             .OrderBy(x => x.BookingDate)
             .ToListAsync(CancellationToken.None);
-        worldDividends.Should().NotBeEmpty();
-        worldDividends.All(x => x.BookingDate >= expectedWorldBuyMonthStart).Should().BeTrue();
+        Assert.NotEmpty(worldDividends);
+        Assert.True(worldDividends.All(x => x.BookingDate >= expectedWorldBuyMonthStart));
 
         var userAccountIds = await db.Accounts
             .AsNoTracking()
@@ -288,30 +282,30 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
             .Where(x => x.Subject == "Startgeld" && x.Amount == 5000.00m)
             .Where(x => x.AccountId.HasValue && userAccountIds.Contains(x.AccountId.Value))
             .ToListAsync(CancellationToken.None);
-        startgeld.Should().ContainSingle();
-        startgeld[0].BookingDate.Year.Should().Be(firstMonth.Year);
-        startgeld[0].BookingDate.Month.Should().Be(firstMonth.Month);
+        Assert.Single(startgeld);
+        Assert.Equal(firstMonth.Year, startgeld[0].BookingDate.Year);
+        Assert.Equal(firstMonth.Month, startgeld[0].BookingDate.Month);
 
         var telkommiPostings = await db.Postings
             .AsNoTracking()
             .Where(x => x.Subject == "Mobilfunkvertrag Telkommi" && x.Amount == -49.90m)
             .Where(x => x.AccountId.HasValue && userAccountIds.Contains(x.AccountId.Value))
             .ToListAsync(CancellationToken.None);
-        telkommiPostings.Should().HaveCount(23);
+        Assert.Equal(23, (telkommiPostings).Count());
 
         var autoReserveDebits = await db.Postings
             .AsNoTracking()
             .Where(x => x.Subject == "Rückstellung Auto" && x.Amount == -70.00m)
             .Where(x => x.AccountId.HasValue && userAccountIds.Contains(x.AccountId.Value))
             .ToListAsync(CancellationToken.None);
-        autoReserveDebits.Should().HaveCount(23);
+        Assert.Equal(23, (autoReserveDebits).Count());
 
         var autoReserveCredits = await db.Postings
             .AsNoTracking()
             .Where(x => x.Subject == "Rückstellung Auto" && x.Amount == 70.00m)
             .Where(x => x.AccountId.HasValue && userAccountIds.Contains(x.AccountId.Value))
             .ToListAsync(CancellationToken.None);
-        autoReserveCredits.Should().HaveCount(23);
+        Assert.Equal(23, (autoReserveCredits).Count());
     }
 
     /// <summary>
@@ -333,13 +327,13 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
             .Where(x => x.AccountId != null)
             .Where(x => x.BookingDate.Year == now.Year && x.BookingDate.Month == now.Month)
             .CountAsync(CancellationToken.None);
-        postingsCurrentMonth.Should().Be(0);
+        Assert.Equal(0, postingsCurrentMonth);
 
         var currentMonthDrafts = await db.StatementDrafts
             .AsNoTracking()
             .Where(x => x.OwnerUserId == userId && x.Status == StatementDraftStatus.Draft)
             .ToListAsync(CancellationToken.None);
-        currentMonthDrafts.Should().HaveCount(4);
+        Assert.Equal(4, (currentMonthDrafts).Count());
     }
 
     /// <summary>
@@ -389,9 +383,9 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
             .Take(40)
             .ToListAsync(CancellationToken.None);
 
-        sampleA.Should().HaveCount(40);
-        sampleB.Should().HaveCount(40);
-        sampleA.Should().BeEquivalentTo(sampleB);
+        Assert.Equal(40, (sampleA).Count());
+        Assert.Equal(40, (sampleB).Count());
+        Assert.Equivalent(sampleB, sampleA, strict: true);
     }
 
     /// <summary>
@@ -412,7 +406,7 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
         var bausparAccount = await db.Accounts
             .AsNoTracking()
             .SingleAsync(x => x.OwnerUserId == userId && x.Name == "Bausparkonto", CancellationToken.None);
-        bausparAccount.Type.Should().Be(AccountType.Savings);
+        Assert.Equal(AccountType.Savings, bausparAccount.Type);
 
         var giroAccount = await db.Accounts
             .AsNoTracking()
@@ -421,14 +415,14 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
         var bausparenPlan = await db.SavingsPlans
             .AsNoTracking()
             .SingleAsync(x => x.OwnerUserId == userId && x.Name == "Bausparen", CancellationToken.None);
-        bausparenPlan.Type.Should().Be(SavingsPlanType.Recurring);
-        bausparenPlan.Interval.Should().Be(SavingsPlanInterval.Monthly);
-        bausparenPlan.TargetAmount.Should().Be(40000.00m);
+        Assert.Equal(SavingsPlanType.Recurring, bausparenPlan.Type);
+        Assert.Equal(SavingsPlanInterval.Monthly, bausparenPlan.Interval);
+        Assert.Equal(40000.00m, bausparenPlan.TargetAmount);
 
         var link = await db.SavingsPlanAccountLinks
             .AsNoTracking()
             .SingleOrDefaultAsync(x => x.SavingsPlanId == bausparenPlan.Id && x.AccountId == bausparAccount.Id, CancellationToken.None);
-        link.Should().NotBeNull();
+        Assert.NotNull(link);
 
         // monthly transfers: giro -> bauspar with informal plan posting on the giro side
         var bausparInflows = await db.Postings
@@ -439,15 +433,17 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
             .AsNoTracking()
             .Where(x => x.Kind == PostingKind.Bank && x.AccountId == giroAccount.Id && x.Subject == "Bauspareinlage")
             .ToListAsync(CancellationToken.None);
-        bausparInflows.Should().NotBeEmpty().And.OnlyContain(x => x.Amount == 200.00m);
-        giroOutflows.Should().NotBeEmpty().And.OnlyContain(x => x.Amount == -200.00m);
+        Assert.NotEmpty(bausparInflows);
+        Assert.All(bausparInflows, x => Assert.True(x.Amount == 200.00m));
+        Assert.NotEmpty(giroOutflows);
+        Assert.All(giroOutflows, x => Assert.True(x.Amount == -200.00m));
 
         var planPostings = await db.Postings
             .AsNoTracking()
             .Where(x => x.Kind == PostingKind.SavingsPlan && x.SavingsPlanId == bausparenPlan.Id)
             .ToListAsync(CancellationToken.None);
-        planPostings.Should().HaveCount(bausparInflows.Count);
-        planPostings.Should().OnlyContain(x => x.Amount == 200.00m);
+        Assert.Equal(bausparInflows.Count, (planPostings).Count());
+        Assert.All(planPostings, x => Assert.True(x.Amount == 200.00m));
 
         // year-end interest on both balances
         var giroInterest = await db.Postings
@@ -458,8 +454,10 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
             .AsNoTracking()
             .Where(x => x.Kind == PostingKind.Bank && x.AccountId == bausparAccount.Id && x.Subject == "Jahresendzinsen 1 %")
             .ToListAsync(CancellationToken.None);
-        giroInterest.Should().NotBeEmpty().And.OnlyContain(x => x.Amount > 0m);
-        bausparInterest.Should().NotBeEmpty().And.OnlyContain(x => x.Amount > 0m);
+        Assert.NotEmpty(giroInterest);
+        Assert.All(giroInterest, x => Assert.True(x.Amount > 0m));
+        Assert.NotEmpty(bausparInterest);
+        Assert.All(bausparInterest, x => Assert.True(x.Amount > 0m));
 
         // both balances are consistent: sum of own postings equals the stored balance
         var giroSum = await db.Postings.AsNoTracking()
@@ -468,23 +466,23 @@ public class ApiClientDemoDataTests : IClassFixture<TestWebApplicationFactory>
         var bausparSum = await db.Postings.AsNoTracking()
             .Where(x => x.Kind == PostingKind.Bank && x.AccountId == bausparAccount.Id && x.BookingDate <= DateTime.Today)
             .SumAsync(x => x.Amount, CancellationToken.None);
-        giroAccount.CurrentBalance.Should().Be(giroSum);
-        bausparAccount.CurrentBalance.Should().Be(bausparSum);
+        Assert.Equal(giroSum, giroAccount.CurrentBalance);
+        Assert.Equal(bausparSum, bausparAccount.CurrentBalance);
 
         var bausparBudget = await db.BudgetPurposes
             .AsNoTracking()
             .SingleOrDefaultAsync(x => x.OwnerUserId == userId && x.Name == "Bausparen" && x.SourceType == BudgetSourceType.SavingsPlan, CancellationToken.None);
-        bausparBudget.Should().NotBeNull();
+        Assert.NotNull(bausparBudget);
 
         var favorite = await db.ReportFavorites
             .AsNoTracking()
             .SingleOrDefaultAsync(x => x.OwnerUserId == userId && x.Name == "Sparplanbwegungen (Monatlich)", CancellationToken.None);
-        favorite.Should().NotBeNull();
-        favorite!.PostingKind.Should().Be(PostingKind.SavingsPlan);
-        favorite.Interval.Should().Be(ReportInterval.Month);
-        favorite.ComparePrevious.Should().BeTrue();
-        favorite.CompareYear.Should().BeTrue();
-        favorite.SavingsPlanPostingSource.Should().Be(SavingsPlanPostingSource.LinkedAccountPostings);
+        Assert.NotNull(favorite);
+        Assert.Equal(PostingKind.SavingsPlan, favorite!.PostingKind);
+        Assert.Equal(ReportInterval.Month, favorite.Interval);
+        Assert.True(favorite.ComparePrevious);
+        Assert.True(favorite.CompareYear);
+        Assert.Equal(SavingsPlanPostingSource.LinkedAccountPostings, favorite.SavingsPlanPostingSource);
     }
 
     private static int CountBusinessDays(DateTime start, DateTime end)

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
@@ -76,16 +75,16 @@ namespace FinanceManager.Tests.ViewModels
 
             var specs = vm.GetEmbeddedPanelSpecs(EmbeddedPanelPosition.AfterRibbon);
 
-            specs.Should().ContainSingle();
+            Assert.Single(specs);
             var spec = specs[0];
-            spec.ComponentType.Should().Be(typeof(FinanceManager.Web.Components.Shared.SetupPanel));
-            spec.Position.Should().Be(EmbeddedPanelPosition.AfterRibbon);
+            Assert.Equal(typeof(FinanceManager.Web.Components.Shared.SetupPanel), spec.ComponentType);
+            Assert.Equal(EmbeddedPanelPosition.AfterRibbon, spec.Position);
 
             // Outer parameters should include InnerComponentType and InnerParameters
             var parms = spec.Parameters as IDictionary<string, object>;
-            parms.Should().NotBeNull();
-            parms!.Should().ContainKey("InnerComponentType");
-            parms.Should().ContainKey("InnerParameters");
+            Assert.NotNull(parms);
+            Assert.Contains("InnerComponentType", parms!);
+            Assert.Contains("InnerParameters", parms);
         }
 
         /// <summary>
@@ -100,9 +99,9 @@ namespace FinanceManager.Tests.ViewModels
 
             var found = vm.TryGetSectionComponentType("profile", out var componentType);
 
-            found.Should().BeTrue();
-            componentType.Should().NotBeNull();
-            componentType.Should().Be(typeof(FinanceManager.Web.Components.Pages.Setup.SetupProfileTab));
+            Assert.True(found);
+            Assert.NotNull(componentType);
+            Assert.Equal(typeof(FinanceManager.Web.Components.Pages.Setup.SetupProfileTab), componentType);
         }
 
         /// <summary>
@@ -117,8 +116,8 @@ namespace FinanceManager.Tests.ViewModels
 
             var sectionVm = vm.CreateSectionViewModel("profile", sp);
 
-            sectionVm.Should().NotBeNull();
-            sectionVm.Should().BeOfType<SetupProfileViewModel>();
+            Assert.NotNull(sectionVm);
+            Assert.IsType<SetupProfileViewModel>(sectionVm);
         }
 
         /// <summary>
@@ -135,9 +134,9 @@ namespace FinanceManager.Tests.ViewModels
 
             await vm.LoadAsync(Guid.Empty);
 
-            vm.SettingSections.Select(section => section.Key).Should().NotContain("update");
-            vm.TryGetSectionComponentType("update", out _).Should().BeFalse();
-            vm.CreateSectionViewModel("update", sp).Should().BeNull();
+            Assert.DoesNotContain("update", vm.SettingSections.Select(section => section.Key));
+            Assert.False(vm.TryGetSectionComponentType("update", out _));
+            Assert.Null(vm.CreateSectionViewModel("update", sp));
         }
 
         /// <summary>
@@ -153,9 +152,9 @@ namespace FinanceManager.Tests.ViewModels
 
             await vm.LoadAsync(Guid.Empty);
 
-            vm.SettingSections.Select(section => section.Key).Should().Contain("update");
-            vm.TryGetSectionComponentType("update", out var componentType).Should().BeTrue();
-            componentType.Should().Be(typeof(FinanceManager.Web.Components.Pages.Setup.SetupUpdateTab));
+            Assert.Contains("update", vm.SettingSections.Select(section => section.Key));
+            Assert.True(vm.TryGetSectionComponentType("update", out var componentType));
+            Assert.Equal(typeof(FinanceManager.Web.Components.Pages.Setup.SetupUpdateTab), componentType);
         }
 
         /// <summary>
@@ -168,8 +167,8 @@ namespace FinanceManager.Tests.ViewModels
         {
             var allActionIds = await GetAllActionIdsAfterLoad();
 
-            allActionIds.Should().Contain("CreateBackup");
-            allActionIds.Should().Contain("UploadBackup");
+            Assert.Contains("CreateBackup", allActionIds);
+            Assert.Contains("UploadBackup", allActionIds);
         }
 
         /// <summary>
@@ -193,9 +192,9 @@ namespace FinanceManager.Tests.ViewModels
 
             var allActionIds = GetAllActionIds(vm);
 
-            allActionIds.Should().Contain("UpdateCheckNow");
-            allActionIds.Should().Contain("UpdateInstall");
-            allActionIds.Should().Contain("UpdateResetLock");
+            Assert.Contains("UpdateCheckNow", allActionIds);
+            Assert.Contains("UpdateInstall", allActionIds);
+            Assert.Contains("UpdateResetLock", allActionIds);
         }
 
         /// <summary>
@@ -209,13 +208,13 @@ namespace FinanceManager.Tests.ViewModels
         {
             var allActionIds = await GetAllActionIdsAfterLoad();
 
-            allActionIds.Count(id => id == "Save").Should().Be(1);
-            allActionIds.Count(id => id == "Reset").Should().Be(1);
-            allActionIds.Should().Contain("DetectTimezone");
-            allActionIds.Should().NotContain("SaveNotifications");
-            allActionIds.Should().NotContain("ResetNotifications");
-            allActionIds.Should().NotContain("SaveImportSplit");
-            allActionIds.Should().NotContain("ResetImportSplit");
+            Assert.Equal(1, allActionIds.Count(id => id == "Save"));
+            Assert.Equal(1, allActionIds.Count(id => id == "Reset"));
+            Assert.Contains("DetectTimezone", allActionIds);
+            Assert.DoesNotContain("SaveNotifications", allActionIds);
+            Assert.DoesNotContain("ResetNotifications", allActionIds);
+            Assert.DoesNotContain("SaveImportSplit", allActionIds);
+            Assert.DoesNotContain("ResetImportSplit", allActionIds);
         }
 
         /// <summary>
@@ -239,11 +238,11 @@ namespace FinanceManager.Tests.ViewModels
                 .OrderBy(t => t.Sort)
                 .ToList();
 
-            orderedTabs.Should().NotBeEmpty();
-            orderedTabs[0].Title.Should().Be("Ribbon_Group_Manage");
-            orderedTabs[0].Sort.Should().Be(10);
-            orderedTabs[1].Title.Should().Be("Ribbon_Group_Data");
-            orderedTabs[1].Sort.Should().Be(15);
+            Assert.NotEmpty(orderedTabs);
+            Assert.Equal("Ribbon_Group_Manage", orderedTabs[0].Title);
+            Assert.Equal(10, orderedTabs[0].Sort);
+            Assert.Equal("Ribbon_Group_Data", orderedTabs[1].Title);
+            Assert.Equal(15, orderedTabs[1].Sort);
         }
 
         /// <summary>
@@ -275,10 +274,10 @@ namespace FinanceManager.Tests.ViewModels
                 .SelectMany(t => t.Items)
                 .ToDictionary(a => a.Id, a => a.Size);
 
-            manageActions["Save"].Should().Be(UiRibbonItemSize.Large);
-            manageActions["Reset"].Should().Be(UiRibbonItemSize.Small);
-            dataActions["RebuildAggregates"].Should().Be(UiRibbonItemSize.Small);
-            dataActions["ResetReportCache"].Should().Be(UiRibbonItemSize.Small);
+            Assert.Equal(UiRibbonItemSize.Large, manageActions["Save"]);
+            Assert.Equal(UiRibbonItemSize.Small, manageActions["Reset"]);
+            Assert.Equal(UiRibbonItemSize.Small, dataActions["RebuildAggregates"]);
+            Assert.Equal(UiRibbonItemSize.Small, dataActions["ResetReportCache"]);
         }
 
         /// <summary>
@@ -298,9 +297,9 @@ namespace FinanceManager.Tests.ViewModels
 
             await vm.LoadAsync(Guid.Empty);
 
-            vm.SettingSections.Select(section => section.Key).Should().NotContain("mcp");
-            vm.TryGetSectionComponentType("mcp", out _).Should().BeFalse();
-            vm.CreateSectionViewModel("mcp", sp).Should().BeNull();
+            Assert.DoesNotContain("mcp", vm.SettingSections.Select(section => section.Key));
+            Assert.False(vm.TryGetSectionComponentType("mcp", out _));
+            Assert.Null(vm.CreateSectionViewModel("mcp", sp));
         }
 
         /// <summary>
@@ -320,9 +319,9 @@ namespace FinanceManager.Tests.ViewModels
 
             await vm.LoadAsync(Guid.Empty);
 
-            vm.SettingSections.Select(section => section.Key).Should().Contain("mcp");
-            vm.TryGetSectionComponentType("mcp", out var componentType).Should().BeTrue();
-            componentType.Should().Be(typeof(FinanceManager.Web.Components.Pages.Setup.SetupMcpTab));
+            Assert.Contains("mcp", vm.SettingSections.Select(section => section.Key));
+            Assert.True(vm.TryGetSectionComponentType("mcp", out var componentType));
+            Assert.Equal(typeof(FinanceManager.Web.Components.Pages.Setup.SetupMcpTab), componentType);
         }
 
         /// <summary>
@@ -340,10 +339,10 @@ namespace FinanceManager.Tests.ViewModels
 
             await vm.LoadAsync(Guid.Empty);
 
-            vm.SettingSections.Select(section => section.Key).Should().Contain("mcp");
+            Assert.Contains("mcp", vm.SettingSections.Select(section => section.Key));
             var sectionVm = vm.CreateSectionViewModel("mcp", sp);
-            sectionVm.Should().BeOfType<SetupMcpViewModel>();
-            ((SetupMcpViewModel)sectionVm!).McpEnabled.Should().BeFalse();
+            Assert.IsType<SetupMcpViewModel>(sectionVm);
+            Assert.False(((SetupMcpViewModel)sectionVm!).McpEnabled);
         }
 
         /// <summary>
@@ -372,9 +371,9 @@ namespace FinanceManager.Tests.ViewModels
                 .SelectMany(t => t.Items)
                 .ToList();
 
-            actions.Select(a => a.Id).Should().Contain(new[] { "McpApprovals", "McpAudit", "McpSecurity" });
-            actions.First(a => a.Id == "McpApprovals").Label.Should().Contain("(3)");
-            actions.First(a => a.Id == "McpSecurity").Hidden.Should().BeFalse();
+            Assert.All(new[] { "McpApprovals", "McpAudit", "McpSecurity" }, item => Assert.Contains(item, actions.Select(a => a.Id)));
+            Assert.Contains("(3)", actions.First(a => a.Id == "McpApprovals").Label, StringComparison.Ordinal);
+            Assert.False(actions.First(a => a.Id == "McpSecurity").Hidden);
         }
 
         /// <summary>
@@ -402,8 +401,8 @@ namespace FinanceManager.Tests.ViewModels
                 .SelectMany(t => t.Items)
                 .ToList();
 
-            actions.Select(a => a.Id).Should().Contain(new[] { "McpApprovals", "McpAudit" });
-            actions.First(a => a.Id == "McpSecurity").Hidden.Should().BeTrue();
+            Assert.All(new[] { "McpApprovals", "McpAudit" }, item => Assert.Contains(item, actions.Select(a => a.Id)));
+            Assert.True(actions.First(a => a.Id == "McpSecurity").Hidden);
         }
 
         private static async Task<List<string>> GetAllActionIdsAfterLoad()
@@ -427,11 +426,11 @@ namespace FinanceManager.Tests.ViewModels
             await vm.LoadAsync(Guid.Empty);
 
             var sectionVm = vm.CreateSectionViewModel("backup", sp);
-            sectionVm.Should().NotBeNull();
-            sectionVm.Should().BeOfType<SetupBackupsViewModel>();
+            Assert.NotNull(sectionVm);
+            Assert.IsType<SetupBackupsViewModel>(sectionVm);
 
             var sectionVm2 = vm.CreateSectionViewModel("backup", sp);
-            sectionVm2.Should().BeSameAs(sectionVm);
+            Assert.Same(sectionVm, sectionVm2);
         }
 
         /// <summary>
@@ -452,9 +451,9 @@ namespace FinanceManager.Tests.ViewModels
 
             var allActionIds = GetAllActionIds(vm);
 
-            allActionIds.Should().Contain("Save");
-            allActionIds.Should().Contain("Reset");
-            allActionIds.Should().Contain("DetectTimezone");
+            Assert.Contains("Save", allActionIds);
+            Assert.Contains("Reset", allActionIds);
+            Assert.Contains("DetectTimezone", allActionIds);
         }
 
         /// <summary>
@@ -552,7 +551,7 @@ namespace FinanceManager.Tests.ViewModels
 
             var registers = vm.GetRibbonRegisters(localizerMock.Object);
 
-            registers.Should().NotBeNull();
+            Assert.NotNull(registers);
             return registers!
                 .SelectMany(r => r.Tabs ?? new List<UiRibbonTab>())
                 .SelectMany(t => t.Items)

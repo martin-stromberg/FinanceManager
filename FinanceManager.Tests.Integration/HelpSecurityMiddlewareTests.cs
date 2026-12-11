@@ -50,7 +50,76 @@ public sealed partial class HelpSecurityMiddlewareTests : IClassFixture<TestWebA
         Assert.Contains("script-src 'self'", csp, StringComparison.Ordinal);
         Assert.Contains("object-src 'none'", csp, StringComparison.Ordinal);
         Assert.DoesNotContain("'unsafe-inline'", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("'nonce-", csp, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Verifies the cache-invariant boundary for the help surface: static help HTML carries the
+    /// nonce-free <c>HelpSecurityPolicy</c> CSP, so the security headers middleware must not force it
+    /// uncacheable - the no-store/no-cache invariant exists only to protect nonce-bearing CSPs, and
+    /// there is no nonce to protect here. Needlessly pinning static help HTML uncacheable would block
+    /// browser/proxy caching of the content-addressable help pages from <c>wwwroot/help</c>.
+    /// Nonce-carrying HTML outside the help surface (including <c>/.well-known/security.html</c>)
+    /// keeps the enforcement; see <c>CspRenderTests</c>. The test plants a manifest-registered probe
+    /// file because the pre-rendered help HTML pages are only generated for release builds.
+    /// </summary>
+    [Fact]
+    public async Task StaticHelpHtml_IsNotForcedUncacheable()
+    {
+        using var factory = new TestWebApplicationFactory();
+        var probePath = GetWebHelpPath(factory, "cache-probe.html");
+        var manifestPath = GetWebHelpPath(factory, "help-assets.sha256");
+
+        await HelpAssetMutationLock.WaitAsync(TestContext.Current.CancellationToken);
+        string? originalManifest = null;
+        try
+        {
+            originalManifest = await File.ReadAllTextAsync(manifestPath, TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(
+                probePath,
+                "<!doctype html><html><body>cache probe</body></html>",
+                TestContext.Current.CancellationToken);
+            // The integrity manifest is parsed lazily on the first validated request of this factory,
+            // so appending the probe entry before any request makes the static file trusted.
+            await File.AppendAllTextAsync(
+                manifestPath,
+                $"{Environment.NewLine}wwwroot/help/cache-probe.html|{ComputeSha256(probePath)}",
+                TestContext.Current.CancellationToken);
+
+            using var client = factory.CreateClient();
+
+            using var response = await client.GetAsync("/help/cache-probe.html", TestContext.Current.CancellationToken);
+
+            response.EnsureSuccessStatusCode();
+            Assert.StartsWith("text/html", response.Content.Headers.ContentType?.ToString(), StringComparison.OrdinalIgnoreCase);
+            // Precondition of the exemption: the response really carries the nonce-free help CSP.
+            var csp = Assert.Single(response.Headers.GetValues("Content-Security-Policy"));
+            Assert.DoesNotContain("'nonce-", csp, StringComparison.Ordinal);
+            if (response.Headers.TryGetValues("Cache-Control", out var cacheControlValues))
+            {
+                var cacheControl = string.Join(",", cacheControlValues);
+                Assert.DoesNotContain("no-store", cacheControl, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("no-cache", cacheControl, StringComparison.OrdinalIgnoreCase);
+            }
+
+            Assert.False(response.Headers.Contains("Pragma"));
+        }
+        finally
+        {
+            if (originalManifest is not null)
+            {
+                await File.WriteAllTextAsync(manifestPath, originalManifest, TestContext.Current.CancellationToken);
+            }
+
+            if (File.Exists(probePath))
+            {
+                File.Delete(probePath);
+            }
+
+            HelpAssetMutationLock.Release();
+        }
+    }
+
 
     /// <summary>
     /// Verifies that the rendered help UI markup itself never relies on inline scripts or the Blazor Web

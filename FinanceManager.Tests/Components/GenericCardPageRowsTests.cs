@@ -54,9 +54,11 @@ public sealed class GenericCardPageRowsTests : BunitContext
 
         var cells = cut.FindAll("td.card-row-cell");
         Assert.Equal(3, cells.Count);
-        Assert.Contains("width:50%", cells[0].GetAttribute("style"));
-        Assert.Contains("width:50%", cells[1].GetAttribute("style"));
-        Assert.Contains("width:100%", cells[2].GetAttribute("style"));
+        // Issue #672: discrete cell widths are modifier classes, not inline styles.
+        Assert.Contains("card-row-cell-half", cells[0].ClassList);
+        Assert.Contains("card-row-cell-half", cells[1].ClassList);
+        Assert.Contains("card-row-cell-full", cells[2].ClassList);
+        Assert.DoesNotContain("style=", cut.Markup);
 
         // Icons sit inside the field box next to the input, not beside the label (Issue #620).
         var wraps = cut.FindAll(".card-field-wrap");

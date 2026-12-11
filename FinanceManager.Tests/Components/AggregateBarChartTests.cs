@@ -3,6 +3,8 @@ using FinanceManager.Web.Components.Shared;
 using FinanceManager.Web.ViewModels.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using FinanceManager.Tests.TestHelpers;
+using FinanceManager.Web.Services;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -37,6 +39,7 @@ public sealed class AggregateBarChartTests : BunitContext
     public void AggregateBarChart_MultiSeries_RendersLegendAndTotals()
     {
         Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton<IFmCssVarsInterop, NoOpFmCssVarsInterop>();
         Services.AddSingleton(new HttpClient(new SplitSeriesHandler()) { BaseAddress = new Uri("http://localhost") });
 
         var viewModel = new AggregateBarChartViewModel(Services, "api/test/split", take: 36)
@@ -55,7 +58,7 @@ public sealed class AggregateBarChartTests : BunitContext
             Assert.Equal(2, legend.Count);
             Assert.Contains("Chart_Legend_Income", legend[0].TextContent);
             Assert.Contains("Chart_Legend_Expense", legend[1].TextContent);
-            Assert.Contains("background:#2d6cdf", legend[0].QuerySelector(".legend-swatch")!.GetAttribute("style"));
+            Assert.Equal("#2d6cdf", legend[0].QuerySelector(".legend-swatch")!.GetAttribute("data-fm-bar-color"));
 
             Assert.Equal(2, cut.FindAll(".bar-row.pos .bar.bar-pos").Count);
             Assert.Equal(2, cut.FindAll(".bar-row.neg .bar.bar-neg").Count);
@@ -78,6 +81,7 @@ public sealed class AggregateBarChartTests : BunitContext
     public void AggregateBarChart_SingleSeries_RendersNoLegendOrTotals()
     {
         Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton<IFmCssVarsInterop, NoOpFmCssVarsInterop>();
         Services.AddSingleton(new HttpClient(new SingleSeriesHandler()) { BaseAddress = new Uri("http://localhost") });
 
         var viewModel = new AggregateBarChartViewModel(Services, "api/test/aggregate")
@@ -107,6 +111,7 @@ public sealed class AggregateBarChartTests : BunitContext
     public void AggregateBarChart_PanelMode_RendersHeaderWithIcon()
     {
         Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton<IFmCssVarsInterop, NoOpFmCssVarsInterop>();
         Services.AddSingleton(new HttpClient(new SingleSeriesHandler()) { BaseAddress = new Uri("http://localhost") });
 
         var viewModel = new AggregateBarChartViewModel(Services, "api/test/aggregate", title: "My chart")

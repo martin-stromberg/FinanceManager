@@ -1,7 +1,6 @@
 using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Web.Services;
-using FluentAssertions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -33,8 +32,8 @@ public sealed class AlphaVantageKeyResolverTests
 
         var key = await resolver.GetForUserAsync(user.Id, CancellationToken.None);
 
-        key.Should().Be("personal-key");
-        db.Users.Single().AlphaVantageApiKey.Should().NotBe("personal-key");
+        Assert.Equal("personal-key", key);
+        Assert.NotEqual("personal-key", db.Users.Single().AlphaVantageApiKey);
     }
 
     /// <summary>
@@ -55,11 +54,11 @@ public sealed class AlphaVantageKeyResolverTests
 
         var key = await resolver.GetForUserAsync(user.Id, CancellationToken.None);
 
-        key.Should().Be("legacy-key");
+        Assert.Equal("legacy-key", key);
         var stored = db.Users.Single().AlphaVantageApiKey;
-        stored.Should().StartWith(DataProtectionAlphaVantageSecretProtector.ProtectedPrefix);
-        stored.Should().NotBe("legacy-key");
-        protector.Unprotect(stored).Should().Be("legacy-key");
+        Assert.StartsWith(DataProtectionAlphaVantageSecretProtector.ProtectedPrefix, stored, StringComparison.Ordinal);
+        Assert.NotEqual("legacy-key", stored);
+        Assert.Equal("legacy-key", protector.Unprotect(stored));
     }
 
     /// <summary>
@@ -82,7 +81,7 @@ public sealed class AlphaVantageKeyResolverTests
 
         var key = await resolver.GetForUserAsync(user.Id, CancellationToken.None);
 
-        key.Should().Be("shared-key");
+        Assert.Equal("shared-key", key);
     }
 
     /// <summary>
@@ -105,8 +104,8 @@ public sealed class AlphaVantageKeyResolverTests
 
         var act = () => resolver.GetForUserAsync(user.Id, CancellationToken.None);
 
-        await act.Should().ThrowAsync<AlphaVantageSecretProtectionException>()
-            .WithMessage("Stored AlphaVantage API key cannot be read.");
+        var exception = await Assert.ThrowsAnyAsync<AlphaVantageSecretProtectionException>(act);
+        Assert.Equal("Stored AlphaVantage API key cannot be read.", exception.Message);
     }
 
     private static AppDbContext CreateDbContext()

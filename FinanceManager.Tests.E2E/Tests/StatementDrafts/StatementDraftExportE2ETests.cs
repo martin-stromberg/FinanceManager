@@ -48,17 +48,17 @@ public sealed class StatementDraftExportE2ETests
 
         var csvButton = page.Locator("button#ExportCsv");
         await csvButton.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
-        (await csvButton.IsEnabledAsync()).Should().BeTrue();
+        Assert.True((await csvButton.IsEnabledAsync()));
 
         var download = await page.RunAndWaitForDownloadAsync(() => csvButton.ClickAsync());
 
-        download.SuggestedFilename.Should().EndWith(".csv");
-        download.SuggestedFilename.Should().StartWith("StatementDraft_");
+        Assert.EndsWith(".csv", download.SuggestedFilename, StringComparison.Ordinal);
+        Assert.StartsWith("StatementDraft_", download.SuggestedFilename, StringComparison.Ordinal);
         var path = await download.PathAsync();
         var content = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
-        content.Should().Contain("EntryNumber;BookingDate;ValutaDate;Amount;Currency;Subject");
-        content.Should().Contain("\"Alpha Export\"");
-        content.Should().Contain("\"Beta Export\"");
+        Assert.Contains("EntryNumber;BookingDate;ValutaDate;Amount;Currency;Subject", content, StringComparison.Ordinal);
+        Assert.Contains("\"Alpha Export\"", content, StringComparison.Ordinal);
+        Assert.Contains("\"Beta Export\"", content, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -86,17 +86,17 @@ public sealed class StatementDraftExportE2ETests
 
         var xlsxButton = page.Locator("button#ExportXlsx");
         await xlsxButton.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
-        (await xlsxButton.IsEnabledAsync()).Should().BeTrue();
+        Assert.True((await xlsxButton.IsEnabledAsync()));
 
         var download = await page.RunAndWaitForDownloadAsync(() => xlsxButton.ClickAsync());
 
-        download.SuggestedFilename.Should().EndWith(".xlsx");
-        download.SuggestedFilename.Should().StartWith("StatementDraft_");
+        Assert.EndsWith(".xlsx", download.SuggestedFilename, StringComparison.Ordinal);
+        Assert.StartsWith("StatementDraft_", download.SuggestedFilename, StringComparison.Ordinal);
         var path = await download.PathAsync();
         var bytes = await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
-        bytes.Length.Should().BeGreaterThan(2);
-        bytes[0].Should().Be((byte)'P');
-        bytes[1].Should().Be((byte)'K');
+        TestAssert.GreaterThan(bytes.Length, 2);
+        Assert.Equal((byte)'P', bytes[0]);
+        Assert.Equal((byte)'K', bytes[1]);
     }
 
     private async Task<StatementDraft> SeedDraftWithEntriesAsync(Guid userId)

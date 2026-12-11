@@ -79,24 +79,22 @@ Neue Advisories desselben Pakets sind nicht automatisch gedeckt, weil jede GHSA 
 
 ## NuGet-Sicherheitsbaseline
 
-Die NuGet-Befundsbewertung bleibt fachlich unverändert: Es gibt keinen NuGet-Ausnahmemechanismus und keine neue Filterregel. Damit der Gesamtscan nicht aus einem bereits bekannten, separaten Grund dauerhaft rot bleibt, wurde die zum Implementierungsstand patchbare NuGet-Baseline begrenzt bereinigt:
+Die NuGet-Befundsbewertung bleibt fachlich unverändert: Es gibt keinen NuGet-Ausnahmemechanismus und keine neue Filterregel. Der aktuelle Stand der Solution ist bereits auf Patchständen der 10.0.x-Linie (`10.0.16`) und enthält gezielte direkte Patch-Pins für transitive Pakete, deren upstream Mindestversionen verwundbar bleiben können:
 
-- Direkte `Microsoft.*`/`System.*`-Paketreferenzen der 10.0.x-Linie wurden gemeinsam von `10.0.15` auf `10.0.16` angehoben.
-- `Microsoft.AspNetCore.Mvc.Core` wurde innerhalb der vorhandenen 2.3.x-Linie von `2.3.14` auf `2.3.15` angehoben.
 - `Microsoft.Bcl.Cryptography` `10.0.16` ist in `FinanceManager.Infrastructure`, `FinanceManager.Web` und `FinanceManager.Tests` als direkter Patch-Pin enthalten.
 - `Microsoft.Extensions.Validation` `10.0.16` ist in `FinanceManager.Tests` als direkter Patch-Pin enthalten.
 
-Die beiden direkten Pins sind notwendig, weil die upstream Pakete weiterhin verwundbare Mindestversionen deklarieren können und NuGet ohne direkten Pin diese Mindeststände auflösen würde. Es erfolgte bewusst kein Sprung auf eine neue Major-Linie. Neue oder später veröffentlichte NuGet-Befunde werden durch dieses Verfahren nicht verdeckt und sind separate Security-Befunde.
+Diese Baseline wurde parallel im Staging-Stand gepflegt und ist nicht Teil des npm-/Actions-Gates selbst. Die direkten Pins sind notwendig, weil die upstream Pakete weiterhin verwundbare Mindestversionen deklarieren können und NuGet ohne direkten Pin diese Mindeststände auflösen würde. Neue oder später veröffentlichte NuGet-Befunde werden durch dieses Verfahren nicht verdeckt und sind separate Security-Befunde.
 
 ## Playwright-Bezug
 
 Die Browserinstallation in PR- und Staging-CI verwendet keinen ad hoc bezogenen `npx playwright@<version>`-Download mehr. Die Root-`package.json` enthält stattdessen exakt:
 
 ```json
-"playwright": "1.65.1"
+"playwright": "1.65.2"
 ```
 
-Die Version ist auf das NuGet-Paket `Microsoft.Playwright` `1.65.1` der .NET-E2E-Tests abgestimmt. `@playwright/test` wird nicht verwendet, weil die E2E-Tests xUnit/.NET-Tests sind und keinen JavaScript-Testrunner besitzen.
+Die Version ist auf das NuGet-Paket `Microsoft.Playwright` `1.65.2` der .NET-E2E-Tests abgestimmt. `@playwright/test` wird nicht verwendet, weil die E2E-Tests xUnit/.NET-Tests sind und keinen JavaScript-Testrunner besitzen.
 
 Nach `npm ci` lautet der CI-Befehl:
 
