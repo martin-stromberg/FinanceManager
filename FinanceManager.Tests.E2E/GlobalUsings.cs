@@ -1,5 +1,4 @@
 global using System.Text;
-global using FluentAssertions;
 global using Microsoft.Playwright;
 global using FinanceManager.Shared.Dtos.Accounts;
 global using FinanceManager.Shared.Dtos.Contacts;

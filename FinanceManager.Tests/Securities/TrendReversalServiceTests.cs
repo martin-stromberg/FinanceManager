@@ -7,7 +7,6 @@ using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Securities.TrendReversal;
 using FinanceManager.Shared.Dtos.Securities;
 using FinanceManager.Tests.TestHelpers;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -101,13 +100,14 @@ public sealed class TrendReversalServiceTests
 
         var dto = await f.Service.GetAsync(f.Security.Id, f.User.Id, CancellationToken.None);
 
-        dto.Should().NotBeNull();
-        dto!.Status.Should().Be(TrendStatusDto.ReversalLikely);
-        dto.ShortWindow.Should().Be(3);
-        dto.LongWindow.Should().Be(6);
-        dto.CurrencyCode.Should().Be("EUR");
-        dto.Signals.Should().NotBeNullOrEmpty();
-        dto.SignalScore.Should().BeGreaterThanOrEqualTo(4);
+        Assert.NotNull(dto);
+        Assert.Equal(TrendStatusDto.ReversalLikely, dto!.Status);
+        Assert.Equal(3, dto.ShortWindow);
+        Assert.Equal(6, dto.LongWindow);
+        Assert.Equal("EUR", dto.CurrencyCode);
+        Assert.NotNull(dto.Signals);
+        Assert.NotEmpty(dto.Signals);
+        TestAssert.GreaterThanOrEqualTo(dto.SignalScore, 4);
     }
 
     /// <summary>The statistics endpoint does not leak data of other users' securities.</summary>
@@ -119,7 +119,7 @@ public sealed class TrendReversalServiceTests
 
         var dto = await f.Service.GetAsync(f.Security.Id, Guid.NewGuid(), CancellationToken.None);
 
-        dto.Should().BeNull();
+        Assert.Null(dto);
     }
 
     /// <summary>Without enough history the DTO reports insufficient data instead of failing.</summary>
@@ -131,8 +131,8 @@ public sealed class TrendReversalServiceTests
 
         var dto = await f.Service.GetAsync(f.Security.Id, f.User.Id, CancellationToken.None);
 
-        dto!.Status.Should().Be(TrendStatusDto.InsufficientData);
-        dto.ShortAverage.Should().BeNull();
+        Assert.Equal(TrendStatusDto.InsufficientData, dto!.Status);
+        Assert.Null(dto.ShortAverage);
     }
 
     /// <summary>A weakened trend is notified once; re-evaluating the same status does not notify again.</summary>
@@ -145,9 +145,9 @@ public sealed class TrendReversalServiceTests
         var first = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
         var second = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        first.Should().BeTrue();
-        second.Should().BeFalse();
-        (await f.NotifiedStatusAsync()).Should().Be(TrendStatus.Weakened);
+        Assert.True(first);
+        Assert.False(second);
+        Assert.Equal(TrendStatus.Weakened, (await f.NotifiedStatusAsync()));
         f.Notifier.Verify(n => n.CreateForUserAsync(
             f.User.Id, "TrendReversal_Weakened_Title", "TrendReversal_Weakened_Message",
             NotificationType.EventDriven, NotificationTarget.HomePage, It.IsAny<DateTime>(),
@@ -166,9 +166,9 @@ public sealed class TrendReversalServiceTests
         var likely = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
         var likelyAgain = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        likely.Should().BeTrue();
-        likelyAgain.Should().BeFalse();
-        (await f.NotifiedStatusAsync()).Should().Be(TrendStatus.ReversalLikely);
+        Assert.True(likely);
+        Assert.False(likelyAgain);
+        Assert.Equal(TrendStatus.ReversalLikely, (await f.NotifiedStatusAsync()));
         f.Notifier.Verify(n => n.CreateForUserAsync(
             f.User.Id, "TrendReversal_Weakened_Title", It.IsAny<string>(), It.IsAny<NotificationType>(), It.IsAny<NotificationTarget>(),
             It.IsAny<DateTime>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -188,8 +188,8 @@ public sealed class TrendReversalServiceTests
         await f.SetPricesAsync(WeakenedSeries);
         var result = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        result.Should().BeFalse();
-        (await f.NotifiedStatusAsync()).Should().Be(TrendStatus.ReversalLikely);
+        Assert.False(result);
+        Assert.Equal(TrendStatus.ReversalLikely, (await f.NotifiedStatusAsync()));
         f.Notifier.Verify(n => n.CreateForUserAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotificationType>(), It.IsAny<NotificationTarget>(),
             It.IsAny<DateTime>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -205,13 +205,13 @@ public sealed class TrendReversalServiceTests
 
         await f.SetPricesAsync(IntactSeries);
         var intact = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
-        intact.Should().BeFalse();
-        (await f.NotifiedStatusAsync()).Should().Be(TrendStatus.Intact);
+        Assert.False(intact);
+        Assert.Equal(TrendStatus.Intact, (await f.NotifiedStatusAsync()));
 
         await f.SetPricesAsync(WeakenedSeries);
         var weakened = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        weakened.Should().BeTrue();
+        Assert.True(weakened);
         f.Notifier.Verify(n => n.CreateForUserAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotificationType>(), It.IsAny<NotificationTarget>(),
             It.IsAny<DateTime>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
@@ -226,7 +226,7 @@ public sealed class TrendReversalServiceTests
 
         var result = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        result.Should().BeFalse();
+        Assert.False(result);
         f.Notifier.VerifyNoOtherCalls();
     }
 
@@ -239,8 +239,8 @@ public sealed class TrendReversalServiceTests
 
         var result = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        result.Should().BeFalse();
-        (await f.NotifiedStatusAsync()).Should().Be(TrendStatus.Intact);
+        Assert.False(result);
+        Assert.Equal(TrendStatus.Intact, (await f.NotifiedStatusAsync()));
         f.Notifier.VerifyNoOtherCalls();
     }
 
@@ -253,8 +253,8 @@ public sealed class TrendReversalServiceTests
 
         var result = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        result.Should().BeFalse();
-        (await f.NotifiedStatusAsync()).Should().Be(TrendStatus.ReversalLikely);
+        Assert.False(result);
+        Assert.Equal(TrendStatus.ReversalLikely, (await f.NotifiedStatusAsync()));
         f.Notifier.VerifyNoOtherCalls();
     }
 
@@ -264,8 +264,8 @@ public sealed class TrendReversalServiceTests
     {
         var u = new User("bob", "hash", false);
 
-        u.TrendReversalNotificationsEnabled.Should().BeTrue();
+        Assert.True(u.TrendReversalNotificationsEnabled);
         u.SetTrendReversalNotificationsEnabled(false);
-        u.TrendReversalNotificationsEnabled.Should().BeFalse();
+        Assert.False(u.TrendReversalNotificationsEnabled);
     }
 }

@@ -22,7 +22,7 @@ public sealed class SessionExpiryPlaywrightTests(SessionExpiryWebAppFixture fixt
         var accounts = await probe.ExpectApiAsync("/api/accounts/statistics", interactiveHome.Sequence, login.UserId);
         await page.Locator("a[href='']").First.ClickAsync();
         await probe.ExpectApiAsync("/api/notifications", accounts.Sequence, login.UserId);
-        new Uri(page.Url).AbsolutePath.Should().Be("/");
+        Assert.Equal("/", new Uri(page.Url).AbsolutePath);
     }
 
     /// <summary>Uses actual navigation and verifies a renewed browser and circuit token after original expiry.</summary>
@@ -40,19 +40,19 @@ public sealed class SessionExpiryPlaywrightTests(SessionExpiryWebAppFixture fixt
         ApiObservation? last = null;
         while (DateTimeOffset.UtcNow <= login.Expires.AddSeconds(12) || accounts)
         {
-            DateTimeOffset.UtcNow.Should().BeBefore(deadline);
+            TestAssert.LessThan(DateTimeOffset.UtcNow, deadline);
             var route = accounts ? "/list/accounts" : "/";
             await page.Locator($"a[href='{route.TrimStart('/')}']").First.ClickAsync();
             last = await probe.ExpectApiAsync(accounts ? "/api/accounts/statistics" : "/api/notifications", sequence, login.UserId);
             sequence = last.Sequence;
             _ = await probe.ReadBrowserTokenAsync();
-            new Uri(page.Url).AbsolutePath.Should().Be(route);
+            Assert.Equal(route, new Uri(page.Url).AbsolutePath);
             accounts = !accounts;
             await Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         }
         var renewed = await probe.ReadBrowserTokenAsync();
-        renewed.Expires.Should().BeAfter(login.Expires);
-        renewed.Fingerprint.Should().NotBe(original.Fingerprint);
+        TestAssert.GreaterThan(renewed.Expires, login.Expires);
+        Assert.NotEqual(original.Fingerprint, renewed.Fingerprint);
 
 
     }
@@ -74,19 +74,19 @@ public sealed class SessionExpiryPlaywrightTests(SessionExpiryWebAppFixture fixt
         while (DateTimeOffset.UtcNow < lastToken.Expires.AddSeconds(12))
         {
             await Task.Delay(1000, TestContext.Current.CancellationToken);
-            new Uri(page.Url).AbsolutePath.Should().Be("/");
-            pings.Should().Be(0, "idle time must never trigger a keepalive");
+            Assert.Equal("/", new Uri(page.Url).AbsolutePath);
+            TestAssert.WithContext("idle time must never trigger a keepalive", () => Assert.Equal(0, pings));
         }
         var polls = fixture.ReadObservations().Where(e => e.Path == "/api/background-tasks/active").ToArray();
-        polls.Should().Contain(e => e.Status == 401);
+        Assert.Contains(polls, e => e.Status == 401);
         var pollCount = polls.Length;
         await Task.Delay(5000, TestContext.Current.CancellationToken);
-        fixture.ReadObservations().Count(e => e.Path == "/api/background-tasks/active").Should().Be(pollCount);
+        Assert.Equal(pollCount, fixture.ReadObservations().Count(e => e.Path == "/api/background-tasks/active"));
         var sequence = fixture.ReadObservations().Max(e => e.Sequence);
         await page.Locator("a[href='list/accounts']").First.ClickAsync();
         await probe.ExpectApiAsync("/api/accounts/statistics", sequence, login.UserId, 401);
         await page.WaitForURLAsync(url => new Uri(url).AbsolutePath == "/login");
-        Uri.UnescapeDataString(new Uri(page.Url).Query).Should().Contain("returnUrl=/list/accounts");
+        Assert.Contains("returnUrl=/list/accounts", Uri.UnescapeDataString(new Uri(page.Url).Query), StringComparison.Ordinal);
     }
 
     /// <summary>Rejected activity refresh does not navigate until a protected operation is requested.</summary>
@@ -102,9 +102,9 @@ public sealed class SessionExpiryPlaywrightTests(SessionExpiryWebAppFixture fixt
         await Task.Delay(61_000, TestContext.Current.CancellationToken);
         var ping = page.WaitForResponseAsync(response => IsKeepalive(response.Url));
         await page.Locator("body").PressAsync("x");
-        (await ping).Status.Should().Be(401);
+        Assert.Equal(401, (await ping).Status);
         await Task.Delay(500, TestContext.Current.CancellationToken);
-        new Uri(page.Url).AbsolutePath.Should().Be("/");
+        Assert.Equal("/", new Uri(page.Url).AbsolutePath);
         var sequence = fixture.ReadObservations().Max(e => e.Sequence);
         await page.Locator("a[href='list/accounts']").First.ClickAsync();
         await probe.ExpectApiAsync("/api/accounts/statistics", sequence, login.UserId, 401);

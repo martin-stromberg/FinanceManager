@@ -8,9 +8,22 @@
     <link rel="icon" type="image/svg+xml" href="icons/finance_manager.svg">
     <link rel="shortcut icon" type="image/icon" href="icons/finance_manager-64x64.ico">
     <script src="js/financeManager.js"></script>
+    <script src="js/fm-css-vars.js"></script>
 
     <!-- Allgemeingültige Styles -->
     <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="css/app.GenericPages.css" />
+    <link rel="stylesheet" href="css/app.SharedVisuals.css" />
+    <link rel="stylesheet" href="css/app.Mcp.css" />
+    <link rel="stylesheet" href="css/app.Attachments.css" />
+    <link rel="stylesheet" href="css/app.ListDetail.css" />
+    <link rel="stylesheet" href="css/app.MiscClusters.css" />
+    <link rel="stylesheet" href="css/app.ShellNavigation.css" />
+    <link rel="stylesheet" href="css/app.ReconnectModal.css" />
+    <link rel="stylesheet" href="css/app.McpAccess.css" />
+    <link rel="stylesheet" href="css/app.McpAudit.css" />
+    <link rel="stylesheet" href="css/app.McpRights.css" />
+    <link rel="stylesheet" href="css/app.LoadingBar.css" />
     <link rel="stylesheet" href="css/ribbon.css" />
     <link rel="stylesheet" href="css/app.Contacts.css" />
     <link rel="stylesheet" href="css/app.ContactMergeDialog.css" />
@@ -60,6 +73,7 @@
     <link rel="stylesheet" href="css/theme.Dark.SetupNotificationsTab.css" />
     <link rel="stylesheet" href="css/theme.Dark.ReturnAnalysis.css" />
     <link rel="stylesheet" href="css/theme.Dark.PortfolioReport.css" />
+    <link rel="stylesheet" href="css/theme.Dark.ReconnectModal.css" />
 
     <link rel="stylesheet" href="FinanceManager.Web.styles.css" />
     <link rel="manifest" href="manifest.json">
@@ -69,7 +83,7 @@
     }
     @if (!_isHelpSurface)
     {
-        <ImportMap />
+        <ImportMap nonce="@_cspNonce" />
     }
     <HeadOutlet />
 </head>
@@ -83,6 +97,8 @@
     <Routes />
     @if (!_isHelpSurface)
     {
+        <ReconnectModal />
+        <script src="js/fm-reconnect-modal.js"></script>
         <script src="auth.js"></script>
         <script src="scroll.js"></script>
         <script src="_framework/blazor.web.js"></script>
@@ -107,6 +123,7 @@
 
     private bool _isHelpSurface;
     private string? _xsrfToken;
+    private string? _cspNonce;
 
     protected override async Task OnInitializedAsync()
     {
@@ -126,6 +143,8 @@
         {
             return;
         }
+
+        _cspNonce = CspNonce.GetOrCreate(HttpContext);
 
         // The JWT carried by the FinanceManager.Auth cookie is validated through the bearer
         // scheme, which is not the default authentication scheme (Identity.Application is),

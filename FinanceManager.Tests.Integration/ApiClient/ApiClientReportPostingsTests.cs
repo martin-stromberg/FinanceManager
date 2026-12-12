@@ -2,7 +2,6 @@ using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Postings;
 using FinanceManager.Infrastructure;
 using FinanceManager.Shared.Dtos.Postings;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -91,19 +90,19 @@ public class ApiClientReportPostingsTests : IClassFixture<TestWebApplicationFact
             AnalysisDate: month, PostingKinds: null, Filters: null, UseValutaDate: false),
             TestContext.Current.CancellationToken);
         var cell = agg.Points.Single(p => p.GroupKey == $"Account:{account.Id}" && p.PeriodStart == month);
-        cell.Amount.Should().Be(130m);
+        Assert.Equal(130m, cell.Amount);
 
         var result = await api.Reports_QueryPostingsAsync(new ReportPostingsQueryRequest(
             GroupKey: $"Account:{account.Id}", PeriodStart: month, Period: ReportPostingsPeriod.Current,
             PostingKind: PostingKind.Bank, Interval: ReportInterval.Month, AnalysisDate: month),
             TestContext.Current.CancellationToken);
 
-        result.Should().NotBeNull();
-        result.Truncated.Should().BeFalse();
-        result.TotalCount.Should().Be(3);
-        result.Postings.Sum(p => p.Amount).Should().Be(cell.Amount);
-        result.TotalAmount.Should().Be(cell.Amount);
-        result.Postings.Should().OnlyContain(p => p.EntityName == "Giro");
+        Assert.NotNull(result);
+        Assert.False(result.Truncated);
+        Assert.Equal(3, result.TotalCount);
+        Assert.Equal(cell.Amount, result.Postings.Sum(p => p.Amount));
+        Assert.Equal(cell.Amount, result.TotalAmount);
+        Assert.All(result.Postings, p => Assert.True(p.EntityName == "Giro"));
     }
 
     /// <summary>
@@ -124,8 +123,8 @@ public class ApiClientReportPostingsTests : IClassFixture<TestWebApplicationFact
             PostingKind: PostingKind.Bank, Interval: ReportInterval.Month, AnalysisDate: month),
             TestContext.Current.CancellationToken);
 
-        result.TotalCount.Should().Be(0);
-        result.Postings.Should().BeEmpty();
+        Assert.Equal(0, result.TotalCount);
+        Assert.Empty(result.Postings);
     }
 
     /// <summary>
@@ -144,8 +143,8 @@ public class ApiClientReportPostingsTests : IClassFixture<TestWebApplicationFact
             PostingKind: PostingKind.Bank, Interval: ReportInterval.Month, AnalysisDate: month),
             TestContext.Current.CancellationToken);
 
-        var ex = await act.Should().ThrowAsync<HttpRequestException>();
-        ex.Which.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+        var ex = await Assert.ThrowsAnyAsync<HttpRequestException>(act);
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, ex.StatusCode);
     }
 
     /// <summary>
@@ -164,8 +163,8 @@ public class ApiClientReportPostingsTests : IClassFixture<TestWebApplicationFact
             PostingKind: PostingKind.Bank, Interval: ReportInterval.AllHistory, AnalysisDate: month),
             TestContext.Current.CancellationToken);
 
-        var ex = await act.Should().ThrowAsync<HttpRequestException>();
-        ex.Which.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+        var ex = await Assert.ThrowsAnyAsync<HttpRequestException>(act);
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, ex.StatusCode);
     }
 
     /// <summary>
@@ -192,8 +191,8 @@ public class ApiClientReportPostingsTests : IClassFixture<TestWebApplicationFact
         foreach (var req in requests)
         {
             var act = () => api.Reports_QueryPostingsAsync(req, TestContext.Current.CancellationToken);
-            var ex = await act.Should().ThrowAsync<HttpRequestException>();
-            ex.Which.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+            var ex = await Assert.ThrowsAnyAsync<HttpRequestException>(act);
+            Assert.Equal(System.Net.HttpStatusCode.BadRequest, ex.StatusCode);
         }
     }
 
@@ -218,8 +217,8 @@ public class ApiClientReportPostingsTests : IClassFixture<TestWebApplicationFact
         foreach (var req in requests)
         {
             var act = () => api.Reports_QueryPostingsAsync(req, TestContext.Current.CancellationToken);
-            var ex = await act.Should().ThrowAsync<HttpRequestException>();
-            ex.Which.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+            var ex = await Assert.ThrowsAnyAsync<HttpRequestException>(act);
+            Assert.Equal(System.Net.HttpStatusCode.BadRequest, ex.StatusCode);
         }
     }
 
@@ -240,7 +239,7 @@ public class ApiClientReportPostingsTests : IClassFixture<TestWebApplicationFact
             Filters: new ReportAggregatesFiltersRequest(null, null, null, null, null, null, null, null, true));
 
         var act = () => api.Reports_QueryPostingsAsync(req, TestContext.Current.CancellationToken);
-        var ex = await act.Should().ThrowAsync<HttpRequestException>();
-        ex.Which.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+        var ex = await Assert.ThrowsAnyAsync<HttpRequestException>(act);
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, ex.StatusCode);
     }
 }

@@ -82,19 +82,19 @@ public sealed class ReportingFlowPlaywrightTests
             Expandable = false,
             UseValutaDate = false
         });
-        created.Should().NotBeNull();
+        Assert.NotNull(created);
 
         await page.GotoAsync($"/reports/dashboard?favoriteId={created.Id}&edit=false");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         var favoriteHeading = page.Locator("h2").Filter(new LocatorFilterOptions { HasTextString = favoriteName });
         await favoriteHeading.WaitForAsync();
         var heading = await favoriteHeading.TextContentAsync();
-        heading.Should().Contain(favoriteName);
+        Assert.Contains(favoriteName, heading, StringComparison.Ordinal);
 
         await page.ReloadAsync();
         await favoriteHeading.WaitForAsync();
         heading = await favoriteHeading.TextContentAsync();
-        heading.Should().Contain(favoriteName);
+        Assert.Contains(favoriteName, heading, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -137,7 +137,7 @@ public sealed class ReportingFlowPlaywrightTests
             new SecurityRequest { Name = $"Backup Security {Guid.NewGuid():N}", Identifier = $"BCK-{Guid.NewGuid():N}", CurrencyCode = "EUR" });
 
         var backupCreate = await BrowserApiHelper.PostWithStatusAsync<JsonElement>(page, "/api/setup/backups");
-        backupCreate.Status.Should().Be(200);
+        Assert.Equal(200, backupCreate.Status);
         var backupId = GetGuid(backupCreate.Value, "id");
         var backupFileName = GetString(backupCreate.Value, "fileName");
 
@@ -147,10 +147,10 @@ public sealed class ReportingFlowPlaywrightTests
             new ContactUpdateRequest("Kontakt Nach Backup", ContactType.Other, null, "changed", false));
         await BrowserApiHelper.PostNoContentAsync(page, $"/api/savings-plans/{savingsPlan.Id}/archive");
         var deleteSavingsStatus = await BrowserApiHelper.DeleteAsync(page, $"/api/savings-plans/{savingsPlan.Id}");
-        deleteSavingsStatus.Should().BeOneOf(200, 204);
+        Assert.Contains(deleteSavingsStatus, new[] { 200, 204 });
         await BrowserApiHelper.PostNoContentAsync(page, $"/api/securities/{security.Id}/archive");
         var deleteSecurityStatus = await BrowserApiHelper.DeleteAsync(page, $"/api/securities/{security.Id}");
-        deleteSecurityStatus.Should().BeOneOf(200, 204);
+        Assert.Contains(deleteSecurityStatus, new[] { 200, 204 });
 
         await BrowserApiHelper.PostJsonAsync(
             page,
@@ -158,16 +158,16 @@ public sealed class ReportingFlowPlaywrightTests
             new BackupRestoreRequestDto(backupFileName, backupFileName));
 
         var restoredContacts = await BrowserApiHelper.GetJsonAsync<IReadOnlyList<ContactDto>>(page, "/api/contacts?all=true");
-        restoredContacts.Should().Contain(c => c.Name == contact.Name);
+        Assert.Contains(restoredContacts, c => c.Name == contact.Name);
 
         var restoredSavings = await BrowserApiHelper.GetJsonAsync<IReadOnlyList<SavingsPlanDto>>(page, "/api/savings-plans?onlyActive=false");
-        restoredSavings.Should().Contain(s => s.Name == savingsPlan.Name);
+        Assert.Contains(restoredSavings, s => s.Name == savingsPlan.Name);
 
         var restoredSecurities = await BrowserApiHelper.GetJsonAsync<IReadOnlyList<SecurityDto>>(page, "/api/securities?onlyActive=false");
-        restoredSecurities.Should().Contain(s => s.Name == security.Name);
+        Assert.Contains(restoredSecurities, s => s.Name == security.Name);
 
         var restoredAccounts = await BrowserApiHelper.GetJsonAsync<IReadOnlyList<AccountDto>>(page, "/api/accounts");
-        restoredAccounts.Should().Contain(a => a.Name == account.Name);
+        Assert.Contains(restoredAccounts, a => a.Name == account.Name);
     }
 
     private static Guid GetGuid(JsonElement? element, string propertyName)

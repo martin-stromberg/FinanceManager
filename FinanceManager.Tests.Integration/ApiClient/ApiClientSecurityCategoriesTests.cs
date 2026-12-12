@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -49,36 +48,36 @@ public class ApiClientSecurityCategoriesTests : IClassFixture<TestWebApplication
 
         // initial list
         var list = await api.SecurityCategories_ListAsync(TestContext.Current.CancellationToken);
-        list.Should().NotBeNull();
-        list.Should().BeEmpty();
+        Assert.NotNull(list);
+        Assert.Empty(list);
 
         // create
         var created = await api.SecurityCategories_CreateAsync(new SecurityCategoryRequest { Name = "Tech" }, TestContext.Current.CancellationToken);
-        created.Should().NotBeNull();
-        created.Name.Should().Be("Tech");
+        Assert.NotNull(created);
+        Assert.Equal("Tech", created.Name);
 
         // get by id
         var got = await api.SecurityCategories_GetAsync(created.Id, TestContext.Current.CancellationToken);
-        got.Should().NotBeNull();
-        got!.Id.Should().Be(created.Id);
-        got!.Name.Should().Be("Tech");
+        Assert.NotNull(got);
+        Assert.Equal(created.Id, got!.Id);
+        Assert.Equal("Tech", got!.Name);
 
         // update name
         var updated = await api.SecurityCategories_UpdateAsync(created.Id, new SecurityCategoryRequest { Name = "Technology" }, TestContext.Current.CancellationToken);
-        updated.Should().NotBeNull();
-        updated!.Name.Should().Be("Technology");
+        Assert.NotNull(updated);
+        Assert.Equal("Technology", updated!.Name);
 
         // set symbol with non-existent attachment -> should be false (NotFound)
         var setOk = await api.SecurityCategories_SetSymbolAsync(created.Id, Guid.NewGuid(), TestContext.Current.CancellationToken);
-        setOk.Should().BeFalse();
+        Assert.False(setOk);
         // clear symbol -> should be true even if none set
         var clearOk = await api.SecurityCategories_ClearSymbolAsync(created.Id, TestContext.Current.CancellationToken);
-        clearOk.Should().BeTrue();
+        Assert.True(clearOk);
 
         // delete
         var delOk = await api.SecurityCategories_DeleteAsync(created.Id, TestContext.Current.CancellationToken);
-        delOk.Should().BeTrue();
+        Assert.True(delOk);
         var gone = await api.SecurityCategories_GetAsync(created.Id, TestContext.Current.CancellationToken);
-        gone.Should().BeNull();
+        Assert.Null(gone);
     }
 }

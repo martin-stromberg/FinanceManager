@@ -1,6 +1,5 @@
 using FinanceManager.Application.Securities.TrendReversal;
 using FinanceManager.Domain.Securities;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.Securities;
 
@@ -37,11 +36,11 @@ public sealed class TrendReversalAnalyzerTests_DeathCross
         // at index 7 it has fallen below (100 < 101.67) - the death cross date is the first day below (2024-01-08).
         var result = TrendReversalAnalyzer.Analyze(Series(90, 90, 90, 110, 110, 110, 110, 80, 70), Options);
 
-        result.DeathCross.Should().NotBeNull();
-        result.DeathCross!.Active.Should().BeTrue();
-        result.DeathCross.CrossDate.Should().Be(new DateTime(2024, 1, 8));
-        result.DeathCross.DaysSinceCross.Should().Be(1);
-        result.SignalList.Should().Contain(s => s.Type == TrendReversalSignalType.DeathCross && s.Strength == TrendReversalSignalStrength.Strong);
+        Assert.NotNull(result.DeathCross);
+        Assert.True(result.DeathCross!.Active);
+        Assert.Equal(new DateTime(2024, 1, 8), result.DeathCross.CrossDate);
+        Assert.Equal(1, result.DeathCross.DaysSinceCross);
+        Assert.Contains(result.SignalList, s => s.Type == TrendReversalSignalType.DeathCross && s.Strength == TrendReversalSignalStrength.Strong);
     }
 
     /// <summary>A short average at or above the long average produces no death cross signal.</summary>
@@ -50,9 +49,9 @@ public sealed class TrendReversalAnalyzerTests_DeathCross
     {
         var result = TrendReversalAnalyzer.Analyze(Series(90, 90, 90, 110, 110, 110), Options);
 
-        result.DeathCross!.Active.Should().BeFalse();
-        result.DeathCross.CrossDate.Should().BeNull();
-        result.SignalList.Should().NotContain(s => s.Type == TrendReversalSignalType.DeathCross);
+        Assert.False(result.DeathCross!.Active);
+        Assert.Null(result.DeathCross.CrossDate);
+        Assert.DoesNotContain(result.SignalList, s => s.Type == TrendReversalSignalType.DeathCross);
     }
 
     /// <summary>Fewer prices than the long window yield <see cref="TrendStatus.InsufficientData"/>.</summary>
@@ -61,13 +60,13 @@ public sealed class TrendReversalAnalyzerTests_DeathCross
     {
         var result = TrendReversalAnalyzer.Analyze(Series(10, 11, 12, 13, 14), Options);
 
-        result.Status.Should().Be(TrendStatus.InsufficientData);
-        result.ShortAverage.Should().BeNull();
-        result.LongAverage.Should().BeNull();
-        result.AsOfDate.Should().Be(new DateTime(2024, 1, 5));
-        result.SignalList.Should().BeEmpty();
-        result.SignalScore.Should().Be(0);
-        result.DeathCross.Should().BeNull();
+        Assert.Equal(TrendStatus.InsufficientData, result.Status);
+        Assert.Null(result.ShortAverage);
+        Assert.Null(result.LongAverage);
+        Assert.Equal(new DateTime(2024, 1, 5), result.AsOfDate);
+        Assert.Empty(result.SignalList);
+        Assert.Equal(0, result.SignalScore);
+        Assert.Null(result.DeathCross);
     }
 
     /// <summary>A short window not smaller than the long window is rejected.</summary>
@@ -78,7 +77,7 @@ public sealed class TrendReversalAnalyzerTests_DeathCross
 
         var act = () => TrendReversalAnalyzer.Analyze(Series(1, 2, 3), bad);
 
-        act.Should().Throw<ArgumentException>();
+        Assert.ThrowsAny<ArgumentException>(act);
     }
 
     /// <summary>A MACD fast period not smaller than the slow period is rejected.</summary>
@@ -89,7 +88,7 @@ public sealed class TrendReversalAnalyzerTests_DeathCross
 
         var act = () => TrendReversalAnalyzer.Analyze(Series(1, 2, 3), bad);
 
-        act.Should().Throw<ArgumentException>();
+        Assert.ThrowsAny<ArgumentException>(act);
     }
 
     /// <summary>A non-positive reversal threshold is rejected.</summary>
@@ -100,6 +99,6 @@ public sealed class TrendReversalAnalyzerTests_DeathCross
 
         var act = () => TrendReversalAnalyzer.Analyze(Series(1, 2, 3), bad);
 
-        act.Should().Throw<ArgumentException>();
+        Assert.ThrowsAny<ArgumentException>(act);
     }
 }

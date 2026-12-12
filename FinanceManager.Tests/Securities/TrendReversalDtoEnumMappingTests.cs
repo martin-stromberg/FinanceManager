@@ -1,7 +1,6 @@
 using FinanceManager.Application.Securities.TrendReversal;
 using FinanceManager.Domain.Securities;
 using FinanceManager.Shared.Dtos.Securities;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.Securities;
 
@@ -21,7 +20,7 @@ public sealed class TrendReversalDtoEnumMappingTests
     [InlineData(TrendStatus.ReversalLikely, TrendStatusDto.ReversalLikely)]
     public void TrendStatus_MapsToSameNamedDtoValue(TrendStatus domain, TrendStatusDto expected)
     {
-        ((TrendStatusDto)(int)domain).Should().Be(expected);
+        Assert.Equal(expected, ((TrendStatusDto)(int)domain));
     }
 
     /// <summary>Domain and DTO signal type enums are kept in lockstep.</summary>
@@ -35,7 +34,7 @@ public sealed class TrendReversalDtoEnumMappingTests
     [InlineData(TrendReversalSignalType.RsiBearishDivergence, TrendReversalSignalTypeDto.RsiBearishDivergence)]
     public void SignalType_MapsToSameNamedDtoValue(TrendReversalSignalType domain, TrendReversalSignalTypeDto expected)
     {
-        ((TrendReversalSignalTypeDto)(int)domain).Should().Be(expected);
+        Assert.Equal(expected, ((TrendReversalSignalTypeDto)(int)domain));
     }
 
     /// <summary>Domain and DTO signal strength enums are kept in lockstep.</summary>
@@ -47,7 +46,7 @@ public sealed class TrendReversalDtoEnumMappingTests
     [InlineData(TrendReversalSignalStrength.Strong, TrendReversalSignalStrengthDto.Strong)]
     public void SignalStrength_MapsToSameNamedDtoValue(TrendReversalSignalStrength domain, TrendReversalSignalStrengthDto expected)
     {
-        ((TrendReversalSignalStrengthDto)(int)domain).Should().Be(expected);
+        Assert.Equal(expected, ((TrendReversalSignalStrengthDto)(int)domain));
     }
 
     /// <summary>Domain and DTO line break classification enums are kept in lockstep.</summary>
@@ -59,7 +58,7 @@ public sealed class TrendReversalDtoEnumMappingTests
     [InlineData(LineBreakClassification.StructuralReversal, LineBreakClassificationDto.StructuralReversal)]
     public void LineBreakClassification_MapsToSameNamedDtoValue(LineBreakClassification domain, LineBreakClassificationDto expected)
     {
-        ((LineBreakClassificationDto)(int)domain).Should().Be(expected);
+        Assert.Equal(expected, ((LineBreakClassificationDto)(int)domain));
     }
 
     /// <summary>Domain and DTO market structure classification enums are kept in lockstep.</summary>
@@ -73,17 +72,17 @@ public sealed class TrendReversalDtoEnumMappingTests
     [InlineData(MarketStructureClassification.EmergingDowntrend, MarketStructureClassificationDto.EmergingDowntrend)]
     public void MarketStructureClassification_MapsToSameNamedDtoValue(MarketStructureClassification domain, MarketStructureClassificationDto expected)
     {
-        ((MarketStructureClassificationDto)(int)domain).Should().Be(expected);
+        Assert.Equal(expected, ((MarketStructureClassificationDto)(int)domain));
     }
 
     /// <summary>Each domain enum has exactly as many members as its DTO counterpart.</summary>
     [Fact]
     public void DomainAndDtoEnums_HaveMatchingMemberCounts()
     {
-        Enum.GetValues<TrendStatus>().Should().HaveCount(Enum.GetValues<TrendStatusDto>().Length);
-        Enum.GetValues<TrendReversalSignalType>().Should().HaveCount(Enum.GetValues<TrendReversalSignalTypeDto>().Length);
-        Enum.GetValues<TrendReversalSignalStrength>().Should().HaveCount(Enum.GetValues<TrendReversalSignalStrengthDto>().Length);
-        Enum.GetValues<LineBreakClassification>().Should().HaveCount(Enum.GetValues<LineBreakClassificationDto>().Length);
-        Enum.GetValues<MarketStructureClassification>().Should().HaveCount(Enum.GetValues<MarketStructureClassificationDto>().Length);
+        Assert.Equal(Enum.GetValues<TrendStatusDto>().Length, (Enum.GetValues<TrendStatus>()).Count());
+        Assert.Equal(Enum.GetValues<TrendReversalSignalTypeDto>().Length, (Enum.GetValues<TrendReversalSignalType>()).Count());
+        Assert.Equal(Enum.GetValues<TrendReversalSignalStrengthDto>().Length, (Enum.GetValues<TrendReversalSignalStrength>()).Count());
+        Assert.Equal(Enum.GetValues<LineBreakClassificationDto>().Length, (Enum.GetValues<LineBreakClassification>()).Count());
+        Assert.Equal(Enum.GetValues<MarketStructureClassificationDto>().Length, (Enum.GetValues<MarketStructureClassification>()).Count());
     }
 }

@@ -7,7 +7,7 @@
 @using Microsoft.Extensions.DependencyInjection
 
 <div class="setup-tab setup-attachment-categories-tab">
-    <h4 style="margin-top:0;">@Localizer["AttachmentCategories_TabTitle"]</h4>
+    <h4 class="tab-heading">@Localizer["AttachmentCategories_TabTitle"]</h4>
 
     @if (_vm!.Loading)
     {
@@ -27,26 +27,26 @@
 
         @if (!string.IsNullOrWhiteSpace(_vm!.LastError))
         {
-            <div class="error" style="margin:.5rem 0;">@_vm!.LastError</div>
+            <div class="error setup-action-message">@_vm!.LastError</div>
         }
         @if (_vm!.ActionOk)
         {
-            <div class="success" style="margin:.5rem 0;">@Localizer["AttachmentCategories_ActionSuccess"]</div>
+            <div class="success setup-action-message">@Localizer["AttachmentCategories_ActionSuccess"]</div>
         }
 
-        <div class="table-responsive" style="margin-top:.5rem;">
+        <div class="table-responsive setup-attachment-categories-table-wrap">
             <table class="fm-table wide">
                 <thead>
                     <tr>
                         <th>@Localizer["AttachmentCategories_Th_Name"]</th>
-                        <th style="width:10rem;">@Localizer["AttachmentCategories_Th_IsSystem"]</th>
-                        <th style="width:8rem;">@Localizer["AttachmentCategories_Th_Actions"]</th>
+                        <th class="setup-attachment-system-column">@Localizer["AttachmentCategories_Th_IsSystem"]</th>
+                        <th class="setup-attachment-actions-column">@Localizer["AttachmentCategories_Th_Actions"]</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (_vm!.Items.Count == 0)
                     {
-                        <tr><td colspan="3" style="opacity:.7;">@Localizer["AttachmentCategories_NoEntries"]</td></tr>
+                        <tr><td colspan="3" class="setup-table-empty-cell">@Localizer["AttachmentCategories_NoEntries"]</td></tr>
                     }
                     else
                     {

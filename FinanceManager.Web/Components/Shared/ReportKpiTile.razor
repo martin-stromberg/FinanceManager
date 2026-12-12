@@ -1,7 +1,8 @@
 @using FinanceManager.Application.Reports
 @using FinanceManager.Shared.Dtos
+@inject FinanceManager.Web.Services.IFmCssVarsInterop CssVars
 
-<div class="report-kpi @(Clickable ? "clickable" : null)" @onclick="HandleClick">
+<div @ref="_root" class="report-kpi @(Clickable ? "clickable" : null)" @onclick="HandleClick">
     @if (DisplayMode == HomeKpiDisplayMode.TotalOnly)
     {
         <div class="kpi-amount-box kpi-kind-@KindClass">
@@ -25,8 +26,8 @@
                     var posH = v.Amount > 0 ? (int)Math.Round((double)(v.Amount * scale)) : 0;
                     var negH = v.Amount < 0 ? (int)Math.Round((double)(-v.Amount * scale)) : 0;
                     <div class="bar-wrap split" title="@($"{v.Label}: {v.Amount:N2}")">
-                        <div class="bar-top"><div class="bar-inner pos" style=@($"height:{posH}px")></div></div>
-                        <div class="bar-bottom"><div class="bar-inner neg" style=@($"height:{negH}px")></div></div>
+                        <div class="bar-top"><div class="bar-inner pos" data-fm-height-px="@(posH)"></div></div>
+                        <div class="bar-bottom"><div class="bar-inner neg" data-fm-height-px="@(negH)"></div></div>
                     </div>
                 }
             </div>
@@ -44,8 +45,8 @@
                     var posH = p.Amount > 0 ? (int)Math.Round((double)(p.Amount * scale)) : 0;
                     var negH = p.Amount < 0 ? (int)Math.Round((double)(-p.Amount * scale)) : 0;
                     <div class="bar-wrap split" title="@($"{p.Date:yyyy-MM-dd} {p.Amount:N2}")">
-                        <div class="bar-top"><div class="bar-inner pos" style=@($"height:{posH}px")></div></div>
-                        <div class="bar-bottom"><div class="bar-inner neg" style=@($"height:{negH}px")></div></div>
+                        <div class="bar-top"><div class="bar-inner pos" data-fm-height-px="@(posH)"></div></div>
+                        <div class="bar-bottom"><div class="bar-inner neg" data-fm-height-px="@(negH)"></div></div>
                     </div>
                 }
             </div>
@@ -62,6 +63,16 @@
     [Parameter] public bool Clickable { get; set; }
     [Parameter] public EventCallback OnClick { get; set; }
     [Parameter] public int PrimaryKind { get; set; }
+
+    private ElementReference _root;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Whitelisted CSSOM bridge (Issue #672): bar heights exposed as data-fm-* attributes
+        // become validated --fm-* custom properties after every render.
+        await CssVars.ApplyAsync(_root);
+    }
 
     public sealed record Point(DateTime Date, decimal Amount);
 

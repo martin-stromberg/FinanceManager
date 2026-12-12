@@ -25,7 +25,7 @@
 | `Jwt:LifetimeMinutes` | int | `30` | JWT- und Cookie-Lebensdauer in Minuten. Betriebsstandard ist `30`; produktionsnah muss der Wert groesser als `0` sein und darf maximal `1440` betragen. Bereitstellung per `Jwt__LifetimeMinutes` ist moeglich. |
 | `Jwt:MinimumRenewalWindowMinutes` | int | `5` | Positive Untergrenze des Erneuerungsfensters in Minuten. Beide Refreshpfade verwenden das Maximum aus dieser Untergrenze und halber Tokenlaufzeit. Bereitstellung per `Jwt__MinimumRenewalWindowMinutes` ist moeglich. |
 | `DataProtection:KeysPath` | string | leer | Optionaler Dateisystempfad fuer den ASP.NET-Core-Data-Protection-Key-Ring. Fuer produktionsnahe Deployments mit persistent verschluesselten AlphaVantage API Keys sollte der Pfad auf ein dauerhaftes, gesichertes Volume zeigen. |
-| `Api:BaseAddress` | string | leer | Basisadresse der API. Wird als Fallback für `security.txt`-`Canonical` verwendet, wenn im Setup kein eigener Canonical-Wert gepflegt ist. Muss dann als absolute URI konfiguriert sein. |
+| `Api:BaseAddress` | string | leer | Explizite Basisadresse des serverseitigen internen API-Clients. Bleibt der Wert leer, wird die Adresse automatisch abgeleitet — in der Reverse-Proxy-Topologie (nur plain-HTTP-Listener) direkt auf den eigenen Listener, siehe [Server-Installation](server-installation.md), Abschnitt B. Der Wert hat bei gesetzter Konfiguration immer Vorrang und ist in der Standard-Reverse-Proxy-Topologie nicht erforderlich. Sonderfall gemischte HTTP+HTTPS-Listener hinter einem TLS-terminierenden Proxy: nicht automatisch abgedeckt — empfohlen ist, den internen HTTPS-Listener/HTTPS-Port zu entfernen und plain-HTTP-only zu betreiben, denn ein plain-HTTP-Wert ist dort wegen `UseHttpsRedirection` keine funktionierende Lösung (der Self-Call würde ebenfalls auf HTTPS redirectet und verlöre den `Authorization`-Header); Details siehe [Server-Installation](server-installation.md), Abschnitt B. Wird zusätzlich als Fallback für `security.txt`-`Canonical` verwendet, wenn im Setup kein eigener Canonical-Wert gepflegt ist; dafür muss er als absolute URI konfiguriert sein. |
 | `Updates:Enabled` | bool | `false` | Aktiviert die automatische Suche nach Updates. |
 | `Updates:HostedServicesEnabled` | bool | `true` | Aktiviert die Hintergrunddienste fuer Updatepruefung und geplante Installation. |
 | `Updates:SourceType` | string | `Github` | Update-Quelle: `Github` (Releases aus GitHub) oder `LocalFolder` (Manifest und Pakete aus lokalem Verzeichnis). |
@@ -54,6 +54,8 @@
 | `MassImport:MaxBytesPerFile` | long | `10485760` | Maximale Rohbytes pro Datei im Massenimport (10 MB). |
 | `MassImport:MaxTotalContentBytes` | long | `104857600` | Maximale Summe aller Dateiinhalte pro Batch (100 MB). |
 | `Attachments:MaxSizeBytes` | long | `10485760` | Upload-Größenlimit für Anhänge sowie Symbol- und Kursimport-Uploads (10 MB). |
+| `RateLimiting:AuthLogin:PermitLimit` | int | `30` | Zulässige Login-Aufrufe je Zeitfenster und Client-IP für `POST /api/auth/login` (Environment-Variable `RateLimiting__AuthLogin__PermitLimit`). |
+| `RateLimiting:AuthLogin:WindowSeconds` | int | `30` | Fenstergröße des Login-Rate-Limits in Sekunden (Environment-Variable `RateLimiting__AuthLogin__WindowSeconds`). |
 | `RateLimiting:AuthSensitive:PermitLimit` | int | `20` | Zulässige Aufrufe je Zeitfenster für die `auth-sensitive`-Endpunkte (Registrierung, `users/exists`) pro Quelladresse. |
 | `RateLimiting:AuthSensitive:WindowSeconds` | int | `10` | Fenstergröße des Rate-Limits in Sekunden. |
 | `ReverseProxy:KnownProxies` | string | leer | Semikolongetrennte IPs vertrauenswürdiger Reverse-Proxies, deren `X-Forwarded-For`-/`X-Forwarded-Proto`-Header berücksichtigt werden. |
@@ -116,6 +118,25 @@ einem Rate-Limit pro Quelladresse (Policy `auth-sensitive`, Standard 20
 Aufrufe je 10 Sekunden, Antwort `429`). Grenzen lassen sich über
 `RateLimiting:AuthSensitive:PermitLimit` und
 `RateLimiting:AuthSensitive:WindowSeconds` anpassen.
+
+Der Login-Endpunkt `POST /api/auth/login` nutzt ein getrenntes Fixed-Window
+pro Client-IP (Policy `auth-login`, Standard 30 Aufrufe je 30 Sekunden).
+Erfolgreiche, fehlgeschlagene und fachlich ungültige Login-Requests verbrauchen
+Kontingent; bei Überschreitung antwortet die API mit `429` und dem Fehlercode
+`Err_LoginRateLimited`. Anpassbar ist das über `RateLimiting__AuthLogin__PermitLimit`
+und `RateLimiting__AuthLogin__WindowSeconds`. Beide Werte müssen positive
+ganze Zahlen sein; ungültige oder nicht positive Werte gelten als
+Fehlkonfiguration und lassen den Start fehlschlagen.
+
+Beispiel für Container/Reverse-Proxy-Deployments:
+
+```bash
+-e RateLimiting__AuthLogin__PermitLimit=30
+-e RateLimiting__AuthLogin__WindowSeconds=30
+```
+
+Damit die Client-IP-Partitionierung hinter einem Proxy korrekt arbeitet, müssen
+vertrauenswürdige Proxies wie im folgenden Abschnitt konfiguriert werden.
 
 ## Reverse-Proxy und Host-Header
 

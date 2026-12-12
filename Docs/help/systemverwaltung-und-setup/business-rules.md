@@ -82,6 +82,25 @@ Identity-`SecurityStamp` des Benutzers gebunden.
 
 **Umsetzung:** `AddRateLimiter`/`UseRateLimiter`, Policy `RateLimitPolicies.AuthSensitive`, `[EnableRateLimiting]` auf `AuthController.RegisterAsync` und `UsersController.HasAnyUsersAsync`.
 
+## Der anonyme Login-Endpunkt wird pro Client-IP ratenlimitiert
+
+**Beschreibung:** `POST /api/auth/login` ist zusätzlich zum Sperrmechanismus der Anmeldung durch ein eigenes Rate-Limit pro Client-IP begrenzt, um Credential-Stuffing-/Bruteforce-Versuche frühzeitig zu drosseln, bevor Passwortprüfung oder Benutzerverarbeitung ausgeführt werden.
+
+**Bedingungen:**
+- Request erreicht `POST /api/auth/login`.
+- Die Partitionierung erfolgt über die effektive Client-IP (`RemoteIpAddress` nach vertrauenswürdiger Forwarded-Headers-Auswertung); ohne ermittelbare IP wird die gemeinsame Fallback-Partition `unknown` verwendet.
+- Standardkontingent: 30 Requests je 30 Sekunden, konfigurierbar über `RateLimiting:AuthLogin:PermitLimit` und `RateLimiting:AuthLogin:WindowSeconds`.
+
+**Verhalten:**
+- Jeder Login-Request verbraucht Kontingent — auch erfolgreiche Anmeldungen, ungültige Zugangsdaten (`401`) und fachlich ungültige Requests (`400`).
+- Das Kontingent gilt pro Client-IP und Endpunkt; verschiedene IPs, Hostnamen/Pfade und die Policy `auth-sensitive` teilen kein Kontingent.
+- Die Regel bremst Password-Spraying oder Credential-Stuffing von derselben Quell-IP. Angriffe, die zusätzlich über viele verschiedene Quell-IPs verteilt werden, sind ausdrücklich nicht Gegenstand dieser Maßnahme.
+- Innerhalb des Fensters: normale Verarbeitung. Das Fixed-Window beginnt mit dem ersten Request und setzt das Kontingent nach Ablauf wieder auf den vollständigen Wert.
+- Bei Überschreitung: HTTP `429` als JSON-`ApiErrorDto` mit `origin = API_Auth` und `Err_LoginRateLimited`; der Request wird vor Modellbindung, Authentifizierung und Passwortprüfung abgelehnt. Die Antwort ist bewusst generisch und zeitlich unbestimmt.
+- Ungültige oder nicht positive Konfigurationswerte gelten als Fehlkonfiguration und verhindern den Betrieb statt das Limit still zu deaktivieren.
+
+**Umsetzung:** `AuthLoginRateLimiterPolicy`, Policy `RateLimitPolicies.AuthLogin`, `[EnableRateLimiting]` auf `AuthController.LoginAsync`, lokalisierbare Fehlermeldung über Controller-Ressourcen und clientseitige Zuordnung in `Login.razor`/`auth.js`.
+
 ## Backup-Dateien liegen in benutzerbezogenen Verzeichnissen
 
 **Beschreibung:** Physische Backup-Dateien werden pro Benutzer unter `backups/{userId}` abgelegt; Zugriff erfolgt ausschließlich über den Besitzer-Bezug des Backup-Eintrags.
@@ -106,10 +125,13 @@ Identity-`SecurityStamp` des Benutzers gebunden.
 
 **Verhalten:**
 - Gesetzt werden `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`, eine restriktive `Permissions-Policy` und die `Content-Security-Policy` aus `SecurityHeadersPolicy`.
-- Auf `/help`-Pfaden ersetzt `HelpSecurityPolicy.ContentSecurityPolicy` die globale CSP.
+- Die globale `script-src`-Richtlinie erlaubt keine Inline-Scripts (`'unsafe-inline'` ist entfernt). Die von Blazor gerenderte Importmap wird ausschließlich über eine kryptografische Nonce derselben Response autorisiert; die Nonce wird in `HttpContext.Items` gehalten, bei Exception-Reexecution im selben Request wiederverwendet und zwischen Responses rotiert.
+- `style-src 'unsafe-inline'` ist eine dokumentierte, zeitlich begrenzte Bestandsausnahme. Neue Inline-Styles sind durch den Ratchet-Guard nicht zulässig; der verbindliche Abbau erfolgt in Issue #672.
+- Auf `/help`-Pfaden ersetzt `HelpSecurityPolicy.ContentSecurityPolicy` die globale CSP; diese Hilfe-Policy bleibt noncefrei und ohne `'unsafe-inline'`.
 - Die globale CSP enthält bewusst kein `upgrade-insecure-requests`, damit direkter HTTP-Zugriff im LAN weiterhin funktioniert.
+- Verbindliche Sicherheitsentscheidung, Restrisiko, Cache-/Reexecution-Randbedingungen und Neubewertungstermin: [security-csp-inline-decision.md](../../maintenance/security-csp-inline-decision.md).
 
-**Umsetzung:** `SecurityHeadersPolicy.Apply`, `HelpSecurityPolicy`, `ProgramExtensions.ConfigureMiddleware`.
+**Umsetzung:** `SecurityHeadersPolicy.Apply`, `CspNonce`, `App.razor`, `HelpSecurityPolicy`, `ProgramExtensions.ConfigureMiddleware`, `CspInlineArtifactGuardTests`.
 
 ## Zustandsändernde Cookie-Requests benötigen ein Antiforgery-Token
 

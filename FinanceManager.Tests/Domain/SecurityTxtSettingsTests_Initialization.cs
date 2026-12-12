@@ -1,5 +1,4 @@
 using FinanceManager.Domain.Security;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.SecurityTxtDomain;
 
@@ -14,7 +13,6 @@ public sealed class SecurityTxtSettingsTests_Initialization
             "mailto:security@example.com",
             DateTimeOffset.UtcNow.AddMinutes(-1));
 
-        act.Should().Throw<ArgumentOutOfRangeException>()
-            .WithMessage("*Expires must be in the future.*");
+        Assert.Contains("Expires must be in the future.", (Assert.ThrowsAny<ArgumentOutOfRangeException>(act)).Message, StringComparison.Ordinal);
     }
 }

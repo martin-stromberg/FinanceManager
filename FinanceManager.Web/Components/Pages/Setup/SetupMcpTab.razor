@@ -10,23 +10,23 @@
     @if (_vm!.IsAdmin)
     {
         @* Admin area: global feature switches (Enabled / WriteAccessEnabled). *@
-        <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;margin-bottom:.75rem;">
-            <h4 style="margin:0 0 .5rem 0;">@L["McpSecurity_Section_Settings"]</h4>
-            <div style="display:flex;flex-direction:column;gap:.5rem;">
-                <label style="display:flex;gap:.5rem;align-items:flex-start;cursor:pointer;">
+        <section class="mcp-section">
+            <h4 class="mcp-section-title">@L["McpSecurity_Section_Settings"]</h4>
+            <div class="mcp-security-settings">
+                <label class="mcp-choice-row mcp-choice-row--clickable">
                     <input type="checkbox" checked="@_vm.SettingsEnabled"
                            @onchange="e => _vm.SetSettingsEnabled(e.Value is true)" />
                     <span>
                         @L["McpSecurity_Settings_Enabled"]
-                        <small style="display:block;color:var(--muted);">@L["McpSecurity_Settings_Enabled_Hint"]</small>
+                        <small class="mcp-field-hint">@L["McpSecurity_Settings_Enabled_Hint"]</small>
                     </span>
                 </label>
-                <label style="display:flex;gap:.5rem;align-items:flex-start;cursor:pointer;">
+                <label class="mcp-choice-row mcp-choice-row--clickable">
                     <input type="checkbox" checked="@_vm.SettingsWriteAccess"
                            @onchange="e => _vm.SetSettingsWriteAccess(e.Value is true)" />
                     <span>
                         @L["McpSecurity_Settings_WriteAccess"]
-                        <small style="display:block;color:var(--muted);">@L["McpSecurity_Settings_WriteAccess_Hint"]</small>
+                        <small class="mcp-field-hint">@L["McpSecurity_Settings_WriteAccess_Hint"]</small>
                     </span>
                 </label>
                 <div>
@@ -34,7 +34,7 @@
                             @onclick="SaveSettingsAsync">@L["Ribbon_Save"]</button>
                 </div>
             </div>
-            <div style="font-size:.85rem;color:var(--muted);margin-top:.4rem;">@L["McpSecurity_Switches_Hint"]</div>
+            <div class="mcp-settings-hint">@L["McpSecurity_Switches_Hint"]</div>
         </section>
     }
 
@@ -46,12 +46,12 @@
     @if (!_vm.McpEnabled)
     {
         @* Only reachable for admins — non-admins do not see this register at all. *@
-        <div class="mcp-disabled-hint" style="color:var(--muted);">@L["McpSetup_DisabledHint"]</div>
+        <div class="mcp-disabled-hint">@L["McpSetup_DisabledHint"]</div>
     }
     else
     {
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.5rem;">
-            <h4 style="margin:0;">@L["McpSetup_Section_Accesses"]</h4>
+        <div class="mcp-accesses-header">
+            <h4 class="mcp-accesses-title">@L["McpSetup_Section_Accesses"]</h4>
             <button type="button" class="btn btn-primary" @onclick="(() => _vm.RequestNewAccess())">@L["Ribbon_New"]</button>
         </div>
         <GenericListPage TItem="object"

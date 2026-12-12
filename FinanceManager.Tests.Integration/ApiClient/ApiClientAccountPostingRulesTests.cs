@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 using FinanceManager.Shared.Dtos.Postings;
@@ -55,7 +54,8 @@ public class ApiClientAccountPostingRulesTests : IClassFixture<TestWebApplicatio
         var account = await CreateGiroAccountAsync(api, $"Konto_{Guid.NewGuid():N}");
 
         var rules = await api.GetPostingRulesAsync(account.Id, TestContext.Current.CancellationToken);
-        rules.Should().NotBeNull().And.BeEmpty();
+        Assert.NotNull(rules);
+        Assert.Empty(rules);
 
         await api.UpsertPostingRuleAsync(account.Id,
             new AccountPostingRuleUpsertRequest(null, PostingRuleField.Subject, "Zins", BankPostingType.Interest, 0),
@@ -65,13 +65,13 @@ public class ApiClientAccountPostingRulesTests : IClassFixture<TestWebApplicatio
             TestContext.Current.CancellationToken);
 
         rules = await api.GetPostingRulesAsync(account.Id, TestContext.Current.CancellationToken);
-        rules.Should().HaveCount(2);
-        rules[0].Field.Should().Be(PostingRuleField.Subject);
-        rules[0].Pattern.Should().Be("Zins");
-        rules[0].PostingType.Should().Be(BankPostingType.Interest);
-        rules[0].OrderIndex.Should().Be(0);
-        rules[1].Field.Should().Be(PostingRuleField.BookingDescription);
-        rules[1].PostingType.Should().Be(BankPostingType.Tax);
+        Assert.Equal(2, (rules).Count());
+        Assert.Equal(PostingRuleField.Subject, rules[0].Field);
+        Assert.Equal("Zins", rules[0].Pattern);
+        Assert.Equal(BankPostingType.Interest, rules[0].PostingType);
+        Assert.Equal(0, rules[0].OrderIndex);
+        Assert.Equal(PostingRuleField.BookingDescription, rules[1].Field);
+        Assert.Equal(BankPostingType.Tax, rules[1].PostingType);
 
         // Upsert with an existing id updates the rule in place.
         var ruleId = rules[0].Id;
@@ -80,16 +80,16 @@ public class ApiClientAccountPostingRulesTests : IClassFixture<TestWebApplicatio
             TestContext.Current.CancellationToken);
 
         rules = await api.GetPostingRulesAsync(account.Id, TestContext.Current.CancellationToken);
-        rules.Should().HaveCount(2);
-        var updated = rules.Should().ContainSingle(r => r.Id == ruleId).Which;
-        updated.Field.Should().Be(PostingRuleField.BookingDescription);
-        updated.Pattern.Should().Be("Zinsertrag");
-        updated.PostingType.Should().Be(BankPostingType.Inflow);
-        updated.OrderIndex.Should().Be(5);
+        Assert.Equal(2, (rules).Count());
+        var updated = Assert.Single(rules, r => r.Id == ruleId);
+        Assert.Equal(PostingRuleField.BookingDescription, updated.Field);
+        Assert.Equal("Zinsertrag", updated.Pattern);
+        Assert.Equal(BankPostingType.Inflow, updated.PostingType);
+        Assert.Equal(5, updated.OrderIndex);
 
         await api.RemovePostingRuleAsync(account.Id, ruleId, TestContext.Current.CancellationToken);
         rules = await api.GetPostingRulesAsync(account.Id, TestContext.Current.CancellationToken);
-        rules.Should().ContainSingle().Which.Pattern.Should().Be("Kapitalertragssteuer");
+        Assert.Equal("Kapitalertragssteuer", Assert.Single(rules).Pattern);
     }
 
     /// <summary>
@@ -106,17 +106,17 @@ public class ApiClientAccountPostingRulesTests : IClassFixture<TestWebApplicatio
         var whitespace = () => api.UpsertPostingRuleAsync(account.Id,
             new AccountPostingRuleUpsertRequest(null, PostingRuleField.Subject, "   ", BankPostingType.Interest, 0),
             TestContext.Current.CancellationToken);
-        await whitespace.Should().ThrowAsync<HttpRequestException>();
-        api.LastError.Should().NotBeNullOrEmpty();
+        await Assert.ThrowsAnyAsync<HttpRequestException>(whitespace);
+        Assert.False(string.IsNullOrEmpty(api.LastError));
 
         var unspecified = () => api.UpsertPostingRuleAsync(account.Id,
             new AccountPostingRuleUpsertRequest(null, PostingRuleField.Subject, "Zins", BankPostingType.Unspecified, 0),
             TestContext.Current.CancellationToken);
-        await unspecified.Should().ThrowAsync<HttpRequestException>();
-        api.LastError.Should().NotBeNullOrEmpty();
+        await Assert.ThrowsAnyAsync<HttpRequestException>(unspecified);
+        Assert.False(string.IsNullOrEmpty(api.LastError));
 
         var rules = await api.GetPostingRulesAsync(account.Id, TestContext.Current.CancellationToken);
-        rules.Should().BeEmpty();
+        Assert.Empty(rules);
     }
 
     /// <summary>
@@ -140,16 +140,16 @@ public class ApiClientAccountPostingRulesTests : IClassFixture<TestWebApplicatio
         var upsert = () => apiOther.UpsertPostingRuleAsync(account.Id,
             new AccountPostingRuleUpsertRequest(null, PostingRuleField.Subject, "Fremd", BankPostingType.Tax, 0),
             TestContext.Current.CancellationToken);
-        await upsert.Should().ThrowAsync<HttpRequestException>();
-        apiOther.LastError.Should().NotBeNullOrEmpty();
+        await Assert.ThrowsAnyAsync<HttpRequestException>(upsert);
+        Assert.False(string.IsNullOrEmpty(apiOther.LastError));
 
         var remove = () => apiOther.RemovePostingRuleAsync(account.Id, ownerRule.Id, TestContext.Current.CancellationToken);
-        await remove.Should().ThrowAsync<HttpRequestException>();
-        apiOther.LastError.Should().NotBeNullOrEmpty();
+        await Assert.ThrowsAnyAsync<HttpRequestException>(remove);
+        Assert.False(string.IsNullOrEmpty(apiOther.LastError));
 
         // The owner's rule must be untouched.
         var rules = await apiOwner.GetPostingRulesAsync(account.Id, TestContext.Current.CancellationToken);
-        rules.Should().ContainSingle().Which.Pattern.Should().Be("Zins");
+        Assert.Equal("Zins", Assert.Single(rules).Pattern);
     }
 
     /// <summary>
@@ -164,14 +164,14 @@ public class ApiClientAccountPostingRulesTests : IClassFixture<TestWebApplicatio
         var account = await CreateGiroAccountAsync(api, $"Konto_{Guid.NewGuid():N}");
 
         var info = await api.EnqueuePostingTypeReevaluationAsync(account.Id, TestContext.Current.CancellationToken);
-        info.Should().NotBeNull();
-        info.Type.Should().Be(BackgroundTaskType.ReevaluatePostingTypes);
-        info.Id.Should().NotBeEmpty();
+        Assert.NotNull(info);
+        Assert.Equal(BackgroundTaskType.ReevaluatePostingTypes, info.Type);
+        Assert.NotEqual(Guid.Empty, info.Id);
 
         var apiOther = CreateClient();
         await EnsureAuthenticatedAsync(apiOther);
         var foreign = () => apiOther.EnqueuePostingTypeReevaluationAsync(account.Id, TestContext.Current.CancellationToken);
-        await foreign.Should().ThrowAsync<HttpRequestException>();
-        apiOther.LastError.Should().NotBeNullOrEmpty();
+        await Assert.ThrowsAnyAsync<HttpRequestException>(foreign);
+        Assert.False(string.IsNullOrEmpty(apiOther.LastError));
     }
 }

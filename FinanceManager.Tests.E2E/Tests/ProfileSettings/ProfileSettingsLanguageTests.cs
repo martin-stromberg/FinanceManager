@@ -52,7 +52,7 @@ public sealed class ProfileSettingsLanguageTests
         // Assert: After reload, expand section and verify label is English
         await setupProfileTab.ExpandProfileSectionAsync();
         var langLabelText = await page.Locator("label[for=lang]").InnerTextAsync();
-        langLabelText.Should().BeEquivalentTo("Language", "Language label should be in English after language change");
+        TestAssert.WithContext("Language label should be in English after language change", () => Assert.Equal("Language", langLabelText, ignoreCase: true));
     }
 
     /// <summary>
@@ -94,7 +94,7 @@ public sealed class ProfileSettingsLanguageTests
 
         // If we get here without an exception, the login worked and Automatic mode is functioning
         // (no explicit language preference was applied, so the request went through successfully)
-        page.Should().NotBeNull();
+        Assert.NotNull(page);
     }
 
     /// <summary>
@@ -128,7 +128,7 @@ public sealed class ProfileSettingsLanguageTests
         // Get the initial auth cookie
         var initialCookies = await page.Context.CookiesAsync();
         var initialAuthCookie = initialCookies.FirstOrDefault(c => c.Name == "FinanceManager.Auth");
-        initialAuthCookie.Should().NotBeNull("Auth cookie should exist after login");
+        TestAssert.WithContext("Auth cookie should exist after login", () => Assert.NotNull(initialAuthCookie));
 
         // Extract initial pref_lang claim from JWT (if present)
         var initialClaim = ExtractJwtClaim(initialAuthCookie!.Value, "pref_lang");
@@ -140,16 +140,17 @@ public sealed class ProfileSettingsLanguageTests
         var updatedCookies = await page.Context.CookiesAsync();
         var updatedAuthCookie = updatedCookies.FirstOrDefault(c => c.Name == "FinanceManager.Auth");
 
-        updatedAuthCookie.Should().NotBeNull("Auth cookie should still exist after language change");
+        TestAssert.WithContext("Auth cookie should still exist after language change", () =>
+        Assert.NotNull(updatedAuthCookie));
 
         // The new token should have pref_lang claim = "en"
         var updatedClaim = ExtractJwtClaim(updatedAuthCookie!.Value, "pref_lang");
-        updatedClaim.Should().Be("en", "Updated JWT should contain pref_lang claim with value 'en'");
+        TestAssert.WithContext("Updated JWT should contain pref_lang claim with value 'en'", () => Assert.Equal("en", updatedClaim));
 
         // Assert: After reload the UI should be in English — expand section to access the language label
         await setupProfileTab.ExpandProfileSectionAsync();
         var langLabelText = await page.Locator("label[for=lang]").InnerTextAsync();
-        langLabelText.Should().BeEquivalentTo("Language", "Language should persist after reload with new JWT token");
+        TestAssert.WithContext("Language should persist after reload with new JWT token", () => Assert.Equal("Language", langLabelText, ignoreCase: true));
     }
 
     /// <summary>
@@ -186,7 +187,7 @@ public sealed class ProfileSettingsLanguageTests
         // Verify English is active — check accordion section title span
         var profileTitleEn = await page.Locator("span.setup-section-toggle-title")
             .Filter(new LocatorFilterOptions { HasText = "Profile" }).CountAsync();
-        profileTitleEn.Should().BeGreaterThan(0, "English should be displayed after saving 'en'");
+        TestAssert.WithContext("English should be displayed after saving 'en'", () => TestAssert.GreaterThan(profileTitleEn, 0));
 
         // Step 2: Switch back to Automatic (null/empty = browser default → "de" default).
         await setupProfileTab.SaveLanguageViaApiAsync("");
@@ -194,7 +195,7 @@ public sealed class ProfileSettingsLanguageTests
         // Verify the page reloaded and the setup form is still functional
         await setupProfileTab.ExpandProfileSectionAsync();
         var langSelect = await page.Locator("select#lang").CountAsync();
-        langSelect.Should().BeGreaterThan(0, "Language select should still be present after switching to Auto");
+        TestAssert.WithContext("Language select should still be present after switching to Auto", () => TestAssert.GreaterThan(langSelect, 0));
     }
 
     /// <summary>
@@ -225,7 +226,7 @@ public sealed class ProfileSettingsLanguageTests
             // After reload, expand section and verify English label
             await setupProfileTab1.ExpandProfileSectionAsync();
             var englishLabel1 = await page1.Locator("label[for=lang]").InnerTextAsync();
-            englishLabel1.Should().BeEquivalentTo("Language", "English should be displayed after save");
+            TestAssert.WithContext("English should be displayed after save", () => Assert.Equal("Language", englishLabel1, ignoreCase: true));
         }
 
         // Session 2: Login again with same user, verify English is still used
@@ -244,7 +245,8 @@ public sealed class ProfileSettingsLanguageTests
             await setupProfileTab2.ExpandProfileSectionAsync();
             var langLabelText = await page2.Locator("label[for=lang]").InnerTextAsync();
 
-            langLabelText.Should().BeEquivalentTo("Language", "English should still be displayed in new session");
+            TestAssert.WithContext("English should still be displayed in new session", () =>
+            Assert.Equal("Language", langLabelText, ignoreCase: true));
         }
     }
 
@@ -391,7 +393,7 @@ internal sealed class SetupProfileTabPageObject
 
         // Verify it's visible
         var isVisible = await successMessage.IsVisibleAsync();
-        isVisible.Should().BeTrue("Success message should be visible after save");
+        TestAssert.WithContext("Success message should be visible after save", () => Assert.True(isVisible));
     }
 
     /// <summary>

@@ -157,6 +157,23 @@ Drei getrennte, rein zeitgesteuerte Workflows legen automatisch Review-Issues an
 
 **Fehlschlag bei:** fehlender `issues: write`-Berechtigung oder GitHub-API-Fehlern; die Duplikatprüfung selbst schlägt nicht fehl, sondern überspringt das Anlegen.
 
+### 6. security-scan.yml — Wöchentlicher Security-Scan
+
+**Auslöser:** `schedule` (montags 04:00 UTC) sowie `workflow_dispatch`.
+
+**Schritte:**
+1. Checkout, .NET-10- und Node-26-Setup, `dotnet restore`
+2. Scan über die Composite Action `./.github/actions/security-scan` mit aktiviertem `scan-npm: 'true'`:
+   - **NuGet:** `dotnet list package --vulnerable --include-transitive` gegen `FinanceManager.sln` — bei Befunden schlägt der Workflow fehl.
+   - **npm:** `scripts/audit-npm-security.mjs` wertet `npm audit --audit-level=high --json` gegen die Root-`package-lock.json` aus; nicht ausgenommene `high`/`critical`-Advisories lassen den Workflow fehlschlagen. Befristete, exakt je `(Paket, GHSA)` hinterlegte Ausnahmen stehen in `.github/security/npm-audit-exceptions.json` (max. 90 Tage Laufzeit, abgelaufene Einträge sind Konfigurationsfehler).
+3. Upload der Scanlogs als Artefakte (`vulnerable-packages-scan`, `npm-audit-scan`) mit `if: always()`.
+
+**Wichtig:** Das npm-Gate gilt bewusst nur im Wochenscan — PR-CI und Staging-CI nutzen dieselbe Composite Action mit dem Standard `scan-npm: 'false'` (NuGet-only). Die vollständige Betreiberdokumentation inklusive Ausnahme-Pflege, NuGet-Baseline und Evidenz-Verweisen steht in `Docs/maintenance/security-scan-gate.md`.
+
+**Verbindliche Workflow-Konventionen (durch `scripts/workflow-security.test.mjs` abgesichert):**
+- Alle externen `uses:`-Referenzen unter `.github/workflows/` und `.github/actions/` werden als vollständiger 40-stelliger Commit-SHA mit exaktem Versionskommentar eingebunden (`uses: actions/checkout@<sha> # vX.Y.Z`); lokale `uses: ./.github/actions/...` bleiben unverändert. Dependabot aktualisiert diese Pins weiterhin.
+- Die Playwright-Browserinstallation erfolgt ausschließlich über das in Root-`package.json` exakt gepinnte `playwright`-Paket (`node node_modules/playwright/cli.js install --with-deps` nach `npm ci`) — kein ad hoc `npx playwright@<version>`.
+
 ## Quality Gates
 
 ### Coverage-Schwellwert (test.yml)

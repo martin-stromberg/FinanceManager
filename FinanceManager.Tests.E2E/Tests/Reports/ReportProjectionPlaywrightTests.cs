@@ -194,7 +194,7 @@ public sealed class ReportProjectionPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         var checkbox = ProjectionCheckbox(page);
         await checkbox.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30000 });
-        (await checkbox.IsEnabledAsync()).Should().BeTrue("the projection option must be offered for non-security posting kinds");
+        await TestAssert.WithContextAsync("the projection option must be offered for non-security posting kinds", async () => Assert.True((await checkbox.IsEnabledAsync())));
 
         await checkbox.CheckAsync();
 
@@ -212,7 +212,7 @@ public sealed class ReportProjectionPlaywrightTests
         var overlay = page.Locator(".projection-detail-overlay");
         await overlay.WaitForAsync(new() { State = WaitForSelectorState.Visible });
         var overlayText = await overlay.InnerTextAsync();
-        overlayText.Should().Contain(accountName);
+        Assert.Contains(accountName, overlayText, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -242,7 +242,7 @@ public sealed class ReportProjectionPlaywrightTests
             Expandable = false,
             UseValutaDate = false
         });
-        created.Should().NotBeNull();
+        Assert.NotNull(created);
 
         await page.GotoAsync($"/reports/dashboard?favoriteId={created!.Id}&edit=false");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
@@ -253,11 +253,11 @@ public sealed class ReportProjectionPlaywrightTests
 
         var overlay = page.Locator(".projection-detail-overlay");
         await overlay.WaitForAsync(new() { State = WaitForSelectorState.Visible });
-        (await overlay.InnerTextAsync()).Should().Contain(accountName);
+        Assert.Contains(accountName, (await overlay.InnerTextAsync()), StringComparison.Ordinal);
 
         var modal = page.Locator(".projection-detail-modal");
         var modalOverflow = await modal.EvaluateAsync<int>("el => el.scrollWidth - el.clientWidth");
-        modalOverflow.Should().BeLessThanOrEqualTo(1, "the expected-items dialog must not overflow the viewport horizontally");
+        TestAssert.WithContext("the expected-items dialog must not overflow the viewport horizontally", () => TestAssert.LessThanOrEqualTo(modalOverflow, 1));
 
         var escapedCells = await overlay.Locator(".projection-detail-table").EvaluateAsync<int>(@"table => {
             const box = table.getBoundingClientRect();
@@ -265,7 +265,7 @@ public sealed class ReportProjectionPlaywrightTests
                 .filter(c => c.getBoundingClientRect().right > box.right + 1 || c.getBoundingClientRect().left < box.left - 1)
                 .length;
         }");
-        escapedCells.Should().Be(0, "every table cell must stay inside the table bounds");
+        TestAssert.WithContext("every table cell must stay inside the table bounds", () => Assert.Equal(0, escapedCells));
 
         var artifactDir = Path.Combine(GetRepoRoot(), "TestResults", "E2E", "artifacts");
         Directory.CreateDirectory(artifactDir);
@@ -287,14 +287,14 @@ public sealed class ReportProjectionPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         var checkbox = ProjectionCheckbox(page);
         await checkbox.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30000 });
-        (await checkbox.IsEnabledAsync()).Should().BeTrue();
+        Assert.True((await checkbox.IsEnabledAsync()));
 
         var intervalSelect = page.Locator(".filter-group select").First;
         await SelectIntervalUntilProjectionEnabledAsync(intervalSelect, checkbox, "AllHistory", expectEnabled: false);
-        (await checkbox.IsEnabledAsync()).Should().BeFalse("AllHistory never projects");
+        await TestAssert.WithContextAsync("AllHistory never projects", async () => Assert.False((await checkbox.IsEnabledAsync())));
 
         await SelectIntervalUntilProjectionEnabledAsync(intervalSelect, checkbox, "Month", expectEnabled: true);
-        (await checkbox.IsEnabledAsync()).Should().BeTrue();
+        Assert.True((await checkbox.IsEnabledAsync()));
     }
 
     /// <summary>
@@ -323,7 +323,7 @@ public sealed class ReportProjectionPlaywrightTests
             Expandable = false,
             UseValutaDate = false
         });
-        created.Should().NotBeNull();
+        Assert.NotNull(created);
 
         await page.GotoAsync($"/reports/dashboard?favoriteId={created!.Id}&edit=false");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
@@ -338,7 +338,7 @@ public sealed class ReportProjectionPlaywrightTests
         var overlay = page.Locator(".projection-detail-overlay");
         await overlay.WaitForAsync(new() { State = WaitForSelectorState.Visible });
         var overlayText = await overlay.InnerTextAsync();
-        overlayText.Should().Contain(accountName);
+        Assert.Contains(accountName, overlayText, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -370,7 +370,7 @@ public sealed class ReportProjectionPlaywrightTests
             Expandable = false,
             UseValutaDate = false
         });
-        created.Should().NotBeNull();
+        Assert.NotNull(created);
 
         await page.GotoAsync($"/reports/dashboard?favoriteId={created!.Id}&edit=false");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
@@ -380,15 +380,15 @@ public sealed class ReportProjectionPlaywrightTests
 
         // One type row per selected kind; both carry projected values (and thus info buttons).
         var typeRows = page.Locator("tr.type-row");
-        (await typeRows.CountAsync()).Should().Be(2);
+        Assert.Equal(2, (await typeRows.CountAsync()));
         var infoButtons = typeRows.Locator(".projection-info-btn");
-        (await infoButtons.CountAsync()).Should().Be(2);
+        Assert.Equal(2, (await infoButtons.CountAsync()));
         await infoButtons.First.ClickAsync();
 
         var overlay = page.Locator(".projection-detail-overlay");
         await overlay.WaitForAsync(new() { State = WaitForSelectorState.Visible });
         var overlayText = await overlay.InnerTextAsync();
-        overlayText.Should().Contain(accountName);
+        Assert.Contains(accountName, overlayText, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -418,7 +418,7 @@ public sealed class ReportProjectionPlaywrightTests
             Expandable = false,
             UseValutaDate = false
         });
-        created.Should().NotBeNull();
+        Assert.NotNull(created);
 
         await page.GotoAsync($"/reports/dashboard?favoriteId={created!.Id}&edit=false");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
@@ -433,6 +433,6 @@ public sealed class ReportProjectionPlaywrightTests
         var overlay = page.Locator(".projection-detail-overlay");
         await overlay.WaitForAsync(new() { State = WaitForSelectorState.Visible });
         var overlayText = await overlay.InnerTextAsync();
-        overlayText.Should().Contain(securityName);
+        Assert.Contains(securityName, overlayText, StringComparison.Ordinal);
     }
 }

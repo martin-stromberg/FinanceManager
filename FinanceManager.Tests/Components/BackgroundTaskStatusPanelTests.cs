@@ -1,7 +1,6 @@
 using System.Net;
 using Bunit;
 using FinanceManager.Application;
-using FluentAssertions;
 using FinanceManager.Shared;
 using FinanceManager.Shared.Dtos.Admin;
 using FinanceManager.Web.Components;
@@ -96,9 +95,9 @@ public sealed class BackgroundTaskStatusPanelTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Markup.Should().Contain("Bgt_Type_CreateDemoData");
-            cut.Markup.Should().Contain("2 / 5");
-            cut.Markup.Should().Contain("Demo-Daten werden angelegt...");
+            Assert.Contains("Bgt_Type_CreateDemoData", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains("2 / 5", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains("Demo-Daten werden angelegt...", cut.Markup, StringComparison.Ordinal);
         });
     }
 
@@ -155,6 +154,7 @@ public sealed class BackgroundTaskStatusPanelTests : BunitContext
         Services.AddSingleton(apiMock.Object);
         Services.AddSingleton<ICurrentUserService>(new TestCurrentUserService { IsAuthenticated = isAuthenticated });
         Services.AddSingleton(typeof(IStringLocalizer<>), typeof(PassthroughLocalizer<>));
+        Services.AddSingleton<FinanceManager.Web.Services.IFmCssVarsInterop, FinanceManager.Tests.TestHelpers.NoOpFmCssVarsInterop>();
 
         if (jsAuthenticated.HasValue)
         {

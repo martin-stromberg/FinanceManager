@@ -1,6 +1,7 @@
 @using System.Globalization
+@inject FinanceManager.Web.Services.IFmCssVarsInterop CssVars
 
-<div class="mini-bar-chart" role="img" aria-label="@AriaLabel">
+<div @ref="_root" class="mini-bar-chart" role="img" aria-label="@AriaLabel">
     @if (Points.Count == 0)
     {
         <div class="mini-bar-chart-empty">@EmptyText</div>
@@ -11,13 +12,13 @@
         var half = HeightPx / 2m;
         var scale = maxAbs == 0m ? 0m : half / maxAbs;
 
-        <div class="mini-bar-chart-bars" style="height:@(HeightPx)px;">
+        <div class="mini-bar-chart-bars" data-fm-height-px="@(HeightPx)">
             <div class="mini-bar-chart-row pos">
                 @foreach (var p in Points)
                 {
                     var h = p.Value > 0m ? (int)Math.Round((double)(p.Value * scale)) : 0;
                     <div class="mini-bar-chart-bar-wrap" title="@FormatTooltip(p)">
-                        <div class="mini-bar-chart-bar positive" style="height:@(h)px;"></div>
+                        <div class="mini-bar-chart-bar positive" data-fm-height-px="@(h)"></div>
                     </div>
                 }
             </div>
@@ -27,7 +28,7 @@
                 {
                     var h = p.Value < 0m ? (int)Math.Round((double)(-p.Value * scale)) : 0;
                     <div class="mini-bar-chart-bar-wrap" title="@FormatTooltip(p)">
-                        <div class="mini-bar-chart-bar negative" style="height:@(h)px;"></div>
+                        <div class="mini-bar-chart-bar negative" data-fm-height-px="@(h)"></div>
                     </div>
                 }
             </div>
@@ -61,6 +62,16 @@
 
     /// <summary>Optional formatter for the value shown in each bar's hover tooltip; defaults to "N2".</summary>
     [Parameter] public Func<MiniBarChartPoint, string>? TooltipFormatter { get; set; }
+
+    private ElementReference _root;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Whitelisted CSSOM bridge (Issue #672): bar heights exposed as data-fm-* attributes
+        // become validated --fm-* custom properties after every render.
+        await CssVars.ApplyAsync(_root);
+    }
 
     private string FormatTooltip(MiniBarChartPoint p) => TooltipFormatter != null
         ? TooltipFormatter(p)

@@ -8,6 +8,7 @@
 @inject ILogger<MonthlyBudgetKpi> Logger
 @inject TimeProvider TimeProvider
 @inject IServiceProvider Services
+@inject FinanceManager.Web.Services.IFmCssVarsInterop CssVars
 
 @using FinanceManager.Web.ViewModels.Budget
 @using FinanceManager.Web.Services
@@ -22,6 +23,7 @@
     [Parameter] public string? CacheKey { get; set; }
 
     private IKpiLocalStorageCache? _kpiCache;
+    private ElementReference _root;
 
     private bool DataLoaded => ViewModel?.DataLoaded ?? false;
     private bool HasLoadError => !string.IsNullOrWhiteSpace(ViewModel?.ErrorMessage);
@@ -101,28 +103,34 @@
         }
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // Applies the whitelisted CSSOM bridge (Issue #672) after every render: the continuous
+        // bar widths and marker positions exposed as data-fm-* attributes become validated
+        // --fm-* custom properties. Idempotent; must run even when the loading logic below
+        // returns early, because data updates re-render the bar.
+        await CssVars.ApplyAsync(_root);
+
         if (_disposed || ViewModel == null)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         if (ViewModel.DataLoaded)
         {
             StartRefreshObserver(ViewModel);
-            return Task.CompletedTask;
+            return;
         }
 
         if (HasLoadError)
         {
             StartErrorRetryObserver(ViewModel);
-            return Task.CompletedTask;
+            return;
         }
 
         if (_loadStarted && _loadGenerationStarted == ViewModel.LoadGeneration)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         _loadStarted = true;
@@ -130,7 +138,6 @@
         CancelActiveLoad();
         _loadCts = new CancellationTokenSource();
         _ = LoadViewModelAsync(ViewModel, _loadCts.Token);
-        return Task.CompletedTask;
     }
 
     private async Task LoadViewModelAsync(MonthlyBudgetKpiViewModel viewModel, CancellationToken ct)
@@ -301,10 +308,10 @@
     }
 }
 
-<div class="budget-kpi" @onclick="OnClick" @onkeydown="OnKeyDown" tabindex="0" role="link" style="@(EditMode ? string.Empty : "cursor:pointer;")">
+<div @ref="_root" class="budget-kpi@(EditMode ? string.Empty : " clickable")" @onclick="OnClick" @onkeydown="OnKeyDown" tabindex="0" role="link">
     @if (HasLoadError)
     {
-        <div class="error" style="margin-bottom:0;">@Localizer["Error_Unhandled"]</div>
+        <div class="error budget-kpi-error">@Localizer["Error_Unhandled"]</div>
     }
     <div class="budget-mid">
         <div class="budget-mid-inner">
@@ -330,10 +337,10 @@
     }
 }
             <div class="budget-bar">
-                <div class="budget-side income" style=@($"width:{(IncomePct * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%") @onmouseenter="OnIncomeEnter" @onmouseleave="OnIncomeLeave">
+                <div class="budget-side income" data-fm-width-percent="@((IncomePct * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" @onmouseenter="OnIncomeEnter" @onmouseleave="OnIncomeLeave">
                     @if (DataLoaded)
                     {
-                        <div class="budget-fill" style=@($"width:{(IncomeProgress * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%")></div>
+                        <div class="budget-fill" data-fm-progress-percent="@((IncomeProgress * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"></div>
                     }
                     
                 </div>
@@ -364,19 +371,19 @@
                         <div class="kpi-tooltip-row kpi-tooltip-row-strong"><div>@Localizer["Kpi_MonthlyBudget_Label_Expected"]</div><div>@(ViewModel?.ExpectedExpenseAbs.ToString("N2", CultureInfo.CurrentCulture) ?? "0.00")€</div></div>
                     </div>
                 }
-                <div class="budget-side expense" style=@($"width:{(ExpensePct * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%") @onmouseenter="OnExpenseEnter" @onmouseleave="OnExpenseLeave">
+                <div class="budget-side expense" data-fm-width-percent="@((ExpensePct * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" @onmouseenter="OnExpenseEnter" @onmouseleave="OnExpenseLeave">
                     @if (DataLoaded)
                     {
-                        <div class="budget-fill" style=@($"width:{(ExpenseProgress * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%")></div>
+                        <div class="budget-fill" data-fm-progress-percent="@((ExpenseProgress * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"></div>
                     }
                     
                 </div>
                 
                 @if (DataLoaded)
                 {
-                <div class="@SaldoMarkerClass" style="left:@((MarkerPos * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%;"></div>
-                <div class="@SollMarkerClass" style="left:@((SollMarkerPos * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%;"></div>
-                <label class="@SollMarkerLabelClass" style="left:@((SollMarkerLabelPos * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%;">@SollErgebnisText€ (@Localizer["Kpi_MonthlyBudget_LabelExpected"])</label>
+                <div class="@SaldoMarkerClass" data-fm-left-percent="@((MarkerPos * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"></div>
+                <div class="@SollMarkerClass" data-fm-left-percent="@((SollMarkerPos * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"></div>
+                <label class="@SollMarkerLabelClass" data-fm-left-percent="@((SollMarkerLabelPos * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))">@SollErgebnisText€ (@Localizer["Kpi_MonthlyBudget_LabelExpected"])</label>
                 }
             </div>
         </div>
@@ -389,7 +396,7 @@
     </div>
     @if (DataLoaded)
     {
-        <div class="kpi-amount budget-result @ResultTextClass" style="left:@((ResultLabelLeft * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%;">
+        <div class="kpi-amount budget-result @ResultTextClass" data-fm-left-percent="@((ResultLabelLeft * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))">
             @ResultText€
         </div>
     }

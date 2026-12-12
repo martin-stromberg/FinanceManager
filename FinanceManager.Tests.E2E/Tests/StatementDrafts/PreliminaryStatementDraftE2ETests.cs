@@ -86,13 +86,13 @@ public sealed class PreliminaryStatementDraftE2ETests
         await BrowserApiHelper.PostNoContentAsync(page, $"/api/statement-drafts/{prelimDraft.DraftId}/book?forceWarnings=false");
 
         var postings = await BrowserApiHelper.GetJsonAsync<List<PostingServiceDto>>(page, $"/api/postings/account/{account.Id}");
-        postings.Count.Should().Be(1);
-        postings.Should().OnlyContain(p => p.IsPreliminary);
+        Assert.Equal(1, postings.Count);
+        Assert.All(postings, p => Assert.True(p.IsPreliminary));
 
         await page.GotoAsync($"/list/postings/account/{account.Id}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         var preliminaryCheckCells = page.Locator("td:has-text('✓')");
-        (await preliminaryCheckCells.CountAsync()).Should().Be(1);
+        Assert.Equal(1, (await preliminaryCheckCells.CountAsync()));
     }
 
     /// <summary>
@@ -161,20 +161,20 @@ public sealed class PreliminaryStatementDraftE2ETests
         await BrowserApiHelper.PostJsonAsync(page, $"/api/statement-drafts/{realDraft.Id}/entries/{realEntry.Id}/contact", new StatementDraftSetContactRequest(contact.Id));
 
         var bookResponse = await BrowserApiHelper.PostWithStatusAsync<BookingResult>(page, $"/api/statement-drafts/{realDraft.Id}/book?forceWarnings=true");
-        bookResponse.Status.Should().Be(200);
-        bookResponse.Value.Should().NotBeNull();
-        bookResponse.Value!.Success.Should().BeTrue();
+        Assert.Equal(200, bookResponse.Status);
+        Assert.NotNull(bookResponse.Value);
+        Assert.True(bookResponse.Value!.Success);
 
         // 3. Verify reversal and the new real postings
         var postings = await BrowserApiHelper.GetJsonAsync<List<PostingServiceDto>>(page, $"/api/postings/account/{account.Id}");
 
         var preliminaryPostings = postings.Where(p => p.Subject == "Preliminary" && p.IsPreliminary).ToList();
-        preliminaryPostings.Count.Should().Be(1);
-        preliminaryPostings.Should().OnlyContain(p => p.IsReversed && p.Amount == 0m);
+        Assert.Equal(1, preliminaryPostings.Count);
+        Assert.All(preliminaryPostings, p => Assert.True(p.IsReversed && p.Amount == 0m));
 
         var realPostings = postings.Where(p => p.Subject == "Real" && !p.IsPreliminary).ToList();
-        realPostings.Count.Should().Be(1);
-        realPostings.Should().OnlyContain(p => !p.IsReversed);
+        Assert.Equal(1, realPostings.Count);
+        Assert.All(realPostings, p => Assert.True(!p.IsReversed));
 
         await page.GotoAsync($"/list/postings/account/{account.Id}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
@@ -209,13 +209,13 @@ public sealed class PreliminaryStatementDraftE2ETests
         await button.ClickAsync();
 
         await page.WaitForURLAsync(url => url.Contains("/card/statement-drafts/") && url.Contains("quickEdit=true"), new() { Timeout = 15000 });
-        page.Url.Should().Contain("/card/statement-drafts/");
-        page.Url.Should().Contain("quickEdit=true");
+        Assert.Contains("/card/statement-drafts/", page.Url, StringComparison.Ordinal);
+        Assert.Contains("quickEdit=true", page.Url, StringComparison.Ordinal);
 
         await page.WaitForFunctionAsync("() => { const a = document.activeElement; return a && a.id && a.id.startsWith('qe_booking_'); }", null, new() { Timeout = 15000 });
 
         var activeElementId = await page.EvaluateAsync<string?>("() => document.activeElement?.id");
-        activeElementId.Should().StartWith("qe_booking_");
+        Assert.StartsWith("qe_booking_", activeElementId, StringComparison.Ordinal);
     }
 
     /// <summary>

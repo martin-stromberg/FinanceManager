@@ -6,7 +6,6 @@ using FinanceManager.Domain.Securities;
 using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Portfolio;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -113,10 +112,10 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.Structure.TotalMarketValue.Should().Be(1200m);
-        report.Structure.InvestedCapital.Should().Be(1000m);
-        report.Structure.UnrealizedGainLoss.Should().Be(200m);
-        report.Structure.TopPositions.Should().ContainSingle(p => p.SecurityId == security.Id && p.MarketValue == 1200m);
+        Assert.Equal(1200m, report.Structure.TotalMarketValue);
+        Assert.Equal(1000m, report.Structure.InvestedCapital);
+        Assert.Equal(200m, report.Structure.UnrealizedGainLoss);
+        Assert.Single(report.Structure.TopPositions, p => p.SecurityId == security.Id && p.MarketValue == 1200m);
     }
 
     /// <summary>
@@ -142,11 +141,11 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.Structure.AssetAllocation.Should().Contain(a => a.Label == "Aktien" && a.Value == 1000m);
-        report.Structure.AssetAllocation.Should().Contain(a => a.Label == "Ohne Kategorie" && a.Value == 500m);
-        report.Structure.RegionalDistribution.Should().Contain(r => r.Label == "Nordamerika" && r.Value == 1000m);
-        report.Structure.RegionalDistribution.Should().Contain(r => r.Label == "Europa" && r.Value == 500m);
-        report.Structure.SectorDistribution.Should().ContainSingle(sc => sc.Label == "Technologie" && sc.Value == 1500m);
+        Assert.Contains(report.Structure.AssetAllocation, a => a.Label == "Aktien" && a.Value == 1000m);
+        Assert.Contains(report.Structure.AssetAllocation, a => a.Label == "Ohne Kategorie" && a.Value == 500m);
+        Assert.Contains(report.Structure.RegionalDistribution, r => r.Label == "Nordamerika" && r.Value == 1000m);
+        Assert.Contains(report.Structure.RegionalDistribution, r => r.Label == "Europa" && r.Value == 500m);
+        Assert.Single(report.Structure.SectorDistribution, sc => sc.Label == "Technologie" && sc.Value == 1500m);
     }
 
     /// <summary>
@@ -166,7 +165,7 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.Cashflow.DividendsCurrentYear.Should().Be(42m);
+        Assert.Equal(42m, report.Cashflow.DividendsCurrentYear);
     }
 
     /// <summary>
@@ -190,10 +189,10 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.Structure.TotalMarketValue.Should().Be(1000m);
-        report.Cashflow.LiquidityCashBalance.Should().Be(500m);
-        report.Cashflow.LiquidityTotalMarketValue.Should().Be(1000m);
-        report.Cashflow.LiquidityRatio.Should().Be(500m / 1500m);
+        Assert.Equal(1000m, report.Structure.TotalMarketValue);
+        Assert.Equal(500m, report.Cashflow.LiquidityCashBalance);
+        Assert.Equal(1000m, report.Cashflow.LiquidityTotalMarketValue);
+        Assert.Equal(500m / 1500m, report.Cashflow.LiquidityRatio);
     }
 
     /// <summary>
@@ -219,10 +218,10 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.Structure.TotalMarketValue.Should().Be(1000m);
-        report.Cashflow.LiquidityCashBalance.Should().Be(250m);
-        report.Cashflow.LiquidityTotalMarketValue.Should().Be(1000m);
-        report.Cashflow.LiquidityRatio.Should().Be(250m / 1250m);
+        Assert.Equal(1000m, report.Structure.TotalMarketValue);
+        Assert.Equal(250m, report.Cashflow.LiquidityCashBalance);
+        Assert.Equal(1000m, report.Cashflow.LiquidityTotalMarketValue);
+        Assert.Equal(250m / 1250m, report.Cashflow.LiquidityRatio);
     }
 
     /// <summary>
@@ -253,10 +252,10 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.Structure.TotalMarketValue.Should().Be(800m);
-        report.Cashflow.LiquidityCashBalance.Should().Be(200m);
-        report.Cashflow.LiquidityTotalMarketValue.Should().Be(800m);
-        report.Cashflow.LiquidityRatio.Should().Be(200m / 1000m);
+        Assert.Equal(800m, report.Structure.TotalMarketValue);
+        Assert.Equal(200m, report.Cashflow.LiquidityCashBalance);
+        Assert.Equal(800m, report.Cashflow.LiquidityTotalMarketValue);
+        Assert.Equal(200m / 1000m, report.Cashflow.LiquidityRatio);
     }
 
     /// <summary>
@@ -275,9 +274,9 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.Cashflow.LiquidityCashBalance.Should().Be(0m);
-        report.Cashflow.LiquidityTotalMarketValue.Should().Be(1000m);
-        report.Cashflow.LiquidityRatio.Should().Be(0m);
+        Assert.Equal(0m, report.Cashflow.LiquidityCashBalance);
+        Assert.Equal(1000m, report.Cashflow.LiquidityTotalMarketValue);
+        Assert.Equal(0m, report.Cashflow.LiquidityRatio);
     }
 
     /// <summary>
@@ -300,10 +299,10 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.Structure.TotalMarketValue.Should().Be(1000m);
-        report.Cashflow.LiquidityCashBalance.Should().Be(-1000m);
-        report.Cashflow.LiquidityTotalMarketValue.Should().Be(1000m);
-        report.Cashflow.LiquidityRatio.Should().BeNull();
+        Assert.Equal(1000m, report.Structure.TotalMarketValue);
+        Assert.Equal(-1000m, report.Cashflow.LiquidityCashBalance);
+        Assert.Equal(1000m, report.Cashflow.LiquidityTotalMarketValue);
+        Assert.Null(report.Cashflow.LiquidityRatio);
     }
 
     /// <summary>
@@ -327,10 +326,10 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.Structure.TotalMarketValue.Should().Be(0m);
-        report.Cashflow.LiquidityCashBalance.Should().Be(500m);
-        report.Cashflow.LiquidityTotalMarketValue.Should().Be(0m);
-        report.Cashflow.LiquidityRatio.Should().BeNull();
+        Assert.Equal(0m, report.Structure.TotalMarketValue);
+        Assert.Equal(500m, report.Cashflow.LiquidityCashBalance);
+        Assert.Equal(0m, report.Cashflow.LiquidityTotalMarketValue);
+        Assert.Null(report.Cashflow.LiquidityRatio);
     }
 
     /// <summary>
@@ -347,10 +346,10 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.Structure.TotalMarketValue.Should().Be(0m);
-        report.Structure.InvestedCapital.Should().Be(0m);
-        report.Structure.TopPositions.Should().BeEmpty();
-        report.Structure.AssetAllocation.Should().BeEmpty();
+        Assert.Equal(0m, report.Structure.TotalMarketValue);
+        Assert.Equal(0m, report.Structure.InvestedCapital);
+        Assert.Empty(report.Structure.TopPositions);
+        Assert.Empty(report.Structure.AssetAllocation);
     }
 
     /// <summary>
@@ -376,9 +375,9 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var reportA = await _sut.GetPortfolioAnalysisReportAsync(userA.Id, CancellationToken.None);
 
-        reportA.Structure.TotalMarketValue.Should().Be(1000m);
-        reportA.Structure.TopPositions.Should().ContainSingle(p => p.SecurityId == securityA.Id);
-        reportA.Structure.TopPositions.Should().NotContain(p => p.SecurityId == securityB.Id);
+        Assert.Equal(1000m, reportA.Structure.TotalMarketValue);
+        Assert.Single(reportA.Structure.TopPositions, p => p.SecurityId == securityA.Id);
+        Assert.DoesNotContain(reportA.Structure.TopPositions, p => p.SecurityId == securityB.Id);
     }
 
     /// <summary>
@@ -407,10 +406,11 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.Structure.AllPositions.Should().HaveCount(3);
-        report.Structure.AllPositions.Select(p => p.SecurityId).Should().ContainInOrder(s2.Id, s1.Id, s3.Id);
-        report.Structure.AllPositions.Select(p => p.MarketValue).Should().BeInDescendingOrder();
-        report.Structure.AllPositions.Should().OnlyContain(p => p.MarketValue != 0m);
+        Assert.Equal(3, (report.Structure.AllPositions).Count());
+        TestAssert.ContainsInOrder(new[] { s2.Id, s1.Id, s3.Id }, report.Structure.AllPositions.Select(p => p.SecurityId));
+        var marketValuesInOrder = report.Structure.AllPositions.Select(p => p.MarketValue).ToArray();
+        Assert.Equal(marketValuesInOrder.OrderByDescending(x => x).ToArray(), marketValuesInOrder);
+        Assert.All(report.Structure.AllPositions, p => Assert.True(p.MarketValue != 0m));
     }
 
     /// <summary>
@@ -438,11 +438,9 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.Structure.AllPositions.Should().HaveCount(12);
-        report.Structure.TopPositions.Should().HaveCount(10);
-        report.Structure.TopPositions.Should().BeEquivalentTo(
-            report.Structure.AllPositions.Take(10),
-            options => options.WithStrictOrdering());
+        Assert.Equal(12, (report.Structure.AllPositions).Count());
+        Assert.Equal(10, (report.Structure.TopPositions).Count());
+        TestAssert.EquivalentInOrder(report.Structure.AllPositions.Take(10), report.Structure.TopPositions);
     }
 
     /// <summary>
@@ -473,10 +471,11 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        var breakdown = report.Structure.InvestedCapitalBreakdown.Should().ContainSingle(b => b.SecurityId == security.Id).Subject;
+        var breakdown = Assert.Single(report.Structure.InvestedCapitalBreakdown, b => b.SecurityId == security.Id);
 
-        breakdown.Lots.Sum(l => l.TotalCost).Should().Be(breakdown.InvestedCapital);
-        breakdown.Lots.Select(l => l.PurchaseDate).Should().BeInDescendingOrder();
+        Assert.Equal(breakdown.InvestedCapital, breakdown.Lots.Sum(l => l.TotalCost));
+        var purchaseDatesInOrder = breakdown.Lots.Select(l => l.PurchaseDate).ToArray();
+        Assert.Equal(purchaseDatesInOrder.OrderByDescending(x => x).ToArray(), purchaseDatesInOrder);
     }
 
     /// <summary>
@@ -495,6 +494,6 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.Structure.InvestedCapitalBreakdown.Should().NotContain(b => b.SecurityId == security.Id);
+        Assert.DoesNotContain(report.Structure.InvestedCapitalBreakdown, b => b.SecurityId == security.Id);
     }
 }

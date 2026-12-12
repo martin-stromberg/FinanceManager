@@ -1,0 +1,4 @@
+{
+  "description": "Null ratchet baseline for productive server-side inline-style artifacts after completion of Issue #672. The files map is intentionally empty: any new inline-style artifact is a new file entry and fails CspInlineArtifactGuardTests.",
+  "files": {}
+}

@@ -398,6 +398,17 @@ Bei nginx müssen die `X-Forwarded-*`-Header explizit gesetzt werden
 (`proxy_set_header`); `proxy_pass` ohne Pfad-Anteil reicht die Original-URI
 `/finance/...` an die Anwendung durch.
 
+> **Wichtig — kein HTML-Caching am Proxy:** Die Anwendung versieht ihre
+> HTML-Antworten aus Sicherheitsgründen mit `Cache-Control: no-store` (die
+> Content-Security-Policy jeder Seite enthält eine pro Antwort einmalige
+> Nonce; eine zwischengespeicherte Seite würde eine verbrauchte Nonce
+> erneut ausliefern und damit sowohl die Schutzwirkung als auch den
+> Blazor-Seitenaufbau beschädigen). Der Reverse-Proxy darf diese
+> Cache-Header weder entfernen noch überschreiben, und es dürfen keine
+> Proxy-Caches (z. B. `proxy_cache` bei nginx oder Cache-Plugins in Caddy)
+> für die HTML-Oberfläche aktiviert werden. Die Referenzkonfigurationen
+> oben cachen nichts und sind unverändert korrekt.
+
 ### B3. Vertrauenswürdige Proxies konfigurieren
 
 Die Anwendung honoriert `X-Forwarded-For`/`X-Forwarded-Proto` nur von
@@ -437,6 +448,38 @@ das interne Routing. Nach der Änderung den Dienst neu starten.
 > (z. B. `https://finance.example.com/` statt `https://example.com/finance/`),
 > entfällt `PathBase` — der Proxy mappt dann `/` auf den internen Port
 > (`reverse_proxy 127.0.0.1:5003` ohne Pfad-Matcher).
+
+> **Hinweis — interne API-Aufrufe (kein Hairpin über den Proxy):** Die
+> serverseitigen internen API-Aufrufe der Blazor-Anwendung zielen in dieser
+> Topologie (TLS terminiert am Proxy, Kestrel lauscht ausschließlich auf
+> plain HTTP) automatisch direkt auf den eigenen Listener — ohne Umweg über
+> den öffentlichen Endpunkt und ohne Redirect. Das ist erforderlich, weil ein
+> öffentlicher Hairpin-Aufruf mit intern falschem `http`-Schema am Proxy einen
+> origin-übergreifenden Redirect nach HTTPS auslösen würde, bei dem der
+> `Authorization`-Header verloren geht (alle internen Aufrufe würden mit 401
+> scheitern). Eine Konfiguration ist dafür **nicht** erforderlich; ein
+> explizit gesetztes `Api:BaseAddress` hat weiterhin Vorrang und sollte in
+> dieser Topologie leer bleiben oder direkt auf den internen Listener zeigen.
+> **Ausnahme gemischte Listener:** Lauscht die Anwendung gleichzeitig auf
+> HTTP **und** HTTPS (oder ist ein HTTPS-Port konfiguriert) hinter einem
+> TLS-terminierenden Proxy, kann keine sichere Adresse automatisch abgeleitet
+> werden — diese Topologie ist **nicht automatisch abgedeckt**. Die Empfehlung
+> lautet, den internen HTTPS-Listener bzw. den konfigurierten HTTPS-Port zu
+> entfernen und die Anwendung plain-HTTP-only hinter dem Proxy zu betreiben
+> (dann greift die automatische Listener-Adressierung wieder sicher). Ein
+> plain-HTTP-Wert in `Api:BaseAddress` ist hier **keine** funktionierende
+> Lösung: `UseHttpsRedirection` ist produktiv aktiv, kennt in dieser Topologie
+> einen HTTPS-Port und würde auch den explizit adressierten plain-HTTP-Self-Call
+> auf HTTPS umleiten — .NET entfernt bei diesem origin-übergreifenden Redirect
+> den `Authorization`-Header erneut. Wo gemischte Listener bewusst betrieben
+> werden (Betreiberfall/Architekturentscheidung ohne produktseitig garantierte
+> Abhilfe), müsste eine deployment-spezifische explizite Konfiguration eine
+> HTTPS-Adresse ohne weiteren Redirect und mit für die Server-Zertifikatsvalidierung
+> vertrauenswürdigem/passendem Zertifikat verwenden — typischerweise der
+> öffentliche HTTPS-Endpunkt, sofern Hairpin/DNS/Zertifikat funktionieren.
+> Zusätzlich muss die Forwarded-Headers-Vertrauenskonfiguration
+> (`ReverseProxy:KnownProxies`/`ReverseProxy:KnownNetworks`) korrekt sein, damit
+> öffentlicher HTTPS-Verkehr nicht selbst falsch redirectet wird.
 
 ### B5. AllowedHosts setzen (optional)
 

@@ -113,6 +113,190 @@
     margin-top: .5rem;
 }
 
+/* Setup panel shell (migrated from inline styles) */
+.setup-panel {
+    background: var(--fm-panel-color, #141a20);
+    color: var(--text);
+    padding: 1rem;
+    border-radius: .375rem;
+    border: 1px solid #2a323a;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03);
+    margin-top: .5rem;
+}
+
+/* Shared setup form/control geometry */
+.setup-choice-row {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    justify-content: flex-start;
+}
+
+.setup-time-row {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+}
+
+.setup-control-label {
+    min-width: 10rem;
+}
+
+.setup-notifications-tab .setup-inline-help {
+    opacity: .7;
+}
+
+.setup-time-input-group {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    flex-wrap: nowrap;
+}
+
+.setup-tab .form-row select.setup-holiday-provider-select {
+    width: 12rem;
+}
+
+.setup-tab .form-row input.setup-time-input {
+    width: 5rem;
+}
+
+.setup-tab .form-row input.setup-holiday-country-input {
+    width: 6rem;
+}
+
+.setup-tab .form-row select.setup-holiday-subdivision-select {
+    width: 10rem;
+}
+
+.setup-action-message {
+    margin: .5rem 0;
+}
+
+/* Backup and restore */
+.setup-backup-fallback {
+    display: none;
+}
+
+.setup-backup-table-wrap {
+    margin-top: .75rem;
+}
+
+.setup-backup-created-column {
+    width: 11rem;
+}
+
+.setup-backup-size-column,
+.setup-backup-source-column {
+    width: 6rem;
+}
+
+.setup-backup-actions-column {
+    width: 1%;
+    white-space: nowrap;
+}
+
+.setup-backup-row-actions {
+    white-space: nowrap;
+    display: flex;
+    gap: .25rem;
+}
+
+.setup-backup-restore-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+    margin-top: 1rem;
+}
+
+/* Profile */
+.setup-profile-key-controls {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.setup-profile-key-input {
+    min-width: 280px;
+}
+
+.setup-profile-key-status {
+    opacity: .8;
+}
+
+/* Update administration */
+.setup-update-install-status {
+    margin-bottom: .75rem;
+}
+
+.setup-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: .75rem;
+}
+
+.setup-update-status-list {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: .35rem .75rem;
+    margin-top: 1rem;
+}
+
+.setup-update-release-section {
+    margin-top: 1rem;
+}
+
+.setup-update-hash {
+    font-family: monospace;
+    word-break: break-all;
+}
+
+.setup-update-release-notes {
+    white-space: pre-wrap;
+}
+
+/* Attachment categories */
+.setup-attachment-categories-table-wrap {
+    margin-top: .5rem;
+}
+
+.setup-attachment-system-column {
+    width: 10rem;
+}
+
+.setup-attachment-actions-column {
+    width: 8rem;
+}
+
+.setup-table-empty-cell {
+    opacity: .7;
+}
+
+/* Return analysis */
+.setup-return-analysis-description {
+    margin-top: 0;
+    opacity: .8;
+}
+
+.setup-return-analysis-feedback {
+    margin-top: 1rem;
+}
+
+/* Security and well-known settings */
+.setup-securitytxt-fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+.setup-security-actions-cell {
+    white-space: nowrap;
+}
+
 .setup-sections-accordion {
     display: flex;
     flex-direction: column;

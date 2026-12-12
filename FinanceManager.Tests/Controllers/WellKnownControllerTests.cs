@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using FinanceManager.Application.WellKnown;
 using FinanceManager.Shared.Dtos.Admin;
 using FinanceManager.Web.Controllers;
-using FluentAssertions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -77,9 +76,9 @@ public sealed class WellKnownControllerTests
 
         var result = await controller.GetChangePasswordRedirectAsync(CancellationToken.None);
 
-        var redirect = result.Should().BeOfType<RedirectResult>().Subject;
-        redirect.Permanent.Should().BeFalse();
-        redirect.Url.Should().Be("/change-password");
+        var redirect = Assert.IsType<RedirectResult>(result);
+        Assert.False(redirect.Permanent);
+        Assert.Equal("/change-password", redirect.Url);
     }
 
     /// <summary>
@@ -96,8 +95,8 @@ public sealed class WellKnownControllerTests
 
         var result = await controller.GetChangePasswordRedirectAsync(CancellationToken.None);
 
-        var redirect = result.Should().BeOfType<RedirectResult>().Subject;
-        redirect.Url.Should().Be("https://idp.example.com/account/password");
+        var redirect = Assert.IsType<RedirectResult>(result);
+        Assert.Equal("https://idp.example.com/account/password", redirect.Url);
     }
 
     /// <summary>
@@ -110,9 +109,8 @@ public sealed class WellKnownControllerTests
         var method = typeof(WellKnownController)
             .GetMethod(nameof(WellKnownController.GetChangePasswordRedirectAsync));
 
-        method.Should().NotBeNull();
-        method!.GetCustomAttribute<AllowAnonymousAttribute>().Should().NotBeNull(
-            "GetChangePasswordRedirectAsync must be reachable without authentication");
+        Assert.NotNull(method);
+        TestAssert.WithContext("GetChangePasswordRedirectAsync must be reachable without authentication", () => Assert.NotNull(method!.GetCustomAttribute<AllowAnonymousAttribute>()));
     }
 
     // ---------------------------------------------------------------------------
@@ -134,8 +132,8 @@ public sealed class WellKnownControllerTests
 
         var result = await controller.GetSettingsAsync(CancellationToken.None);
 
-        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
-        ok.Value.Should().BeEquivalentTo(dto);
+        var ok = Assert.IsType<OkObjectResult>(result);
+        Assert.Equivalent(dto, ok.Value, strict: true);
     }
 
     /// <summary>
@@ -149,11 +147,11 @@ public sealed class WellKnownControllerTests
         var method = typeof(WellKnownController)
             .GetMethod(nameof(WellKnownController.GetSettingsAsync));
 
-        method.Should().NotBeNull();
+        Assert.NotNull(method);
 
         var authorizeAttr = method!.GetCustomAttribute<AuthorizeAttribute>();
-        authorizeAttr.Should().NotBeNull("GetSettingsAsync must be protected by [Authorize]");
-        authorizeAttr!.Roles.Should().Be("Admin");
+        TestAssert.WithContext("GetSettingsAsync must be protected by [Authorize]", () => Assert.NotNull(authorizeAttr));
+        Assert.Equal("Admin", authorizeAttr!.Roles);
     }
 
     // ---------------------------------------------------------------------------
@@ -175,7 +173,7 @@ public sealed class WellKnownControllerTests
 
         var result = await controller.UpdateSettingsAsync(request, CancellationToken.None);
 
-        result.Should().BeOfType<NoContentResult>();
+        Assert.IsType<NoContentResult>(result);
     }
 
     /// <summary>
@@ -195,7 +193,7 @@ public sealed class WellKnownControllerTests
 
         var validationResults = new List<ValidationResult>();
         Validator.TryValidateObject(request, new ValidationContext(request), validationResults, validateAllProperties: true);
-        validationResults.Should().NotBeEmpty();
+        Assert.NotEmpty(validationResults);
         foreach (var validationResult in validationResults)
         {
             var memberName = validationResult.MemberNames.FirstOrDefault() ?? nameof(WellKnownSettingsUpdateRequest.ChangePasswordUrl);
@@ -204,7 +202,7 @@ public sealed class WellKnownControllerTests
 
         var result = await controller.UpdateSettingsAsync(request, CancellationToken.None);
 
-        result.Should().BeAssignableTo<ObjectResult>();
+        Assert.IsAssignableFrom<ObjectResult>(result);
         service.Verify(s => s.UpdateAsync(It.IsAny<WellKnownSettingsUpdateRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

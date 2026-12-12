@@ -32,6 +32,36 @@ public sealed class SecurityHeadersTests : IClassFixture<TestWebApplicationFacto
         var csp = Assert.Single(response.Headers.GetValues("Content-Security-Policy"));
         Assert.Contains("default-src 'self'", csp, StringComparison.Ordinal);
         Assert.Contains("frame-ancestors 'self'", csp, StringComparison.Ordinal);
+        Assert.Matches(@"script-src 'self' 'nonce-[A-Za-z0-9+/]+={0,2}'", csp);
+    }
+
+    /// <summary>The global script directive uses exactly one response nonce and no inline-script escape hatch.</summary>
+    [Fact]
+    public async Task Responses_ScriptSrcHasNonceAndNoUnsafeInline()
+    {
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync("/api/users/exists", TestContext.Current.CancellationToken);
+
+        var csp = Assert.Single(response.Headers.GetValues("Content-Security-Policy"));
+        var scriptDirective = CspTestHelpers.GetDirective(csp, "script-src");
+        Assert.Matches(@"^script-src 'self' 'nonce-[A-Za-z0-9+/]+={0,2}'$", scriptDirective);
+        Assert.DoesNotContain("'unsafe-inline'", scriptDirective, StringComparison.Ordinal);
+    }
+
+    /// <summary>The final style directive permits same-origin stylesheets only and never reintroduces inline styles.</summary>
+    [Fact]
+    public async Task Responses_StyleSrcOmitsUnsafeInline()
+    {
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync("/api/users/exists", TestContext.Current.CancellationToken);
+
+        var csp = Assert.Single(response.Headers.GetValues("Content-Security-Policy"));
+        Assert.Equal("style-src 'self'", CspTestHelpers.GetDirective(csp, "style-src"));
+        Assert.DoesNotContain("style-src-attr", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("'unsafe-hashes'", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("'unsafe-inline'", csp, StringComparison.Ordinal);
     }
 
     /// <summary>The global CSP deliberately allows LAN-HTTP deployments by omitting upgrade-insecure-requests.</summary>

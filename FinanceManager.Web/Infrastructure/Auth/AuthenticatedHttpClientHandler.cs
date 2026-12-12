@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 /// <summary>
 /// HTTP message handler that attaches a bearer access token obtained from an <see cref="IAuthTokenProvider"/> to outgoing requests.
@@ -8,15 +10,31 @@ using System.Net.Http.Headers;
 /// </summary>
 public sealed class AuthenticatedHttpClientHandler : DelegatingHandler
 {
+    /// <summary>
+    /// Non-sensitive diagnostic classification marker attached to every outgoing server-side internal
+    /// API request (issue #680). It contains no token, user, circuit or handoff data and MUST NOT be
+    /// used for authentication, authorization, rate-limit bypass or any trust decision - it exists
+    /// purely so request telemetry can attribute incoming requests to the server-internal API client.
+    /// </summary>
+    public const string InternalApiMarkerHeader = "X-FinanceManager-Internal-Api";
+
+    /// <summary>
+    /// Non-sensitive per-request correlation id (random GUID) for diagnostic attribution (issue #680).
+    /// </summary>
+    public const string InternalCorrelationHeader = "X-FinanceManager-Internal-Correlation";
+
     private readonly IAuthTokenProvider _tokenProvider;
+    private readonly ILogger<AuthenticatedHttpClientHandler> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthenticatedHttpClientHandler"/> class.
     /// </summary>
     /// <param name="tokenProvider">Provider responsible for returning a bearer access token. Must not be <c>null</c>.</param>
-    public AuthenticatedHttpClientHandler(IAuthTokenProvider tokenProvider)
+    /// <param name="logger">Optional logger for non-sensitive diagnostics.</param>
+    public AuthenticatedHttpClientHandler(IAuthTokenProvider tokenProvider, ILogger<AuthenticatedHttpClientHandler>? logger = null)
     {
         _tokenProvider = tokenProvider;
+        _logger = logger ?? NullLogger<AuthenticatedHttpClientHandler>.Instance;
     }
 
     /// <summary>
@@ -53,6 +71,19 @@ public sealed class AuthenticatedHttpClientHandler : DelegatingHandler
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
+
+        // Non-sensitive diagnostic marker (issue #680): lets server-side request telemetry attribute
+        // this incoming request to the server-internal API client. Never carries sensitive data.
+        var correlation = Guid.NewGuid().ToString("N");
+        request.Headers.TryAddWithoutValidation(InternalApiMarkerHeader, "1");
+        request.Headers.TryAddWithoutValidation(InternalCorrelationHeader, correlation);
+
+        // AuthHandoff.InternalApiRequest (non-sensitive): token presence at the outgoing request,
+        // never the token itself. This is the E8 observation point of the diagnosis plan.
+        _logger.LogDebug(
+            "AuthHandoff.InternalApiRequest TokenPresent={TokenPresent} Correlation={Correlation} TargetPathClass={TargetPathClass}",
+            !string.IsNullOrEmpty(token), correlation,
+            FinanceManager.Web.Infrastructure.DiagnosticPathSanitizer.Sanitize(request.RequestUri?.AbsolutePath));
 
         try
         {

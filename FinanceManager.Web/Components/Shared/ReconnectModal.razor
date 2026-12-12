@@ -1,0 +1,68 @@
+@inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Components.Shared.ReconnectModal> Localizer
+
+@*
+    Issue #672 (Paket 10): server-rendered Blazor reconnect UI.
+    The element with id "components-reconnect-modal" must exist in the DOM when blazor.web.js
+    starts so the framework activates the CSP-compatible UserSpecifiedDisplay path instead of
+    the DefaultReconnectDisplay (which would create inline style elements in a shadow DOM).
+    No style attributes, no style elements, no inline event handlers: state visibility is
+    driven exclusively by the framework-toggled components-reconnect-* classes plus the
+    fm-reconnect-modal.js wiring.
+*@
+<div id="components-reconnect-modal" class="components-reconnect-hide" data-nosnippet>
+    <div class="reconnect-backdrop" aria-hidden="true"></div>
+    <div class="reconnect-dialog" role="alertdialog" aria-live="polite" aria-labelledby="components-reconnect-title">
+        <h2 id="components-reconnect-title" class="reconnect-title">@Localizer["Reconnect_Title"]</h2>
+        <div class="components-rejoining-animation" aria-hidden="true">
+            <div></div>
+            <div></div>
+        </div>
+
+        @* Non-blocking states are pure notifications: the framework retries automatically,
+           so no manual retry action is offered here (it would contradict the automatic behavior). *@
+        <div class="reconnect-state" data-reconnect-state="show">
+            <p class="reconnect-message">@Localizer["Reconnect_Show_Message"]</p>
+        </div>
+
+        <div class="reconnect-state" data-reconnect-state="retrying">
+            <p class="reconnect-message">@Localizer["Reconnect_Retrying_Message"]</p>
+            @* The countdown updates every second and must stay out of the alertdialog live region,
+               otherwise screen readers announce every single tick. *@
+            <p class="reconnect-countdown" aria-hidden="true">
+                @Localizer["Reconnect_Retrying_CountdownBefore"]
+                <span id="components-seconds-to-next-attempt"></span>
+                @Localizer["Reconnect_Retrying_CountdownAfter"]
+            </p>
+        </div>
+
+        <div class="reconnect-state" data-reconnect-state="failed">
+            <p class="reconnect-message">@Localizer["Reconnect_Failed_Message"]</p>
+            <div class="reconnect-actions">
+                <button type="button" class="reconnect-btn reconnect-btn-primary" data-reconnect-action="reload">@Localizer["Reconnect_Reload"]</button>
+                <button type="button" class="reconnect-btn" data-reconnect-action="retry">@Localizer["Reconnect_Retry"]</button>
+            </div>
+        </div>
+
+        <div class="reconnect-state" data-reconnect-state="paused">
+            <p class="reconnect-message">@Localizer["Reconnect_Paused_Message"]</p>
+            <div class="reconnect-actions">
+                <button type="button" class="reconnect-btn reconnect-btn-primary" data-reconnect-action="resume">@Localizer["Reconnect_Resume"]</button>
+            </div>
+        </div>
+
+        <div class="reconnect-state" data-reconnect-state="resume-failed">
+            <p class="reconnect-message">@Localizer["Reconnect_ResumeFailed_Message"]</p>
+            <div class="reconnect-actions">
+                <button type="button" class="reconnect-btn reconnect-btn-primary" data-reconnect-action="reload">@Localizer["Reconnect_Reload"]</button>
+                <button type="button" class="reconnect-btn" data-reconnect-action="resume">@Localizer["Reconnect_Resume"]</button>
+            </div>
+        </div>
+
+        <div class="reconnect-state" data-reconnect-state="rejected">
+            <p class="reconnect-message">@Localizer["Reconnect_Rejected_Message"]</p>
+            <div class="reconnect-actions">
+                <button type="button" class="reconnect-btn reconnect-btn-primary" data-reconnect-action="reload">@Localizer["Reconnect_Reload"]</button>
+            </div>
+        </div>
+    </div>
+</div>
