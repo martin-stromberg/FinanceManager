@@ -9,7 +9,6 @@ using FinanceManager.Infrastructure.Auth;
 using FinanceManager.Web.Controllers;
 using FinanceManager.Web.Infrastructure.Auth;
 using FinanceManager.Web.Services;
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -97,7 +96,7 @@ public sealed class UserSettingsControllerTests
 
         var result = await controller.ChangePasswordAsync(new ChangePasswordRequest("old", ""), CancellationToken.None);
 
-        result.Should().BeAssignableTo<ObjectResult>();
+        Assert.IsAssignableFrom<ObjectResult>(result);
         authService.Verify(s => s.ChangePasswordAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -115,9 +114,9 @@ public sealed class UserSettingsControllerTests
 
         var result = await controller.ChangePasswordAsync(new ChangePasswordRequest("wrong", "new-pw-123"), CancellationToken.None);
 
-        var bad = result.Should().BeOfType<BadRequestObjectResult>().Subject;
-        var error = bad.Value.Should().BeOfType<ApiErrorDto>().Subject;
-        error.code.Should().Be("Err_InvalidCurrentPassword");
+        var bad = Assert.IsType<BadRequestObjectResult>(result);
+        var error = Assert.IsType<ApiErrorDto>(bad.Value);
+        Assert.Equal("Err_InvalidCurrentPassword", error.code);
     }
 
     /// <summary>
@@ -134,9 +133,9 @@ public sealed class UserSettingsControllerTests
 
         var result = await controller.ChangePasswordAsync(new ChangePasswordRequest("old", "short"), CancellationToken.None);
 
-        var bad = result.Should().BeOfType<BadRequestObjectResult>().Subject;
-        var error = bad.Value.Should().BeOfType<ApiErrorDto>().Subject;
-        error.code.Should().Be("Err_PasswordPolicyViolation");
+        var bad = Assert.IsType<BadRequestObjectResult>(result);
+        var error = Assert.IsType<ApiErrorDto>(bad.Value);
+        Assert.Equal("Err_PasswordPolicyViolation", error.code);
     }
 
     /// <summary>
@@ -154,8 +153,8 @@ public sealed class UserSettingsControllerTests
 
         var result = await controller.ChangePasswordAsync(new ChangePasswordRequest("old-pw", "new-pw-123"), CancellationToken.None);
 
-        result.Should().BeOfType<NoContentResult>();
-        controller.Response.Headers.SetCookie.ToString().Should().Contain("FinanceManager.Auth=newtoken");
+        Assert.IsType<NoContentResult>(result);
+        Assert.Contains("FinanceManager.Auth=newtoken", controller.Response.Headers.SetCookie.ToString(), StringComparison.Ordinal);
         tokenProvider.Verify(t => t.InvalidateCache(), Times.Once);
         jwt.Verify(j => j.CreateToken(current.UserId, It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<string>(), out It.Ref<DateTime>.IsAny, It.IsAny<string?>(), It.IsAny<string?>()), Times.Once);
     }
@@ -172,7 +171,7 @@ public sealed class UserSettingsControllerTests
 
         var result = await controller.ChangePasswordAsync(new ChangePasswordRequest("old-pw", "new-pw-123"), CancellationToken.None);
 
-        result.Should().BeOfType<NotFoundResult>();
+        Assert.IsType<NotFoundResult>(result);
         authService.Verify(s => s.ChangePasswordAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -186,12 +185,12 @@ public sealed class UserSettingsControllerTests
         var method = typeof(UserSettingsController)
             .GetMethod(nameof(UserSettingsController.ChangePasswordAsync));
 
-        method.Should().NotBeNull();
+        Assert.NotNull(method);
         var putAttr = method!.GetCustomAttribute<HttpPutAttribute>();
-        putAttr.Should().NotBeNull();
-        putAttr!.Template.Should().Be("password");
+        Assert.NotNull(putAttr);
+        Assert.Equal("password", putAttr!.Template);
 
-        typeof(UserSettingsController).GetCustomAttribute<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>()
-            .Should().NotBeNull("UserSettingsController must require JWT bearer authentication");
+        TestAssert.WithContext("UserSettingsController must require JWT bearer authentication", () =>
+        Assert.NotNull(typeof(UserSettingsController).GetCustomAttribute<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>()));
     }
 }

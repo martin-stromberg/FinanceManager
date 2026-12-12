@@ -13,7 +13,6 @@ using FinanceManager.Domain.Securities;
 using FinanceManager.Domain.Statements; // for StatementDraft
 using FinanceManager.Shared.Dtos.Budget;
 using FinanceManager.Infrastructure;
-using iText.StyledXmlParser.Jsoup.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query.Internal;
 using Microsoft.Extensions.Logging;

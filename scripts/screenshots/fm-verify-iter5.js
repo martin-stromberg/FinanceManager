@@ -6,7 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const { chromium } = require('playwright');
 const {
-  startApp, installImportmap, registerFirstUser, login, waitForDemoData
+  startApp, registerFirstUser, login, waitForDemoData
 } = require('./lib/app-harness');
 
 const outDir = path.join(__dirname, 'out-iter5');
@@ -39,7 +39,6 @@ const rowInfo = () => {
   const browser = await chromium.launch();
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await installImportmap(context);
     const page = await context.newPage();
     page.on('pageerror', e => console.log('PAGEERROR', e.message));
 

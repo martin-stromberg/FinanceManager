@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -50,41 +49,41 @@ public class ApiClientContactsTests : IClassFixture<TestWebApplicationFactory>
 
         // list initially contains auto-created Self contact
         var list = await api.Contacts_ListAsync(skip: 0, take: 10, ct: TestContext.Current.CancellationToken);
-        list.Should().NotBeNull();
-        list.Should().NotBeEmpty();
-        list.Should().ContainSingle(c => c.Type == ContactType.Self);
+        Assert.NotNull(list);
+        Assert.NotEmpty(list);
+        Assert.Single(list, c => c.Type == ContactType.Self);
         var initialCount = list.Count;
 
         // create
         var created = await api.Contacts_CreateAsync(new ContactCreateRequest("Test", ContactType.Bank, null, null, false), TestContext.Current.CancellationToken);
-        created.Should().NotBeNull();
-        created.Name.Should().Be("Test");
+        Assert.NotNull(created);
+        Assert.Equal("Test", created.Name);
 
         // get by id
         var got = await api.Contacts_GetAsync(created.Id, TestContext.Current.CancellationToken);
-        got.Should().NotBeNull();
-        got!.Id.Should().Be(created.Id);
+        Assert.NotNull(got);
+        Assert.Equal(created.Id, got!.Id);
 
         // update
         var updated = await api.Contacts_UpdateAsync(created.Id, new ContactUpdateRequest("Test2", ContactType.Bank, null, null, false), TestContext.Current.CancellationToken);
-        updated.Should().NotBeNull();
-        updated!.Name.Should().Be("Test2");
+        Assert.NotNull(updated);
+        Assert.Equal("Test2", updated!.Name);
 
         // aliases
         var addOk = await api.Contacts_AddAliasAsync(created.Id, new AliasCreateRequest("PATTERN"), TestContext.Current.CancellationToken);
-        addOk.Should().BeTrue();
+        Assert.True(addOk);
         var aliases = await api.Contacts_GetAliasesAsync(created.Id, TestContext.Current.CancellationToken);
-        aliases.Should().NotBeNull();
-        aliases.Should().ContainSingle(a => a.Pattern == "PATTERN");
+        Assert.NotNull(aliases);
+        Assert.Single(aliases, a => a.Pattern == "PATTERN");
 
         // count should be at least initialCount
         var count = await api.Contacts_CountAsync(TestContext.Current.CancellationToken);
-        count.Should().BeGreaterThanOrEqualTo(initialCount);
+        TestAssert.GreaterThanOrEqualTo(count, initialCount);
         // delete
         var delOk = await api.Contacts_DeleteAsync(created.Id, TestContext.Current.CancellationToken);
-        delOk.Should().BeTrue();
+        Assert.True(delOk);
         var gone = await api.Contacts_GetAsync(created.Id, TestContext.Current.CancellationToken);
-        gone.Should().BeNull();
+        Assert.Null(gone);
     }
 
     /// <summary>
@@ -108,11 +107,11 @@ public class ApiClientContactsTests : IClassFixture<TestWebApplicationFactory>
             Parent: new FinanceManager.Shared.Dtos.Common.ParentLinkRequest("statement-drafts/entries", entryId, "ContactId"));
 
         var created = await api.Contacts_CreateAsync(request, TestContext.Current.CancellationToken);
-        created.Should().NotBeNull();
+        Assert.NotNull(created);
 
         var draft = await api.StatementDrafts_GetAsync(draftId, ct: TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
-        draft!.Entries.Should().ContainSingle(e => e.Id == entryId && e.ContactId == created.Id);
+        Assert.NotNull(draft);
+        Assert.Single(draft!.Entries, e => e.Id == entryId && e.ContactId == created.Id);
     }
 
     /// <summary>
@@ -136,17 +135,16 @@ public class ApiClientContactsTests : IClassFixture<TestWebApplicationFactory>
             IsPaymentIntermediary: false,
             Parent: new FinanceManager.Shared.Dtos.Common.ParentLinkRequest("statement-drafts/entries", Guid.NewGuid(), "ContactId")));
 
-        await act.Should().ThrowAsync<HttpRequestException>();
-        api.LastErrorCode.Should().Be("Err_Conflict_ParentAssignment");
-        api.LastError.Should().NotBeNullOrWhiteSpace();
+        await Assert.ThrowsAnyAsync<HttpRequestException>(act);
+        Assert.Equal("Err_Conflict_ParentAssignment", api.LastErrorCode);
+        Assert.False(string.IsNullOrWhiteSpace(api.LastError));
         var lastError = api.LastError!;
-        (lastError.Contains("assignment to the selected statement entry failed", StringComparison.OrdinalIgnoreCase) ||
+        Assert.True((lastError.Contains("assignment to the selected statement entry failed", StringComparison.OrdinalIgnoreCase) ||
          lastError.Contains("assignment to the requested entry failed", StringComparison.OrdinalIgnoreCase) ||
-         lastError.Contains("Zuordnung zum ausgewählten Kontoauszugseintrag fehlgeschlagen", StringComparison.OrdinalIgnoreCase))
-            .Should().BeTrue();
+         lastError.Contains("Zuordnung zum ausgewählten Kontoauszugseintrag fehlgeschlagen", StringComparison.OrdinalIgnoreCase)));
 
         var countAfter = (await api.Contacts_ListAsync(all: true, ct: TestContext.Current.CancellationToken)).Count;
-        countAfter.Should().Be(countBefore);
+        Assert.Equal(countBefore, countAfter);
     }
 
     /// <summary>
@@ -184,11 +182,11 @@ public class ApiClientContactsTests : IClassFixture<TestWebApplicationFactory>
 
         using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
         var upload = await api.StatementDrafts_UploadAsync(ms, fileName);
-        upload.Should().NotBeNull();
+        Assert.NotNull(upload);
         var draftId = upload!.FirstDraft!.DraftId;
 
         var detail = await api.StatementDrafts_GetAsync(draftId);
-        detail.Should().NotBeNull();
+        Assert.NotNull(detail);
         var entryId = detail!.Entries.First().Id;
 
         return (draftId, entryId);

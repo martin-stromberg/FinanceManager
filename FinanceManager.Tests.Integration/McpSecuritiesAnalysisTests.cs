@@ -4,7 +4,6 @@ using FinanceManager.Infrastructure;
 using FinanceManager.Shared;
 using FinanceManager.Shared.Dtos.Postings;
 using FinanceManager.Shared.Dtos.Securities;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Headers;
@@ -66,17 +65,17 @@ public sealed class McpSecuritiesAnalysisTests : McpIntegrationTestBase
         var result = await CallToolAsync(client, "fm_securities_analysis",
             new { securityId = securityId.ToString() }, id: 1);
         var securities = result.GetProperty("structuredContent").GetProperty("securities");
-        securities.GetArrayLength().Should().Be(1);
+        Assert.Equal(1, securities.GetArrayLength());
         var entry = securities[0];
 
         var latest = entry.GetProperty("latestPrice");
-        latest.GetProperty("close").GetDecimal().Should().Be(123.45m);
-        latest.GetProperty("date").GetDateTime().Should().Be(latestDate);
+        Assert.Equal(123.45m, latest.GetProperty("close").GetDecimal());
+        Assert.Equal(latestDate, latest.GetProperty("date").GetDateTime());
 
         // Same serialization as the prices[] history (single path defaults includePrices on).
         var prices = entry.GetProperty("prices");
-        prices.GetArrayLength().Should().Be(2);
-        latest.GetProperty("date").GetString().Should().Be(prices[0].GetProperty("date").GetString());
+        Assert.Equal(2, prices.GetArrayLength());
+        Assert.Equal(prices[0].GetProperty("date").GetString(), latest.GetProperty("date").GetString());
     }
 
     /// <summary>
@@ -116,11 +115,10 @@ public sealed class McpSecuritiesAnalysisTests : McpIntegrationTestBase
             new { securityId = securityId.ToString() }, id: 2);
         var entry = result.GetProperty("structuredContent").GetProperty("securities")[0];
 
-        entry.GetProperty("hasPriceError").GetBoolean().Should().BeTrue();
-        entry.GetProperty("priceErrorSinceUtc").GetDateTime().Should().BeAfter(DateTime.MinValue);
-        entry.GetProperty("untrusted_data").GetProperty("priceErrorMessage").GetString()
-            .Should().Be("Symbol not found");
-        entry.TryGetProperty("priceErrorMessage", out _).Should().BeFalse();
+        Assert.True(entry.GetProperty("hasPriceError").GetBoolean());
+        TestAssert.GreaterThan(entry.GetProperty("priceErrorSinceUtc").GetDateTime(), DateTime.MinValue);
+        Assert.Equal("Symbol not found", entry.GetProperty("untrusted_data").GetProperty("priceErrorMessage").GetString());
+        Assert.False(entry.TryGetProperty("priceErrorMessage", out _));
     }
 
     /// <summary>
@@ -172,20 +170,20 @@ public sealed class McpSecuritiesAnalysisTests : McpIntegrationTestBase
             new { includeStatistics = true }, id: 3);
         var stats = result.GetProperty("structuredContent").GetProperty("statistics");
 
-        stats.GetProperty("securityCount").GetInt32().Should().Be(3);
-        stats.GetProperty("positionCount").GetInt32().Should().Be(3);
-        stats.GetProperty("positionsWithoutPrice").GetProperty("count").GetInt32().Should().Be(1);
-        stats.GetProperty("positionsWithoutPrice").GetProperty("securityIds")[0].GetGuid().Should().Be(unpricedId);
+        Assert.Equal(3, stats.GetProperty("securityCount").GetInt32());
+        Assert.Equal(3, stats.GetProperty("positionCount").GetInt32());
+        Assert.Equal(1, stats.GetProperty("positionsWithoutPrice").GetProperty("count").GetInt32());
+        Assert.Equal(unpricedId, stats.GetProperty("positionsWithoutPrice").GetProperty("securityIds")[0].GetGuid());
 
         var byCurrency = stats.GetProperty("byCurrency");
-        byCurrency.GetArrayLength().Should().Be(2);
-        byCurrency.EnumerateArray().Single(r => r.GetProperty("currencyCode").GetString() == "EUR")
-            .GetProperty("marketValue").GetDecimal().Should().Be(1000m);
+        Assert.Equal(2, byCurrency.GetArrayLength());
+        Assert.Equal(1000m, byCurrency.EnumerateArray().Single(r => r.GetProperty("currencyCode").GetString() == "EUR")
+            .GetProperty("marketValue").GetDecimal());
         var usdRow = byCurrency.EnumerateArray().Single(r => r.GetProperty("currencyCode").GetString() == "USD");
-        usdRow.GetProperty("marketValue").GetDecimal().Should().Be(400m);
-        usdRow.GetProperty("positionsWithoutPrice").GetInt32().Should().Be(1);
+        Assert.Equal(400m, usdRow.GetProperty("marketValue").GetDecimal());
+        Assert.Equal(1, usdRow.GetProperty("positionsWithoutPrice").GetInt32());
         // Mixed valued currencies: no misleading cross-currency total.
-        stats.GetProperty("totalMarketValue").ValueKind.Should().Be(JsonValueKind.Null);
-        stats.GetProperty("totalCurrencyCode").ValueKind.Should().Be(JsonValueKind.Null);
+        Assert.Equal(JsonValueKind.Null, stats.GetProperty("totalMarketValue").ValueKind);
+        Assert.Equal(JsonValueKind.Null, stats.GetProperty("totalCurrencyCode").ValueKind);
     }
 }

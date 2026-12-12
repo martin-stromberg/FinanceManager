@@ -42,13 +42,13 @@ else
 
         <EmbeddedPanelHost TKeyValue="(string,string)" Provider="_vm" Position="EmbeddedPanelPosition.AfterRibbon" />
 
-        <div class="card-layout" style="display:flex;flex-wrap:wrap;gap:1.25rem;align-items:flex-start;">
-            <div class="card-layout-main" style="flex:2 1 28rem;min-width:min(28rem,100%);">
+        <div class="card-layout">
+            <div class="card-layout-main">
                 <GenericCardPage TKeyValue="(string, string)" Provider="_vm" Localizer="Localizer" LoadingText="@Localizer["General_Loading"]" />
             </div>
             @if (_vm.InfoBoxes is { Count: > 0 })
             {
-                <div class="card-layout-side" style="flex:1 1 16rem;min-width:min(16rem,100%);margin-top:1.25rem;">
+                <div class="card-layout-side">
                     <CardInfoBoxes TKeyValue="(string,string)" Provider="_vm" Localizer="Localizer" />
                 </div>
             }
@@ -78,7 +78,7 @@ else
 
         @if (_vm.ChartViewModel != null)
         {
-            <div style="margin-top:1.25rem;">
+            <div class="card-chart-wrap">
                 <AggregateBarChart ViewModel="_vm.ChartViewModel" />
             </div>
         }

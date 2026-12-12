@@ -1,0 +1,31 @@
+# Plan-Prüfung
+
+Status: Plan vollständig
+
+## Geprüfte Kriterien
+
+- [x] **Neue Hashes mit 600.000 Iterationen:** Abgedeckt. Der Plan erhöht `Iterations` von `100_000` auf `600_000` und pinnt das Format über `iterations >= 600_000` (`plan.md` Schritte 1-2).
+- [x] **Bestehende 100k-Hashes bleiben verifizierbar:** Abgedeckt. Das Hash-Format enthält die Iterationszahl pro Datensatz, `Verify` nutzt diese gespeicherte Zahl weiterhin, und der geplante Legacy-Test erzeugt den 100k-Hash unabhängig von der aktuellen Zielkonstanten.
+- [x] **`SuccessRehashNeeded` wird korrekt erzeugt:** Abgedeckt. Der Plan unterscheidet veraltete erfolgreiche Verifikationen (`SuccessRehashNeeded`), aktuelle erfolgreiche Verifikationen (`Success`) und fehlgeschlagene/malformed Verifikationen (`Failed`) (`plan.md:16-21`).
+- [x] **Rehash-on-Login ist jetzt ausreichend nachgewiesen:** Die frühere Lücke ist geschlossen. `plan.md` enthält den verbindlichen Integrationstest in Abschnitt „2b" (`plan.md:34-41`). Die bereits vorhandene Testklasse `FinanceManager.Tests/Auth/Pbkdf2RehashOnLoginIntegrationTests.cs` verwendet einen echten `UserManager<User>` mit EF-Stores und dem Produktions-Hasher, prüft Rehash + Persistenz + Zweitlogin (`Pbkdf2RehashOnLoginIntegrationTests.cs:61-83`) sowie die Wrong-Password-Invariante (`Pbkdf2RehashOnLoginIntegrationTests.cs:90-104`). Der Test nutzt bewusst `UserManager.CheckPasswordAsync`; das ist der Identity-interne Rehash-Pfad, den `SignInManager.PasswordSignInAsync` aufruft, und daher für die geforderte Persistenzprüfung ausreichend.
+- [x] **Login verwendet den richtigen Produktivpfad:** `UserAuthService.LoginAsync` ruft `SignInManager.PasswordSignInAsync` auf (`FinanceManager.Infrastructure/Auth/UserAuthService.cs:275`). Es wurden keine Produktivpfade gefunden, die Passwort-Login über `IPasswordHashingService.Verify` oder ein direktes `UserManager.CheckPasswordAsync` am Rehash vorbei ausführen.
+- [x] **Identity-Registrierung passt:** ASP.NET Identity verwendet EF-Stores (`FinanceManager.Web/ProgramExtensions.cs:383-394`), und der Projekt-Hasher ist als `IPasswordHasher<User>` registriert (`ProgramExtensions.cs:396-397`, zusätzlich `FinanceManager.Infrastructure/ServiceCollectionExtensions.cs:85-87`).
+- [x] **Neuanlage/Passwortänderung/Reset erfasst:** Registrierung, Admin-Anlage (`FinanceManager.Infrastructure/Auth/UserAdminService.cs:128`) und Passwort-Reset (`UserAdminService.cs:311`) nutzen denselben Hasher bzw. die Identity-Infrastruktur und erhalten damit automatisch den neuen Zielwert.
+- [x] **Fehlerfälle und Robustheit:** Falsches Passwort bei altem Hash ist als `Failed` ohne Rehash geplant und sowohl unit- als auch integrationstestseitig abgesichert. Malformed Hashes bleiben über die bestehende Theory abgedeckt.
+- [x] **Performance-Anforderung:** Die frühere Lücke ist geschlossen. Der Plan misst weiterhin 100k vs. 600k, bewertet jetzt explizit den Migrations-Worst-Case „100k-Verifikation + 600k-Rehash" gegen das 1-s-Ziel und berücksichtigt E2E-/CI-Auswirkungen (`plan.md:42-47`). Das entspricht der Anforderung einer dokumentierten Vorher/Nachher-Messung inklusive Zielhardware-Hinweis.
+- [x] **E2E-Seeding berücksichtigt:** `TestUserSeeder` erzeugt Testbenutzer direkt mit dem Produktiv-Hasher (`FinanceManager.Tests.E2E/Helpers/TestUserSeeder.cs:58`); der Plan benennt diesen Laufzeit-Effekt und die Entscheidungslogik für eine mögliche test-spezifische Reduzierung ausdrücklich (`plan.md:46`).
+- [x] **MCP-Entscheidung dokumentiert:** Abgedeckt. `Mcp:TokenHash:Iterations` bleibt unverändert bei 100.000 (`FinanceManager.Application/Mcp/McpOptions.cs:42-46`), und der Plan sieht die Dokumentation der Entscheidung in XML-Doku bzw. Feature-Doku/Release Notes vor (`plan.md:48-53`). Der Scope-Ausschluss ist korrekt.
+- [x] **Rate-Limiting/DoS-Kontext korrigiert:** Die frühere Bestandsaufnahme war hier zu breit; jetzt ist korrekt dokumentiert, dass der Login-Endpunkt kein eigenes Rate-Limiting hat und die Mitigation auf Lockout/IP-Block beruht (`inventory.md:22-25`). Der Plan enthält eine explizite Risiko-Präzisierung und ordnet ein mögliches Login-Rate-Limiting bewusst als Folgemaßnahme außerhalb dieses Issues ein (`plan.md:76-78`).
+- [x] **Weitere Hash-Erzeuger/Verifizierer:** Die Querschnittsliste ist weiterhin vollständig: `Pbkdf2IdentityPasswordHasher` für Benutzerpasswörter, `McpTokenHasher` mit eigener Konfiguration und `TestUserSeeder` als indirekt betroffene Teststelle. Keine zusätzliche Produktivstelle gefunden, die Passwort-Hashes verifiziert oder den Rehash-Pfad umgeht.
+- [x] **AGENT.md-Projektregeln:** Kein neues persistiertes Feld, keine Backup-DTO-Änderung, keine EF-Migration und kein neues Projekt-Enum-Mitglied. Die Einordnung in `inventory.md:49-54` ist zutreffend; `EnumCoverageTests` und Backup/Restore sind nicht betroffen.
+- [x] **UI-/Razor-Regeln:** Keine UI-Änderung geplant; Ribbon-, resx-, Render-mode- und Root-Absolutpfad-Regeln sind hier nicht relevant.
+
+## Lücken/Hinweise
+
+Keine verbleibenden fachlichen Lücken gegenüber `requirement.md` festgestellt.
+
+Kleinere optionale Hinweise ohne Einfluss auf den Status:
+
+1. Bei der Umsetzung der Dokumentationspflicht sollte der XML-Kommentar von `McpTokenHashOptions.Iterations` nicht nur ergänzt, sondern so umformuliert werden, dass er keine falsche Kopplung an den neuen Passwort-Hasher-Zielwert suggeriert. Aktuell klingt „follows the `Pbkdf2IdentityPasswordHasher` reference value (100.000)" nach der Passwort-Erhöhung missverständlich; die Entscheidung sollte als bewusste Abweichung wegen ≥160-Bit-Token-Secrets und per-request-Verifikation formuliert werden.
+2. Die Akzeptanzzeile „Richtwert Login < 1 s plausibel" (`plan.md:65`) ist schwächer formuliert als der inzwischen präzisierte Messauftrag in Schritt 3. Redaktionell könnte sie auf die tatsächliche Bewertung des Migrations-Worst-Case gegen das Ziel verweisen; inhaltlich ist die Anforderung durch Schritt 3 bereits abgedeckt.
+3. Ein verschärftes Login-Rate-Limiting ist bewusst nicht Teil dieses Issues. Falls die Risiko-Präzisierung außerhalb dieses Branches nicht verloren gehen soll, kann dafür ein separates Folge-Issue angelegt werden; für Issue #652 ist die dokumentierte Einordnung ausreichend.

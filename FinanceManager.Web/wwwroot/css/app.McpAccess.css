@@ -1,0 +1,278 @@
+/* Issue #672 migration styles for the MCP access/security cluster:
+   McpAccessCreateWizard, McpTokenDisplayPanel, McpSecurityOverviewPanel, SetupMcpTab.
+   Replaces the former server-rendered inline styles; keeps the visual appearance unchanged. */
+
+/* ---------- shared building blocks ---------- */
+
+/* Bordered section card used by the security overview and the setup tab. */
+.mcp-section {
+    border: 1px solid var(--border, #444);
+    border-radius: 6px;
+    padding: .75rem 1rem;
+}
+
+.mcp-section-title {
+    margin: 0 0 .5rem 0;
+}
+
+/* Action button row aligned to the end (wizard footer, token panel footer). */
+.mcp-dialog-actions {
+    display: flex;
+    gap: .5rem;
+    justify-content: flex-end;
+}
+
+/* Generic stacked form fields. */
+.mcp-form-fields {
+    display: flex;
+    flex-direction: column;
+    gap: .6rem;
+}
+
+.mcp-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+/* Small muted hint text below an input or option. */
+.mcp-field-hint {
+    display: block;
+    color: var(--muted);
+}
+
+/* Checkbox/radio row with label text and optional hint. */
+.mcp-choice-row {
+    display: flex;
+    gap: .5rem;
+    align-items: flex-start;
+}
+
+.mcp-choice-row--clickable {
+    cursor: pointer;
+}
+
+/* TLS warning notice (lighter amber tone than the one-time token warning). */
+.mcp-tls-warning {
+    padding: .6rem .75rem;
+    border: 1px solid rgba(230, 160, 60, .35);
+    background: rgba(230, 160, 60, .05);
+    border-radius: 6px;
+}
+
+/* ---------- create wizard ---------- */
+
+.mcp-wizard {
+    display: flex;
+    flex-direction: column;
+    gap: .9rem;
+    max-width: 44rem;
+}
+
+.mcp-wizard-disabled {
+    padding: .6rem .75rem;
+    border: 1px solid var(--border, #444);
+    border-radius: 6px;
+    color: var(--muted);
+}
+
+.mcp-wizard-steps {
+    display: flex;
+    gap: .75rem;
+    font-size: .9rem;
+    color: var(--muted);
+}
+
+.mcp-wizard-step {
+    opacity: .7;
+}
+
+.mcp-wizard-step.is-active {
+    font-weight: 600;
+    color: var(--fg, #eee);
+    opacity: 1;
+}
+
+.mcp-wizard-error {
+    color: #e66;
+    padding: .5rem;
+    border: 1px solid rgba(230, 102, 102, .2);
+    background: rgba(230, 102, 102, .04);
+    border-radius: 4px;
+}
+
+.mcp-wizard-advanced {
+    display: flex;
+    flex-direction: column;
+    gap: .6rem;
+    margin-top: .5rem;
+}
+
+/* Level selection cards. */
+.mcp-level-list {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.mcp-level-card {
+    text-align: left;
+    padding: .6rem .75rem;
+    border-radius: 6px;
+    border: 1px solid var(--border, #444);
+    background: var(--panel-bg, transparent);
+    color: var(--text, #e2e6ea);
+    cursor: pointer;
+}
+
+.mcp-level-card.is-selected {
+    border-color: var(--accent, #6cf);
+    background: rgba(100, 160, 255, .10);
+}
+
+.mcp-level-card-name {
+    font-weight: 600;
+    color: var(--text, #e2e6ea);
+}
+
+.mcp-level-card-desc {
+    font-size: .9rem;
+    color: var(--muted);
+    margin-top: .15rem;
+}
+
+/* Approval-mode fieldset inside the level step. */
+.mcp-approval-fieldset {
+    border: 1px solid var(--border, #444);
+    border-radius: 6px;
+    padding: .6rem .75rem;
+}
+
+.mcp-approval-fieldset legend {
+    padding: 0 .4rem;
+}
+
+.mcp-approval-fieldset .mcp-choice-row {
+    margin-bottom: .35rem;
+}
+
+.mcp-approval-fieldset .mcp-choice-row:last-of-type {
+    margin-bottom: 0;
+}
+
+.mcp-approval-hint {
+    display: block;
+    color: var(--muted);
+    margin-top: .4rem;
+}
+
+/* ---------- token display panel ---------- */
+
+.mcp-token-panel {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    max-width: 36rem;
+}
+
+.mcp-token-warning {
+    padding: .6rem .75rem;
+    border: 1px solid rgba(230, 160, 60, .45);
+    background: rgba(230, 160, 60, .08);
+    border-radius: 6px;
+}
+
+.mcp-token-warning-message {
+    margin-top: .25rem;
+}
+
+.mcp-token-row {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+}
+
+.mcp-token-input {
+    flex: 1;
+    font-family: monospace;
+}
+
+.mcp-token-confirm {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+}
+
+/* ---------- security overview ---------- */
+
+.mcp-security {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    margin-top: 1.25rem;
+}
+
+.mcp-security-settings {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.mcp-settings-hint {
+    font-size: .85rem;
+    color: var(--muted);
+    margin-top: .4rem;
+}
+
+.mcp-security-aggregates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.mcp-security-table {
+    width: 100%;
+}
+
+.mcp-security-table th {
+    text-align: left;
+}
+
+.mcp-security-event {
+    display: flex;
+    gap: .6rem;
+    font-size: .9rem;
+    border-top: 1px solid var(--border, #333);
+    padding: .25rem 0;
+}
+
+.mcp-security-event-time {
+    color: var(--muted);
+    min-width: 9rem;
+}
+
+.mcp-security-event-type {
+    min-width: 9rem;
+}
+
+/* ---------- setup tab ---------- */
+
+.setup-mcp-tab .mcp-section {
+    margin-bottom: .75rem;
+}
+
+.mcp-disabled-hint {
+    color: var(--muted);
+}
+
+.mcp-accesses-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: .5rem;
+}
+
+.mcp-accesses-title {
+    margin: 0;
+}

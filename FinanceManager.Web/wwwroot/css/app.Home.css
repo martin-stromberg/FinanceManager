@@ -37,7 +37,9 @@
 
 .upload-progress .bar-inner {
     height: 100%;
-    width: 0;
+    /* Continuous upload progress (Issue #672): data-fm-progress-percent applied
+       as validated --fm-progress-percent by the central bridge; 0 before it runs. */
+    width: calc(var(--fm-progress-percent, 0) * 1%);
     transition: width .2s ease;
 }
 
@@ -150,6 +152,14 @@
 .signed-out {
     margin-top: 1rem;
     opacity: .8;
+}
+
+/* Base layout of the mass-import dialog actions (previously inline, Issue #672). */
+.mass-import-actions {
+    display: flex;
+    gap: .5rem;
+    justify-content: flex-end;
+    margin-top: .75rem;
 }
 
 @media (max-width: 900px) {

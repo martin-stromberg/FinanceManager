@@ -5,66 +5,66 @@
 
 @if (Provider is { IsMcpDisabled: true })
 {
-    <div class="mcp-access-extras" style="display:flex;flex-direction:column;gap:.75rem;margin-top:1.25rem;">
-        <div class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;color:var(--muted);">
+    <div class="mcp-access-extras">
+        <div class="mcp-section is-muted">
             @L["Mcp_Disabled_Hint"]
         </div>
     </div>
 }
 else if (Provider?.Access is { } access)
 {
-    <div class="mcp-access-extras" style="display:flex;flex-direction:column;gap:.75rem;margin-top:1.25rem;">
+    <div class="mcp-access-extras">
 
         @if ((McpApprovalMode)access.ApprovalMode == McpApprovalMode.PreApproved
             && (McpAccessStatus)access.Status == McpAccessStatus.Active)
         {
-            <div role="alert" style="padding:.6rem .9rem;border:1px solid rgba(230,160,60,.5);background:rgba(230,160,60,.08);border-radius:6px;">
+            <div role="alert" class="mcp-alert-banner">
                 @L["Mcp_PreApproved_Banner"]
             </div>
         }
 
-        <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;">
-            <h4 style="margin:0 0 .5rem 0;">@L["Mcp_Section_Token"]</h4>
+        <section class="mcp-section">
+            <h4>@L["Mcp_Section_Token"]</h4>
             @if (Provider.Options is not null && !Provider.Options.IsTlsRequest)
             {
-                <div style="padding:.5rem .75rem;margin-bottom:.5rem;border:1px solid rgba(230,160,60,.35);background:rgba(230,160,60,.05);border-radius:6px;">
+                <div class="mcp-tls-warning">
                     @L["Mcp_Token_TlsWarning"]
                 </div>
             }
-            <div style="display:flex;flex-wrap:wrap;gap:1rem;font-size:.95rem;">
+            <div class="mcp-fact-row">
                 <div>
-                    <span style="color:var(--muted);">@L["Mcp_Token_IssuedUtc"]</span>
+                    <span class="fm-muted">@L["Mcp_Token_IssuedUtc"]</span>
                     <div>@access.TokenIssuedUtc.ToString("u")</div>
                 </div>
                 <div>
-                    <span style="color:var(--muted);">@L["Mcp_Token_Status"]</span>
+                    <span class="fm-muted">@L["Mcp_Token_Status"]</span>
                     <div>@McpAccessText.Status(L, access.Status, access.IsExpired)</div>
                 </div>
             </div>
-            <div style="margin-top:.5rem;color:var(--muted);font-size:.9rem;">@L["Mcp_Token_NoPlaintext"]</div>
+            <div class="mcp-muted-md mcp-mt-3">@L["Mcp_Token_NoPlaintext"]</div>
             @if ((McpAccessStatus)access.Status != McpAccessStatus.Revoked)
             {
-                <div style="margin-top:.5rem;">
+                <div class="mcp-mt-3">
                     <button type="button" class="btn" disabled="@Provider.IsSaving" @onclick="RotateAsync">@L["Mcp_Ribbon_RotateToken"]</button>
                 </div>
             }
         </section>
 
-        <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;">
-            <h4 style="margin:0 0 .5rem 0;">@L["Mcp_Section_Rights"]</h4>
-            <div style="margin-bottom:.4rem;">
-                <span style="color:var(--muted);">@L["Mcp_Rights_Level"]</span>
+        <section class="mcp-section">
+            <h4>@L["Mcp_Section_Rights"]</h4>
+            <div class="mcp-level-row">
+                <span class="fm-muted">@L["Mcp_Rights_Level"]</span>
                 <strong> @McpAccessText.Level(L, access.Level)</strong>
             </div>
-            <div style="color:var(--muted);font-size:.9rem;margin-bottom:.5rem;">
+            <div class="mcp-muted-md mcp-mb-3">
                 @McpAccessText.LevelDescription(L, access.Level)
             </div>
             <McpRightsEditor Provider="Provider" />
         </section>
 
-        <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;">
-            <h4 style="margin:0 0 .5rem 0;">@L["Mcp_Section_StatusActions"]</h4>
-            <div style="display:flex;flex-wrap:wrap;gap:.5rem;">
+        <section class="mcp-section">
+            <h4>@L["Mcp_Section_StatusActions"]</h4>
+            <div class="mcp-action-row">
                 @if ((McpAccessStatus)access.Status == McpAccessStatus.Active)
                 {
                     <button type="button" class="btn" disabled="@Provider.IsSaving" @onclick="DeactivateAsync">@L["Ribbon_Deactivate"]</button>
@@ -78,14 +78,14 @@ else if (Provider?.Access is { } access)
                     <button type="button" class="btn btn-danger" disabled="@Provider.IsSaving" @onclick="RevokeAsync">@L["Mcp_Ribbon_Revoke"]</button>
                 }
             </div>
-            <div style="margin-top:.5rem;color:var(--muted);font-size:.85rem;">@L["Mcp_StatusActions_Hint"]</div>
+            <div class="mcp-note mcp-mt-3">@L["Mcp_StatusActions_Hint"]</div>
         </section>
 
-        <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;">
-            <h4 style="margin:0 0 .5rem 0;">@L["Mcp_Section_Usage"]</h4>
-            <div style="display:flex;flex-wrap:wrap;gap:1rem;font-size:.95rem;">
+        <section class="mcp-section">
+            <h4>@L["Mcp_Section_Usage"]</h4>
+            <div class="mcp-fact-row">
                 <div>
-                    <span style="color:var(--muted);">@L["Mcp_Card_LastUsedUtc"]</span>
+                    <span class="fm-muted">@L["Mcp_Card_LastUsedUtc"]</span>
                     <div>@(access.LastUsedUtc?.ToString("u") ?? L["Mcp_Value_NeverUsed"].Value)</div>
                 </div>
             </div>
@@ -93,43 +93,43 @@ else if (Provider?.Access is { } access)
             {
                 @if (usage.TotalCalls == 0)
                 {
-                    <div style="margin-top:.5rem;color:var(--muted);font-size:.85rem;">@L["Mcp_Usage_Empty"]</div>
+                    <div class="mcp-note mcp-mt-3">@L["Mcp_Usage_Empty"]</div>
                 }
                 else
                 {
-                    <div style="display:flex;flex-wrap:wrap;gap:1.25rem;margin-top:.6rem;font-size:.95rem;">
+                    <div class="mcp-fact-row is-wide mcp-mt-4">
                         <div>
-                            <span style="color:var(--muted);">@L["Mcp_Usage_TotalCalls"]</span>
+                            <span class="fm-muted">@L["Mcp_Usage_TotalCalls"]</span>
                             <div>@usage.TotalCalls</div>
                         </div>
                         <div>
-                            <span style="color:var(--muted);">@L["Mcp_Usage_Success"]</span>
+                            <span class="fm-muted">@L["Mcp_Usage_Success"]</span>
                             <div>@usage.SuccessCalls</div>
                         </div>
                         <div>
-                            <span style="color:var(--muted);">@L["Mcp_Usage_Failed"]</span>
+                            <span class="fm-muted">@L["Mcp_Usage_Failed"]</span>
                             <div>@usage.FailedCalls</div>
                         </div>
                         <div>
-                            <span style="color:var(--muted);">@L["Mcp_Usage_FailureRate"]</span>
+                            <span class="fm-muted">@L["Mcp_Usage_FailureRate"]</span>
                             <div>@usage.FailureRate.ToString("P0")</div>
                         </div>
                         @if (usage.LastCallUtc is DateTime lastCall)
                         {
                             <div>
-                                <span style="color:var(--muted);">@L["Mcp_Usage_LastCall"]</span>
+                                <span class="fm-muted">@L["Mcp_Usage_LastCall"]</span>
                                 <div>@lastCall.ToString("u")</div>
                             </div>
                         }
                     </div>
                     @if (usage.TopTools.Count > 0)
                     {
-                        <div style="margin-top:.6rem;">
-                            <span style="color:var(--muted);font-size:.85rem;">@L["Mcp_Usage_TopTools"]</span>
-                            <div style="margin-top:.2rem;">
+                        <div class="mcp-mt-4">
+                            <span class="mcp-note">@L["Mcp_Usage_TopTools"]</span>
+                            <div class="mcp-chip-list">
                                 @foreach (var t in usage.TopTools)
                                 {
-                                    <span style="display:inline-block;margin:.1rem .3rem .1rem 0;padding:.1rem .45rem;border:1px solid var(--border,#555);border-radius:10px;font-size:.8rem;">
+                                    <span class="mcp-tool-chip">
                                         <code>@t.ToolName</code> ×@t.CallCount
                                     </span>
                                 }
@@ -138,15 +138,15 @@ else if (Provider?.Access is { } access)
                     }
                     @if (usage.RecentCalls.Count > 0)
                     {
-                        <div style="margin-top:.6rem;">
-                            <span style="color:var(--muted);font-size:.85rem;">@L["Mcp_Usage_RecentCalls"]</span>
-                            <div style="margin-top:.2rem;font-size:.85rem;">
+                        <div class="mcp-mt-4">
+                            <span class="mcp-note">@L["Mcp_Usage_RecentCalls"]</span>
+                            <div class="mcp-recent-calls">
                                 @foreach (var r in usage.RecentCalls)
                                 {
-                                    <div style="display:flex;gap:.6rem;padding:.15rem 0;border-top:1px solid var(--border,#333);">
-                                        <span style="color:var(--muted);min-width:8.5rem;">@r.Utc.ToString("g")</span>
+                                    <div class="mcp-recent-call">
+                                        <span class="mcp-recent-time">@r.Utc.ToString("g")</span>
                                         <span><code>@(r.ToolName ?? r.EventType)</code></span>
-                                        <span style="color:@(r.ResultStatus == "Success" ? "var(--muted)" : "#e6a03c");">@McpAuditText.Result(L, r.ResultStatus)</span>
+                                        <span class="mcp-call-result@(r.ResultStatus == "Success" ? string.Empty : " is-non-success")">@McpAuditText.Result(L, r.ResultStatus)</span>
                                     </div>
                                 }
                             </div>
@@ -154,46 +154,46 @@ else if (Provider?.Access is { } access)
                     }
                 }
             }
-            <div style="margin-top:.6rem;">
+            <div class="mcp-mt-4">
                 <a href="card/mcp-audit?accessId=@access.Id">@L["Mcp_Usage_OpenHistory"]</a>
             </div>
         </section>
 
-        <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;">
-            <h4 style="margin:0 0 .5rem 0;">@L["Mcp_Section_Monitoring"]</h4>
+        <section class="mcp-section">
+            <h4>@L["Mcp_Section_Monitoring"]</h4>
             @if (Provider.Monitoring is { } mon)
             {
-                <div style="display:flex;flex-wrap:wrap;gap:1.25rem;font-size:.95rem;">
+                <div class="mcp-fact-row is-wide">
                     <div>
-                        <span style="color:var(--muted);">@L["Mcp_Monitor_Pending"]</span>
+                        <span class="fm-muted">@L["Mcp_Monitor_Pending"]</span>
                         <div>@mon.PendingCount</div>
                     </div>
                     <div>
-                        <span style="color:var(--muted);">@L["Mcp_Monitor_Approved"]</span>
+                        <span class="fm-muted">@L["Mcp_Monitor_Approved"]</span>
                         <div>@mon.ApprovedCount</div>
                     </div>
                     @if (mon.OldestPendingUtc is DateTime oldest)
                     {
                         <div>
-                            <span style="color:var(--muted);">@L["Mcp_Monitor_OldestPending"]</span>
+                            <span class="fm-muted">@L["Mcp_Monitor_OldestPending"]</span>
                             <div>@oldest.ToString("u")</div>
                         </div>
                     }
                     <div>
-                        <span style="color:var(--muted);">@L["Mcp_Monitor_Last24h"]</span>
+                        <span class="fm-muted">@L["Mcp_Monitor_Last24h"]</span>
                         <div>
                             @mon.RequestsLast24h / @mon.ExecutedLast24h / @mon.FailedLast24h
-                            <span style="color:var(--muted);font-size:.8rem;">(@mon.FailureRateLast24h.ToString("P0"))</span>
+                            <span class="mcp-note-xs">(@mon.FailureRateLast24h.ToString("P0"))</span>
                         </div>
                     </div>
                 </div>
-                <div style="margin-top:.35rem;color:var(--muted);font-size:.8rem;">
+                <div class="mcp-monitor-history">
                     @L["McpApproval_View_History"]: <a href="card/mcp-approvals">@L["McpApproval_Title"]</a>
                 </div>
             }
             else
             {
-                <div style="color:var(--muted);font-size:.85rem;">@L["Mcp_Monitor_Empty"]</div>
+                <div class="mcp-note">@L["Mcp_Monitor_Empty"]</div>
             }
         </section>
     </div>

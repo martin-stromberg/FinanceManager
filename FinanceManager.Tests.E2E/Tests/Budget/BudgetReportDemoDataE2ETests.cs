@@ -37,7 +37,7 @@ public sealed class BudgetReportDemoDataE2ETests
         await using (var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite($"Data Source={_fixture.DatabasePath}").Options))
         {
-            (await db.Users.AnyAsync(TestContext.Current.CancellationToken)).Should().BeFalse("the demo-data registration flow requires the first user in an isolated database");
+            await TestAssert.WithContextAsync("the demo-data registration flow requires the first user in an isolated database", async () => Assert.False((await db.Users.AnyAsync(TestContext.Current.CancellationToken))));
         }
         await using var session = await _fixture.CreateSessionAsync(new() { Locale = "de-DE" });
         var page = session.Page;
@@ -95,21 +95,21 @@ public sealed class BudgetReportDemoDataE2ETests
         }
         await page.Locator("#PrevMonth").ClickAsync();
         await WaitForBudgetReportReadyAsync(page, previousMonthEnd.ToString("d", GermanCulture));
-        (await page.Locator(".budget-report-period").InnerTextAsync()).Should().Contain(previousMonthEnd.ToString("d", GermanCulture));
+        Assert.Contains(previousMonthEnd.ToString("d", GermanCulture), (await page.Locator(".budget-report-period").InnerTextAsync()), StringComparison.Ordinal);
 
         var detailsRows = await ReadDetailsRowsAsync(page);
         var names = detailsRows
             .Select(static x => x.Name)
             .ToList();
 
-        names.Should().Contain("Gehalt");
-        names.Should().Contain("Rückstellung Hausratversicherung");
-        names.Should().Contain("Hausratversicherung");
-        names.Should().Contain("Rückstellung SDAC");
-        names.Should().Contain("SDAC");
-        names.Should().Contain("Wohnungsmiete");
-        names.Should().Contain("Supermärkte & Einzelhandel");
-        names.Should().Contain("Bäckereien & Cafés");
+        Assert.Contains("Gehalt", names);
+        Assert.Contains("Rückstellung Hausratversicherung", names);
+        Assert.Contains("Hausratversicherung", names);
+        Assert.Contains("Rückstellung SDAC", names);
+        Assert.Contains("SDAC", names);
+        Assert.Contains("Wohnungsmiete", names);
+        Assert.Contains("Supermärkte & Einzelhandel", names);
+        Assert.Contains("Bäckereien & Cafés", names);
 
         AssertRowValues(detailsRows, "Gehalt", 3642.50m, 3642.50m);
         AssertRowValues(detailsRows, "Rückstellung Hausratversicherung", -5.22m, -5.22m);
@@ -120,25 +120,20 @@ public sealed class BudgetReportDemoDataE2ETests
         var marketRow = RequireRow(detailsRows, "Supermärkte & Einzelhandel");
         var shoppingCategoryRow = RequireRow(detailsRows, "Einkaufen & Verpflegung");
 
-        shoppingCategoryRow.Budget.Should().NotBeNull();
-        shoppingCategoryRow.Budget!.Value.Should().Be(-300.00m);
-        bakeryRow.Actual.Should().NotBeNull();
-        marketRow.Actual.Should().NotBeNull();
-        shoppingCategoryRow.Actual.Should().NotBeNull();
+        Assert.NotNull(shoppingCategoryRow.Budget);
+        Assert.Equal(-300.00m, shoppingCategoryRow.Budget!.Value);
+        Assert.NotNull(bakeryRow.Actual);
+        Assert.NotNull(marketRow.Actual);
+        Assert.NotNull(shoppingCategoryRow.Actual);
 
-        bakeryRow.Actual!.Value.Should().BeLessThan(0m, "demo seeding creates weekly bakery postings");
-        marketRow.Actual!.Value.Should().BeLessThan(0m, "demo seeding creates weekly supermarket postings");
-        shoppingCategoryRow.Actual!.Value.Should().BeApproximately(
-            bakeryRow.Actual.Value + marketRow.Actual.Value,
-            0.01m,
-            "shopping category actual should aggregate bakery and supermarket actuals");
+        TestAssert.WithContext("demo seeding creates weekly bakery postings", () =>
+        TestAssert.LessThan(bakeryRow.Actual!.Value, 0m));
+        TestAssert.WithContext("demo seeding creates weekly supermarket postings", () => TestAssert.LessThan(marketRow.Actual!.Value, 0m));
+        TestAssert.WithContext("shopping category actual should aggregate bakery and supermarket actuals", () => TestAssert.EqualWithinTolerance(bakeryRow.Actual.Value + marketRow.Actual.Value, shoppingCategoryRow.Actual!.Value, 0.01m));
 
         foreach (var row in detailsRows.Where(static x => x.Budget.HasValue && x.Actual.HasValue && x.Delta.HasValue))
         {
-            row.Delta!.Value.Should().BeApproximately(
-                row.Actual!.Value - row.Budget!.Value,
-                0.01m,
-                $"delta for row '{row.Name}' must match actual-budget");
+            TestAssert.WithContext($"delta for row '{row.Name}' must match actual-budget", () => TestAssert.EqualWithinTolerance(row.Actual!.Value - row.Budget!.Value, row.Delta!.Value, 0.01m));
         }
 
         await AssertShowPostingsMatchesActualAsync(page, "Gehalt");
@@ -187,9 +182,9 @@ public sealed class BudgetReportDemoDataE2ETests
     {
         var detailsTable = page.Locator(".budget-report-table").Nth(1);
         var row = await FindDetailsRowByNameAsync(detailsTable, rowName);
-        row.Should().NotBeNull($"row '{rowName}' must exist for show-postings validation");
+        TestAssert.WithContext($"row '{rowName}' must exist for show-postings validation", () => Assert.NotNull(row));
 
-        var showPostingsButton = row.Locator("button.icon-btn").First;
+        var showPostingsButton = row!.Locator("button.icon-btn").First;
         await showPostingsButton.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30_000 });
         await showPostingsButton.ClickAsync();
 
@@ -228,18 +223,18 @@ public sealed class BudgetReportDemoDataE2ETests
         if (!string.Equals(rowName, "Nicht budgetiert", StringComparison.Ordinal))
         {
             var overlayTitle = NormalizeWhitespace(await overlay.Locator("h3").First.InnerTextAsync());
-            overlayTitle.Should().Be(rowName, "show-postings should open the overlay of the clicked detail row");
+            TestAssert.WithContext("show-postings should open the overlay of the clicked detail row", () => Assert.Equal(rowName, overlayTitle));
         }
 
         var overlayRows = overlay.Locator("tbody tr");
         var overlayCount = await overlayRows.CountAsync();
-        overlayCount.Should().BeGreaterThan(0, $"show-postings overlay for '{rowName}' should contain postings");
+        TestAssert.WithContext($"show-postings overlay for '{rowName}' should contain postings", () => TestAssert.GreaterThan(overlayCount, 0));
         for (var i = 0; i < overlayCount; i++)
         {
             var overlayRow = overlayRows.Nth(i);
             var amountText = await overlayRow.Locator("td").Nth(3).InnerTextAsync();
             var amount = ParseAmount(amountText);
-            amount.Should().NotBeNull($"overlay amount in row {i + 1} for '{rowName}' must be parseable");
+            TestAssert.WithContext($"overlay amount in row {i + 1} for '{rowName}' must be parseable", () => Assert.NotNull(amount));
         }
 
         await overlay.Locator("button.icon-btn").First.ClickAsync();
@@ -328,16 +323,16 @@ public sealed class BudgetReportDemoDataE2ETests
     private static void AssertRowValues(IEnumerable<BudgetRow> rows, string rowName, decimal expectedBudget, decimal expectedActual)
     {
         var row = RequireRow(rows, rowName);
-        row!.Budget.Should().NotBeNull($"row '{rowName}' must provide budget value");
-        row.Actual.Should().NotBeNull($"row '{rowName}' must provide actual value");
-        row.Budget!.Value.Should().Be(expectedBudget);
-        row.Actual!.Value.Should().Be(expectedActual);
+        TestAssert.WithContext($"row '{rowName}' must provide budget value", () => Assert.NotNull(row!.Budget));
+        TestAssert.WithContext($"row '{rowName}' must provide actual value", () => Assert.NotNull(row.Actual));
+        Assert.Equal(expectedBudget, row.Budget!.Value);
+        Assert.Equal(expectedActual, row.Actual!.Value);
     }
 
     private static BudgetRow RequireRow(IEnumerable<BudgetRow> rows, string rowName)
     {
         var row = rows.FirstOrDefault(x => x.Name.Equals(rowName, StringComparison.Ordinal));
-        row.Should().NotBeNull($"row '{rowName}' must exist in budget details table");
+        TestAssert.WithContext($"row '{rowName}' must exist in budget details table", () => Assert.NotNull(row));
         return row!;
     }
 

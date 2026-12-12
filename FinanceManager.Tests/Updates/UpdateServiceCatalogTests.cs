@@ -1,5 +1,4 @@
 using FinanceManager.Web.Services.Updates;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.Updates;
 
@@ -29,7 +28,7 @@ public sealed class UpdateServiceCatalogTests
 
         var names = DefaultUpdateServiceCatalog.ParseWindowsServiceNames(output);
 
-        names.Should().Equal("FinanceManager", "W3SVC");
+        Assert.Equal(new[] { "FinanceManager", "W3SVC" }, names);
     }
 
     /// <summary>
@@ -48,7 +47,7 @@ public sealed class UpdateServiceCatalogTests
 
         var names = DefaultUpdateServiceCatalog.ParseLinuxServiceNames(output);
 
-        names.Should().Equal("financemanager.service", "ssh.service");
+        Assert.Equal(new[] { "financemanager.service", "ssh.service" }, names);
     }
 
     /// <summary>
@@ -59,7 +58,7 @@ public sealed class UpdateServiceCatalogTests
     [Fact]
     public void Parsers_WhenOutputIsEmpty_ReturnEmptyLists()
     {
-        DefaultUpdateServiceCatalog.ParseWindowsServiceNames(string.Empty).Should().BeEmpty();
-        DefaultUpdateServiceCatalog.ParseLinuxServiceNames(string.Empty).Should().BeEmpty();
+        Assert.Empty(DefaultUpdateServiceCatalog.ParseWindowsServiceNames(string.Empty));
+        Assert.Empty(DefaultUpdateServiceCatalog.ParseLinuxServiceNames(string.Empty));
     }
 }

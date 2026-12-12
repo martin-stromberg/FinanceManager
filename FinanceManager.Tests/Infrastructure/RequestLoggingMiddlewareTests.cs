@@ -36,7 +36,7 @@ public sealed class RequestLoggingMiddlewareTests
 
         await middleware.InvokeAsync(context);
 
-        var entry = Assert.Single(logger.Entries);
+        var entry = Assert.Single(logger.Entries, e => e.FormattedMessage.StartsWith("HTTP ", StringComparison.Ordinal));
         Assert.DoesNotContain("super-secret", entry.FormattedMessage, StringComparison.Ordinal);
         Assert.DoesNotContain("super-secret", entry.StateText, StringComparison.Ordinal);
         Assert.Contains($"{parameterName}=%5BREDACTED%5D", entry.FormattedMessage, StringComparison.Ordinal);
@@ -59,7 +59,7 @@ public sealed class RequestLoggingMiddlewareTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => middleware.InvokeAsync(context));
 
-        var entry = Assert.Single(logger.Entries);
+        var entry = Assert.Single(logger.Entries, e => e.FormattedMessage.StartsWith("HTTP ", StringComparison.Ordinal));
         Assert.Equal(LogLevel.Warning, entry.Level);
         Assert.DoesNotContain("exception-secret", entry.FormattedMessage, StringComparison.Ordinal);
         Assert.DoesNotContain("exception-secret", entry.StateText, StringComparison.Ordinal);
@@ -87,7 +87,7 @@ public sealed class RequestLoggingMiddlewareTests
 
         await middleware.InvokeAsync(context);
 
-        var entry = Assert.Single(logger.Entries);
+        var entry = Assert.Single(logger.Entries, e => e.FormattedMessage.StartsWith("HTTP ", StringComparison.Ordinal));
         Assert.Equal(LogLevel.Warning, entry.Level);
         Assert.Contains("foo=bar", entry.FormattedMessage, StringComparison.Ordinal);
         Assert.Contains("page=1", entry.FormattedMessage, StringComparison.Ordinal);

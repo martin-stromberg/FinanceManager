@@ -1,0 +1,26 @@
+/* =====================================================
+   theme.Dark.ReconnectModal.css - Dark Theme fuer die Reconnect-UI (Issue #672, Paket 10)
+   Die Basisgestaltung nutzt bereits die globalen Dark-Theme-Variablen; diese Datei
+   enthaelt die zusaetzlichen Kontrast- und Glas-Anpassungen nach Projektstandard.
+   ===================================================== */
+
+#components-reconnect-modal .reconnect-dialog {
+    background: var(--glass-card, var(--panel-bg));
+    border-color: var(--glass-border);
+    backdrop-filter: blur(6px);
+}
+
+#components-reconnect-modal .reconnect-btn {
+    border-color: var(--border);
+    color: var(--text);
+}
+
+#components-reconnect-modal .reconnect-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent-hover);
+}
+
+#components-reconnect-modal .reconnect-btn-primary,
+#components-reconnect-modal .reconnect-btn-primary:hover {
+    color: var(--accent-contrast);
+}

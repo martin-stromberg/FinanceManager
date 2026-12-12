@@ -1,37 +1,34 @@
-# msTools.Web.Blazor einbinden
+# LoadingBar: lokale CSP-kompatible Implementierung
 
-`msTools.Web.Blazor` enthaelt die wiederverwendbare Blazor-Ladeleiste fuer
-globale Navigationen und laenger laufende UI-Aktionen. FinanceManager bindet
-die Komponente bewusst als kompiliertes NuGet-Paket ein; der Quellcode liegt im
-separaten Repository `martin-stromberg/msTools.Web.Blazor`.
+FinanceManager verwendet seit der `style-src`-Härtung (Issue #672, Paket 8) keine externe
+`msTools.Web.Blazor`-LoadingBar mehr. Komponente, Options, Service und Verhalten sind lokal im
+Projekt implementiert, damit das produktive Markup ohne serverseitige `style`-Attribute und ohne
+generierte `<style>`-Elemente auskommt.
 
-## Paketquelle
+Die separate Paketquelle `external/msTools.Updater` und das Paket `msTools.Updater` sind davon
+unberührt; sie gehören nicht zur LoadingBar.
 
-Bis zur Veroeffentlichung ueber einen zentralen NuGet-Feed liegt das gepruefte
-Paket lokal im Hauptrepository:
+## Beteiligte Projektteile
 
-```text
-external/msTools.Web.Blazor/msTools.Web.Blazor.1.0.0.nupkg
+- Komponente: `FinanceManager.Web/Components/Shared/LoadingBar.razor`
+- Options: `FinanceManager.Web/Services/LoadingBarOptions.cs`
+- Service: `FinanceManager.Web/Services/LoadingBarService.cs`
+- Registrierung: `FinanceManager.Web/Extensions/LoadingBarExtensions.cs`
+- Stylesheet: `FinanceManager.Web/wwwroot/css/app.LoadingBar.css`
+- JavaScript-Endpunkte: `financeManager.loadingBar.start`, `.restart` und `.stop` in
+  `FinanceManager.Web/wwwroot/js/financeManager.js`
+
+Die Komponente wird genau einmal in `FinanceManager.Web/Components/App.razor` nahe am Root der
+Nicht-Hilfe-Surface gerendert:
+
+```razor
+<LoadingBar />
 ```
 
-Die Paketquelle ist in `NuGet.config` registriert:
+## Zentrale Konfiguration
 
-```xml
-<packageSources>
-  <add key="local-msTools" value="external/msTools.Web.Blazor" />
-</packageSources>
-```
-
-Die Webanwendung und die Komponententests referenzieren das Paket direkt:
-
-```xml
-<PackageReference Include="msTools.Web.Blazor" Version="1.0.0" />
-```
-
-## Globale Registrierung
-
-Die Service-Registrierung erfolgt in `FinanceManager.Web/ProgramExtensions.cs`
-ueber `AddLoadingBar`. Dort wird auch das FinanceManager-Farbschema gesetzt:
+Die Registrierung erfolgt in `CoreServicesExtensions.AddDomainSupportServices` über die lokale
+Extension `AddLoadingBar`. Die produktive Palette enthält sieben Farben:
 
 ```csharp
 builder.Services.AddLoadingBar(options =>
@@ -54,64 +51,56 @@ builder.Services.AddLoadingBar(options =>
 });
 ```
 
-Damit Razor-Dateien Komponente und Service ohne vollqualifizierten Namespace
-nutzen koennen, enthaelt `FinanceManager.Web/Components/_Imports.razor`:
+Element-ID, zusätzliche Hostklasse und Palette bleiben zentral konfigurierbar. Die Geometrie ist
+bewusst auf genau das oben gezeigte produktive Profil beschränkt und wird per Optionsvalidierung
+beim Anwendungsstart geprüft:
 
-```razor
-@using msTools.Web.Blazor
+- Höhe `3px`,
+- Desktop-Top `0`,
+- Mobile-Top `54px`,
+- Breakpoint `900px`,
+- z-index `1200`.
+
+Abweichende Werte sind ein früher Konfigurationsfehler. Grund: Media-Query-Bedingungen können keine
+CSS-Custom-Properties konsumieren. Eine frei konfigurierbare Geometrie wäre mit einer statischen
+externen CSS-Datei nicht abbildbar und dürfte nicht still auf Inline-Styles zurückfallen.
+
+## Bewusste Kompatibilitätsgrenze
+
+Die lokale Komponente unterstützt keine per-Instanz-Razor-Parameter für `Height`, `Top`,
+`MobileTop`, `MobileBreakpoint`, `ZIndex` oder `Colors` mehr. Konfiguration erfolgt ausschließlich
+zentral über `LoadingBarOptions`/DI. FinanceManager rendert ohnehin genau eine parameterlose
+Instanz; die Override-Semantik des früheren Pakets war produktiv ungenutzt und ließe sich nicht mit
+einer statischen CSP-kompatiblen CSS-Datei kombinieren.
+
+Die öffentliche Service-API bleibt erhalten:
+
+```csharp
+Task StartAsync();
+Task StopAsync();
+Task RunAsync(Func<Task> action);
+Task<T> RunAsync<T>(Func<Task<T>> action);
 ```
 
-## Rendern
+`RunAsync` startet die Bar, führt die Aktion aus und stoppt sie im `finally`. Ausnahmen der Aktion
+werden nicht verschluckt. Erwartete Interop-Ausnahmen während Prerendering oder Circuit-Teardown
+werden nur unmittelbar um den JavaScript-Aufruf kontrolliert ignoriert.
 
-Die Ladeleiste wird genau einmal nahe am Root der Anwendung gerendert. In
-FinanceManager passiert das in `FinanceManager.Web/Components/App.razor`:
+## DOM und CSS
 
-```razor
-<LoadingBar />
+Das serverseitige Markup hat diese Form:
+
+```html
+<div id="fm-loading-bar"
+     class="fm-loading-bar"
+     data-fm-loading-bar
+     data-loading-colors="#4dabf7,#51cf66,#ffd43b,#ff6b6b,#b197fc,#20c997,#ff922b"
+     aria-hidden="true"></div>
 ```
 
-Die Help-Oberflaeche ist davon ausgenommen, weil sie statische Help-Seiten mit
-eigener Sicherheits- und Asset-Behandlung ausliefert.
-
-## Nutzung in UI-Aktionen
-
-Fuer laenger laufende Blazor-Aktionen wird `LoadingBarService` injiziert und die
-eigentliche Arbeit mit `RunAsync` ausgefuehrt:
-
-```razor
-@inject LoadingBarService LoadingBar
-
-@code {
-    private Task SaveAsync()
-        => LoadingBar.RunAsync(() => ViewModel.SaveAsync());
-}
-```
-
-Bei Navigationswechseln startet `MainLayout` die Ladeleiste und stoppt sie nach
-dem Rendern der Zielseite. Ribbon-Aktionen werden zentral in `Ribbon.razor`
-ueber `LoadingBar.RunAsync(item.Callback)` abgedeckt. Einzelne Seiten sollten
-den Service nur fuer Aktionen verwenden, die nicht bereits ueber diese zentralen
-Mechanismen laufen.
-
-## Aktualisierung des Pakets
-
-1. Aendere die Komponente im separaten Repository `Repository`.
-2. Erhoehe die Version in `Repository/msTools.Web.Blazor.csproj`.
-3. Baue und packe das Projekt:
-
-```bash
-dotnet build msTools.Web.Blazor.slnx
-dotnet pack msTools.Web.Blazor.csproj -c Release -o ..\external\msTools.Web.Blazor
-```
-
-4. Aktualisiere die `PackageReference`-Versionen in `FinanceManager.Web` und
-   `FinanceManager.Tests`.
-5. Committe und pushe zuerst das Komponentenrepository, danach das
-   FinanceManager-Repository mit dem neuen `.nupkg`.
-6. Fuehre mindestens aus:
-
-```bash
-dotnet restore FinanceManager.sln
-dotnet build FinanceManager.sln
-dotnet test FinanceManager.Tests\FinanceManager.Tests.csproj --no-build
-```
+Es enthält weder ein `style`-Attribut noch ein `<style>`-Element. Geometrie, Sweep-Gradient, Glow,
+Keyframes und die mobile Position stehen vollständig in `app.LoadingBar.css`. Die indeterminierte
+Animation verwendet weiterhin einen 42 % breiten Sweep mit `min-width: 6rem`,
+`translateX(240%)` → `translateX(-140%)`, `0,9s`, `cubic-bezier(.4, 0, .2, 1)` und infinite.
+Die zufällige Palettenfarbe wird beim Start ausschließlich als CSSOM-Custom-Property
+`--fm-loading-bar-color` gesetzt; der CSS-Fallback bleibt `currentColor`.

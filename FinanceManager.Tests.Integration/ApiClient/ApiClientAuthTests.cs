@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using FluentAssertions;
 using FinanceManager.Domain.Users;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -64,10 +63,10 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
         var api = CreateClient();
         var req = new RegisterRequest($"user_{Guid.NewGuid():N}", "Secret123", PreferredLanguage: "de", TimeZoneId: "Europe/Berlin");
         var resp = await api.Auth_RegisterAsync(req, TestContext.Current.CancellationToken);
-        resp.Should().NotBeNull();
-        resp.isAdmin.Should().BeFalse();
-        resp.user.Should().Be(req.Username);
-        resp.exp.Should().BeAfter(DateTime.UtcNow);
+        Assert.NotNull(resp);
+        Assert.False(resp.isAdmin);
+        Assert.Equal(req.Username, resp.user);
+        TestAssert.GreaterThan(resp.exp, DateTime.UtcNow);
     }
 
     /// <summary>
@@ -84,12 +83,12 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
         await api.Auth_RegisterAsync(new RegisterRequest(username, "Secret123", null, null), TestContext.Current.CancellationToken);
 
         var ok = await api.Auth_LoginAsync(new LoginRequest(username, "Secret123", null, null), TestContext.Current.CancellationToken);
-        ok.Should().NotBeNull();
-        ok.user.Should().Be(username);
+        Assert.NotNull(ok);
+        Assert.Equal(username, ok.user);
 
         // invalid password
         Func<Task> invalid = () => api.Auth_LoginAsync(new LoginRequest(username, "wrongpw", null, null));
-        await invalid.Should().ThrowAsync<HttpRequestException>();
+        await Assert.ThrowsAnyAsync<HttpRequestException>(invalid);
     }
 
     /// <summary>
@@ -104,7 +103,7 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
         await api.Auth_RegisterAsync(new RegisterRequest(username, "Secret123", null, null), TestContext.Current.CancellationToken);
 
         var ok = await api.Auth_LogoutAsync(TestContext.Current.CancellationToken);
-        ok.Should().BeTrue();
+        Assert.True(ok);
         // Further validation: subsequent authenticated-only endpoints would fail; basic check is enough here.
     }
 
@@ -123,7 +122,7 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
 
         var response = await http.GetAsync("/api/user/settings/profile", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     /// <summary>
@@ -141,7 +140,7 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
 
         var response = await http.GetAsync("/api/user/settings/profile", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     /// <summary>
@@ -159,7 +158,7 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
 
         var response = await http.GetAsync("/api/user/settings/profile", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     /// <summary>
@@ -179,11 +178,11 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
 
         var response = await http.GetAsync("/api/auth/keepalive", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        response.Headers.TryGetValues("X-Auth-Token", out _).Should().BeFalse();
-        response.Headers.TryGetValues("X-Auth-Token-Expires", out _).Should().BeFalse();
-        response.Headers.TryGetValues("Set-Cookie", out var cookies).Should().BeTrue();
-        cookies!.Should().Contain(cookie => cookie.StartsWith("FinanceManager.Auth=", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.False(response.Headers.TryGetValues("X-Auth-Token", out _));
+        Assert.False(response.Headers.TryGetValues("X-Auth-Token-Expires", out _));
+        Assert.True(response.Headers.TryGetValues("Set-Cookie", out var cookies));
+        Assert.Contains(cookies!, cookie => cookie.StartsWith("FinanceManager.Auth=", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>A keepalive request resynchronizes an expired circuit via the server-side token registry.</summary>
@@ -195,23 +194,23 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
         using var scope = _factory.Services.CreateScope();
         var provider = scope.ServiceProvider.GetRequiredService<FinanceManager.Web.Infrastructure.Auth.JwtCookieAuthTokenProvider>();
         provider.PrimeCache(oldToken, DateTimeOffset.UtcNow.AddSeconds(-30));
-        (await provider.GetAccessTokenAsync(CancellationToken.None)).Should().BeNull();
+        Assert.Null((await provider.GetAccessTokenAsync(CancellationToken.None)));
         using var browser = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
         browser.DefaultRequestHeaders.Add("Cookie", $"FinanceManager.Auth={currentToken}");
 
         var response = await browser.GetAsync("/api/auth/keepalive", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        response.Headers.Contains("X-Auth-Token").Should().BeFalse();
-        response.Headers.Contains("Set-Cookie").Should().BeFalse("a fresh token must not be rotated again");
-        response.Headers.CacheControl!.NoStore.Should().BeTrue();
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.False(response.Headers.Contains("X-Auth-Token"));
+        TestAssert.WithContext("a fresh token must not be rotated again", () => Assert.False(response.Headers.Contains("Set-Cookie")));
+        Assert.True(response.Headers.CacheControl!.NoStore);
         using var circuit = new HttpClient(new AuthenticatedHttpClientHandler(provider) { InnerHandler = _factory.Server.CreateHandler() })
         { BaseAddress = new Uri("http://localhost") };
         var api = new FinanceManager.Shared.ApiClient(circuit);
         var authenticationRequired = false;
         api.AuthenticationRequired += (_, _) => authenticationRequired = true;
-        (await api.GetAccountStatisticsAsync(ct: TestContext.Current.CancellationToken)).Should().NotBeNull();
-        authenticationRequired.Should().BeFalse();
+        Assert.NotNull((await api.GetAccountStatisticsAsync(ct: TestContext.Current.CancellationToken)));
+        Assert.False(authenticationRequired);
     }
 
     /// <summary>Rejecting a fresh but revoked cookie must not leak a successful synchronization header.</summary>
@@ -223,15 +222,15 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
         {
             var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
             var user = await users.FindByNameAsync(TestWebApplicationFactory.BootstrapAdminUsername);
-            (await users.UpdateSecurityStampAsync(user!)).Succeeded.Should().BeTrue();
+            Assert.True((await users.UpdateSecurityStampAsync(user!)).Succeeded);
         }
         using var browser = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
         browser.DefaultRequestHeaders.Add("Cookie", $"FinanceManager.Auth={token}");
 
         var response = await browser.GetAsync("/api/auth/keepalive", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        response.Headers.Contains("X-Auth-Token").Should().BeFalse();
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.False(response.Headers.Contains("X-Auth-Token"));
     }
 
     /// <summary>
@@ -247,9 +246,9 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
         {
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
             var user = await userManager.FindByNameAsync(TestWebApplicationFactory.BootstrapAdminUsername);
-            user.Should().NotBeNull();
+            Assert.NotNull(user);
             var result = await userManager.UpdateSecurityStampAsync(user!);
-            result.Succeeded.Should().BeTrue();
+            Assert.True(result.Succeeded);
         }
 
         var http = _factory.CreateClient(new WebApplicationFactoryClientOptions
@@ -260,8 +259,8 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
 
         var response = await http.GetAsync("/api/auth/keepalive", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        response.Headers.Contains("X-Auth-Token").Should().BeFalse();
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.False(response.Headers.Contains("X-Auth-Token"));
     }
 
     /// <summary>
@@ -276,9 +275,9 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
         using var scope = _factory.Services.CreateScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
         var user = await userManager.FindByNameAsync(TestWebApplicationFactory.BootstrapAdminUsername);
-        user.Should().NotBeNull();
+        Assert.NotNull(user);
         var result = await userManager.UpdateSecurityStampAsync(user!);
-        result.Succeeded.Should().BeTrue();
+        Assert.True(result.Succeeded);
 
         var http = _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -288,7 +287,7 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
 
         var response = await http.GetAsync("/api/user/settings/profile", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     /// <summary>
@@ -308,7 +307,7 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
             if (!await roleManager.RoleExistsAsync(adminRole))
             {
                 var roleCreated = await roleManager.CreateAsync(new IdentityRole<Guid> { Name = adminRole, NormalizedName = adminRole.ToUpperInvariant() });
-                roleCreated.Succeeded.Should().BeTrue();
+                Assert.True(roleCreated.Succeeded);
             }
 
             var user = new User(username, isAdmin: true)
@@ -317,9 +316,9 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
                 ConcurrencyStamp = Guid.NewGuid().ToString("N")
             };
             var created = await userManager.CreateAsync(user, "Secret123");
-            created.Succeeded.Should().BeTrue();
+            Assert.True(created.Succeeded);
             var roleAdded = await userManager.AddToRoleAsync(user, adminRole);
-            roleAdded.Succeeded.Should().BeTrue();
+            Assert.True(roleAdded.Succeeded);
         }
 
         var token = TestJwtTokens.Create(_factory.Services, DevelopmentJwtKey, username: username, includeAdminRole: true);
@@ -327,11 +326,11 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
         {
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
             var user = await userManager.FindByNameAsync(username);
-            user.Should().NotBeNull();
+            Assert.NotNull(user);
             var originalSecurityStamp = user!.SecurityStamp;
             var roleRemoved = await userManager.RemoveFromRoleAsync(user, "Admin");
-            roleRemoved.Succeeded.Should().BeTrue();
-            user.SecurityStamp.Should().Be(originalSecurityStamp);
+            Assert.True(roleRemoved.Succeeded);
+            Assert.Equal(originalSecurityStamp, user.SecurityStamp);
         }
 
         var http = _factory.CreateClient(new WebApplicationFactoryClientOptions
@@ -342,7 +341,7 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
 
         var response = await http.GetAsync("/api/admin/users", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     /// <summary>
@@ -362,7 +361,7 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
                 ConcurrencyStamp = Guid.NewGuid().ToString("N")
             };
             var created = await userManager.CreateAsync(user, "Secret123");
-            created.Succeeded.Should().BeTrue();
+            Assert.True(created.Succeeded);
         }
 
         var token = TestJwtTokens.Create(_factory.Services, DevelopmentJwtKey, username: username);
@@ -370,10 +369,10 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
         {
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
             var user = await userManager.FindByNameAsync(username);
-            user.Should().NotBeNull();
+            Assert.NotNull(user);
             user!.Deactivate();
             var updated = await userManager.UpdateAsync(user);
-            updated.Succeeded.Should().BeTrue();
+            Assert.True(updated.Succeeded);
         }
 
         var http = _factory.CreateClient(new WebApplicationFactoryClientOptions
@@ -384,7 +383,7 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
 
         var response = await http.GetAsync("/api/user/settings/profile", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     /// <summary>
@@ -405,7 +404,7 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
                 ConcurrencyStamp = Guid.NewGuid().ToString("N")
             };
             var created = await userManager.CreateAsync(user, password);
-            created.Succeeded.Should().BeTrue();
+            Assert.True(created.Succeeded);
             user.Deactivate();
             await userManager.UpdateAsync(user);
         }
@@ -413,7 +412,7 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
         var api = CreateClient();
         Func<Task> login = () => api.Auth_LoginAsync(new LoginRequest(username, password, null, null));
 
-        await login.Should().ThrowAsync<HttpRequestException>();
+        await Assert.ThrowsAnyAsync<HttpRequestException>(login);
     }
 
     /// <summary>
@@ -431,12 +430,12 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
 
         Func<Task> call = () => api.Users_HasAnyAsync();
 
-        await call.Should().ThrowAsync<HttpRequestException>()
-            .Where(ex => ex.StatusCode == HttpStatusCode.Unauthorized);
-        observed.Should().NotBeNull();
-        observed!.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        observed.ErrorMessage.Should().Be("Session expired");
-        api.LastError.Should().Be("Session expired");
+        var exception = await Assert.ThrowsAnyAsync<HttpRequestException>(call);
+        Assert.Equal(HttpStatusCode.Unauthorized, exception.StatusCode);
+        Assert.NotNull(observed);
+        Assert.Equal(HttpStatusCode.Unauthorized, observed!.StatusCode);
+        Assert.Equal("Session expired", observed.ErrorMessage);
+        Assert.Equal("Session expired", api.LastError);
     }
 
     /// <summary>
@@ -453,10 +452,10 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
 
         Func<Task> call = () => api.Users_HasAnyAsync();
 
-        await call.Should().ThrowAsync<HttpRequestException>()
-            .Where(ex => ex.StatusCode == HttpStatusCode.Forbidden);
-        raised.Should().BeFalse();
-        api.LastError.Should().Be("Forbidden");
+        var exception = await Assert.ThrowsAnyAsync<HttpRequestException>(call);
+        Assert.Equal(HttpStatusCode.Forbidden, exception.StatusCode);
+        Assert.False(raised);
+        Assert.Equal("Forbidden", api.LastError);
     }
 
     /// <summary>
@@ -478,12 +477,12 @@ public class ApiClientAuthTests : IClassFixture<TestWebApplicationFactory>
 
         Func<Task> call = () => api.Users_HasAnyAsync();
 
-        await call.Should().ThrowAsync<HttpRequestException>()
-            .Where(ex => ex.StatusCode == HttpStatusCode.Forbidden);
-        observed.Should().NotBeNull();
-        observed!.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        observed.ErrorCode.Should().Be("authentication_required");
-        observed.ErrorMessage.Should().Be("Please sign in again.");
+        var exception = await Assert.ThrowsAnyAsync<HttpRequestException>(call);
+        Assert.Equal(HttpStatusCode.Forbidden, exception.StatusCode);
+        Assert.NotNull(observed);
+        Assert.Equal(HttpStatusCode.Forbidden, observed!.StatusCode);
+        Assert.Equal("authentication_required", observed.ErrorCode);
+        Assert.Equal("Please sign in again.", observed.ErrorMessage);
     }
 
     private sealed class StubHttpMessageHandler : HttpMessageHandler

@@ -1,6 +1,5 @@
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Portfolio;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceManager.Tests.Portfolio;
@@ -38,10 +37,10 @@ public sealed class PortfolioKpiConfigurationRepositoryTests : IDisposable
 
         var created = await _sut.UpsertAsync(userId, "[0,1]", "[0,1]", CancellationToken.None);
 
-        created.OwnerUserId.Should().Be(userId);
+        Assert.Equal(userId, created.OwnerUserId);
         var loaded = await _sut.GetAsync(userId, CancellationToken.None);
-        loaded.Should().NotBeNull();
-        loaded!.ActiveTileIds.Should().Be("[0,1]");
+        Assert.NotNull(loaded);
+        Assert.Equal("[0,1]", loaded!.ActiveTileIds);
     }
 
     /// <summary>
@@ -57,8 +56,8 @@ public sealed class PortfolioKpiConfigurationRepositoryTests : IDisposable
 
         var updated = await _sut.UpsertAsync(userId, "[0,1,2]", "[0,1,2]", CancellationToken.None);
 
-        updated.ActiveTileIds.Should().Be("[0,1,2]");
-        (await _db.PortfolioKpiConfigurations.CountAsync(c => c.OwnerUserId == userId, cancellationToken: TestContext.Current.CancellationToken)).Should().Be(1);
+        Assert.Equal("[0,1,2]", updated.ActiveTileIds);
+        Assert.Equal(1, (await _db.PortfolioKpiConfigurations.CountAsync(c => c.OwnerUserId == userId, cancellationToken: TestContext.Current.CancellationToken)));
     }
 
     /// <summary>
@@ -73,6 +72,6 @@ public sealed class PortfolioKpiConfigurationRepositoryTests : IDisposable
 
         await _sut.DeleteAsync(userId, CancellationToken.None);
 
-        (await _sut.GetAsync(userId, CancellationToken.None)).Should().BeNull();
+        Assert.Null((await _sut.GetAsync(userId, CancellationToken.None)));
     }
 }

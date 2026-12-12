@@ -161,7 +161,7 @@ public sealed class ListPageGateway
                     .slice(0, 8);
                 return `client=${width}; scroll=${document.documentElement.scrollWidth}; offenders=${JSON.stringify(offenders)}`;
             }");
-        hasOverflow.Should().BeFalse(diagnostics);
+        TestAssert.WithContext(diagnostics, () => Assert.False(hasOverflow));
     }
 
     /// <summary>
@@ -209,7 +209,7 @@ public sealed class ListPageGateway
         var payload = System.Text.Json.JsonDocument.Parse(result).RootElement;
         var hasOverflow = payload.GetProperty("overflow").GetBoolean();
         var diagnostics = payload.GetProperty("diagnostics").GetString();
-        hasOverflow.Should().BeFalse(diagnostics);
+        TestAssert.WithContext(diagnostics, () => Assert.False(hasOverflow));
     }
 
     private ILocator GetAccountRowLocator(string text)

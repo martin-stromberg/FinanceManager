@@ -8,7 +8,6 @@ using FinanceManager.Web.Services.Updates;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
-using msTools.Web.Blazor;
 
 namespace FinanceManager.Tests.Components;
 

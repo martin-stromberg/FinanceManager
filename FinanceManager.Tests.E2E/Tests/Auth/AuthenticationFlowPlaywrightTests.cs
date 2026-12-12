@@ -85,11 +85,11 @@ public sealed class AuthenticationFlowPlaywrightTests
             }
         }
         await WaitForLoginUrlWithReturnUrlAsync(page, protectedRoute);
-        GetQueryParameter(new Uri(page.Url), "returnUrl").Should().Be(protectedRoute);
+        Assert.Equal(protectedRoute, GetQueryParameter(new Uri(page.Url), "returnUrl"));
 
         await auth.LoginThroughUiAsync(username, password);
         await WaitForRelativeUrlAsync(page, protectedRoute);
-        CurrentRelativeUrl(page.Url).Should().Be(protectedRoute);
+        Assert.Equal(protectedRoute, CurrentRelativeUrl(page.Url));
     }
 
     /// <summary>
@@ -110,7 +110,7 @@ public sealed class AuthenticationFlowPlaywrightTests
 
         await auth.LoginThroughUiAsync(username, password);
         await WaitForRelativeUrlAsync(page, "/");
-        CurrentRelativeUrl(page.Url).Should().Be("/");
+        Assert.Equal("/", CurrentRelativeUrl(page.Url));
     }
 
     /// <summary>
@@ -140,8 +140,8 @@ public sealed class AuthenticationFlowPlaywrightTests
         await WaitForRelativeUrlAsync(page, "/");
 
         var current = new Uri(page.Url);
-        current.Host.Should().Be(new Uri(_fixture.BaseUrl).Host);
-        CurrentRelativeUrl(page.Url).Should().Be("/");
+        Assert.Equal(new Uri(_fixture.BaseUrl).Host, current.Host);
+        Assert.Equal("/", CurrentRelativeUrl(page.Url));
     }
 
     /// <summary>
@@ -187,7 +187,7 @@ public sealed class AuthenticationFlowPlaywrightTests
             """);
         await WaitForLoginUrlWithReturnUrlAsync(page, protectedRoute);
 
-        loginDocumentNavigations.Should().Be(1);
+        Assert.Equal(1, loginDocumentNavigations);
     }
 
     /// <summary>
@@ -216,11 +216,11 @@ public sealed class AuthenticationFlowPlaywrightTests
         await page.GotoAsync("/list/accounts");
         await page.Locator("body").ClickAsync();
         var keepaliveStatus = await CallKeepaliveAsync(page);
-        keepaliveStatus.Should().Be(204);
-        page.Url.ToLowerInvariant().Should().NotContain("/login");
+        Assert.Equal(204, keepaliveStatus);
+        Assert.DoesNotContain("/login", page.Url.ToLowerInvariant(), StringComparison.Ordinal);
 
         var profile = await BrowserApiHelper.GetWithStatusAsync<object>(page, "/api/user/settings/profile");
-        profile.Status.Should().Be(200);
+        Assert.Equal(200, profile.Status);
     }
 
     /// <summary>
@@ -276,8 +276,8 @@ public sealed class AuthenticationFlowPlaywrightTests
             """);
 
         await WaitForLoginUrlWithReturnUrlAsync(page, protectedRoute);
-        GetQueryParameter(new Uri(page.Url), "returnUrl").Should().Be(protectedRoute);
-        loginDocumentNavigations.Should().BeLessThanOrEqualTo(1);
+        Assert.Equal(protectedRoute, GetQueryParameter(new Uri(page.Url), "returnUrl"));
+        TestAssert.LessThanOrEqualTo(loginDocumentNavigations, 1);
     }
 
     private async Task RegisterLoginLogoutFlowShouldWorkAsync(
@@ -294,13 +294,13 @@ public sealed class AuthenticationFlowPlaywrightTests
 
         await seed.EnsureUserAsync(username, password);
         await auth.LoginAsync(username, password);
-        page.Url.Should().EndWith("/");
+        Assert.EndsWith("/", page.Url, StringComparison.Ordinal);
 
         await auth.LogoutAsync();
-        page.Url.Should().EndWith("/login");
+        Assert.EndsWith("/login", page.Url, StringComparison.Ordinal);
 
         await auth.LoginAsync(username, password);
-        page.Url.Should().EndWith("/");
+        Assert.EndsWith("/", page.Url, StringComparison.Ordinal);
     }
 
     private static async Task WaitForLoginUrlWithReturnUrlAsync(IPage page, string expectedReturnUrl)

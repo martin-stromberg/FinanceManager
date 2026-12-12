@@ -84,8 +84,7 @@ public sealed class CollectionAccountImportPlaywrightTests
 
         var draftRows = page.Locator("tbody tr:visible, .generic-list-mobile-card:visible");
         var rowCount = await draftRows.CountAsync();
-        rowCount.Should().BeGreaterThanOrEqualTo(2,
-            because: "uploading a two-IBAN collection CSV should create one draft per IBAN block");
+        TestAssert.WithContext("uploading a two-IBAN collection CSV should create one draft per IBAN block", () => TestAssert.GreaterThanOrEqualTo(rowCount, 2));
     }
 
     /// <summary>
@@ -146,8 +145,8 @@ public sealed class CollectionAccountImportPlaywrightTests
             if (File.Exists(tempFile)) File.Delete(tempFile);
         }
 
-        uploadResult.Should().NotBeNull();
-        uploadResult!.FirstDraft.Should().NotBeNull();
+        Assert.NotNull(uploadResult);
+        Assert.NotNull(uploadResult!.FirstDraft);
         var draftId = uploadResult.FirstDraft!.DraftId;
 
         // Navigate to the draft card page
@@ -160,8 +159,7 @@ public sealed class CollectionAccountImportPlaywrightTests
         await assignedAccountField.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
 
         var fieldValue = await assignedAccountField.Locator("input.card-input").InputValueAsync();
-        fieldValue.Should().Contain(accountName,
-            because: "the draft IBAN matches a pre-linked IBAN of the collection account, so it should be auto-assigned");
+        TestAssert.WithContext("the draft IBAN matches a pre-linked IBAN of the collection account, so it should be auto-assigned", () => Assert.Contains(accountName, fieldValue, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -206,8 +204,8 @@ public sealed class CollectionAccountImportPlaywrightTests
         var uploaded = await BrowserApiHelper.PostMultipartAsync<StatementDraftUploadResult>(
             page, "/api/statement-drafts/upload", "manual.csv", "text/csv",
             System.Text.Encoding.UTF8.GetBytes(csv));
-        uploaded.Should().NotBeNull();
-        uploaded!.FirstDraft.Should().NotBeNull();
+        Assert.NotNull(uploaded);
+        Assert.NotNull(uploaded!.FirstDraft);
         var draftId = uploaded.FirstDraft!.DraftId;
 
         // Navigate to the draft card
@@ -234,8 +232,7 @@ public sealed class CollectionAccountImportPlaywrightTests
 
         var assignedRow = page.Locator("table.fm-table tbody tr").Nth(0);
         var rowValue = await assignedRow.Locator("input.card-input").InputValueAsync();
-        rowValue.Should().Contain(accountName,
-            because: "we manually assigned the collection account and saved the draft");
+        TestAssert.WithContext("we manually assigned the collection account and saved the draft", () => Assert.Contains(accountName, rowValue, StringComparison.Ordinal));
 
         // Assign a contact to all draft entries NOW (after save) so booking can proceed.
         // Assigning before the save would be undone by ClassifyInternalAsync.
@@ -294,7 +291,7 @@ public sealed class CollectionAccountImportPlaywrightTests
         }
 
         var booked = await EnsureDraftBookedAsync(page, draftId, selfContact.Id);
-        booked.Should().BeTrue("the draft must be booked so the sub-IBAN can be linked to the collection account");
+        TestAssert.WithContext("the draft must be booked so the sub-IBAN can be linked to the collection account", () => Assert.True(booked));
 
         var linkedIbanFound = false;
         for (var attempt = 0; attempt < 20; attempt++)
@@ -311,8 +308,8 @@ public sealed class CollectionAccountImportPlaywrightTests
             await page.WaitForTimeoutAsync(500);
         }
 
-        linkedIbanFound.Should().BeTrue(
-            because: "booking a collection-account draft should auto-add the draft's sub-IBAN to the linked list");
+        TestAssert.WithContext("booking a collection-account draft should auto-add the draft's sub-IBAN to the linked list", () =>
+        Assert.True(linkedIbanFound));
     }
 
     /// <summary>
@@ -363,7 +360,7 @@ public sealed class CollectionAccountImportPlaywrightTests
         var uploaded = await BrowserApiHelper.PostMultipartAsync<StatementDraftUploadResult>(
             page, "/api/statement-drafts/upload", "book-ui.csv", "text/csv",
             System.Text.Encoding.UTF8.GetBytes(csv));
-        uploaded.FirstDraft.Should().NotBeNull();
+        Assert.NotNull(uploaded.FirstDraft);
         var draftId = uploaded.FirstDraft!.DraftId;
 
         // Assign a contact to all draft entries so booking can proceed without errors
@@ -390,8 +387,7 @@ public sealed class CollectionAccountImportPlaywrightTests
         // The first card row is the assigned bank-account lookup — auto-assignment should be visible
         var bankAccountRow = page.Locator("table.fm-table tbody tr").Nth(0);
         await bankAccountRow.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
-        (await bankAccountRow.Locator("input.card-input").InputValueAsync()).Should().Contain(accountName,
-            because: "the draft IBAN matches the pre-linked sub-IBAN so auto-assignment should have occurred");
+        await TestAssert.WithContextAsync("the draft IBAN matches the pre-linked sub-IBAN so auto-assignment should have occurred", async () => Assert.Contains(accountName, (await bankAccountRow.Locator("input.card-input").InputValueAsync()), StringComparison.Ordinal));
 
         // Click the "Book" ribbon button
         await page.Locator("button#Book").ClickAsync();
@@ -420,8 +416,7 @@ public sealed class CollectionAccountImportPlaywrightTests
         await panel.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
         await panel.GetByText(subIban)
             .WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });
-        (await panel.InnerTextAsync()).Should().Contain(subIban,
-            because: "the pre-linked sub-IBAN should remain listed in the collection account's linked-IBAN panel after booking");
+        await TestAssert.WithContextAsync("the pre-linked sub-IBAN should remain listed in the collection account's linked-IBAN panel after booking", async () => Assert.Contains(subIban, (await panel.InnerTextAsync()), StringComparison.Ordinal));
     }
 
     private static async Task<bool> EnsureDraftBookedAsync(IPage page, Guid draftId, Guid selfContactId)

@@ -49,7 +49,7 @@
             @foreach (var entry in _entries)
             {
                 <li class="donut-legend-item" data-statistics-group-key="@entry.Slice.Key">
-                    <span class="donut-swatch" style="background:@GetColor(entry.Index)"></span>
+                    <span class="donut-swatch @GetSwatchClass(entry.Index)"></span>
                     <span class="donut-legend-label">@entry.Slice.Label</span>
                     <span class="donut-legend-value">@(entry.Slice.LegendValue ?? $"{entry.Percent.ToString("N1", CultureInfo.CurrentUICulture)}%")</span>
                     @if (entry.Slice.Details is { Count: > 0 })
@@ -115,4 +115,10 @@
     }
 
     private static string GetColor(int index) => index < Palette.Length ? Palette[index] : "var(--chart-muted)";
+
+    /// <summary>
+    /// Maps the palette index onto the discrete chart palette background classes
+    /// (<c>.fm-chart-bg-1..8</c>, Issue #672); indexes beyond the palette use the muted fallback.
+    /// </summary>
+    private static string GetSwatchClass(int index) => index < Palette.Length ? $"fm-chart-bg-{index + 1}" : "fm-chart-bg-muted";
 }

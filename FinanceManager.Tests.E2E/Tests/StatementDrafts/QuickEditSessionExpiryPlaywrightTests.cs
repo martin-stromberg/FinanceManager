@@ -79,43 +79,43 @@ public sealed class QuickEditSessionExpiryPlaywrightTests(SessionExpiryWebAppFix
         };
         while (waitForExpiry && DateTimeOffset.UtcNow <= expires.AddSeconds(12))
         {
-            DateTimeOffset.UtcNow.Should().BeBefore(deadline);
+            TestAssert.LessThan(DateTimeOffset.UtcNow, deadline);
             await subject.PressSequentiallyAsync("x");
             expected += "x";
             await Task.Delay(5000);
-            (await page.EvaluateAsync<string>("() => document.activeElement.id")).Should().Be(id);
-            (await page.EvaluateAsync<int>("() => window.__sessionBlurCount")).Should().Be(0);
+            Assert.Equal(id, (await page.EvaluateAsync<string>("() => document.activeElement.id")));
+            Assert.Equal(0, (await page.EvaluateAsync<int>("() => window.__sessionBlurCount")));
         }
         await subject.PressSequentiallyAsync("z");
         expected += "z";
-        (await subject.InputValueAsync()).Should().Be(expected);
-        (await page.Locator($"#qe_booking_{rowId}").InputValueAsync()).Should().Be(date);
-        (await page.Locator($"#qe_amount_{rowId}").InputValueAsync()).Should().Be("45");
-        (await page.Locator($"#qe_recipient_{rowId}").InputValueAsync()).Should().Be("Unsaved recipient");
-        (await page.Locator($"#qe_description_{rowId}").InputValueAsync()).Should().Be("Unsaved description");
+        Assert.Equal(expected, (await subject.InputValueAsync()));
+        Assert.Equal(date, (await page.Locator($"#qe_booking_{rowId}").InputValueAsync()));
+        Assert.Equal("45", (await page.Locator($"#qe_amount_{rowId}").InputValueAsync()));
+        Assert.Equal("Unsaved recipient", (await page.Locator($"#qe_recipient_{rowId}").InputValueAsync()));
+        Assert.Equal("Unsaved description", (await page.Locator($"#qe_description_{rowId}").InputValueAsync()));
         if (waitForExpiry)
         {
-            successfulPings.Should().BeGreaterThan(0);
-            (await probe.ReadBrowserTokenAsync()).Expires.Should().BeAfter(expires);
+            TestAssert.GreaterThan(successfulPings, 0);
+            TestAssert.GreaterThan((await probe.ReadBrowserTokenAsync()).Expires, expires);
         }
         await using (var db = CreateContext())
         {
             var unsaved = await db.StatementDraftEntries.AsNoTracking().SingleOrDefaultAsync(e => e.Id == rowId);
-            if (newRow) unsaved.Should().BeNull();
-            else unsaved!.Subject.Should().Be("Original");
+            if (newRow) Assert.Null(unsaved);
+            else Assert.Equal("Original", unsaved!.Subject);
         }
         await InitializationVisibilityProbe.AssertVisibleAsync(page);
         var sequence = fixture.ReadObservations().Max(e => e.Sequence);
         await page.Locator("button#SaveQuickEdit").ClickAsync();
         var saved = await probe.ExpectApiAsync($"/api/statement-drafts/{draft.DraftId}/entries/batch-update", sequence, login.UserId);
-        saved.Status.Should().Be(200);
+        Assert.Equal(200, saved.Status);
         await using (var db = CreateContext())
         {
             var persisted = await db.StatementDraftEntries.AsNoTracking().SingleAsync(e => e.DraftId == draft.DraftId && e.Subject == expected);
-            persisted.Amount.Should().Be(45m);
-            persisted.BookingDate.Date.Should().Be(DateTime.Today.AddDays(-1));
-            persisted.RecipientName.Should().Be("Unsaved recipient");
-            persisted.BookingDescription.Should().Be("Unsaved description");
+            Assert.Equal(45m, persisted.Amount);
+            Assert.Equal(DateTime.Today.AddDays(-1), persisted.BookingDate.Date);
+            Assert.Equal("Unsaved recipient", persisted.RecipientName);
+            Assert.Equal("Unsaved description", persisted.BookingDescription);
         }
         await page.GotoAsync($"/card/statement-drafts/{draft.DraftId}?quickEdit=true");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);

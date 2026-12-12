@@ -6,7 +6,6 @@ using FinanceManager.Domain.Reports;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Budget;
 using FinanceManager.Shared.Dtos.Budget;
-using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -52,12 +51,14 @@ public sealed class ReportCacheServiceTests
                 .Select(e => e.CacheKey)
                 .ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-            keys.Should().BeEquivalentTo(
+            Assert.Equivalent(new[]
+            {
                 "budgetreportraw-20260101-20260131-BookingDate",
                 "budgetreportraw-20260102-20260131-BookingDate",
                 "budgetreportraw-20260101-20260201-BookingDate",
-                "budgetreportraw-20260101-20260131-ValutaDate");
-            keys.Should().OnlyHaveUniqueItems();
+                "budgetreportraw-20260101-20260131-ValutaDate"
+            }, keys, strict: true);
+            Assert.Distinct(keys);
         }
         finally
         {
@@ -89,7 +90,7 @@ public sealed class ReportCacheServiceTests
 
         // Assert
         var updated = await db.ReportCacheEntries.AsNoTracking().FirstAsync(cancellationToken: TestContext.Current.CancellationToken);
-        updated.NeedsRefresh.Should().BeTrue();
+        Assert.True(updated.NeedsRefresh);
     }
 
     /// <summary>
@@ -119,7 +120,7 @@ public sealed class ReportCacheServiceTests
 
         // Assert
         var entries = await db.ReportCacheEntries.AsNoTracking().OrderBy(e => e.CacheKey).ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
-        entries.Should().AllSatisfy(e => e.NeedsRefresh.Should().BeFalse());
+        Assert.All(entries, e => Assert.False(e.NeedsRefresh));
     }
 
     /// <summary>
@@ -153,9 +154,9 @@ public sealed class ReportCacheServiceTests
 
         // Assert
         var entries = await db.ReportCacheEntries.AsNoTracking().OrderBy(e => e.CacheKey).ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
-        entries[0].NeedsRefresh.Should().BeTrue();
-        entries[1].NeedsRefresh.Should().BeTrue();
-        entries[2].NeedsRefresh.Should().BeFalse();
+        Assert.True(entries[0].NeedsRefresh);
+        Assert.True(entries[1].NeedsRefresh);
+        Assert.False(entries[2].NeedsRefresh);
     }
 
     private static (AppDbContext Db, ReportCacheService Service) CreateService()

@@ -8,7 +8,6 @@ using FinanceManager.Application.Aggregates;
 using FinanceManager.Application.Setup;
 using FinanceManager.Application.Statements;
 using FinanceManager.Infrastructure;
-using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -102,9 +101,9 @@ namespace FinanceManager.Tests.Infrastructure
 
             // Assert
             var rules = db.BudgetRules.ToList();
-            rules.Should().HaveCount(2);
-            rules.Should().ContainSingle(r => r.BudgetCategoryId.HasValue);
-            rules.Should().ContainSingle(r => r.BudgetPurposeId.HasValue);
+            Assert.Equal(2, (rules).Count());
+            Assert.Single(rules, r => r.BudgetCategoryId.HasValue);
+            Assert.Single(rules, r => r.BudgetPurposeId.HasValue);
         }
 
         /// <summary>
@@ -172,8 +171,8 @@ namespace FinanceManager.Tests.Infrastructure
 
             // Assert
             var rule = db.BudgetRules.Single();
-            rule.PurposePattern.Should().Be("^Gehalt.*");
-            rule.PurposePatternIsRegex.Should().BeTrue();
+            Assert.Equal("^Gehalt.*", rule.PurposePattern);
+            Assert.True(rule.PurposePatternIsRegex);
         }
 
         /// <summary>
@@ -251,7 +250,7 @@ namespace FinanceManager.Tests.Infrastructure
             await svc.ImportAsync(userId, stream, replaceExisting: false, CancellationToken.None);
 
             // Assert
-            db.Postings.Should().BeEmpty();
+            Assert.Empty(db.Postings);
         }
 
         /// <summary>
@@ -345,9 +344,9 @@ namespace FinanceManager.Tests.Infrastructure
 
             // Assert
             var contact = db.Contacts.Single();
-            contact.Id.Should().NotBe(contactId);
+            Assert.NotEqual(contactId, contact.Id);
             var fav = db.ReportFavorites.Single();
-            fav.GetFilters().ContactIds.Should().BeEquivalentTo(new[] { contact.Id });
+            Assert.Equivalent(new[] { contact.Id }, fav.GetFilters().ContactIds, strict: true);
         }
     }
 }

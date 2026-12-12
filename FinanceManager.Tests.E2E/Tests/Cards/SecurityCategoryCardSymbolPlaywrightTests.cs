@@ -69,9 +69,8 @@ public sealed class SecurityCategoryCardSymbolPlaywrightTests
                     page, $"/api/security-categories/{category.Id}");
             }
 
-            saved.Should().NotBeNull();
-            saved!.SymbolAttachmentId.Should().NotBeNull(
-                $"saving the card must assign the uploaded attachment as the category symbol (page errors: {string.Join("|", await page.Locator(".error-msg").AllTextContentsAsync())})");
+            Assert.NotNull(saved);
+            TestAssert.WithContext($"saving the card must assign the uploaded attachment as the category symbol (page errors: {string.Join("|", await page.Locator(".error-msg").AllTextContentsAsync())})", () => Assert.NotNull(saved!.SymbolAttachmentId));
 
             await Microsoft.Playwright.Assertions.Expect(symbolImage).ToBeVisibleAsync();
 
@@ -146,9 +145,8 @@ public sealed class SecurityCategoryCardSymbolPlaywrightTests
             var categories = await BrowserApiHelper.GetJsonAsync<List<SecurityCategoryDto>>(
                 page, "/api/security-categories");
             var created = categories.SingleOrDefault(c => c.Name == name);
-            created.Should().NotBeNull("the category must have been created");
-            created!.SymbolAttachmentId.Should().NotBeNull(
-                "the symbol selected before the first save must be assigned to the created category");
+            TestAssert.WithContext("the category must have been created", () => Assert.NotNull(created));
+            TestAssert.WithContext("the symbol selected before the first save must be assigned to the created category", () => Assert.NotNull(created!.SymbolAttachmentId));
 
             await CaptureAsync(page, "s2-security-category-card-new-symbol-saved");
         }

@@ -3,7 +3,6 @@ using FinanceManager.Shared;
 using FinanceManager.Shared.Dtos.SavingsPlans;
 using FinanceManager.Web.ViewModels.Common;
 using FinanceManager.Web.ViewModels.Postings;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
@@ -83,8 +82,8 @@ public sealed class PostingsListMarksColumnTests
 
         await vm.InitializeAsync();
 
-        vm.Records.Should().HaveCount(1);
-        GetMarksCell(vm, vm.Records[0]).Text.Should().Contain("informell");
+        Assert.Equal(1, (vm.Records).Count());
+        Assert.Contains("informell", GetMarksCell(vm, vm.Records[0]).Text, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -103,9 +102,9 @@ public sealed class PostingsListMarksColumnTests
 
         await vm.InitializeAsync();
 
-        vm.Records.Should().HaveCount(1);
+        Assert.Equal(1, (vm.Records).Count());
         // Without a localizer the cell falls back to the enum name of the sub type.
-        GetMarksCell(vm, vm.Records[0]).Text.Should().Contain("ActualReport");
+        Assert.Contains("ActualReport", GetMarksCell(vm, vm.Records[0]).Text, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -124,8 +123,8 @@ public sealed class PostingsListMarksColumnTests
 
         await vm.InitializeAsync();
 
-        vm.Records.Should().HaveCount(1);
-        GetMarksCell(vm, vm.Records[0]).Text.Should().BeNullOrEmpty();
+        Assert.Equal(1, (vm.Records).Count());
+        Assert.True(string.IsNullOrEmpty(GetMarksCell(vm, vm.Records[0]).Text));
     }
 
     /// <summary>Returns the marks cell from a record by looking up the column index.</summary>

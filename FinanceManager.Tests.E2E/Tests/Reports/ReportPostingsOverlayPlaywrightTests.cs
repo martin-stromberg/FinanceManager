@@ -242,7 +242,7 @@ public sealed class ReportPostingsOverlayPlaywrightTests
         // the buy posting is not part of the dividend report
         var row = table.Locator("tr.entity-row").Filter(new LocatorFilterOptions { HasTextString = "E2E Sec" });
         await row.WaitForAsync();
-        (await row.CountAsync()).Should().Be(1);
+        Assert.Equal(1, (await row.CountAsync()));
 
         await row.Locator("td.amt-current button").ClickAsync();
         var overlay = await ExpectOverlayAsync(page, expectedRows: 2, expectedAmountSum: 90m, "E2E Dividende", "E2E Gebühr");
@@ -252,7 +252,7 @@ public sealed class ReportPostingsOverlayPlaywrightTests
     private async Task<ReportFavoriteDto> CreateFavoriteAsync(IPage page, ReportFavoriteCreateApiRequest request)
     {
         var favorite = await BrowserApiHelper.PostJsonAsync<ReportFavoriteCreateApiRequest, ReportFavoriteDto>(page, "/api/report-favorites", request);
-        favorite.Should().NotBeNull();
+        Assert.NotNull(favorite);
         return favorite;
     }
 
@@ -274,7 +274,7 @@ public sealed class ReportPostingsOverlayPlaywrightTests
         var overlay = page.Locator(".modal-overlay");
         var rows = overlay.Locator("table tbody tr");
         await rows.First.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
-        (await rows.CountAsync()).Should().Be(expectedRows);
+        Assert.Equal(expectedRows, (await rows.CountAsync()));
 
         var metrics = await overlay.Locator(".postings-modal").EvaluateAsync<PostingsDialogMetrics>(
             @"el => {
@@ -286,19 +286,19 @@ public sealed class ReportPostingsOverlayPlaywrightTests
                     expectedWidth: Math.min(1100, window.innerWidth - 2.5 * rem)
                 };
             }");
-        metrics.ScrollWidth.Should().BeLessThanOrEqualTo(metrics.ClientWidth + 1, "the dialog content must not overflow horizontally");
-        metrics.Width.Should().BeApproximately(metrics.ExpectedWidth, 2, "the dialog should use the available viewport width");
+        TestAssert.WithContext("the dialog content must not overflow horizontally", () => TestAssert.LessThanOrEqualTo(metrics.ScrollWidth, metrics.ClientWidth + 1));
+        TestAssert.WithContext("the dialog should use the available viewport width", () => TestAssert.EqualWithinTolerance(metrics.ExpectedWidth, metrics.Width, 2));
 
         var overlayText = await overlay.InnerTextAsync();
         foreach (var text in expectedTexts)
         {
-            overlayText.Should().Contain(text);
+            Assert.Contains(text, overlayText, StringComparison.Ordinal);
         }
 
         var footerText = await overlay.Locator("tfoot").InnerTextAsync();
         var digits = new string(footerText.Where(c => char.IsDigit(c) || c == '-').ToArray());
         var expectedDigits = ((long)(expectedAmountSum * 100m)).ToString();
-        digits.Should().Contain(expectedDigits);
+        Assert.Contains(expectedDigits, digits, StringComparison.Ordinal);
 
         return overlay;
     }

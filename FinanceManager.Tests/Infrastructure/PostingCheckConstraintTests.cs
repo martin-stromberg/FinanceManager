@@ -1,6 +1,5 @@
 using FinanceManager.Domain.Postings;
 using FinanceManager.Infrastructure;
-using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -61,7 +60,7 @@ public sealed class PostingCheckConstraintTests
         var act = async () => await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        await act.Should().ThrowAsync<DbUpdateException>();
+        await Assert.ThrowsAnyAsync<DbUpdateException>(act);
     }
 
     /// <summary>
@@ -90,6 +89,6 @@ public sealed class PostingCheckConstraintTests
 
         // Assert
         var stored = await db.Postings.SingleAsync(TestContext.Current.CancellationToken);
-        stored.AccountId.Should().Be(accountId);
+        Assert.Equal(accountId, stored.AccountId);
     }
 }

@@ -1,7 +1,6 @@
 using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Contacts;
 using FinanceManager.Infrastructure;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
@@ -106,19 +105,17 @@ public sealed class McpAccountsManageTypeChangeTests : McpIntegrationTestBase
 
         var rejected = await CallToolRawAsync(client, "fm_accounts_manage",
             new { operation = "update", accountId = accountId.ToString(), accountType = "CreditCard" }, id: 1);
-        rejected.GetProperty("isError").GetBoolean().Should().BeTrue();
-        rejected.GetProperty("content")[0].GetProperty("text").GetString()
-            .Should().Contain("Err_AccountTypeChangeRequiresConfirmation");
-        (await ReadTypeAsync(accountId)).Should().Be(AccountType.Giro);
+        Assert.True(rejected.GetProperty("isError").GetBoolean());
+        Assert.Contains("Err_AccountTypeChangeRequiresConfirmation", rejected.GetProperty("content")[0].GetProperty("text").GetString(), StringComparison.Ordinal);
+        Assert.Equal(AccountType.Giro, (await ReadTypeAsync(accountId)));
 
         var applied = await CallToolAsync(client, "fm_accounts_manage",
             new { operation = "update", accountId = accountId.ToString(), accountType = "CreditCard", confirmAccountTypeChange = true }, id: 2);
         var content = applied.GetProperty("structuredContent");
-        content.GetProperty("applied").GetBoolean().Should().BeTrue();
-        content.GetProperty("changedFields").EnumerateArray().Select(e => e.GetString())
-            .Should().Contain("AccountType");
-        content.GetProperty("account").GetProperty("accountType").GetString().Should().Be("CreditCard");
-        (await ReadTypeAsync(accountId)).Should().Be(AccountType.CreditCard);
+        Assert.True(content.GetProperty("applied").GetBoolean());
+        Assert.Contains("AccountType", content.GetProperty("changedFields").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal("CreditCard", content.GetProperty("account").GetProperty("accountType").GetString());
+        Assert.Equal(AccountType.CreditCard, (await ReadTypeAsync(accountId)));
     }
 
     /// <summary>
@@ -136,10 +133,9 @@ public sealed class McpAccountsManageTypeChangeTests : McpIntegrationTestBase
 
         var rejected = await CallToolRawAsync(client, "fm_accounts_manage",
             new { operation = "update", accountId = accountId.ToString(), accountType = "Giro" }, id: 1);
-        rejected.GetProperty("isError").GetBoolean().Should().BeTrue();
-        rejected.GetProperty("content")[0].GetProperty("text").GetString()
-            .Should().Contain("Err_AccountTypeChangeRequiresConfirmation");
-        (await ReadTypeAsync(accountId)).Should().Be(AccountType.CreditCard);
+        Assert.True(rejected.GetProperty("isError").GetBoolean());
+        Assert.Contains("Err_AccountTypeChangeRequiresConfirmation", rejected.GetProperty("content")[0].GetProperty("text").GetString(), StringComparison.Ordinal);
+        Assert.Equal(AccountType.CreditCard, (await ReadTypeAsync(accountId)));
     }
 
     /// <summary>
@@ -158,10 +154,9 @@ public sealed class McpAccountsManageTypeChangeTests : McpIntegrationTestBase
         var applied = await CallToolAsync(client, "fm_accounts_manage",
             new { operation = "update", accountId = accountId.ToString(), accountType = "Savings" }, id: 1);
         var content = applied.GetProperty("structuredContent");
-        content.GetProperty("applied").GetBoolean().Should().BeTrue();
-        content.GetProperty("changedFields").EnumerateArray().Select(e => e.GetString())
-            .Should().Contain("AccountType");
-        content.GetProperty("account").GetProperty("accountType").GetString().Should().Be("Savings");
-        (await ReadTypeAsync(accountId)).Should().Be(AccountType.Savings);
+        Assert.True(content.GetProperty("applied").GetBoolean());
+        Assert.Contains("AccountType", content.GetProperty("changedFields").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal("Savings", content.GetProperty("account").GetProperty("accountType").GetString());
+        Assert.Equal(AccountType.Savings, (await ReadTypeAsync(accountId)));
     }
 }

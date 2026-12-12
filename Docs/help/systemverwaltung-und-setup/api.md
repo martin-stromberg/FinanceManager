@@ -10,13 +10,21 @@ Alle Antworten tragen globale Sicherheits-Header (`Content-Security-Policy`, `X-
 
 ## Rate Limiting
 
-Die anonymen Endpunkte `POST /api/auth/register` und `GET /api/users/exists` unterliegen der Policy `auth-sensitive` (Fixed-Window pro Quelladresse, Standard 20 Aufrufe je 10 Sekunden). Bei Überschreitung antwortet die API mit `429 Too Many Requests`. Grenzen: `RateLimiting:AuthSensitive:PermitLimit`, `RateLimiting:AuthSensitive:WindowSeconds`.
+Der anonyme Endpunkt `POST /api/auth/login` unterliegt der eigenen Policy `auth-login` (Fixed-Window pro Client-IP, Standard 30 Aufrufe je 30 Sekunden). Jeder den Endpunkt erreichende Login-Request verbraucht Kontingent — unabhängig davon, ob er später fachlich mit `200`, `401` oder `400` enden würde. Bei Überschreitung wird er vor Modellbindung und Passwortprüfung mit `429 Too Many Requests` und einem JSON-`ApiErrorDto` abgelehnt (`origin = API_Auth`, `code/error = Err_LoginRateLimited`, generische nicht enumerierende `message`). Grenzen: `RateLimiting:AuthLogin:PermitLimit`, `RateLimiting:AuthLogin:WindowSeconds`.
+
+Die anonymen Endpunkte `POST /api/auth/register` und `GET /api/users/exists` unterliegen weiterhin der getrennten Policy `auth-sensitive` (Fixed-Window pro Quelladresse, Standard 20 Aufrufe je 10 Sekunden). Bei Überschreitung antwortet die API mit `429 Too Many Requests`. Grenzen: `RateLimiting:AuthSensitive:PermitLimit`, `RateLimiting:AuthSensitive:WindowSeconds`. Die Kontingente von `auth-login` und `auth-sensitive` werden nicht geteilt.
 
 ## Endpunkte / Methoden
 
 ### `POST /api/auth/login`
 
 **Beschreibung:** Anmeldung.
+
+**Antworten:**
+- `200 OK` bei erfolgreicher Anmeldung (Set-Cookie `FinanceManager.Auth`).
+- `400` bei ungültigem Request-Modell.
+- `401 ApiErrorDto` mit `Err_InvalidCredentials` bei ungültiger Anmeldung (generische Meldung).
+- `429 ApiErrorDto` mit `Err_LoginRateLimited` bei Überschreitung des Login-Rate-Limits; der Request erreicht dann keine Passwortprüfung mehr.
 
 ### `POST /api/auth/register`
 

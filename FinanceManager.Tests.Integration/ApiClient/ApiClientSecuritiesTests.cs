@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using System.Text;
 using Xunit;
@@ -51,9 +50,9 @@ public class ApiClientSecuritiesTests : IClassFixture<TestWebApplicationFactory>
 
         // initial list and count
         var list = await api.Securities_ListAsync(ct: TestContext.Current.CancellationToken);
-        list.Should().NotBeNull();
+        Assert.NotNull(list);
         var cnt = await api.Securities_CountAsync(ct: TestContext.Current.CancellationToken);
-        cnt.Should().BeGreaterThanOrEqualTo(0);
+        TestAssert.GreaterThanOrEqualTo(cnt, 0);
 
         // create
         var createReq = new SecurityRequest
@@ -66,13 +65,13 @@ public class ApiClientSecuritiesTests : IClassFixture<TestWebApplicationFactory>
             CategoryId = null
         };
         var created = await api.Securities_CreateAsync(createReq, TestContext.Current.CancellationToken);
-        created.Should().NotBeNull();
-        created!.Name.Should().Be("Tesla");
+        Assert.NotNull(created);
+        Assert.Equal("Tesla", created!.Name);
 
         // get
         var got = await api.Securities_GetAsync(created.Id, TestContext.Current.CancellationToken);
-        got.Should().NotBeNull();
-        got!.Id.Should().Be(created.Id);
+        Assert.NotNull(got);
+        Assert.Equal(created.Id, got!.Id);
 
         // update
         var updateReq = new SecurityRequest
@@ -85,41 +84,41 @@ public class ApiClientSecuritiesTests : IClassFixture<TestWebApplicationFactory>
             CategoryId = null
         };
         var updated = await api.Securities_UpdateAsync(created.Id, updateReq, TestContext.Current.CancellationToken);
-        updated.Should().NotBeNull();
-        updated!.Name.Should().Be("Tesla Inc.");
+        Assert.NotNull(updated);
+        Assert.Equal("Tesla Inc.", updated!.Name);
 
         // set/clear symbol via fake attachment upload (not asserting content, just route)
         using var ms = new MemoryStream(new byte[] { 1, 2, 3 });
         var attachment = await api.Securities_UploadSymbolAsync(created.Id, ms, "logo.png", "image/png", null, TestContext.Current.CancellationToken);
-        attachment.Should().NotBeNull();
+        Assert.NotNull(attachment);
         var setOk = await api.Securities_SetSymbolAsync(created.Id, attachment.Id, TestContext.Current.CancellationToken);
-        setOk.Should().BeTrue();
+        Assert.True(setOk);
         var clearOk = await api.Securities_ClearSymbolAsync(created.Id, TestContext.Current.CancellationToken);
-        clearOk.Should().BeTrue();
+        Assert.True(clearOk);
 
         // aggregates
         var aggs = await api.Securities_GetAggregatesAsync(created.Id, period: "Month", take: 12, ct: TestContext.Current.CancellationToken);
-        aggs.Should().NotBeNull();
+        Assert.NotNull(aggs);
 
         // prices
         var prices = await api.Securities_GetPricesAsync(created.Id, skip: 0, take: 10, ct: TestContext.Current.CancellationToken);
-        prices.Should().NotBeNull();
+        Assert.NotNull(prices);
 
         // dividends
         var dividends = await api.Securities_GetDividendsAsync(period: null, take: null, ct: TestContext.Current.CancellationToken);
-        dividends.Should().NotBeNull();
+        Assert.NotNull(dividends);
 
         // backfill enqueue
         var info = await api.Securities_EnqueueBackfillAsync(created.Id, DateTime.UtcNow.AddYears(-1), DateTime.UtcNow, TestContext.Current.CancellationToken);
-        info.Should().NotBeNull();
+        Assert.NotNull(info);
 
         // archive then delete
         var archived = await api.Securities_ArchiveAsync(created.Id, TestContext.Current.CancellationToken);
-        archived.Should().BeTrue();
+        Assert.True(archived);
         var deleted = await api.Securities_DeleteAsync(created.Id, TestContext.Current.CancellationToken);
-        deleted.Should().BeTrue();
+        Assert.True(deleted);
         var gone = await api.Securities_GetAsync(created.Id, TestContext.Current.CancellationToken);
-        gone.Should().BeNull();
+        Assert.Null(gone);
     }
 
     /// <summary>
@@ -143,11 +142,11 @@ public class ApiClientSecuritiesTests : IClassFixture<TestWebApplicationFactory>
             "02.07.2026 02:00:00;42,48"))
         {
             var initial = await api.Securities_ImportPricesAsync(created.Id, initialStream, "prices.csv", "ing", "text/csv", TestContext.Current.CancellationToken);
-            initial.Inserted.Should().Be(2);
-            initial.Updated.Should().Be(0);
-            initial.Unchanged.Should().Be(0);
-            initial.Skipped.Should().Be(0);
-            initial.Errors.Should().BeEmpty();
+            Assert.Equal(2, initial.Inserted);
+            Assert.Equal(0, initial.Updated);
+            Assert.Equal(0, initial.Unchanged);
+            Assert.Equal(0, initial.Skipped);
+            Assert.Empty(initial.Errors);
         }
 
         await using (var secondStream = CreateIngCsvStream(
@@ -156,19 +155,19 @@ public class ApiClientSecuritiesTests : IClassFixture<TestWebApplicationFactory>
             "03.07.2026 02:00:00;45,50"))
         {
             var second = await api.Securities_ImportPricesAsync(created.Id, secondStream, "prices.csv", "ing", "text/csv", TestContext.Current.CancellationToken);
-            second.Inserted.Should().Be(1);
-            second.Updated.Should().Be(1);
-            second.Unchanged.Should().Be(1);
-            second.Skipped.Should().Be(0);
-            second.Errors.Should().BeEmpty();
+            Assert.Equal(1, second.Inserted);
+            Assert.Equal(1, second.Updated);
+            Assert.Equal(1, second.Unchanged);
+            Assert.Equal(0, second.Skipped);
+            Assert.Empty(second.Errors);
         }
 
         var prices = await api.Securities_GetPricesAsync(created.Id, skip: 0, take: 10, ct: TestContext.Current.CancellationToken);
-        prices.Should().NotBeNull();
-        prices!.Should().HaveCount(3);
-        prices.Single(x => x.Date.Date == new DateTime(2026, 7, 1)).Close.Should().Be(42.61m);
-        prices.Single(x => x.Date.Date == new DateTime(2026, 7, 2)).Close.Should().Be(44.00m);
-        prices.Single(x => x.Date.Date == new DateTime(2026, 7, 3)).Close.Should().Be(45.50m);
+        Assert.NotNull(prices);
+        Assert.Equal(3, (prices!).Count());
+        Assert.Equal(42.61m, prices.Single(x => x.Date.Date == new DateTime(2026, 7, 1)).Close);
+        Assert.Equal(44.00m, prices.Single(x => x.Date.Date == new DateTime(2026, 7, 2)).Close);
+        Assert.Equal(45.50m, prices.Single(x => x.Date.Date == new DateTime(2026, 7, 3)).Close);
     }
 
     /// <summary>
@@ -192,13 +191,13 @@ public class ApiClientSecuritiesTests : IClassFixture<TestWebApplicationFactory>
         await using (var unknownStream = CreateIngCsvStream("01.07.2026 02:00:00;42,61"))
         {
             var unknownCall = async () => await apiA.Securities_ImportPricesAsync(Guid.NewGuid(), unknownStream, "prices.csv");
-            await unknownCall.Should().ThrowAsync<HttpRequestException>();
+            await Assert.ThrowsAnyAsync<HttpRequestException>(unknownCall);
         }
 
         await using (var foreignStream = CreateIngCsvStream("01.07.2026 02:00:00;42,61"))
         {
             var foreignCall = async () => await apiB.Securities_ImportPricesAsync(createdByA.Id, foreignStream, "prices.csv");
-            await foreignCall.Should().ThrowAsync<HttpRequestException>();
+            await Assert.ThrowsAnyAsync<HttpRequestException>(foreignCall);
         }
     }
 
@@ -221,24 +220,24 @@ public class ApiClientSecuritiesTests : IClassFixture<TestWebApplicationFactory>
         await using (var emptyStream = new MemoryStream(Array.Empty<byte>()))
         {
             var emptyCall = async () => await api.Securities_ImportPricesAsync(created.Id, emptyStream, "empty.csv");
-            await emptyCall.Should().ThrowAsync<HttpRequestException>();
-            api.LastErrorCode.Should().Be("Err_Invalid_File");
-            api.LastError.Should().NotBeNullOrWhiteSpace();
+            await Assert.ThrowsAnyAsync<HttpRequestException>(emptyCall);
+            Assert.Equal("Err_Invalid_File", api.LastErrorCode);
+            Assert.False(string.IsNullOrWhiteSpace(api.LastError));
         }
 
         await using (var unsupportedProviderStream = CreateIngCsvStream("01.07.2026 02:00:00;42,61"))
         {
             var providerCall = async () => await api.Securities_ImportPricesAsync(created.Id, unsupportedProviderStream, "prices.txt", "unsupported-provider", "text/plain");
-            await providerCall.Should().ThrowAsync<HttpRequestException>();
-            api.LastError.Should().NotBeNullOrWhiteSpace();
+            await Assert.ThrowsAnyAsync<HttpRequestException>(providerCall);
+            Assert.False(string.IsNullOrWhiteSpace(api.LastError));
         }
 
         await using (var invalidRowsOnlyStream = CreateIngCsvStream("not-a-date;invalid"))
         {
             var invalidImportCall = async () => await api.Securities_ImportPricesAsync(created.Id, invalidRowsOnlyStream, "prices.csv");
-            await invalidImportCall.Should().ThrowAsync<HttpRequestException>();
-            api.LastErrorCode.Should().Be("Err_Invalid_Import");
-            api.LastError.Should().NotBeNullOrWhiteSpace();
+            await Assert.ThrowsAnyAsync<HttpRequestException>(invalidImportCall);
+            Assert.Equal("Err_Invalid_Import", api.LastErrorCode);
+            Assert.False(string.IsNullOrWhiteSpace(api.LastError));
         }
     }
 

@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -49,39 +48,39 @@ public class ApiClientSavingsPlansTests : IClassFixture<TestWebApplicationFactor
 
         // initial list and count
         var list = await api.SavingsPlans_ListAsync(ct: TestContext.Current.CancellationToken);
-        list.Should().NotBeNull();
+        Assert.NotNull(list);
         var cnt = await api.SavingsPlans_CountAsync(ct: TestContext.Current.CancellationToken);
-        cnt.Should().BeGreaterThanOrEqualTo(0);
+        TestAssert.GreaterThanOrEqualTo(cnt, 0);
 
         // create
         var createReq = new FinanceManager.Shared.Dtos.SavingsPlans.SavingsPlanCreateRequest("Plan A", FinanceManager.Shared.Dtos.SavingsPlans.SavingsPlanType.OneTime, 100m, DateTime.UtcNow.Date.AddMonths(6), null, null, null);
         var created = await api.SavingsPlans_CreateAsync(createReq, TestContext.Current.CancellationToken);
-        created.Should().NotBeNull();
-        created!.Name.Should().Be("Plan A");
+        Assert.NotNull(created);
+        Assert.Equal("Plan A", created!.Name);
 
         // get
         var got = await api.SavingsPlans_GetAsync(created.Id, TestContext.Current.CancellationToken);
-        got.Should().NotBeNull();
-        got!.Id.Should().Be(created.Id);
+        Assert.NotNull(got);
+        Assert.Equal(created.Id, got!.Id);
 
         // update
         var updateReq = new FinanceManager.Shared.Dtos.SavingsPlans.SavingsPlanCreateRequest("Plan B", FinanceManager.Shared.Dtos.SavingsPlans.SavingsPlanType.Recurring, 200m, DateTime.UtcNow.Date.AddMonths(12), FinanceManager.Shared.Dtos.SavingsPlans.SavingsPlanInterval.Monthly, null, "CN-123");
         var updated = await api.SavingsPlans_UpdateAsync(created.Id, updateReq, TestContext.Current.CancellationToken);
-        updated.Should().NotBeNull();
-        updated!.Name.Should().Be("Plan B");
-        updated!.ContractNumber.Should().Be("CN-123");
+        Assert.NotNull(updated);
+        Assert.Equal("Plan B", updated!.Name);
+        Assert.Equal("CN-123", updated!.ContractNumber);
 
         // analyze
         var analysis = await api.SavingsPlans_AnalyzeAsync(created.Id, TestContext.Current.CancellationToken);
-        analysis.Should().NotBeNull();
-        analysis!.PlanId.Should().Be(created.Id);
+        Assert.NotNull(analysis);
+        Assert.Equal(created.Id, analysis!.PlanId);
 
         // archive then delete
         var archived = await api.SavingsPlans_ArchiveAsync(created.Id, TestContext.Current.CancellationToken);
-        archived.Should().BeTrue();
+        Assert.True(archived);
         var deleted = await api.SavingsPlans_DeleteAsync(created.Id, TestContext.Current.CancellationToken);
-        deleted.Should().BeTrue();
+        Assert.True(deleted);
         var gone = await api.SavingsPlans_GetAsync(created.Id, TestContext.Current.CancellationToken);
-        gone.Should().BeNull();
+        Assert.Null(gone);
     }
 }

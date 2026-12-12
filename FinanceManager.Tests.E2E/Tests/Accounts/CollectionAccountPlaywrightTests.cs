@@ -78,8 +78,8 @@ public sealed class CollectionAccountPlaywrightTests
 
         // After a successful save the page must leave the create route and land on the detail page.
         await page.WaitForURLAsync(url => url.Contains("/card/accounts/") && !url.Contains("/new"), new() { Timeout = 15_000 });
-        page.Url.Should().Contain("/card/accounts/");
-        page.Url.Should().NotContain("/new");
+        Assert.Contains("/card/accounts/", page.Url, StringComparison.Ordinal);
+        Assert.DoesNotContain("/new", page.Url, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -131,7 +131,7 @@ public sealed class CollectionAccountPlaywrightTests
         // The IBAN should now be visible as a row in the panel
         await panel.GetByText(linkedIban)
             .WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });
-        (await panel.InnerTextAsync()).Should().Contain(linkedIban);
+        Assert.Contains(linkedIban, (await panel.InnerTextAsync()), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -191,6 +191,6 @@ public sealed class CollectionAccountPlaywrightTests
         // The IBAN row should disappear from the panel
         await panel.GetByText(linkedIban)
             .WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 10_000 });
-        (await panel.InnerTextAsync()).Should().NotContain(linkedIban);
+        Assert.DoesNotContain(linkedIban, (await panel.InnerTextAsync()), StringComparison.Ordinal);
     }
 }

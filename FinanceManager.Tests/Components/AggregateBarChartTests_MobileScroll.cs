@@ -3,6 +3,8 @@ using FinanceManager.Web.Components.Shared;
 using FinanceManager.Web.ViewModels.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using FinanceManager.Tests.TestHelpers;
+using FinanceManager.Web.Services;
 using Microsoft.AspNetCore.Components;
 using System.Net;
 using System.Net.Http;
@@ -30,6 +32,7 @@ public sealed class AggregateBarChartTests_MobileScroll : BunitContext
     public void Chart_ThinBars_RendersTrackWithoutScrollContainer()
     {
         Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton<IFmCssVarsInterop, NoOpFmCssVarsInterop>();
         Services.AddSingleton(new HttpClient(new AggregateChartHandler()) { BaseAddress = new Uri("http://localhost") });
 
         var viewModel = new AggregateBarChartViewModel(Services, "/api/test/aggregate")
@@ -71,6 +74,7 @@ public sealed class AggregateBarChartTests_MobileScroll : BunitContext
     public void Chart_RendersScrollContainer_WhenThinBarsNotSet()
     {
         Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton<IFmCssVarsInterop, NoOpFmCssVarsInterop>();
         Services.AddSingleton(new HttpClient(new AggregateChartHandler()) { BaseAddress = new Uri("http://localhost") });
 
         var viewModel = new AggregateBarChartViewModel(Services, "/api/test/aggregate")
@@ -94,7 +98,10 @@ public sealed class AggregateBarChartTests_MobileScroll : BunitContext
             Assert.DoesNotContain("thin-bars", wrapper.ClassList);
             Assert.Single(cut.FindAll(".bars-scroll"));
             var barsTrack = cut.Find(".bars-track");
-            Assert.Contains("min-width:672px", barsTrack.GetAttribute("style"));
+            // CSP migration (Issue #672): the data-driven inline min-width is replaced by static
+            // CSS (non-shrinking flex basis per bar cell + max-content track); the markup carries
+            // no inline style at all anymore.
+            Assert.True(string.IsNullOrEmpty(barsTrack.GetAttribute("style")));
             Assert.Equal(24, cut.FindAll(".bar-row.pos .bar").Count);
         });
     }

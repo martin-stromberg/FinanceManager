@@ -104,6 +104,9 @@
 	<data name="API_Auth_Err_InvalidCredentials" xml:space="preserve">
 		<value>Benutzername oder Passwort ist ungültig.</value>
 	</data>
+	<data name="API_Auth_Err_LoginRateLimited" xml:space="preserve">
+		<value>Zu viele Anmeldeversuche. Bitte versuchen Sie es später erneut.</value>
+	</data>
 	<data name="API_Auth_Err_RegistrationDisabled" xml:space="preserve">
 		<value>Die Registrierung ist nicht verfügbar.</value>
 	</data>

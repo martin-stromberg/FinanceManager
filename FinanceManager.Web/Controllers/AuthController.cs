@@ -46,9 +46,13 @@ public sealed class AuthController : ControllerBase
     /// HTTP 200 with an <see cref="AuthOkResponse"/> when authentication succeeds.
     /// HTTP 400 when the request model is invalid.
     /// HTTP 401 when authentication fails (invalid credentials).
+    /// HTTP 429 with an <see cref="ApiErrorDto"/> when the source IP exceeded the login rate limit.
     /// </returns>
     /// <exception cref="ArgumentException">Thrown when the request contains invalid or malformed data.</exception>
+    /// <response code="429">The login rate limit was exceeded; the body contains an <see cref="ApiErrorDto"/>.</response>
     [HttpPost("login")]
+    [EnableRateLimiting(RateLimitPolicies.AuthLogin)]
+    [ProducesResponseType(typeof(ApiErrorDto), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> LoginAsync([FromBody] LoginRequest request, CancellationToken ct)
     {
         if (!ModelState.IsValid)

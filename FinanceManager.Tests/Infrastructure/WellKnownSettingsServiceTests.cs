@@ -6,7 +6,6 @@ using FinanceManager.Domain.WellKnown;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.WellKnown;
 using FinanceManager.Shared.Dtos.Admin;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceManager.Tests.Infrastructure;
@@ -40,9 +39,9 @@ public sealed class WellKnownSettingsServiceTests
 
         var dto = await service.GetAsync(CancellationToken.None);
 
-        dto.ChangePasswordUrl.Should().Be(WellKnownSettings.DefaultChangePasswordUrl);
+        Assert.Equal(WellKnownSettings.DefaultChangePasswordUrl, dto.ChangePasswordUrl);
         var rowCount = await db.WellKnownSettings.CountAsync(CancellationToken.None);
-        rowCount.Should().Be(0);
+        Assert.Equal(0, rowCount);
     }
 
     /// <summary>
@@ -58,9 +57,9 @@ public sealed class WellKnownSettingsServiceTests
         await service.UpdateAsync(new WellKnownSettingsUpdateRequest("/account/password"), CancellationToken.None);
 
         var rows = await db.WellKnownSettings.ToListAsync(CancellationToken.None);
-        rows.Should().ContainSingle();
-        rows[0].Id.Should().Be(WellKnownSettings.SingletonId);
-        rows[0].ChangePasswordUrl.Should().Be("/account/password");
+        Assert.Single(rows);
+        Assert.Equal(WellKnownSettings.SingletonId, rows[0].Id);
+        Assert.Equal("/account/password", rows[0].ChangePasswordUrl);
     }
 
     /// <summary>
@@ -74,7 +73,7 @@ public sealed class WellKnownSettingsServiceTests
         await service.UpdateAsync(new WellKnownSettingsUpdateRequest("https://idp.example.com/account/password"), CancellationToken.None);
         var dto = await service.GetAsync(CancellationToken.None);
 
-        dto.ChangePasswordUrl.Should().Be("https://idp.example.com/account/password");
+        Assert.Equal("https://idp.example.com/account/password", dto.ChangePasswordUrl);
     }
 
     /// <summary>
@@ -88,7 +87,7 @@ public sealed class WellKnownSettingsServiceTests
         await service.UpdateAsync(new WellKnownSettingsUpdateRequest("/account/password"), CancellationToken.None);
         var url = await service.GetChangePasswordUrlAsync(CancellationToken.None);
 
-        url.Should().Be("/account/password");
+        Assert.Equal("/account/password", url);
     }
 
     /// <summary>
@@ -111,6 +110,6 @@ public sealed class WellKnownSettingsServiceTests
 
         var url = await service.GetChangePasswordUrlAsync(CancellationToken.None);
 
-        url.Should().Be(WellKnownSettings.DefaultChangePasswordUrl);
+        Assert.Equal(WellKnownSettings.DefaultChangePasswordUrl, url);
     }
 }

@@ -108,7 +108,7 @@ else
 {
     <Ribbon TTabEnum="int" Provider="_vm" Localizer="Localizer" />
 
-    <div class="budget-report budget-report-page" style="margin:1rem auto;max-width:900px;">
+    <div class="budget-report budget-report-page">
         <div class="budget-report-sheet">
             @if (_vm.Loading)
             {
@@ -130,8 +130,8 @@ else
             }
             @if (_vm.Settings.ShowTitle)
             {
-                <h2 class="budget-report-title" style="margin-top:0;">@(Localizer?["Budget_Report_Title"].Value ?? "Budget report")</h2>
-                <div class="budget-report-period" style="font-size:.875rem;color:var(--text-muted,#666);margin-top:-.25rem;margin-bottom:1rem;">
+                <h2 class="budget-report-title">@(Localizer?["Budget_Report_Title"].Value ?? "Budget report")</h2>
+                <div class="budget-report-period">
                     @{
                         var to = _vm.Settings.AsOfDate;
                         var from = new DateOnly(to.Year, to.Month, 1).AddMonths(-(Math.Max(1, _vm.Settings.Months) - 1));
@@ -156,14 +156,14 @@ else
             {
                 <h3 class="budget-report-section-title">@(Localizer?["Budget_Report_MonthlyTable"].Value ?? "Monthly totals")</h3>
                 <div class="budget-table-wrap table-responsive">
-                    <table class="table budget-report-table" style="width:100%;">
+                    <table class="table budget-report-table">
                         <thead>
                             <tr>
-                                <th style="text-align:left;">@(Localizer?["Budget_Report_Th_Period"].Value ?? "Period")</th>
-                                <th style="text-align:right;">@(Localizer?["List_Th_Budget"].Value ?? "Budget")</th>
-                                <th style="text-align:right;">@(Localizer?["List_Th_Actual"].Value ?? "Actual")</th>
-                                <th style="text-align:right;">@(Localizer?["List_Th_Delta"].Value ?? "Delta")</th>
-                                <th style="text-align:right;">@(Localizer?["Budget_Report_Th_DeltaPct"].Value ?? "Delta %")</th>
+                                <th>@(Localizer?["Budget_Report_Th_Period"].Value ?? "Period")</th>
+                                <th>@(Localizer?["List_Th_Budget"].Value ?? "Budget")</th>
+                                <th>@(Localizer?["List_Th_Actual"].Value ?? "Actual")</th>
+                                <th>@(Localizer?["List_Th_Delta"].Value ?? "Delta")</th>
+                                <th>@(Localizer?["Budget_Report_Th_DeltaPct"].Value ?? "Delta %")</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -171,10 +171,10 @@ else
                             {
                                 <tr>
                                     <td>@row.PeriodStart.ToDateTime(TimeOnly.MinValue).ToString("d", CultureInfo.CurrentCulture)</td>
-                                    <td style="text-align:right;">@row.Budget.ToString("N2")</td>
-                                    <td style="text-align:right;">@row.Actual.ToString("N2")</td>
-                                    <td style="text-align:right;">@(row.Delta == 0 ? string.Empty : row.Delta.ToString("N2"))</td>
-                                    <td style="text-align:right;">@(row.DeltaPct == 0 ? string.Empty : row.DeltaPct.ToString("P0"))</td>
+                                    <td>@row.Budget.ToString("N2")</td>
+                                    <td>@row.Actual.ToString("N2")</td>
+                                    <td>@(row.Delta == 0 ? string.Empty : row.Delta.ToString("N2"))</td>
+                                    <td>@(row.DeltaPct == 0 ? string.Empty : row.DeltaPct.ToString("P0"))</td>
                                 </tr>
                             }
 
@@ -185,12 +185,12 @@ else
                                 var sumDelta = sumActual - sumBudget;
                                 var sumPct = sumBudget == 0m ? 0m : sumDelta / Math.Abs(sumBudget);
 
-                                <tr style="font-weight:600;">
+                                <tr class="budget-report-total-row">
                                     <td>@(Localizer?["List_Sum"].Value ?? "Sum")</td>
-                                    <td style="text-align:right;">@sumBudget.ToString("N2")</td>
-                                    <td style="text-align:right;">@sumActual.ToString("N2")</td>
-                                    <td style="text-align:right;">@(sumDelta == 0 ? string.Empty : sumDelta.ToString("N2"))</td>
-                                    <td style="text-align:right;">@(sumPct == 0 ? string.Empty : sumPct.ToString("P0"))</td>
+                                    <td>@sumBudget.ToString("N2")</td>
+                                    <td>@sumActual.ToString("N2")</td>
+                                    <td>@(sumDelta == 0 ? string.Empty : sumDelta.ToString("N2"))</td>
+                                    <td>@(sumPct == 0 ? string.Empty : sumPct.ToString("P0"))</td>
                                 </tr>
                             }
                         </tbody>
@@ -203,15 +203,15 @@ else
                 <h3 class="budget-report-section-title">@(Localizer?["Budget_Report_DetailsTable"].Value ?? "Categories & purposes")</h3>
 
                 <div class="budget-table-wrap table-responsive">
-                <table class="table budget-report-table" style="width:100%;margin-bottom:1rem;">
+                <table class="table budget-report-table budget-report-details-table">
                     <thead>
                         <tr>
-                            <th style="text-align:left;">@(Localizer?["List_Th_Name"].Value ?? "Name")</th>
-                            <th style="text-align:right;">@(Localizer?["List_Th_Budget"].Value ?? "Budget")</th>
-                            <th style="text-align:right;">@(Localizer?["List_Th_Actual"].Value ?? "Actual")</th>
-                            <th style="text-align:right;">@(Localizer?["List_Th_Delta"].Value ?? "Delta")</th>
-                            <th style="text-align:right;">@(Localizer?["Budget_Report_Th_DeltaPct"].Value ?? "Delta %")</th>
-                            <th style="width:1%;"></th>
+                            <th>@(Localizer?["List_Th_Name"].Value ?? "Name")</th>
+                            <th>@(Localizer?["List_Th_Budget"].Value ?? "Budget")</th>
+                            <th>@(Localizer?["List_Th_Actual"].Value ?? "Actual")</th>
+                            <th>@(Localizer?["List_Th_Delta"].Value ?? "Delta")</th>
+                            <th>@(Localizer?["Budget_Report_Th_DeltaPct"].Value ?? "Delta %")</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -231,12 +231,12 @@ else
                                 var delta = isUnbudgetedGroup ? 0 : cat.Delta;
                                 var pct = cat.Budget == 0m ? 0m : delta / Math.Abs(cat.Budget);
 
-                                <tr style="font-weight:600;">
+                                <tr class="budget-report-total-row">
                                     <td>@cat.Name</td>
-                                    <td style="text-align:right;">@(showZeroAsEmpty && cat.Budget == 0m ? string.Empty : cat.Budget.ToString("N2"))</td>
-                                    <td style="text-align:right;">@(showZeroAsEmpty && actual == 0m ? string.Empty : actual.ToString("N2"))</td>
-                                    <td style="text-align:right;">@(delta == 0m ? string.Empty : delta.ToString("N2"))</td>
-                                    <td style="text-align:right;">@(pct == 0m ? string.Empty : pct.ToString("P0"))</td>
+                                    <td>@(showZeroAsEmpty && cat.Budget == 0m ? string.Empty : cat.Budget.ToString("N2"))</td>
+                                    <td>@(showZeroAsEmpty && actual == 0m ? string.Empty : actual.ToString("N2"))</td>
+                                    <td>@(delta == 0m ? string.Empty : delta.ToString("N2"))</td>
+                                    <td>@(pct == 0m ? string.Empty : pct.ToString("P0"))</td>
                                     <td></td>
                                 </tr>
 
@@ -244,13 +244,13 @@ else
                                 {
                                     @foreach (var p in cat.Purposes)
                                     {
-                                        <tr>
-                                            <td style="padding-left:1.5rem;">@p.Name</td>
-                                            <td style="text-align:right;">@(showZeroAsEmpty && p.Budget == 0m ? string.Empty : p.Budget.ToString("N2"))</td>
-                                            <td style="text-align:right;">@(showZeroAsEmpty && p.Actual == 0m ? string.Empty : p.Actual.ToString("N2"))</td>
-                                            <td style="text-align:right;">@(p.Delta == 0m ? string.Empty : p.Delta.ToString("N2"))</td>
-                                            <td style="text-align:right;">@(p.DeltaPct == 0m ? string.Empty : p.DeltaPct.ToString("P0"))</td>
-                                            <td style="text-align:right;white-space:nowrap;">
+                                        <tr class="budget-report-purpose-row">
+                                            <td>@p.Name</td>
+                                            <td>@(showZeroAsEmpty && p.Budget == 0m ? string.Empty : p.Budget.ToString("N2"))</td>
+                                            <td>@(showZeroAsEmpty && p.Actual == 0m ? string.Empty : p.Actual.ToString("N2"))</td>
+                                            <td>@(p.Delta == 0m ? string.Empty : p.Delta.ToString("N2"))</td>
+                                            <td>@(p.DeltaPct == 0m ? string.Empty : p.DeltaPct.ToString("P0"))</td>
+                                            <td>
                                                 @if (isUnbudgetedGroup)
                                                 {
                                                     if (p.Name == (Localizer?["Budget_Report_Unbudgeted_SelfCostNeutral"].Value ?? "Unbudgeted (Self, cost-neutral)"))
@@ -279,13 +279,13 @@ else
                             }
                             else
                             {
-                                <tr style="font-weight:600;">
+                                <tr class="budget-report-total-row">
                                     <td>@cat.Name</td>
-                                    <td style="text-align:right;">@(showZeroAsEmpty && cat.Budget == 0m ? string.Empty : cat.Budget.ToString("N2"))</td>
-                                    <td style="text-align:right;">@(showZeroAsEmpty && cat.Actual == 0m ? string.Empty : cat.Actual.ToString("N2"))</td>
-                                    <td style="text-align:right;">@(showZeroAsEmpty && cat.Delta == 0m ? string.Empty : cat.Delta.ToString("N2"))</td>
-                                    <td style="text-align:right;">@(showZeroAsEmpty && cat.DeltaPct == 0m ? string.Empty : cat.DeltaPct.ToString("P0"))</td>
-                                    <td style="text-align:right;white-space:nowrap;">
+                                    <td>@(showZeroAsEmpty && cat.Budget == 0m ? string.Empty : cat.Budget.ToString("N2"))</td>
+                                    <td>@(showZeroAsEmpty && cat.Actual == 0m ? string.Empty : cat.Actual.ToString("N2"))</td>
+                                    <td>@(showZeroAsEmpty && cat.Delta == 0m ? string.Empty : cat.Delta.ToString("N2"))</td>
+                                    <td>@(showZeroAsEmpty && cat.DeltaPct == 0m ? string.Empty : cat.DeltaPct.ToString("P0"))</td>
+                                    <td>
                                         @if (cat.Kind is BudgetReportCategoryRowKind.Unbudgeted)
                                         {
                                             <button class="icon-btn" title='@(Localizer?["Budget_Report_ShowPostings"].Value ?? "Show postings")' @onclick="ShowUnbudgetedPostingsAsync">
@@ -305,13 +305,13 @@ else
                                 {
                                     @foreach (var p in cat.Purposes)
                                     {
-                                        <tr>
-                                            <td style="padding-left:1.5rem;">@p.Name</td>
-                                            <td style="text-align:right;">@p.Budget.ToString("N2")</td>
-                                            <td style="text-align:right;">@p.Actual.ToString("N2")</td>
-                                            <td style="text-align:right;">@p.Delta.ToString("N2")</td>
-                                            <td style="text-align:right;">@p.DeltaPct.ToString("P0")</td>
-                                            <td style="text-align:right;white-space:nowrap;">
+                                        <tr class="budget-report-purpose-row">
+                                            <td>@p.Name</td>
+                                            <td>@p.Budget.ToString("N2")</td>
+                                            <td>@p.Actual.ToString("N2")</td>
+                                            <td>@p.Delta.ToString("N2")</td>
+                                            <td>@p.DeltaPct.ToString("P0")</td>
+                                            <td>
                                                 <button class="icon-btn" title='@(Localizer?["Budget_Report_ShowPostings"].Value ?? "Show postings")' @onclick="(async () => await ShowPurposePostingsAsync(p))">
                                                     <svg><use href="icons/sprite.svg#search" /></svg>
                                                 </button>
@@ -331,9 +331,9 @@ else
     @if (_vm.PurposePostingsVisible)
     {
         <div class="split-center" @onclick="(()=> _vm.HidePurposePostings())">
-            <div class="split-dialog" style="max-width:900px;" @onclick:stopPropagation="true">
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem;">
-                    <h3 style="margin:0;font-size:1rem;">@(_vm.PurposePostingsPurpose?.Name ?? (Localizer?["Budget_Report_Postings"].Value ?? "Postings"))</h3>
+            <div class="split-dialog budget-report-postings-dialog" @onclick:stopPropagation="true">
+                <div class="budget-report-dialog-header">
+                    <h3 class="budget-report-dialog-title">@(_vm.PurposePostingsPurpose?.Name ?? (Localizer?["Budget_Report_Postings"].Value ?? "Postings"))</h3>
                     <button class="icon-btn" title='@(Localizer?["Btn_Close"].Value ?? "Close")' @onclick="(()=> _vm.HidePurposePostings())"><svg><use href="icons/sprite.svg#clear" /></svg></button>
                 </div>
 
@@ -347,14 +347,14 @@ else
                 }
                 else
                 {
-                    <div class="budget-table-wrap table-responsive" style="max-height:60vh;overflow:auto;border:1px solid var(--border-color,#ddd);border-radius:.25rem;">
-                        <table class="table" style="width:100%;margin:0;">
+                    <div class="budget-table-wrap table-responsive budget-report-postings-scroll">
+                        <table class="table budget-report-postings-table">
                             <thead class="budget-report-postings-head">
                                 <tr>
-                                    <th style="text-align:left;">@(Localizer?["List_Th_Date"].Value ?? "Date")</th>
-                                    <th style="text-align:left;">@(Localizer?["List_Th_Origin"].Value ?? "Origin")</th>
-                                    <th style="text-align:left;">@(Localizer?["List_Th_Description"].Value ?? "Description")</th>
-                                    <th style="text-align:right;">@(Localizer?["List_Th_Amount"].Value ?? "Amount")</th>
+                                    <th>@(Localizer?["List_Th_Date"].Value ?? "Date")</th>
+                                    <th>@(Localizer?["List_Th_Origin"].Value ?? "Origin")</th>
+                                    <th>@(Localizer?["List_Th_Description"].Value ?? "Description")</th>
+                                    <th>@(Localizer?["List_Th_Amount"].Value ?? "Amount")</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -365,7 +365,7 @@ else
                                     var rowClass = row.IsValuedForBudgetPurpose ? string.Empty : "budget-report-posting-unbudgeted";
                                     <tr class="@rowClass">
                                         <td>@date.ToString("d", CultureInfo.CurrentCulture)</td>
-                                        <td style="white-space:nowrap;">
+                                        <td>
                                             <BudgetReportPostingOriginCell Vm="_vm" Posting="posting" />
                                         </td>
                                         <td>
@@ -377,7 +377,7 @@ else
                                                 </span>
                                             }
                                         </td>
-                                        <td style="text-align:right;">@posting.Amount.ToString("N2")</td>
+                                        <td>@posting.Amount.ToString("N2")</td>
                                     </tr>
                                 }
                             </tbody>
@@ -391,9 +391,9 @@ else
     @if (_vm.SettingsVisible)
     {
         <div class="split-center" @onclick="(()=> _vm.HideSettings())">
-            <div class="split-dialog" style="max-width:600px;" @onclick:stopPropagation="true">
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem;">
-                    <h3 style="margin:0;font-size:1rem;">@(Localizer?["Budget_Report_Settings"].Value ?? "Settings")</h3>
+            <div class="split-dialog budget-report-settings-dialog" @onclick:stopPropagation="true">
+                <div class="budget-report-dialog-header">
+                    <h3 class="budget-report-dialog-title">@(Localizer?["Budget_Report_Settings"].Value ?? "Settings")</h3>
                     <button class="icon-btn" title='@(Localizer?["Btn_Close"].Value ?? "Close")' @onclick="(()=> _vm.HideSettings())"><svg><use href="icons/sprite.svg#clear" /></svg></button>
                 </div>
 

@@ -87,7 +87,7 @@ public sealed class RibbonGroupOrderPlaywrightTests
             [new AccountsApiSeedHelper.SeededPosting(DateTime.UtcNow.Date, -10m)]);
 
         var postings = await BrowserApiHelper.GetJsonAsync<List<PostingServiceDto>>(page, $"/api/postings/account/{account.AccountId}");
-        var posting = postings.Should().ContainSingle().Which;
+        var posting = Assert.Single(postings);
 
         await page.GotoAsync($"/card/postings/{posting.Id}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
@@ -110,7 +110,7 @@ public sealed class RibbonGroupOrderPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         var footers = await GetGroupFooterTextsAsync(page);
-        footers.Count.Should().Be(2);
+        Assert.Equal(2, footers.Count);
         AssertFooter(footers[0], "Verwalten", "Manage");
         AssertFooter(footers[1], "Ansicht", "View");
     }
@@ -130,7 +130,7 @@ public sealed class RibbonGroupOrderPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         var footers = await GetGroupFooterTextsAsync(page);
-        footers.Count.Should().Be(3);
+        Assert.Equal(3, footers.Count);
         AssertFooter(footers[0], "Verwalten", "Manage");
         AssertFooter(footers[1], "Ansicht", "View");
         AssertFooter(footers[2], "Berichte", "Reports");
@@ -151,7 +151,7 @@ public sealed class RibbonGroupOrderPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         var footers = await GetGroupFooterTextsAsync(page);
-        footers.Count.Should().Be(2);
+        Assert.Equal(2, footers.Count);
         AssertFooter(footers[0], "Verwalten", "Manage");
         AssertFooter(footers[1], "Ansicht", "View");
     }
@@ -171,7 +171,7 @@ public sealed class RibbonGroupOrderPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         var footers = await GetGroupFooterTextsAsync(page);
-        footers.Count.Should().Be(6);
+        Assert.Equal(6, footers.Count);
         AssertFooter(footers[0], "Verwalten", "Manage");
         AssertFooter(footers[1], "Daten", "Data");
         AssertFooter(footers[2], "Profil", "Profile");
@@ -197,8 +197,8 @@ public sealed class RibbonGroupOrderPlaywrightTests
         var action = page.Locator("button#RebuildAggregates").First;
         await action.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
         var tooltip = await action.GetAttributeAsync("title");
-        tooltip.Should().NotBeNullOrWhiteSpace("the action must carry a tooltip");
-        tooltip.Should().NotBe("Hint_RebuildAggregates", "the tooltip must be the translated text, not the raw resource key");
+        TestAssert.WithContext("the action must carry a tooltip", () => Assert.False(string.IsNullOrWhiteSpace(tooltip)));
+        TestAssert.WithContext("the tooltip must be the translated text, not the raw resource key", () => Assert.NotEqual("Hint_RebuildAggregates", tooltip));
     }
 
     private static async Task AssertNavigationGroupFirstAndLinkedGroupLastAsync(IPage page)
@@ -206,10 +206,9 @@ public sealed class RibbonGroupOrderPlaywrightTests
         var groups = page.Locator(".fm-ribbon-group");
         await groups.First.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
 
-        (await groups.First.Locator("#Back").CountAsync())
-            .Should().Be(1, "the first ribbon group must contain the Back navigation action");
-        (await groups.Last.Locator("#OpenAttachments").CountAsync())
-            .Should().Be(1, "the last ribbon group must contain a linked-information action");
+        await TestAssert.WithContextAsync("the first ribbon group must contain the Back navigation action", async () =>
+        Assert.Equal(1, (await groups.First.Locator("#Back").CountAsync())));
+        await TestAssert.WithContextAsync("the last ribbon group must contain a linked-information action", async () => Assert.Equal(1, (await groups.Last.Locator("#OpenAttachments").CountAsync())));
     }
 
     private static async Task<List<string>> GetGroupFooterTextsAsync(IPage page)
@@ -229,7 +228,7 @@ public sealed class RibbonGroupOrderPlaywrightTests
     }
 
     private static void AssertFooter(string actual, params string[] expectedAlternates)
-        => expectedAlternates.Should().Contain(actual, $"unexpected ribbon group title '{actual}'");
+        => TestAssert.WithContext($"unexpected ribbon group title '{actual}'", () => Assert.Contains(actual, expectedAlternates));
 
     private async Task<FinanceManager.Domain.Users.User> LoginNewUserAsync(IPage page, string prefix, bool isAdmin = false)
     {

@@ -71,7 +71,7 @@ public sealed class HomeMassImportPlaywrightTests
         await auth.LoginAsync(username, password);
 
         var account = await accountSeed.CreateAccountAsync($"{accountPrefix} {Guid.NewGuid():N}", "DE50700500000007882995");
-        account.Should().NotBeNull();
+        Assert.NotNull(account);
         await userSeed.EnsureSelfContactAsync(user.Id, $"Self {username}");
 
         var csv = "Umsatzanzeige;Datei erstellt am: 02.12.2025 19:04\r\n" +
@@ -90,14 +90,14 @@ public sealed class HomeMassImportPlaywrightTests
                   "02.12.2025;02.12.2025;Testempfänger;Überweisung;Ihr Einkauf;2.776,45;EUR;-206,44;EUR\r\n";
 
         var uploaded = await BrowserApiHelper.PostMultipartAsync<StatementDraftUploadResult>(page, "/api/statement-drafts/upload", fileName, "text/csv", System.Text.Encoding.UTF8.GetBytes(csv));
-        uploaded.Should().NotBeNull();
-        uploaded!.FirstDraft.Should().NotBeNull();
+        Assert.NotNull(uploaded);
+        Assert.NotNull(uploaded!.FirstDraft);
         var draftId = uploaded.FirstDraft!.DraftId;
 
         await page.GotoAsync($"/card/statement-drafts/{draftId}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await page.Locator("body").WaitForAsync();
-        page.Url.Should().Contain($"/card/statement-drafts/{draftId}");
+        Assert.Contains($"/card/statement-drafts/{draftId}", page.Url, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -147,10 +147,10 @@ public sealed class HomeMassImportPlaywrightTests
             var success = page.Locator(".import-success");
             await success.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30_000 });
 
-            (await page.Locator(".mass-import-dialog").CountAsync()).Should().Be(0,
-                because: "a recognized ING statement must import directly without the review dialog");
+            await TestAssert.WithContextAsync("a recognized ING statement must import directly without the review dialog", async () =>
+            Assert.Equal(0, (await page.Locator(".mass-import-dialog").CountAsync())));
             var detailsLink = success.Locator("a.alert-link");
-            (await detailsLink.GetAttributeAsync("href")).Should().Contain("card/statement-drafts/");
+            Assert.Contains("card/statement-drafts/", (await detailsLink.GetAttributeAsync("href")), StringComparison.Ordinal);
         }
         finally
         {
@@ -190,19 +190,16 @@ public sealed class HomeMassImportPlaywrightTests
             await dialog.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
 
             var fileName = Path.GetFileName(tempFile);
-            (await dialog.InnerTextAsync()).Should().Contain(fileName,
-                because: "the review dialog must list the unrecognized file so the user sees what was uploaded");
+            await TestAssert.WithContextAsync("the review dialog must list the unrecognized file so the user sees what was uploaded", async () => Assert.Contains(fileName, (await dialog.InnerTextAsync()), StringComparison.Ordinal));
             var errorMessage = dialog.Locator(".mass-import-entry .error");
             await errorMessage.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });
-            (await errorMessage.InnerTextAsync()).Should().NotBeNullOrWhiteSpace(
-                because: "the review dialog must surface a localized reason why the file cannot be imported");
+            await TestAssert.WithContextAsync("the review dialog must surface a localized reason why the file cannot be imported", async () => Assert.False(string.IsNullOrWhiteSpace((await errorMessage.InnerTextAsync()))));
 
             await dialog.Locator("button.btn").First.ClickAsync();
 
             await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 15_000 });
             await page.WaitForTimeoutAsync(500);
-            (await page.Locator(".confirm-dialog").CountAsync()).Should().Be(0,
-                because: "nothing is executed for a fully skipped batch, so the irreversibility warning is pointless");
+            await TestAssert.WithContextAsync("nothing is executed for a fully skipped batch, so the irreversibility warning is pointless", async () => Assert.Equal(0, (await page.Locator(".confirm-dialog").CountAsync())));
         }
         finally
         {
@@ -267,29 +264,29 @@ public sealed class HomeMassImportPlaywrightTests
             "booking.csv",
             "text/csv",
             System.Text.Encoding.UTF8.GetBytes(CreateBookingStatementCsv(account.Iban!)));
-        upload.FirstDraft.Should().NotBeNull();
+        Assert.NotNull(upload.FirstDraft);
 
         var draftId = upload.FirstDraft!.DraftId;
         var draft = await BrowserApiHelper.GetJsonAsync<StatementDraftDetailDto>(page, $"/api/statement-drafts/{draftId}?headerOnly=false");
         var firstEntryId = draft.Entries.First().Id;
 
         var errorResult = await BrowserApiHelper.PostWithStatusAsync<BookingResult>(page, $"/api/statement-drafts/{draftId}/book?forceWarnings=false");
-        errorResult.Status.Should().Be(400);
-        errorResult.Value.Should().NotBeNull();
-        errorResult.Value!.Success.Should().BeFalse();
-        errorResult.Value.HasWarnings.Should().BeFalse();
-        errorResult.Value.Validation.Messages.Should().Contain(x => x.Code == "ENTRY_NO_CONTACT");
+        Assert.Equal(400, errorResult.Status);
+        Assert.NotNull(errorResult.Value);
+        Assert.False(errorResult.Value!.Success);
+        Assert.False(errorResult.Value.HasWarnings);
+        Assert.Contains(errorResult.Value.Validation.Messages, x => x.Code == "ENTRY_NO_CONTACT");
 
         await BrowserApiHelper.PostJsonAsync(page, $"/api/statement-drafts/{draftId}/entries/{firstEntryId}/contact", new StatementDraftSetContactRequest(selfContact.Id));
         var warningResult = await BrowserApiHelper.PostWithStatusAsync<BookingResult>(page, $"/api/statement-drafts/{draftId}/book?forceWarnings=false");
-        warningResult.Status.Should().Be(428);
-        warningResult.Value.Should().NotBeNull();
-        warningResult.Value!.Success.Should().BeFalse();
-        warningResult.Value.HasWarnings.Should().BeTrue();
+        Assert.Equal(428, warningResult.Status);
+        Assert.NotNull(warningResult.Value);
+        Assert.False(warningResult.Value!.Success);
+        Assert.True(warningResult.Value.HasWarnings);
 
         await BrowserApiHelper.PostJsonAsync(page, $"/api/statement-drafts/{draftId}/entries/{firstEntryId}/savingsplan", new StatementDraftSetSavingsPlanRequest(savingsPlan.Id));
         var withSavings = await BrowserApiHelper.GetJsonAsync<StatementDraftEntryDetailDto>(page, $"/api/statement-drafts/{draftId}/entries/{firstEntryId}");
-        withSavings.Entry.SavingsPlanId.Should().Be(savingsPlan.Id);
+        Assert.Equal(savingsPlan.Id, withSavings.Entry.SavingsPlanId);
 
         var added = await BrowserApiHelper.PostJsonAsync<StatementDraftAddEntryRequest, StatementDraftDetailDto>(
             page,
@@ -301,17 +298,17 @@ public sealed class HomeMassImportPlaywrightTests
         await BrowserApiHelper.PostJsonAsync(page, $"/api/statement-drafts/{draftId}/entries/{securityEntry.Id}/security", new StatementDraftSetEntrySecurityRequest(security.Id, SecurityTransactionType.Buy, 1m, 0m, 0m));
 
         var successResult = await BrowserApiHelper.PostWithStatusAsync<BookingResult>(page, $"/api/statement-drafts/{draftId}/book?forceWarnings=true");
-        successResult.Status.Should().Be(200);
-        successResult.Value.Should().NotBeNull();
-        successResult.Value!.Success.Should().BeTrue();
+        Assert.Equal(200, successResult.Status);
+        Assert.NotNull(successResult.Value);
+        Assert.True(successResult.Value!.Success);
 
         var accountPostings = await BrowserApiHelper.GetJsonAsync<IReadOnlyList<PostingServiceDto>>(page, $"/api/postings/account/{account.Id}?skip=0&take=50");
         var savingsPostings = await BrowserApiHelper.GetJsonAsync<IReadOnlyList<PostingServiceDto>>(page, $"/api/postings/savings-plan/{savingsPlan.Id}?skip=0&take=50");
         var securityPostings = await BrowserApiHelper.GetJsonAsync<IReadOnlyList<PostingServiceDto>>(page, $"/api/postings/security/{security.Id}?skip=0&take=50");
 
-        accountPostings.Should().NotBeEmpty();
-        savingsPostings.Should().Contain(x => x.SavingsPlanId == savingsPlan.Id);
-        securityPostings.Should().Contain(x => x.SecurityId == security.Id);
+        Assert.NotEmpty(accountPostings);
+        Assert.Contains(savingsPostings, x => x.SavingsPlanId == savingsPlan.Id);
+        Assert.Contains(securityPostings, x => x.SecurityId == security.Id);
     }
 
     private static string CreateBookingStatementCsv(string iban)

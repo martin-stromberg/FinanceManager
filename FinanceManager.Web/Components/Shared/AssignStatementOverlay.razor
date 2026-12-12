@@ -10,7 +10,7 @@
 }
 else
 {
-    <div style="display:flex;flex-direction:column;gap:.5rem;">
+    <div class="assign-statement-overlay">
         @if (!string.IsNullOrWhiteSpace(Title))
         {
             <h3>@Title</h3>
@@ -23,7 +23,7 @@ else
                 <option value="@o.Key">@o.Name</option>
             }
         </select>
-        <div style="display:flex;justify-content:flex-end;gap:.5rem;">
+        <div class="assign-statement-actions">
             <button class="btn" @onclick="Close">@Localizer["Btn_Cancel"]</button>
             <button class="btn btn-primary" @onclick="Assign">@Localizer["Btn_Assign"]</button>
         </div>

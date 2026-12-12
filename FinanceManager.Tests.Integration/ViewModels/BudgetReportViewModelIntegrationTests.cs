@@ -12,7 +12,6 @@ using FinanceManager.Shared.Dtos.Budget;
 using FinanceManager.Shared.Dtos.Contacts;
 using FinanceManager.Shared.Dtos.Statements;
 using FinanceManager.Web.ViewModels.Budget;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -98,7 +97,7 @@ public sealed class BudgetReportViewModelIntegrationTests : IClassFixture<TestWe
             UseRegex: false), TestContext.Current.CancellationToken);
 
         var draft = await api.StatementDrafts_CreateAsync(ct: TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
         await api.StatementDrafts_SetAccountAsync(draft!.DraftId, account.Id, TestContext.Current.CancellationToken);
 
         var seedMonth = new DateOnly(today.Year, today.Month, 2);
@@ -114,8 +113,8 @@ public sealed class BudgetReportViewModelIntegrationTests : IClassFixture<TestWe
         await AddEntryAsync(api, draft.DraftId, new DateOnly(today.Year, today.Month, 15), -49.90m, "Verkehrsabo VABO-9000", stromContact.Id);
 
         var booking = await api.StatementDrafts_BookAsync(draft.DraftId, forceWarnings: true, ct: TestContext.Current.CancellationToken);
-        booking.Should().NotBeNull();
-        booking!.Success.Should().BeTrue();
+        Assert.NotNull(booking);
+        Assert.True(booking!.Success);
 
         var vm = CreateViewModel(api);
         await vm.ApplySettingsAsync(BudgetReportSettings.Default with
@@ -125,28 +124,28 @@ public sealed class BudgetReportViewModelIntegrationTests : IClassFixture<TestWe
             CategoryValueScope = FinanceManager.Web.ViewModels.Budget.BudgetReportValueScope.TotalRange
         });
 
-        vm.Periods.Should().HaveCount(12);
+        Assert.Equal(12, (vm.Periods).Count());
 
-        var wohnen = vm.Categories.Should().ContainSingle(c => c.Name == "Wohnen" && c.Kind == BudgetReportCategoryRowKind.Data).Subject;
-        wohnen.Budget.Should().Be(-6960m);
-        wohnen.Actual.Should().Be(-6960m);
-        wohnen.Delta.Should().Be(0m);
+        var wohnen = Assert.Single(vm.Categories, c => c.Name == "Wohnen" && c.Kind == BudgetReportCategoryRowKind.Data);
+        Assert.Equal(-6960m, wohnen.Budget);
+        Assert.Equal(-6960m, wohnen.Actual);
+        Assert.Equal(0m, wohnen.Delta);
 
-        var miete = wohnen.Purposes.Should().ContainSingle(p => p.Name == "Miete").Subject;
-        miete.Budget.Should().Be(-6000m);
-        miete.Actual.Should().Be(-6000m);
+        var miete = Assert.Single(wohnen.Purposes, p => p.Name == "Miete");
+        Assert.Equal(-6000m, miete.Budget);
+        Assert.Equal(-6000m, miete.Actual);
 
-        var strom = wohnen.Purposes.Should().ContainSingle(p => p.Name == "Strom").Subject;
-        strom.Budget.Should().Be(-960m);
-        strom.Actual.Should().Be(-960m);
+        var strom = Assert.Single(wohnen.Purposes, p => p.Name == "Strom");
+        Assert.Equal(-960m, strom.Budget);
+        Assert.Equal(-960m, strom.Actual);
 
         // The KNR-4711 "Nachzahlung" (-120) matches the Strom purpose (same contact and pattern as its
         // regular booking) but overruns that month's already-filled -80 budget slot; it therefore stays
         // attributed to the Strom purpose rather than falling into the generic Unbudgeted row. Only the
         // Verkehrsabo booking (-49.90), which matches no purpose at all, ends up here.
-        var unbudgeted = vm.Categories.Should().ContainSingle(c => c.Kind == BudgetReportCategoryRowKind.Unbudgeted).Subject;
-        unbudgeted.Actual.Should().Be(-49.90m);
-        unbudgeted.Purposes.Should().BeEmpty();
+        var unbudgeted = Assert.Single(vm.Categories, c => c.Kind == BudgetReportCategoryRowKind.Unbudgeted);
+        Assert.Equal(-49.90m, unbudgeted.Actual);
+        Assert.Empty(unbudgeted.Purposes);
     }
 
     /// <summary>
@@ -212,7 +211,7 @@ public sealed class BudgetReportViewModelIntegrationTests : IClassFixture<TestWe
             UseRegex: false), TestContext.Current.CancellationToken);
 
         var draft = await api.StatementDrafts_CreateAsync(ct: TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
         await api.StatementDrafts_SetAccountAsync(draft!.DraftId, account.Id, TestContext.Current.CancellationToken);
 
         var seedMonth = new DateOnly(today.Year, today.Month, 2);
@@ -228,8 +227,8 @@ public sealed class BudgetReportViewModelIntegrationTests : IClassFixture<TestWe
         await AddEntryAsync(api, draft.DraftId, new DateOnly(today.Year, today.Month, 15), -49.90m, "Verkehrsabo VABO-9000", stromContact.Id);
 
         var booking = await api.StatementDrafts_BookAsync(draft.DraftId, forceWarnings: true, ct: TestContext.Current.CancellationToken);
-        booking.Should().NotBeNull();
-        booking!.Success.Should().BeTrue();
+        Assert.NotNull(booking);
+        Assert.True(booking!.Success);
 
         var vm = CreateViewModel(api);
         await vm.ApplySettingsAsync(BudgetReportSettings.Default with
@@ -239,46 +238,46 @@ public sealed class BudgetReportViewModelIntegrationTests : IClassFixture<TestWe
             CategoryValueScope = FinanceManager.Web.ViewModels.Budget.BudgetReportValueScope.LastInterval
         });
 
-        vm.Periods.Should().HaveCount(12);
+        Assert.Equal(12, (vm.Periods).Count());
 
-        var wohnen = vm.Categories.Should().ContainSingle(c => c.Name == "Wohnen" && c.Kind == BudgetReportCategoryRowKind.Data).Subject;
-        wohnen.Budget.Should().Be(-580m);
-        wohnen.Actual.Should().Be(-580m);
-        wohnen.Delta.Should().Be(0m);
+        var wohnen = Assert.Single(vm.Categories, c => c.Name == "Wohnen" && c.Kind == BudgetReportCategoryRowKind.Data);
+        Assert.Equal(-580m, wohnen.Budget);
+        Assert.Equal(-580m, wohnen.Actual);
+        Assert.Equal(0m, wohnen.Delta);
 
-        var miete = wohnen.Purposes.Should().ContainSingle(p => p.Name == "Miete").Subject;
-        miete.Budget.Should().Be(-500m);
-        miete.Actual.Should().Be(-500m);
+        var miete = Assert.Single(wohnen.Purposes, p => p.Name == "Miete");
+        Assert.Equal(-500m, miete.Budget);
+        Assert.Equal(-500m, miete.Actual);
 
-        var strom = wohnen.Purposes.Should().ContainSingle(p => p.Name == "Strom").Subject;
-        strom.Budget.Should().Be(-80m);
-        strom.Actual.Should().Be(-80m);
+        var strom = Assert.Single(wohnen.Purposes, p => p.Name == "Strom");
+        Assert.Equal(-80m, strom.Budget);
+        Assert.Equal(-80m, strom.Actual);
 
         await vm.ShowPurposePostingsAsync(strom);
-        vm.PurposePostingsVisible.Should().BeTrue();
-        vm.PurposePostingsKind.Should().Be(BudgetReportViewModel.PostingsOverlayKind.Purpose);
-        vm.PurposePostingsPurpose.Should().NotBeNull();
-        vm.PurposePostings.Should().ContainSingle();
-        vm.PurposePostings[0].IsValuedForBudgetPurpose.Should().BeTrue();
-        vm.PurposePostings[0].Posting.Amount.Should().Be(-80m);
-        vm.PurposePostings[0].Posting.ContactId.Should().Be(stromContact.Id);
-        vm.PurposePostings[0].Posting.Subject.Should().Contain("KNR-4711");
-        vm.PurposePostings[0].Posting.Description.Should().Be("Lastschrift");
+        Assert.True(vm.PurposePostingsVisible);
+        Assert.Equal(BudgetReportViewModel.PostingsOverlayKind.Purpose, vm.PurposePostingsKind);
+        Assert.NotNull(vm.PurposePostingsPurpose);
+        Assert.Single(vm.PurposePostings);
+        Assert.True(vm.PurposePostings[0].IsValuedForBudgetPurpose);
+        Assert.Equal(-80m, vm.PurposePostings[0].Posting.Amount);
+        Assert.Equal(stromContact.Id, vm.PurposePostings[0].Posting.ContactId);
+        Assert.Contains("KNR-4711", vm.PurposePostings[0].Posting.Subject, StringComparison.Ordinal);
+        Assert.Equal("Lastschrift", vm.PurposePostings[0].Posting.Description);
 
         await vm.ShowUnbudgetedPostingsAsync();
-        vm.PurposePostingsVisible.Should().BeTrue();
-        vm.PurposePostingsKind.Should().Be(BudgetReportViewModel.PostingsOverlayKind.Unbudgeted);
-        vm.PurposePostingsPurpose.Should().BeNull();
-        vm.PurposePostings.Should().ContainSingle();
-        vm.PurposePostings[0].IsValuedForBudgetPurpose.Should().BeTrue();
-        vm.PurposePostings[0].Posting.Amount.Should().Be(-49.90m);
-        vm.PurposePostings[0].Posting.ContactId.Should().Be(stromContact.Id);
-        vm.PurposePostings[0].Posting.Description.Should().Be("Lastschrift");
-        vm.PurposePostings[0].Posting.Subject.Should().Contain("Verkehrsabo");
+        Assert.True(vm.PurposePostingsVisible);
+        Assert.Equal(BudgetReportViewModel.PostingsOverlayKind.Unbudgeted, vm.PurposePostingsKind);
+        Assert.Null(vm.PurposePostingsPurpose);
+        Assert.Single(vm.PurposePostings);
+        Assert.True(vm.PurposePostings[0].IsValuedForBudgetPurpose);
+        Assert.Equal(-49.90m, vm.PurposePostings[0].Posting.Amount);
+        Assert.Equal(stromContact.Id, vm.PurposePostings[0].Posting.ContactId);
+        Assert.Equal("Lastschrift", vm.PurposePostings[0].Posting.Description);
+        Assert.Contains("Verkehrsabo", vm.PurposePostings[0].Posting.Subject, StringComparison.Ordinal);
 
-        var unbudgeted = vm.Categories.Should().ContainSingle(c => c.Kind == BudgetReportCategoryRowKind.Unbudgeted).Subject;
-        unbudgeted.Actual.Should().Be(-49.90m);
-        unbudgeted.Purposes.Should().BeEmpty();
+        var unbudgeted = Assert.Single(vm.Categories, c => c.Kind == BudgetReportCategoryRowKind.Unbudgeted);
+        Assert.Equal(-49.90m, unbudgeted.Actual);
+        Assert.Empty(unbudgeted.Purposes);
     }
 
     /// <summary>
@@ -321,14 +320,14 @@ public sealed class BudgetReportViewModelIntegrationTests : IClassFixture<TestWe
             UseRegex: false), TestContext.Current.CancellationToken);
 
         var draft = await api.StatementDrafts_CreateAsync(ct: TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
         await api.StatementDrafts_SetAccountAsync(draft!.DraftId, account.Id, TestContext.Current.CancellationToken);
         await AddEntryAsync(api, draft.DraftId, ruleStart.AddDays(3), -12.50m, "VEREIN Beitrag", contact.Id);
         await AddEntryAsync(api, draft.DraftId, ruleStart.AddDays(4), 9.40m, "VEREIN Erstattung", contact.Id, "Gutschrift");
 
         var booking = await api.StatementDrafts_BookAsync(draft.DraftId, forceWarnings: true, ct: TestContext.Current.CancellationToken);
-        booking.Should().NotBeNull();
-        booking!.Success.Should().BeTrue();
+        Assert.NotNull(booking);
+        Assert.True(booking!.Success);
 
         var vm = CreateViewModel(api);
         await vm.ApplySettingsAsync(BudgetReportSettings.Default with
@@ -338,22 +337,22 @@ public sealed class BudgetReportViewModelIntegrationTests : IClassFixture<TestWe
             CategoryValueScope = FinanceManager.Web.ViewModels.Budget.BudgetReportValueScope.LastInterval
         });
 
-        var categoryRow = vm.Categories.Should().ContainSingle(c => c.Name == "Freizeit" && c.Kind == BudgetReportCategoryRowKind.Data).Subject;
-        var purposeRow = categoryRow.Purposes.Should().ContainSingle(p => p.Name == "Verein").Subject;
-        purposeRow.Actual.Should().Be(-12.50m);
+        var categoryRow = Assert.Single(vm.Categories, c => c.Name == "Freizeit" && c.Kind == BudgetReportCategoryRowKind.Data);
+        var purposeRow = Assert.Single(categoryRow.Purposes, p => p.Name == "Verein");
+        Assert.Equal(-12.50m, purposeRow.Actual);
 
         await vm.ShowPurposePostingsAsync(purposeRow);
 
-        vm.PurposePostings.Should().HaveCount(2);
-        vm.PurposePostings.Single(p => p.Posting.Amount == -12.50m).IsValuedForBudgetPurpose.Should().BeTrue();
-        vm.PurposePostings.Single(p => p.Posting.Amount == 9.40m).IsValuedForBudgetPurpose.Should().BeFalse();
+        Assert.Equal(2, (vm.PurposePostings).Count());
+        Assert.True(vm.PurposePostings.Single(p => p.Posting.Amount == -12.50m).IsValuedForBudgetPurpose);
+        Assert.False(vm.PurposePostings.Single(p => p.Posting.Amount == 9.40m).IsValuedForBudgetPurpose);
 
         // The sign-mismatched "Erstattung" (9.40) is shown at its own purpose (asserted above) and must
         // therefore NOT also appear in the general Unbudgeted list - that list is reserved for postings
         // that matched no budget purpose whatsoever.
         await vm.ShowUnbudgetedPostingsAsync();
 
-        vm.PurposePostings.Should().NotContain(p => p.Posting.Amount == 9.40m);
+        Assert.DoesNotContain(vm.PurposePostings, p => p.Posting.Amount == 9.40m);
     }
 
     /// <summary>
@@ -418,23 +417,23 @@ public sealed class BudgetReportViewModelIntegrationTests : IClassFixture<TestWe
         var (_, _, contentBytes) = await api.Budgets_ExportAsync(request, TestContext.Current.CancellationToken);
 
         var sheets = ReadXlsxSheets(contentBytes);
-        var rows = sheets.Values.Should().ContainSingle(sheetRows => sheetRows.Any(r =>
+        var rows = Assert.Single(sheets.Values, sheetRows => sheetRows.Any(r =>
             string.Equals(GetText(r, "Category", "Kategorie"), "Unterhaltung & Aktivitaeten", StringComparison.OrdinalIgnoreCase)
-            && string.IsNullOrWhiteSpace(GetText(r, "Purpose", "Zweck")))).Subject;
+            && string.IsNullOrWhiteSpace(GetText(r, "Purpose", "Zweck"))));
 
-        var category = rows.Should().ContainSingle(r =>
+        var category = Assert.Single(rows, r =>
             string.Equals(GetText(r, "Category", "Kategorie"), "Unterhaltung & Aktivitaeten", StringComparison.OrdinalIgnoreCase)
-            && string.IsNullOrWhiteSpace(GetText(r, "Purpose", "Zweck"))).Subject;
-        GetDecimal(category, "Budget").Should().Be(-40m);
-        GetDecimal(category, "Actual", "Ist").Should().Be(-30m);
-        GetDecimal(category, "Delta", "Abweichung").Should().Be(10m);
+            && string.IsNullOrWhiteSpace(GetText(r, "Purpose", "Zweck")));
+        Assert.Equal(-40m, GetDecimal(category, "Budget"));
+        Assert.Equal(-30m, GetDecimal(category, "Actual", "Ist"));
+        Assert.Equal(10m, GetDecimal(category, "Delta", "Abweichung"));
 
-        var streaming = rows.Should().ContainSingle(r =>
+        var streaming = Assert.Single(rows, r =>
             string.Equals(GetText(r, "Category", "Kategorie"), "Unterhaltung & Aktivitaeten", StringComparison.OrdinalIgnoreCase)
-            && string.Equals(GetText(r, "Purpose", "Zweck"), "Streaming", StringComparison.OrdinalIgnoreCase)).Subject;
-        GetDecimal(streaming, "Budget").Should().Be(-10m);
-        GetDecimal(streaming, "Actual", "Ist").Should().Be(0m);
-        GetDecimal(streaming, "Delta", "Abweichung").Should().Be(10m);
+            && string.Equals(GetText(r, "Purpose", "Zweck"), "Streaming", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(-10m, GetDecimal(streaming, "Budget"));
+        Assert.Equal(0m, GetDecimal(streaming, "Actual", "Ist"));
+        Assert.Equal(10m, GetDecimal(streaming, "Delta", "Abweichung"));
     }
 
     private async Task<FinanceManager.Shared.ApiClient> CreateAuthenticatedApiClientAsync()
@@ -529,41 +528,41 @@ public sealed class BudgetReportViewModelIntegrationTests : IClassFixture<TestWe
         await api.BudgetRules_CreateAsync(new BudgetRuleCreateRequest(streamingPurpose.Id, null, -10m, BudgetIntervalType.Monthly, null, ruleStart, null));
 
         var draft = await api.StatementDrafts_CreateAsync();
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
         await api.StatementDrafts_SetAccountAsync(draft!.DraftId, account.Id);
 
         await AddEntryAsync(api, draft.DraftId, ruleStart.AddDays(2), -15m, "Fitnessstudio Beitrag", fitnessContact.Id);
         await AddEntryAsync(api, draft.DraftId, ruleStart.AddDays(3), -15m, "Gluecksspiel Einsatz", gamblingContact.Id);
 
         var booking = await api.StatementDrafts_BookAsync(draft.DraftId, forceWarnings: true);
-        booking.Should().NotBeNull();
-        booking!.Success.Should().BeTrue();
+        Assert.NotNull(booking);
+        Assert.True(booking!.Success);
 
         return asOfDate;
     }
 
     private static void AssertEntertainmentBudget(BudgetReportViewModel vm)
     {
-        var category = vm.Categories.Should().ContainSingle(c =>
-            c.Name == "Unterhaltung & Aktivitaeten" && c.Kind == BudgetReportCategoryRowKind.Data).Subject;
-        category.Budget.Should().Be(-40m);
-        category.Actual.Should().Be(-30m);
-        category.Delta.Should().Be(10m);
+        var category = Assert.Single(vm.Categories, c =>
+            c.Name == "Unterhaltung & Aktivitaeten" && c.Kind == BudgetReportCategoryRowKind.Data);
+        Assert.Equal(-40m, category.Budget);
+        Assert.Equal(-30m, category.Actual);
+        Assert.Equal(10m, category.Delta);
 
-        var fitness = category.Purposes.Should().ContainSingle(p => p.Name == "Fitnessstudio").Subject;
-        fitness.Budget.Should().Be(-15m);
-        fitness.Actual.Should().Be(-15m);
-        fitness.Delta.Should().Be(0m);
+        var fitness = Assert.Single(category.Purposes, p => p.Name == "Fitnessstudio");
+        Assert.Equal(-15m, fitness.Budget);
+        Assert.Equal(-15m, fitness.Actual);
+        Assert.Equal(0m, fitness.Delta);
 
-        var gambling = category.Purposes.Should().ContainSingle(p => p.Name == "Gluecksspiel").Subject;
-        gambling.Budget.Should().Be(-15m);
-        gambling.Actual.Should().Be(-15m);
-        gambling.Delta.Should().Be(0m);
+        var gambling = Assert.Single(category.Purposes, p => p.Name == "Gluecksspiel");
+        Assert.Equal(-15m, gambling.Budget);
+        Assert.Equal(-15m, gambling.Actual);
+        Assert.Equal(0m, gambling.Delta);
 
-        var streaming = category.Purposes.Should().ContainSingle(p => p.Name == "Streaming").Subject;
-        streaming.Budget.Should().Be(-10m);
-        streaming.Actual.Should().Be(0m);
-        streaming.Delta.Should().Be(10m);
+        var streaming = Assert.Single(category.Purposes, p => p.Name == "Streaming");
+        Assert.Equal(-10m, streaming.Budget);
+        Assert.Equal(0m, streaming.Actual);
+        Assert.Equal(10m, streaming.Delta);
     }
 
     private static Dictionary<string, List<Dictionary<string, object>>> ReadXlsxSheets(byte[] contentBytes)
@@ -575,7 +574,7 @@ public sealed class BudgetReportViewModelIntegrationTests : IClassFixture<TestWe
         var result = new Dictionary<string, List<Dictionary<string, object>>>(StringComparer.OrdinalIgnoreCase);
 
         var workbookEntry = archive.GetEntry("xl/workbook.xml");
-        workbookEntry.Should().NotBeNull();
+        Assert.NotNull(workbookEntry);
         using var workbookStream = workbookEntry!.Open();
         var workbook = XDocument.Load(workbookStream);
 
@@ -710,7 +709,7 @@ public sealed class BudgetReportViewModelIntegrationTests : IClassFixture<TestWe
     private static decimal GetDecimal(IReadOnlyDictionary<string, object> row, params string[] keys)
     {
         var value = GetValue(row, keys);
-        value.Should().BeOfType<decimal>();
+        Assert.IsType<decimal>(value);
         return (decimal)value;
     }
 
@@ -739,17 +738,17 @@ public sealed class BudgetReportViewModelIntegrationTests : IClassFixture<TestWe
         var draft = await api.StatementDrafts_AddEntryAsync(
             draftId,
             new StatementDraftAddEntryRequest(bookingDate.ToDateTime(TimeOnly.MinValue), amount, subject));
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
 
         var entry = draft!.Entries.Single(e => e.Subject == subject && e.Amount == amount);
         var updatedCore = await api.StatementDrafts_UpdateEntryCoreAsync(
             draftId,
             entry.Id,
             new StatementDraftUpdateEntryCoreRequest(entry.BookingDate, entry.ValutaDate, entry.Amount, entry.Subject, entry.RecipientName, null, bookingDescription));
-        updatedCore.Should().NotBeNull();
+        Assert.NotNull(updatedCore);
 
         var updated = await api.StatementDrafts_SetEntryContactAsync(draftId, entry.Id, new StatementDraftSetContactRequest(contactId));
-        updated.Should().NotBeNull();
+        Assert.NotNull(updated);
     }
 
     private sealed class TestCurrentUserService : ICurrentUserService

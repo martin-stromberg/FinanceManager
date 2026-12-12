@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -46,14 +45,14 @@ public class ApiClientNotificationsTests : IClassFixture<TestWebApplicationFacto
         await EnsureAuthenticatedAsync(api);
 
         var items = await api.Notifications_ListAsync(TestContext.Current.CancellationToken);
-        items.Should().NotBeNull();
+        Assert.NotNull(items);
         // Initially might be empty; we just validate the call.
 
         if (items.Count > 0)
         {
             var first = items.First();
             var ok = await api.Notifications_DismissAsync(first.Id, TestContext.Current.CancellationToken);
-            ok.Should().BeTrue();
+            Assert.True(ok);
         }
     }
 }

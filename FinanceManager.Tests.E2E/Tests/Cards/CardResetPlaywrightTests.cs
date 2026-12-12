@@ -48,7 +48,7 @@ public sealed class CardResetPlaywrightTests
 
         var nameInput = FieldInput(page, "Name");
         await nameInput.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
-        (await nameInput.InputValueAsync()).Should().Be(originalName);
+        Assert.Equal(originalName, (await nameInput.InputValueAsync()));
 
         var resetButton = page.Locator("button#Reset");
         var saveButton = page.Locator("button#Save");
@@ -86,7 +86,7 @@ public sealed class CardResetPlaywrightTests
 
         var nameInput = FieldInput(page, "Name");
         await nameInput.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
-        (await nameInput.InputValueAsync()).Should().Be(prefillName);
+        Assert.Equal(prefillName, (await nameInput.InputValueAsync()));
 
         await nameInput.FillAsync(discardedName);
         await Microsoft.Playwright.Assertions.Expect(page.Locator("button#Reset")).ToBeEnabledAsync();
@@ -96,8 +96,7 @@ public sealed class CardResetPlaywrightTests
         await Microsoft.Playwright.Assertions.Expect(page.Locator("button#Reset")).ToBeDisabledAsync();
 
         var contacts = await BrowserApiHelper.GetJsonAsync<List<ContactDto>>(page, "/api/contacts");
-        contacts.Should().NotContain(c => c.Name == discardedName,
-            "a reset in create mode must not persist the discarded input");
+        TestAssert.WithContext("a reset in create mode must not persist the discarded input", () => Assert.DoesNotContain(contacts, c => c.Name == discardedName));
     }
 
     /// <summary>
@@ -122,7 +121,7 @@ public sealed class CardResetPlaywrightTests
 
         var nameInput = FieldInput(page, "Name");
         await nameInput.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
-        (await nameInput.InputValueAsync()).Should().Be(originalName);
+        Assert.Equal(originalName, (await nameInput.InputValueAsync()));
 
         var resetButton = page.Locator("button#Reset");
         await Microsoft.Playwright.Assertions.Expect(resetButton).ToBeDisabledAsync();
@@ -168,16 +167,14 @@ public sealed class CardResetPlaywrightTests
                 new McpAccessCreateRequest(originalName, null, (short)McpAccessLevel.Individuell, (short)McpApprovalMode.PerAction, null, null, new[] { scope }));
 
             var detail = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{created.Access.Id}");
-            detail.EffectiveScopes.Should().ContainSingle(
-                s => s.DataType == (short)McpDataType.Postings && s.Right == (short)McpRightKind.Read,
-                "the seeded individual scope profile must persist before the reset test starts");
+            TestAssert.WithContext("the seeded individual scope profile must persist before the reset test starts", () => Assert.Single(detail.EffectiveScopes, s => s.DataType == (short)McpDataType.Postings && s.Right == (short)McpRightKind.Read));
 
             await page.GotoAsync($"/card/mcp-accesses/{created.Access.Id}");
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
             var nameInput = FieldInput(page, "Name");
             await nameInput.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
-            (await nameInput.InputValueAsync()).Should().Be(originalName);
+            Assert.Equal(originalName, (await nameInput.InputValueAsync()));
 
             var resetButton = page.Locator("button#Reset");
             await Microsoft.Playwright.Assertions.Expect(resetButton).ToBeDisabledAsync();
@@ -192,9 +189,7 @@ public sealed class CardResetPlaywrightTests
 
             // Scopes persist only through the central ribbon save — this Reset must not write them.
             var afterReset = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{created.Access.Id}");
-            afterReset.EffectiveScopes.Should().ContainSingle(
-                s => s.DataType == (short)McpDataType.Postings && s.Right == (short)McpRightKind.Read,
-                "the scope profile must survive a card-field reset unchanged");
+            TestAssert.WithContext("the scope profile must survive a card-field reset unchanged", () => Assert.Single(afterReset.EffectiveScopes, s => s.DataType == (short)McpDataType.Postings && s.Right == (short)McpRightKind.Read));
         }
         finally
         {

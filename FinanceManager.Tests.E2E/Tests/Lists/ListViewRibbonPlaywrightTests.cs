@@ -56,14 +56,14 @@ public sealed class ListViewRibbonPlaywrightTests
         // "Neu laden" must keep the search term and the filtered result.
         await reload.ClickAsync();
         await WaitForRowAsync(page, "AlphaSec");
-        (await EvaluateRowCountAsync(page, "BetaSec")).Should().Be(0, "Reload must keep the active search term");
-        (await page.Locator("input.list-filter-search").InputValueAsync()).Should().Be("alphasec");
+        await TestAssert.WithContextAsync("Reload must keep the active search term", async () => Assert.Equal(0, (await EvaluateRowCountAsync(page, "BetaSec"))));
+        Assert.Equal("alphasec", (await page.Locator("input.list-filter-search").InputValueAsync()));
 
         // "Suche zurücksetzen" must clear the term, reload the full list and deactivate itself.
         await clearSearch.ClickAsync();
         await WaitForRowAsync(page, "AlphaSec");
         await WaitForRowAsync(page, "BetaSec");
-        (await page.Locator("input.list-filter-search").InputValueAsync()).Should().BeEmpty();
+        Assert.Empty((await page.Locator("input.list-filter-search").InputValueAsync()));
         await WaitForDisabledStateAsync(page, "button#ClearSearch", disabled: true);
         await CaptureAsync(page, "s1-securities-view-ribbon-cleared");
     }

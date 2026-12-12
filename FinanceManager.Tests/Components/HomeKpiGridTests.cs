@@ -31,6 +31,7 @@ public sealed class HomeKpiGridTests : BunitContext
         Services.AddSingleton(typeof(IStringLocalizer<Pages>), new PagesStringLocalizer());
         Services.AddSingleton(TimeProvider.System);
         Services.AddSingleton<IConfirmationService>(Mock.Of<IConfirmationService>());
+        Services.AddSingleton<FinanceManager.Web.Services.IFmCssVarsInterop, FinanceManager.Tests.TestHelpers.NoOpFmCssVarsInterop>();
     }
 
     /// <summary>

@@ -120,7 +120,7 @@ public sealed class AccountsOverviewStatisticsPlaywrightTests
         var nonMatchingRows = await page.Locator(".generic-list-mobile-card:visible, tbody tr:visible")
             .Filter(new() { HasText = nonMatchName })
             .CountAsync();
-        nonMatchingRows.Should().Be(0);
+        Assert.Equal(0, nonMatchingRows);
 
         await list.ClearSearchAsync();
         await list.WaitForAccountVisibleAsync(nonMatchName);
@@ -217,7 +217,7 @@ public sealed class AccountsOverviewStatisticsPlaywrightTests
         await ExpectTextAnyAsync(list.StatisticsTile, "Negative balances", "Negative Salden");
         await ExpectTextAnyAsync(list.StatisticsTile, "Zero balances", "Nullsalden");
         await ExpectTextAnyAsync(list.StatisticsTile, "Share of absolute balance volume", "Anteil am absoluten Saldenvolumen");
-        (await list.StatisticsTile.Locator(".donut-segment").CountAsync()).Should().BeGreaterThan(0);
+        TestAssert.GreaterThan((await list.StatisticsTile.Locator(".donut-segment").CountAsync()), 0);
     }
 
     /// <summary>
@@ -308,7 +308,7 @@ public sealed class AccountsOverviewStatisticsPlaywrightTests
         await list.WaitForStatisticsStateAsync("Loaded");
         await list.SearchAccountsAsync(alpha, alpha);
         await ExpectAmountAsync(list.StatisticsKpi("Total"), 10);
-        (await list.CountVisibleRowsAsync(beta)).Should().Be(0);
+        Assert.Equal(0, (await list.CountVisibleRowsAsync(beta)));
 
         await list.ClearSearchAsync();
 
@@ -371,7 +371,7 @@ public sealed class AccountsOverviewStatisticsPlaywrightTests
         await list.WaitForStatisticsStateAsync("Loaded");
 
         await ExpectAmountAsync(list.StatisticsKpi("Total"), 5);
-        (await list.CountVisibleRowsAsync(foreignName)).Should().Be(0);
+        Assert.Equal(0, (await list.CountVisibleRowsAsync(foreignName)));
         await Microsoft.Playwright.Assertions.Expect(list.StatisticsTile).Not.ToContainTextAsync("Foreign Bank");
         await Microsoft.Playwright.Assertions.Expect(list.StatisticsTile).Not.ToContainTextAsync("999");
     }

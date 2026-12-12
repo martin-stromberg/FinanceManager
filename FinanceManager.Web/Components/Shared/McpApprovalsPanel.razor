@@ -6,11 +6,11 @@
 
 @if (Provider is not null)
 {
-    <div class="mcp-approvals" style="display:flex;flex-direction:column;gap:.75rem;margin-top:1.25rem;">
+    <div class="mcp-approvals">
 
         @if (Provider.IsMcpDisabled)
         {
-            <div class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;color:var(--muted);">
+            <div class="mcp-section is-muted">
                 @L["Mcp_Disabled_Hint"]
             </div>
         }
@@ -21,25 +21,25 @@
             @if (Provider.Accesses.Any(a => (McpApprovalMode)a.ApprovalMode == McpApprovalMode.PreApproved
                     && (McpAccessStatus)a.Status == McpAccessStatus.Active))
             {
-                <div role="alert" style="padding:.6rem .9rem;border:1px solid rgba(230,160,60,.5);background:rgba(230,160,60,.08);border-radius:6px;">
+                <div role="alert" class="mcp-alert-banner">
                     @L["McpApproval_PreApproved_Banner"]
                 </div>
             }
 
             @* View switch + filters (ui-konzept.md §4.6) *@
-            <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;">
-                <div style="display:flex;flex-wrap:wrap;gap:.75rem;align-items:end;">
-                    <div style="display:flex;gap:.4rem;">
-                        <button type="button" class="btn" style="@(!Provider.ShowHistory ? "border-color:var(--accent,#4c8dff);" : string.Empty)"
+            <section class="mcp-section">
+                <div class="mcp-filter-toolbar">
+                    <div class="mcp-view-toggle">
+                        <button type="button" class="btn@(!Provider.ShowHistory ? " is-selected" : string.Empty)"
                                 @onclick="@(() => Provider.SetHistoryAsync(false))">@L["McpApproval_View_Inbox"]</button>
-                        <button type="button" class="btn" style="@(Provider.ShowHistory ? "border-color:var(--accent,#4c8dff);" : string.Empty)"
+                        <button type="button" class="btn@(Provider.ShowHistory ? " is-selected" : string.Empty)"
                                 @onclick="@(() => Provider.SetHistoryAsync(true))">@L["McpApproval_View_History"]</button>
                     </div>
                     @if (Provider.ShowHistory)
                     {
-                        <label style="display:flex;flex-direction:column;gap:.2rem;font-size:.9rem;">
-                            <span style="color:var(--muted);">@L["McpApproval_Filter_Status"]</span>
-                            <select class="card-input" style="min-width:10rem;" value="@(Provider.FilterStatus?.ToString() ?? string.Empty)" @onchange="OnStatusChanged">
+                        <label class="mcp-filter-field">
+                            <span class="fm-muted">@L["McpApproval_Filter_Status"]</span>
+                            <select class="card-input mcp-status-select" value="@(Provider.FilterStatus?.ToString() ?? string.Empty)" @onchange="OnStatusChanged">
                                 <option value="">@L["McpApproval_Filter_AllStatuses"]</option>
                                 @foreach (var s in _decidedStatuses)
                                 {
@@ -48,9 +48,9 @@
                             </select>
                         </label>
                     }
-                    <label style="display:flex;flex-direction:column;gap:.2rem;font-size:.9rem;">
-                        <span style="color:var(--muted);">@L["McpAudit_Filter_Access"]</span>
-                        <select class="card-input" style="min-width:11rem;" value="@(Provider.FilterAccessId?.ToString() ?? string.Empty)" @onchange="OnAccessChanged">
+                    <label class="mcp-filter-field">
+                        <span class="fm-muted">@L["McpAudit_Filter_Access"]</span>
+                        <select class="card-input mcp-access-select" value="@(Provider.FilterAccessId?.ToString() ?? string.Empty)" @onchange="OnAccessChanged">
                             <option value="">@L["McpAudit_Filter_AllAccesses"]</option>
                             @foreach (var a in Provider.Accesses)
                             {
@@ -58,9 +58,9 @@
                             }
                         </select>
                     </label>
-                    <label style="display:flex;flex-direction:column;gap:.2rem;font-size:.9rem;">
-                        <span style="color:var(--muted);">@L["McpAudit_Filter_Tool"]</span>
-                        <input class="card-input" style="width:12rem;" placeholder="fm_*" value="@Provider.FilterToolName" @onchange="OnToolChanged" />
+                    <label class="mcp-filter-field">
+                        <span class="fm-muted">@L["McpAudit_Filter_Tool"]</span>
+                        <input class="card-input mcp-tool-input" placeholder="@L["Mcp_Filter_ToolPlaceholder"]" value="@Provider.FilterToolName" @onchange="OnToolChanged" />
                     </label>
                     <button type="button" class="btn" @onclick="@(() => Provider.ApplyFiltersAsync())">@L["McpAudit_Filter_Apply"]</button>
                     <button type="button" class="btn" @onclick="@(() => Provider.ClearFiltersAsync())">@L["McpAudit_Filter_Clear"]</button>
@@ -70,7 +70,7 @@
             @* Batch bar (pending inbox only) *@
             @if (!Provider.ShowHistory && Provider.SelectedIds.Count > 0)
             {
-                <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.6rem 1rem;display:flex;gap:.5rem;align-items:center;">
+                <section class="mcp-section is-compact mcp-batch-bar">
                     <span>@string.Format(L["McpApproval_Batch_Selected"].Value, Provider.SelectedIds.Count)</span>
                     <button type="button" class="btn" disabled="@Provider.Busy" @onclick="@(() => Provider.ApproveSelectedAsync())">@L["McpApproval_Batch_Approve"]</button>
                     <button type="button" class="btn" disabled="@Provider.Busy" @onclick="RejectSelectedAsync">@L["McpApproval_Batch_Reject"]</button>
@@ -78,24 +78,24 @@
             }
             @if (Provider.LastBatchResult is { Count: > 0 } batch)
             {
-                <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.6rem 1rem;font-size:.85rem;">
+                <section class="mcp-section is-compact mcp-batch-result">
                     @string.Format(L["McpApproval_Batch_Result"].Value, batch.Count(b => b.Succeeded), batch.Count)
                     @foreach (var item in batch.Where(b => !b.Succeeded))
                     {
-                        <div style="color:#e66;"><code>@item.RequestId</code>: @ErrText(item.ErrorCode)</div>
+                        <div class="mcp-batch-error"><code>@item.RequestId</code>: @ErrText(item.ErrorCode)</div>
                     }
                 </section>
             }
 
             @* Request list *@
-            <section class="mcp-section" style="border:1px solid var(--border,#444);border-radius:6px;padding:.75rem 1rem;">
+            <section class="mcp-section">
                 @if (Provider.Loading && Provider.Items.Count == 0)
                 {
-                    <div style="color:var(--muted);">@L["General_Loading"]</div>
+                    <div class="fm-muted">@L["General_Loading"]</div>
                 }
                 else if (Provider.Items.Count == 0)
                 {
-                    <div style="color:var(--muted);">@(Provider.ShowHistory ? L["McpApproval_History_Empty"].Value : L["McpApproval_Inbox_Empty"].Value)</div>
+                    <div class="fm-muted">@(Provider.ShowHistory ? L["McpApproval_History_Empty"].Value : L["McpApproval_Inbox_Empty"].Value)</div>
                 }
                 else
                 {
@@ -104,31 +104,31 @@
                         var expanded = Provider.ExpandedId == r.Id;
                         var isPending = r.Status == (short)AiActionRequestStatus.Pending;
                         var remaining = r.ExpiresUtc - DateTime.UtcNow;
-                        <div style="border-top:1px solid var(--border,#333);padding:.4rem 0;">
-                            <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;">
+                        <div class="mcp-request-row">
+                            <div class="mcp-request-line">
                                 @if (!Provider.ShowHistory && isPending)
                                 {
                                     <input type="checkbox" checked="@Provider.SelectedIds.Contains(r.Id)" @onchange="@(() => Provider.ToggleSelected(r.Id))" />
                                 }
-                                <span style="color:var(--muted);font-size:.85rem;min-width:8rem;">@r.RequestedUtc.ToString("g")</span>
-                                <span style="font-size:.75rem;padding:.05rem .4rem;border:1px solid var(--border,#555);border-radius:10px;color:@StatusColor(r.Status);">
+                                <span class="mcp-request-time">@r.RequestedUtc.ToString("g")</span>
+                                <span class="mcp-status-badge @StatusClass(r.Status)">
                                     @StatusText(r.Status)
                                 </span>
                                 @if ((r.EffectPreview?.IsDestructive) ?? McpApprovalCenterViewModel.IsDestructive(r.ToolName, r.ActionKey))
                                 {
-                                    <span style="font-size:.75rem;padding:.05rem .4rem;border:1px solid #a33;border-radius:10px;color:#e88;">@L["McpApproval_Destructive"]</span>
+                                    <span class="mcp-destructive-badge">@L["McpApproval_Destructive"]</span>
                                 }
                                 @* Localized process label + compact effect from the server-side
                                    EffectPreview (ui-konzept.md §4.6) — the technical fm_* name
                                    stays in the detail view. *@
-                                <span>@r.McpAccessName · @ToolText(r.ToolName): <span style="color:var(--muted);">@EffectText(r)</span></span>
+                                <span>@r.McpAccessName · @ToolText(r.ToolName): <span class="fm-muted">@EffectText(r)</span></span>
                                 @if (isPending)
                                 {
-                                    <span style="font-size:.8rem;color:@(remaining < TimeSpan.FromHours(24) ? "#e6a03c" : "var(--muted)");">
+                                    <span class="mcp-expiry@(remaining < TimeSpan.FromHours(24) ? " is-soon" : string.Empty)">
                                         @string.Format(L["McpApproval_ExpiresIn"].Value, remaining.Days * 24 + remaining.Hours, remaining.Minutes)
                                     </span>
                                 }
-                                <span style="margin-left:auto;color:var(--muted);font-size:.8rem;cursor:pointer;" @onclick="@(() => Provider.ToggleDetailsAsync(r.Id))">
+                                <span class="mcp-detail-toggle" @onclick="@(() => Provider.ToggleDetailsAsync(r.Id))">
                                     @(expanded ? L["McpAudit_Detail_Hide"].Value : L["McpAudit_Detail_Show"].Value)
                                 </span>
                             </div>
@@ -137,82 +137,82 @@
                             {
                                 @if (Provider.Detail is { } d)
                                 {
-                                    <div style="margin:.4rem 0 .4rem 2rem;font-size:.9rem;">
-                                        <table style="border-collapse:collapse;">
+                                    <div class="mcp-request-detail">
+                                        <table class="mcp-detail-table">
                                             <tbody>
-                                                <tr><td style="color:var(--muted);padding:.1rem .6rem .1rem 0;">@L["McpApproval_Detail_RequestId"]</td><td><code>@d.Id</code></td></tr>
-                                                <tr><td style="color:var(--muted);padding:.1rem .6rem .1rem 0;">@L["McpApproval_Detail_Access"]</td><td>@d.McpAccessName</td></tr>
-                                                <tr><td style="color:var(--muted);padding:.1rem .6rem .1rem 0;">@L["McpApproval_Detail_Tool"]</td><td><code>@d.ToolName</code> · @d.ActionKey</td></tr>
-                                                <tr><td style="color:var(--muted);padding:.1rem .6rem .1rem 0;">@L["McpApproval_Detail_Kind"]</td><td>@KindText(d.EffectPreview?.Kind ?? "generic")</td></tr>
+                                                <tr><td>@L["McpApproval_Detail_RequestId"]</td><td><code>@d.Id</code></td></tr>
+                                                <tr><td>@L["McpApproval_Detail_Access"]</td><td>@d.McpAccessName</td></tr>
+                                                <tr><td>@L["McpApproval_Detail_Tool"]</td><td><code>@d.ToolName</code> · @d.ActionKey</td></tr>
+                                                <tr><td>@L["McpApproval_Detail_Kind"]</td><td>@KindText(d.EffectPreview?.Kind ?? "generic")</td></tr>
                                                 @if (d.ExpiresUtc != default)
                                                 {
-                                                    <tr><td style="color:var(--muted);padding:.1rem .6rem .1rem 0;">@L["Mcp_Card_ExpiresUtc"]</td><td>@d.ExpiresUtc.ToString("g")</td></tr>
+                                                    <tr><td>@L["Mcp_Card_ExpiresUtc"]</td><td>@d.ExpiresUtc.ToString("g")</td></tr>
                                                 }
                                                 @if (d.DecisionNote is not null)
                                                 {
-                                                    <tr><td style="color:var(--muted);padding:.1rem .6rem .1rem 0;">@L["McpApproval_Detail_DecisionNote"]</td><td>@d.DecisionNote</td></tr>
+                                                    <tr><td>@L["McpApproval_Detail_DecisionNote"]</td><td>@d.DecisionNote</td></tr>
                                                 }
                                                 @if (d.FailureReason is not null)
                                                 {
-                                                    <tr><td style="color:var(--muted);padding:.1rem .6rem .1rem 0;">@L["McpApproval_Detail_Failure"]</td><td>@ErrText(d.FailureReason)</td></tr>
+                                                    <tr><td>@L["McpApproval_Detail_Failure"]</td><td>@ErrText(d.FailureReason)</td></tr>
                                                 }
-                                                <tr><td style="color:var(--muted);padding:.1rem .6rem .1rem 0;">@L["McpAudit_Detail_CorrelationId"]</td>
+                                                <tr><td>@L["McpAudit_Detail_CorrelationId"]</td>
                                                     <td><a href="card/mcp-audit?correlationId=@d.CorrelationId"><code>@d.CorrelationId</code></a></td></tr>
                                             </tbody>
                                         </table>
 
                                         @if (d.ReasonText is not null)
                                         {
-                                            <div style="margin-top:.5rem;">
-                                                <span style="color:var(--muted);">@L["McpApproval_Detail_ReasonText"]</span>
-                                                <div style="border-left:3px solid #e6a03c;padding:.2rem .6rem;font-style:italic;">@d.ReasonText</div>
+                                            <div class="mcp-mt-3">
+                                                <span class="fm-muted">@L["McpApproval_Detail_ReasonText"]</span>
+                                                <div class="mcp-reason-quote">@d.ReasonText</div>
                                             </div>
                                         }
 
                                         @if (d.EffectPreview is { Fields.Count: > 0 } preview)
                                         {
-                                            <div style="margin-top:.5rem;color:var(--muted);">@L["McpApproval_Detail_Effect"]</div>
-                                            <table class="fm-table" style="margin-top:.25rem;">
+                                            <div class="fm-muted mcp-mt-3">@L["McpApproval_Detail_Effect"]</div>
+                                            <table class="fm-table mcp-effect-table">
                                                 <tbody>
                                                     @foreach (var f in preview.Fields)
                                                     {
-                                                        <tr><td style="color:var(--muted);padding:.1rem .6rem .1rem 0;"><code>@f.Name</code></td><td>@(f.Value ?? "—")</td></tr>
+                                                        <tr><td><code>@f.Name</code></td><td>@(f.Value ?? "—")</td></tr>
                                                     }
                                                 </tbody>
                                             </table>
                                         }
-                                        <div style="margin-top:.5rem;color:var(--muted);">@L["McpAudit_Detail_Payload"]</div>
-                                        <pre style="margin:.25rem 0 0;padding:.5rem;border:1px solid var(--border,#444);border-radius:6px;overflow:auto;max-height:12rem;font-size:.8rem;">@d.ParameterSnapshot</pre>
+                                        <div class="fm-muted mcp-mt-3">@L["McpAudit_Detail_Payload"]</div>
+                                        <pre class="mcp-payload-pre">@d.ParameterSnapshot</pre>
 
                                         @if (d.ExecutionResult is not null)
                                         {
-                                            <div style="margin-top:.5rem;color:var(--muted);">@L["McpApproval_Detail_Result"]</div>
-                                            <pre style="margin:.25rem 0 0;padding:.5rem;border:1px solid var(--border,#444);border-radius:6px;overflow:auto;max-height:10rem;font-size:.8rem;">@d.ExecutionResult</pre>
+                                            <div class="fm-muted mcp-mt-3">@L["McpApproval_Detail_Result"]</div>
+                                            <pre class="mcp-payload-pre is-result">@d.ExecutionResult</pre>
                                         }
 
                                         @if (d.Status == (short)AiActionRequestStatus.Pending)
                                         {
-                                            <div style="margin-top:.6rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;">
+                                            <div class="mcp-detail-actions">
                                                 <button type="button" class="btn" disabled="@Provider.Busy" @onclick="@(() => Provider.ApproveExpandedAsync())">@L["McpApproval_Action_Approve"]</button>
                                                 <button type="button" class="btn" disabled="@(Provider.Busy || string.IsNullOrWhiteSpace(Provider.DecisionComment))" @onclick="@(() => Provider.RejectExpandedAsync())">@L["McpApproval_Action_Reject"]</button>
                                                 <button type="button" class="btn" disabled="@Provider.Busy" @onclick="@(() => Provider.CancelExpandedAsync())">@L["McpApproval_Action_Cancel"]</button>
-                                                <input class="card-input" style="flex:1;min-width:14rem;" placeholder="@L["McpApproval_Comment_Placeholder"].Value"
+                                                <input class="card-input mcp-comment-input" placeholder="@L["McpApproval_Comment_Placeholder"].Value"
                                                        value="@Provider.DecisionComment" @onchange="OnCommentChanged" />
                                             </div>
-                                            <div style="font-size:.8rem;color:var(--muted);margin-top:.25rem;">@L["McpApproval_Comment_Hint"]</div>
+                                            <div class="mcp-note-xs mcp-mt-2">@L["McpApproval_Comment_Hint"]</div>
                                         }
                                     </div>
                                 }
                                 else
                                 {
-                                    <div style="margin:.4rem 0 .4rem 2rem;color:var(--muted);">@L["General_Loading"]</div>
+                                    <div class="mcp-request-detail is-loading">@L["General_Loading"]</div>
                                 }
                             }
                         </div>
                     }
                     @if (Provider.CanLoadMore)
                     {
-                        <div style="margin-top:.6rem;">
+                        <div class="mcp-load-more">
                             <button type="button" class="btn" disabled="@Provider.Loading" @onclick="@(() => Provider.LoadMoreAsync())">@L["McpAudit_LoadMore"]</button>
                         </div>
                     }
@@ -275,13 +275,15 @@
         _ => status.ToString()
     };
 
-    private static string StatusColor(short status) => status switch
+    /// <summary>Modifier class of the status badge; unknown/expired states keep the muted base color.</summary>
+    private static string StatusClass(short status) => status switch
     {
-        (short)AiActionRequestStatus.Pending => "#e6a03c",
-        (short)AiActionRequestStatus.Approved => "#4c8dff",
-        (short)AiActionRequestStatus.Executed => "#7cc37c",
-        (short)AiActionRequestStatus.Failed or (short)AiActionRequestStatus.Rejected => "#e66",
-        _ => "var(--muted)"
+        (short)AiActionRequestStatus.Pending => "is-pending",
+        (short)AiActionRequestStatus.Approved => "is-approved",
+        (short)AiActionRequestStatus.Executed => "is-executed",
+        (short)AiActionRequestStatus.Failed => "is-failed",
+        (short)AiActionRequestStatus.Rejected => "is-rejected",
+        _ => string.Empty
     };
 
     /// <summary>Localized process label of a tool (McpApproval_ToolLabel_*), fallback = tool name.</summary>

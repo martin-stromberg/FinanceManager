@@ -4,7 +4,7 @@
 @inject Microsoft.Extensions.Localization.IStringLocalizer<Pages> Localizer
 
 <div class="setup-tab setup-return-analysis-tab">
-    <h4 style="margin-top:0;">@Localizer["SetupReturnAnalysis_Title"]</h4>
+    <h4 class="tab-heading">@Localizer["SetupReturnAnalysis_Title"]</h4>
 
     @if (_vm == null || _vm.Loading)
     {
@@ -19,7 +19,7 @@
     }
     else
     {
-        <p style="margin-top:0;opacity:.8;">@Localizer["SetupReturnAnalysis_Description"]</p>
+        <p class="setup-return-analysis-description">@Localizer["SetupReturnAnalysis_Description"]</p>
 
         <div class="form-grid">
             <div class="form-row">
@@ -47,11 +47,11 @@
 
         @if (_vm.SavedOk)
         {
-            <div class="success-text" style="margin-top:1rem;">@Localizer["Msg_SavedSuccessfully"]</div>
+            <div class="success-text setup-return-analysis-feedback">@Localizer["Msg_SavedSuccessfully"]</div>
         }
         else if (!string.IsNullOrWhiteSpace(_vm.SaveError))
         {
-            <div class="error" style="margin-top:1rem;">@_vm.SaveError</div>
+            <div class="error setup-return-analysis-feedback">@_vm.SaveError</div>
         }
     }
 </div>

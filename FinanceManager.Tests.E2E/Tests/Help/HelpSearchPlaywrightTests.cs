@@ -127,7 +127,7 @@ public sealed class HelpSearchPlaywrightTests
         await page.Locator("#searchBtn").ClickAsync();
         var secondResult = page.Locator("#searchResults .help-topic-card").First;
         await Assertions.Expect(secondResult).ToBeVisibleAsync();
-        (await secondResult.TextContentAsync()).Should().Contain("Budget");
+        Assert.Contains("Budget", (await secondResult.TextContentAsync()), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -149,7 +149,7 @@ public sealed class HelpSearchPlaywrightTests
 
         var notice = page.Locator("#searchResults .alert-warning");
         await Assertions.Expect(notice).ToBeVisibleAsync();
-        (await notice.TextContentAsync()).Should().Contain("Keine passenden Hilfethemen gefunden");
+        Assert.Contains("Keine passenden Hilfethemen gefunden", (await notice.TextContentAsync()), StringComparison.Ordinal);
         await Assertions.Expect(page.Locator("#featureList")).ToBeHiddenAsync();
     }
 
@@ -176,7 +176,7 @@ public sealed class HelpSearchPlaywrightTests
 
         await Assertions.Expect(page.Locator("#featureList")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#searchResults")).ToBeHiddenAsync();
-        (await page.Locator("#searchResults .alert-warning").CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await page.Locator("#searchResults .alert-warning").CountAsync()));
     }
 
     /// <summary>
@@ -224,12 +224,12 @@ public sealed class HelpSearchPlaywrightTests
 
         var notice = page.Locator("#searchResults .alert-warning");
         await Assertions.Expect(notice).ToBeVisibleAsync();
-        (await notice.TextContentAsync()).Should().Contain("nicht verfügbar");
+        Assert.Contains("nicht verfügbar", (await notice.TextContentAsync()), StringComparison.Ordinal);
         await Assertions.Expect(page.Locator("#helpSearchIndexLoading")).ToBeHiddenAsync();
         await Assertions.Expect(page.Locator("#featureList")).ToBeVisibleAsync();
         var retryButton = page.Locator("#searchResults .help-search-retry");
         await Assertions.Expect(retryButton).ToBeVisibleAsync();
-        (await retryButton.TextContentAsync()).Should().Be("Erneut versuchen");
+        Assert.Equal("Erneut versuchen", (await retryButton.TextContentAsync()));
     }
 
     /// <summary>
@@ -335,7 +335,7 @@ public sealed class HelpSearchPlaywrightTests
         // restore applies instead of a stale "Konten" result list.
         await Assertions.Expect(page.Locator("#featureList")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#searchResults")).ToBeHiddenAsync();
-        (await page.Locator("#searchResults .help-topic-card").CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await page.Locator("#searchResults .help-topic-card").CountAsync()));
     }
 
     /// <summary>
@@ -364,7 +364,7 @@ public sealed class HelpSearchPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         await Assertions.Expect(page.Locator(".help-detail-shell")).ToBeVisibleAsync();
-        indexRequests.Should().BeEmpty();
+        Assert.Empty(indexRequests);
     }
 
     /// <summary>
@@ -394,8 +394,8 @@ public sealed class HelpSearchPlaywrightTests
 
         var borderTopColor = await spinner.EvaluateAsync<string>("el => getComputedStyle(el).borderTopColor");
         var panelBackground = await page.Locator(".help-search-panel").EvaluateAsync<string>("el => getComputedStyle(el).backgroundColor");
-        borderTopColor.Should().Be("rgb(8, 10, 15)");
-        borderTopColor.Should().NotBe(panelBackground);
+        Assert.Equal("rgb(8, 10, 15)", borderTopColor);
+        Assert.NotEqual(panelBackground, borderTopColor);
     }
 
     /// <summary>
@@ -419,8 +419,8 @@ public sealed class HelpSearchPlaywrightTests
         var firstResult = page.Locator("#searchResults .help-topic-card").First;
         await Assertions.Expect(firstResult).ToBeVisibleAsync();
 
-        (await firstResult.Locator(".help-topic-card-label").TextContentAsync()).Should().Be("Guide");
-        (await firstResult.Locator(".help-topic-card-action").TextContentAsync()).Should().Be("Open topic");
+        Assert.Equal("Guide", (await firstResult.Locator(".help-topic-card-label").TextContentAsync()));
+        Assert.Equal("Open topic", (await firstResult.Locator(".help-topic-card-action").TextContentAsync()));
     }
 
     private async Task LoginNewUserAsync(IPage page, string prefix)

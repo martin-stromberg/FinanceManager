@@ -1,0 +1,399 @@
+/* Issue #672 migration styles; populated by the corresponding migration package. */
+
+/* =====================================================================
+   Paket 2: generic core and layout components
+   (GenericCardPage, GenericListPage, ListPage, CardPage, OverlayHost,
+   EmbeddedPanelHost, ConfirmDialog, Ribbon, MainLayout, auth pages,
+   SavingsPlans list SVG)
+   ===================================================================== */
+
+/* Dimmed "no provider" fallback note of the generic pages. */
+.generic-no-provider {
+    opacity: .7;
+}
+
+/* Error banner of the generic card page. Kept scoped so the unstyled
+   .error-msg hook in other features keeps its current rendering. */
+.card-error-banner {
+    color: #e66;
+    margin: .5rem 0;
+    padding: .5rem;
+    border: 1px solid rgba(230,102,102,.2);
+    background: rgba(230,102,102,.04);
+    border-radius: 4px;
+}
+
+/* --- Generic card page layout -------------------------------------- */
+
+.card-view-responsive {
+    margin-top: 1.25rem;
+    width: 100%;
+}
+
+.card-dirty-badge-wrap {
+    margin-bottom: .35rem;
+}
+
+.card-table {
+    width: 100%;
+}
+
+/* Selector strength (.fm-table.card-table td…) deliberately beats the mobile
+   media-query padding overrides in app.css (.card-view-responsive .card-table td):
+   the replaced inline padding used to win there as well, so mobile keeps its
+   previous geometry. */
+.fm-table.card-table td.card-row-cell {
+    padding: .5rem .6rem;
+    vertical-align: top;
+}
+
+/* Discrete width states of the row-based card layout:
+   one field per row spans the full width, two fields share the row. */
+.card-row-cell-full {
+    width: 100%;
+}
+
+.card-row-cell-half {
+    width: 50%;
+}
+
+.card-cell-label {
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+}
+
+.card-cell-value {
+    margin-top: .25rem;
+}
+
+.card-cell-info {
+    margin-top: .15rem;
+    color: var(--muted);
+    font-size: .85rem;
+}
+
+svg.card-field-icon {
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+
+/* Hint row below a field row; shared by the generic card and list pages.
+   The stronger card-table selector preserves the exact pre-migration padding
+   against the mobile media-query overrides in app.css (same reason as above). */
+td.fm-row-hint,
+.fm-table.card-table td.fm-row-hint {
+    padding: .25rem .6rem .75rem .6rem;
+    color: var(--muted);
+    font-size: .9rem;
+}
+
+/* Legacy flat label/value layout (no row structure). */
+.fm-table.card-table th.card-flat-label {
+    width: 30%;
+    text-align: left;
+    vertical-align: top;
+    padding: .5rem .6rem;
+    font-weight: 600;
+}
+
+.fm-table.card-table td.card-flat-value {
+    padding: .5rem .6rem;
+}
+
+.card-embedded-list {
+    margin-top: 1.25rem;
+}
+
+/* Symbol field rendering. */
+.card-symbol-image {
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+}
+
+.card-symbol-editor {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.card-symbol-box {
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 6px;
+}
+
+.card-symbol-preview {
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+}
+
+.card-symbol-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+}
+
+.card-symbol-placeholder-icon {
+    width: 18px;
+    height: 18px;
+    opacity: .6;
+}
+
+/* Lookup editor overlay. */
+.lookup-wrap {
+    position: relative;
+    display: inline-block;
+    width: 100%;
+}
+
+.lookup-add-btn {
+    position: absolute;
+    right: 0;
+    top: 0;
+    height: 100%;
+}
+
+.lookup-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    max-height: 200px;
+    overflow: auto;
+    margin-top: .25rem;
+    border-radius: 4px;
+    padding: .25rem;
+}
+
+.lookup-item {
+    padding: .3rem .5rem;
+    cursor: pointer;
+}
+
+/* --- Generic list page --------------------------------------------- */
+
+/* Text alignment modifiers for column header and data cells. */
+.fm-table th.fm-align-right,
+.fm-table td.fm-align-right,
+.fm-align-right {
+    text-align: right;
+}
+
+.fm-table th.fm-align-center,
+.fm-table td.fm-align-center,
+.fm-align-center {
+    text-align: center;
+}
+
+/* Data rows navigate on click. */
+.list-data-row {
+    cursor: pointer;
+}
+
+/* Reproduces the former inline opacity of muted rows; the shared
+   .fm-table tr.muted-row rule in app.css uses .65, the generic list
+   historically rendered .6. Scoped to keep other tables untouched. */
+.generic-list-table-wrap .fm-table tr.muted-row {
+    opacity: .6;
+}
+
+/* Muted single cell inside a row. */
+.cell-muted {
+    opacity: .7;
+    color: var(--muted);
+}
+
+.cell-symbol {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.cell-symbol-img {
+    object-fit: contain;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+}
+
+.generic-list-table-wrap .cell-symbol-img {
+    width: 28px;
+    height: 28px;
+}
+
+.generic-list-mobile-cards .cell-symbol-img {
+    width: 32px;
+    height: 32px;
+}
+
+/* Empty-symbol placeholder box (dashed border, centered sprite icon). */
+.cell-symbol-empty {
+    border-radius: 6px;
+    border: 1px dashed var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+}
+
+.generic-list-table-wrap .cell-symbol-empty {
+    width: 28px;
+    height: 28px;
+}
+
+.generic-list-mobile-cards .cell-symbol-empty {
+    width: 32px;
+    height: 32px;
+}
+
+.cell-symbol-empty svg {
+    width: 16px;
+    height: 16px;
+    opacity: .6;
+}
+
+/* Footer area with sentinel / empty / end-of-list notes. */
+.generic-list-footer {
+    margin-top: .5rem;
+}
+
+.list-loading-note {
+    opacity: .6;
+}
+
+.list-empty-note {
+    opacity: .6;
+    font-size: .75rem;
+}
+
+/* Deterministic end-of-list note inside the generic list footer;
+   identical values to the former inline style. */
+.generic-list-footer .end-of-list {
+    opacity: .6;
+    font-size: .65rem;
+}
+
+/* --- Overlays and dialogs ------------------------------------------ */
+
+/* Header row of overlay dialogs (title + close button). */
+.dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: .5rem;
+}
+
+.overlay-title {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.confirm-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+    margin-top: 1rem;
+}
+
+/* --- Embedded panels ------------------------------------------------ */
+
+.embedded-panel-list {
+    margin-top: .5rem;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+/* --- Card page layout ----------------------------------------------- */
+
+.card-layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    align-items: flex-start;
+}
+
+.card-layout-main {
+    flex: 2 1 28rem;
+    min-width: min(28rem, 100%);
+}
+
+.card-layout-side {
+    flex: 1 1 16rem;
+    min-width: min(16rem, 100%);
+    margin-top: 1.25rem;
+}
+
+.card-chart-wrap {
+    margin-top: 1.25rem;
+}
+
+/* --- Main layout ----------------------------------------------------- */
+
+/* Full-width state for table-heavy pages; beats the .inner 1200px cap
+   because this file loads after app.css. */
+.app-inner-fullwidth {
+    max-width: none;
+}
+
+/* --- Ribbon file-upload actions -------------------------------------- */
+
+/* Buttons carrying a hidden file input become its positioning context. */
+.fm-ribbon-filehost {
+    position: relative;
+}
+
+/* Invisible file input stretched over the whole ribbon button. */
+input.fm-ribbon-file-input {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    z-index: 2;
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+/* --- Auth pages (login / register / change password) ----------------- */
+
+.auth-form-actions {
+    margin-top: 1.25rem;
+}
+
+.auth-form-actions-inline {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+}
+
+.auth-form-choice-row {
+    margin-top: 1rem;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+}
+
+/* --- Savings plan list ----------------------------------------------- */
+
+/* Calendar badge SVG rendered inside list cells via AllowHtml. */
+.savingsplan-calendar-icon {
+    vertical-align: middle;
+}

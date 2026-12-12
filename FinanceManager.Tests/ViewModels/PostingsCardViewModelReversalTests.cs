@@ -2,7 +2,6 @@ using FinanceManager.Application;
 using FinanceManager.Shared;
 using FinanceManager.Web.ViewModels.Common;
 using FinanceManager.Web.ViewModels.Postings.Common;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
@@ -117,8 +116,8 @@ public sealed class PostingsCardViewModelReversalTests
         var reverseAction = FindReverseAction(vm);
 
         // Assert
-        reverseAction.Should().NotBeNull();
-        reverseAction!.Disabled.Should().BeFalse("the posting has not been reversed yet");
+        Assert.NotNull(reverseAction);
+        TestAssert.WithContext("the posting has not been reversed yet", () => Assert.False(reverseAction!.Disabled));
     }
 
     /// <summary>
@@ -140,8 +139,8 @@ public sealed class PostingsCardViewModelReversalTests
         var reverseAction = FindReverseAction(vm);
 
         // Assert
-        reverseAction.Should().NotBeNull();
-        reverseAction!.Disabled.Should().BeTrue("a reversed posting cannot be reversed again");
+        Assert.NotNull(reverseAction);
+        TestAssert.WithContext("a reversed posting cannot be reversed again", () => Assert.True(reverseAction!.Disabled));
     }
 
     /// <summary>
@@ -163,8 +162,8 @@ public sealed class PostingsCardViewModelReversalTests
         var reverseAction = FindReverseAction(vm);
 
         // Assert
-        reverseAction.Should().NotBeNull();
-        reverseAction!.Disabled.Should().BeTrue("a reversal posting cannot itself be reversed");
+        Assert.NotNull(reverseAction);
+        TestAssert.WithContext("a reversal posting cannot itself be reversed", () => Assert.True(reverseAction!.Disabled));
     }
 
     /// <summary>
@@ -194,12 +193,12 @@ public sealed class PostingsCardViewModelReversalTests
 
         // Act – invoke the Reverse ribbon callback
         var reverseAction = FindReverseAction(vm);
-        reverseAction.Should().NotBeNull();
+        Assert.NotNull(reverseAction);
         await reverseAction!.Callback!();
 
         // Assert
-        capturedAction.Should().Be("NavigateToPosting");
-        capturedPayload.Should().Be(reversalId.ToString());
+        Assert.Equal("NavigateToPosting", capturedAction);
+        Assert.Equal(reversalId.ToString(), capturedPayload);
     }
 
     /// <summary>
@@ -230,12 +229,12 @@ public sealed class PostingsCardViewModelReversalTests
 
         // Act – invoke the Reverse ribbon callback
         var reverseAction = FindReverseAction(vm);
-        reverseAction.Should().NotBeNull();
+        Assert.NotNull(reverseAction);
         await reverseAction!.Callback!();
 
         // Assert
-        vm.LastError.Should().Be("Already reversed");
-        navigationRaised.Should().BeFalse("navigation must not occur when reversal fails");
+        Assert.Equal("Already reversed", vm.LastError);
+        TestAssert.WithContext("navigation must not occur when reversal fails", () => Assert.False(navigationRaised));
     }
 
     /// <summary>
@@ -253,14 +252,11 @@ public sealed class PostingsCardViewModelReversalTests
         var registers = vm.GetRibbonRegisters(new DummyLocalizer());
 
         // Assert
-        registers.Should().NotBeNull();
+        Assert.NotNull(registers);
         var actionsRegister = registers!.Single(r => r.Kind == UiRibbonRegisterKind.Actions);
-        actionsRegister.Tabs!.Select(t => t.Title).Should().Equal(
-            "Ribbon_Group_Navigation",
-            "Ribbon_Group_Actions",
-            "Ribbon_Group_Linked");
+        Assert.Equal(new[] { "Ribbon_Group_Navigation", "Ribbon_Group_Actions", "Ribbon_Group_Linked" }, actionsRegister.Tabs!.Select(t => t.Title));
 
         var allTabs = registers!.SelectMany(r => r.Tabs ?? Enumerable.Empty<UiRibbonTab>()).ToList();
-        allTabs[^1].Title.Should().Be("Ribbon_Group_Linked");
+        Assert.Equal("Ribbon_Group_Linked", allTabs[^1].Title);
     }
 }

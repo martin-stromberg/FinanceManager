@@ -7,7 +7,6 @@ using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Securities.GoldenCross;
 using FinanceManager.Shared.Dtos.Securities;
 using FinanceManager.Tests.TestHelpers;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -55,6 +54,7 @@ public sealed class GoldenCrossServiceTests
         }
 
         /// <summary>Replaces the security's price history with the given closes (one per day, oldest first).</summary>
+        /// <param name="closes">The closing prices, one per day, oldest first.</param>
         public async Task SetPricesAsync(params decimal[] closes)
         {
             Db.SecurityPrices.RemoveRange(Db.SecurityPrices.Where(p => p.SecurityId == Security.Id));
@@ -85,13 +85,13 @@ public sealed class GoldenCrossServiceTests
 
         var dto = await f.Service.GetAsync(f.Security.Id, f.User.Id, CancellationToken.None);
 
-        dto.Should().NotBeNull();
-        dto!.Phase.Should().Be(GoldenCrossPhaseDto.Approaching);
-        dto.ShortWindow.Should().Be(3);
-        dto.LongWindow.Should().Be(6);
-        dto.ShortAverage.Should().Be(99m);
-        dto.LongAverage.Should().Be(100.5m);
-        dto.CurrencyCode.Should().Be("EUR");
+        Assert.NotNull(dto);
+        Assert.Equal(GoldenCrossPhaseDto.Approaching, dto!.Phase);
+        Assert.Equal(3, dto.ShortWindow);
+        Assert.Equal(6, dto.LongWindow);
+        Assert.Equal(99m, dto.ShortAverage);
+        Assert.Equal(100.5m, dto.LongAverage);
+        Assert.Equal("EUR", dto.CurrencyCode);
     }
 
     /// <summary>The statistics endpoint does not leak data of other users' securities.</summary>
@@ -103,7 +103,7 @@ public sealed class GoldenCrossServiceTests
 
         var dto = await f.Service.GetAsync(f.Security.Id, Guid.NewGuid(), CancellationToken.None);
 
-        dto.Should().BeNull();
+        Assert.Null(dto);
     }
 
     /// <summary>Without enough history the DTO reports insufficient data instead of failing.</summary>
@@ -115,8 +115,8 @@ public sealed class GoldenCrossServiceTests
 
         var dto = await f.Service.GetAsync(f.Security.Id, f.User.Id, CancellationToken.None);
 
-        dto!.Phase.Should().Be(GoldenCrossPhaseDto.InsufficientData);
-        dto.ShortAverage.Should().BeNull();
+        Assert.Equal(GoldenCrossPhaseDto.InsufficientData, dto!.Phase);
+        Assert.Null(dto.ShortAverage);
     }
 
     /// <summary>Approaching is notified once; re-evaluating in the same phase does not notify again.</summary>
@@ -129,9 +129,9 @@ public sealed class GoldenCrossServiceTests
         var first = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
         var second = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        first.Should().BeTrue();
-        second.Should().BeFalse();
-        (await f.NotifiedPhaseAsync()).Should().Be(GoldenCrossPhase.Approaching);
+        Assert.True(first);
+        Assert.False(second);
+        Assert.Equal(GoldenCrossPhase.Approaching, (await f.NotifiedPhaseAsync()));
         f.Notifier.Verify(n => n.CreateForUserAsync(
             f.User.Id, "GoldenCross_Approaching_Title", "GoldenCross_Approaching_Message",
             NotificationType.EventDriven, NotificationTarget.HomePage, It.IsAny<DateTime>(),
@@ -150,9 +150,9 @@ public sealed class GoldenCrossServiceTests
         var crossed = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
         var crossedAgain = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        crossed.Should().BeTrue();
-        crossedAgain.Should().BeFalse();
-        (await f.NotifiedPhaseAsync()).Should().Be(GoldenCrossPhase.Crossed);
+        Assert.True(crossed);
+        Assert.False(crossedAgain);
+        Assert.Equal(GoldenCrossPhase.Crossed, (await f.NotifiedPhaseAsync()));
         f.Notifier.Verify(n => n.CreateForUserAsync(
             f.User.Id, "GoldenCross_Approaching_Title", It.IsAny<string>(), It.IsAny<NotificationType>(), It.IsAny<NotificationTarget>(),
             It.IsAny<DateTime>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -172,8 +172,8 @@ public sealed class GoldenCrossServiceTests
         await f.SetPricesAsync(ApproachingSeries);
         var result = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        result.Should().BeFalse();
-        (await f.NotifiedPhaseAsync()).Should().Be(GoldenCrossPhase.Crossed);
+        Assert.False(result);
+        Assert.Equal(GoldenCrossPhase.Crossed, (await f.NotifiedPhaseAsync()));
         f.Notifier.Verify(n => n.CreateForUserAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotificationType>(), It.IsAny<NotificationTarget>(),
             It.IsAny<DateTime>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -189,13 +189,13 @@ public sealed class GoldenCrossServiceTests
 
         await f.SetPricesAsync(FarSeries);
         var far = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
-        far.Should().BeFalse();
-        (await f.NotifiedPhaseAsync()).Should().Be(GoldenCrossPhase.Far);
+        Assert.False(far);
+        Assert.Equal(GoldenCrossPhase.Far, (await f.NotifiedPhaseAsync()));
 
         await f.SetPricesAsync(ApproachingSeries);
         var approaching = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        approaching.Should().BeTrue();
+        Assert.True(approaching);
         f.Notifier.Verify(n => n.CreateForUserAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotificationType>(), It.IsAny<NotificationTarget>(),
             It.IsAny<DateTime>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
@@ -210,7 +210,7 @@ public sealed class GoldenCrossServiceTests
 
         var result = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        result.Should().BeFalse();
+        Assert.False(result);
         f.Notifier.VerifyNoOtherCalls();
     }
 
@@ -223,7 +223,7 @@ public sealed class GoldenCrossServiceTests
 
         var result = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        result.Should().BeFalse();
+        Assert.False(result);
         f.Notifier.VerifyNoOtherCalls();
     }
 
@@ -236,8 +236,8 @@ public sealed class GoldenCrossServiceTests
 
         var result = await f.Service.EvaluateAndNotifyAsync(f.Security.Id, CancellationToken.None);
 
-        result.Should().BeFalse();
-        (await f.NotifiedPhaseAsync()).Should().Be(GoldenCrossPhase.Crossed);
+        Assert.False(result);
+        Assert.Equal(GoldenCrossPhase.Crossed, (await f.NotifiedPhaseAsync()));
         f.Notifier.VerifyNoOtherCalls();
     }
 
@@ -247,8 +247,8 @@ public sealed class GoldenCrossServiceTests
     {
         var u = new User("bob", "hash", false);
 
-        u.GoldenCrossNotificationsEnabled.Should().BeTrue();
+        Assert.True(u.GoldenCrossNotificationsEnabled);
         u.SetGoldenCrossNotificationsEnabled(false);
-        u.GoldenCrossNotificationsEnabled.Should().BeFalse();
+        Assert.False(u.GoldenCrossNotificationsEnabled);
     }
 }

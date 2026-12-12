@@ -1,7 +1,6 @@
 using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Contacts;
 using FinanceManager.Infrastructure;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,7 +44,7 @@ public sealed class ApiClientAccountsStatisticsTests : IClassFixture<TestWebAppl
 
         var response = await http.GetAsync("/api/accounts/statistics", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     /// <summary>
@@ -83,12 +82,12 @@ public sealed class ApiClientAccountsStatisticsTests : IClassFixture<TestWebAppl
         var list = await api.GetAccountsAsync(skip: 0, take: 50, bankContactId: null, q: "scope", TestContext.Current.CancellationToken);
         var statistics = await api.GetAccountStatisticsAsync("scope", TestContext.Current.CancellationToken);
 
-        list.Should().HaveCount(50);
-        statistics.AccountCount.Should().Be(56);
-        statistics.TotalBalance.Should().Be(56m);
-        statistics.ByAccountType.Sum(g => g.NetBalance).Should().Be(statistics.TotalBalance);
-        statistics.ByAccountType.Sum(g => g.GrossMagnitude).Should().Be(statistics.TotalGrossMagnitude);
-        statistics.ByBankContact.Should().ContainSingle(g => g.DisplayName == "Integration Bank");
+        Assert.Equal(50, (list).Count());
+        Assert.Equal(56, statistics.AccountCount);
+        Assert.Equal(56m, statistics.TotalBalance);
+        Assert.Equal(statistics.TotalBalance, statistics.ByAccountType.Sum(g => g.NetBalance));
+        Assert.Equal(statistics.TotalGrossMagnitude, statistics.ByAccountType.Sum(g => g.GrossMagnitude));
+        Assert.Single(statistics.ByBankContact, g => g.DisplayName == "Integration Bank");
     }
 
     /// <summary>
@@ -125,12 +124,12 @@ public sealed class ApiClientAccountsStatisticsTests : IClassFixture<TestWebAppl
         var literal = await api.GetAccountsAsync(skip: 0, take: 50, bankContactId: null, q: "%_[*?]", TestContext.Current.CancellationToken);
         var all = await api.GetAccountStatisticsAsync("   ", TestContext.Current.CancellationToken);
 
-        byName.Should().ContainSingle(a => a.Name == "MÄDCHEN Rücklage");
-        byNameStats.AccountCount.Should().Be(1);
-        byNameStats.TotalBalance.Should().Be(11m);
-        byIban.Should().ContainSingle(a => a.Name == "MÄDCHEN Rücklage");
-        literal.Should().ContainSingle(a => a.Name == "Wildcard %_[*?]");
-        all.AccountCount.Should().Be(2);
+        Assert.Single(byName, a => a.Name == "MÄDCHEN Rücklage");
+        Assert.Equal(1, byNameStats.AccountCount);
+        Assert.Equal(11m, byNameStats.TotalBalance);
+        Assert.Single(byIban, a => a.Name == "MÄDCHEN Rücklage");
+        Assert.Single(literal, a => a.Name == "Wildcard %_[*?]");
+        Assert.Equal(2, all.AccountCount);
 
         var validSearch = new string('x', 200);
         var tooLongSearch = new string('x', 201);
@@ -138,8 +137,8 @@ public sealed class ApiClientAccountsStatisticsTests : IClassFixture<TestWebAppl
         var invalidListResponse = await http.GetAsync($"/api/accounts?q={tooLongSearch}", TestContext.Current.CancellationToken);
         var invalidStatsResponse = await http.GetAsync($"/api/accounts/statistics?q={tooLongSearch}", TestContext.Current.CancellationToken);
 
-        validList.Should().BeEmpty();
-        invalidListResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        invalidStatsResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        Assert.Empty(validList);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidListResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidStatsResponse.StatusCode);
     }
 }

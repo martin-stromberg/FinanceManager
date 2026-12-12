@@ -2,7 +2,6 @@ using FinanceManager.Application;
 using FinanceManager.Shared;
 using FinanceManager.Shared.Dtos.Portfolio;
 using FinanceManager.Web.ViewModels.Portfolio;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
@@ -56,9 +55,9 @@ public sealed class PortfolioAnalysisReportPageViewModelTests
 
         await vm.LoadReportAsync(TestContext.Current.CancellationToken);
 
-        vm.PortfolioReportData.Should().NotBeNull();
-        vm.PortfolioReportData!.Structure.TotalMarketValue.Should().Be(1234m);
-        vm.CurrentConfiguration.Should().NotBeNull();
+        Assert.NotNull(vm.PortfolioReportData);
+        Assert.Equal(1234m, vm.PortfolioReportData!.Structure.TotalMarketValue);
+        Assert.NotNull(vm.CurrentConfiguration);
         apiMock.Verify(a => a.Portfolio_GetAnalysisReportAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -78,7 +77,7 @@ public sealed class PortfolioAnalysisReportPageViewModelTests
             .ReturnsAsync(CreateReport(500m));
 
         await vm.EnterEditModeAsync(TestContext.Current.CancellationToken);
-        vm.IsEditMode.Should().BeTrue();
+        Assert.True(vm.IsEditMode);
 
         var request = new PortfolioKpiConfigurationRequest
         {
@@ -87,7 +86,7 @@ public sealed class PortfolioAnalysisReportPageViewModelTests
         };
         await vm.SaveConfigurationAsync(request, TestContext.Current.CancellationToken);
 
-        vm.IsEditMode.Should().BeFalse();
+        Assert.False(vm.IsEditMode);
         apiMock.Verify(a => a.Portfolio_SaveKpiConfigurationAsync(request, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -105,8 +104,8 @@ public sealed class PortfolioAnalysisReportPageViewModelTests
 
         await vm.EnterEditModeAsync(TestContext.Current.CancellationToken);
 
-        vm.EditOrder.Should().Equal(PortfolioTileId.Structure);
-        vm.EditActive.Should().Contain(PortfolioTileId.Structure);
+        Assert.Equal(new[] { PortfolioTileId.Structure }, vm.EditOrder);
+        Assert.Contains(PortfolioTileId.Structure, vm.EditActive);
     }
 
     /// <summary>
@@ -130,9 +129,9 @@ public sealed class PortfolioAnalysisReportPageViewModelTests
 
         await vm.SaveEditConfigurationAsync(TestContext.Current.CancellationToken);
 
-        vm.IsEditMode.Should().BeFalse();
-        vm.EditOrder.Should().BeEmpty();
-        vm.EditActive.Should().BeEmpty();
+        Assert.False(vm.IsEditMode);
+        Assert.Empty(vm.EditOrder);
+        Assert.Empty(vm.EditActive);
         apiMock.Verify(a => a.Portfolio_SaveKpiConfigurationAsync(
             It.Is<PortfolioKpiConfigurationRequest>(r => r.ActiveTileIds.Count == 0 && r.TileOrder.Count == 1),
             It.IsAny<CancellationToken>()), Times.Once);
@@ -180,7 +179,7 @@ public sealed class PortfolioAnalysisReportPageViewModelTests
         await vm.RefreshReportAsync(TestContext.Current.CancellationToken);
 
         apiMock.Verify(a => a.Portfolio_ResetCacheAsync(It.IsAny<CancellationToken>()), Times.Once);
-        vm.PortfolioReportData!.Structure.TotalMarketValue.Should().Be(777m);
+        Assert.Equal(777m, vm.PortfolioReportData!.Structure.TotalMarketValue);
     }
 
     private sealed class TestCurrentUserService : ICurrentUserService

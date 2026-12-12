@@ -1,7 +1,6 @@
 using FinanceManager.Shared.Dtos.Update;
 using FinanceManager.Tests.TestHelpers;
 using FinanceManager.Web.Services.Updates;
-using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using msTools.Updater;
@@ -49,14 +48,14 @@ public sealed class UpdateOrchestratorAdapterTests
 
         var status = await adapter.GetStatusAsync(TestContext.Current.CancellationToken);
 
-        status.Status.Should().Be(UpdateStatusKind.Ready);
-        status.InstalledVersion.Should().Be("1.0.0");
-        status.AvailableVersion.Should().Be("2.0.0");
-        status.CurrentPlatform.Should().Be("win-x64");
-        status.DownloadedAssetName.Should().Be("release.zip");
-        status.ScheduledInstallTime.Should().Be(new TimeOnly(4, 0));
-        status.AvailableUpdate.Should().NotBeNull();
-        status.AvailableUpdate!.Assets.Should().ContainSingle(asset => asset.AssetName == "app.zip");
+        Assert.Equal(UpdateStatusKind.Ready, status.Status);
+        Assert.Equal("1.0.0", status.InstalledVersion);
+        Assert.Equal("2.0.0", status.AvailableVersion);
+        Assert.Equal("win-x64", status.CurrentPlatform);
+        Assert.Equal("release.zip", status.DownloadedAssetName);
+        Assert.Equal(new TimeOnly(4, 0), status.ScheduledInstallTime);
+        Assert.NotNull(status.AvailableUpdate);
+        Assert.Single(status.AvailableUpdate!.Assets, asset => asset.AssetName == "app.zip");
     }
 
     /// <summary>
@@ -80,8 +79,8 @@ public sealed class UpdateOrchestratorAdapterTests
 
         var act = () => adapter.StartInstallAsync(true);
 
-        var thrown = await act.Should().ThrowAsync<Exception>();
-        thrown.Which.GetType().Should().Be(exceptionType);
+        var thrown = await Assert.ThrowsAnyAsync<Exception>(act);
+        Assert.Equal(exceptionType, thrown.GetType());
     }
 
     /// <summary>
@@ -115,10 +114,10 @@ public sealed class UpdateOrchestratorAdapterTests
 
         var result = await adapter.CheckAsync(TestContext.Current.CancellationToken);
 
-        result.UpdateAvailable.Should().BeTrue();
-        result.Message.Should().Be("ready to install");
-        result.Status.Should().NotBeNull();
-        result.Status.Status.Should().Be(UpdateStatusKind.Ready);
+        Assert.True(result.UpdateAvailable);
+        Assert.Equal("ready to install", result.Message);
+        Assert.NotNull(result.Status);
+        Assert.Equal(UpdateStatusKind.Ready, result.Status.Status);
         orchestrator.Verify(o => o.DownloadAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -146,8 +145,8 @@ public sealed class UpdateOrchestratorAdapterTests
 
         var result = await adapter.CheckAsync(TestContext.Current.CancellationToken);
 
-        result.UpdateAvailable.Should().BeFalse();
-        result.Message.Should().Be("no update");
+        Assert.False(result.UpdateAvailable);
+        Assert.Equal("no update", result.Message);
         orchestrator.Verify(o => o.DownloadAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -181,9 +180,9 @@ public sealed class UpdateOrchestratorAdapterTests
         var result = await adapter.CheckAsync(TestContext.Current.CancellationToken);
 
         orchestrator.Verify(o => o.CheckForUpdateAsync(It.IsAny<CancellationToken>()), Times.Once);
-        observedEnabledDuringCheck.Should().BeTrue();
-        autoUpdateOptions.Enabled.Should().BeFalse();
-        result.UpdateAvailable.Should().BeFalse();
+        Assert.True(observedEnabledDuringCheck);
+        Assert.False(autoUpdateOptions.Enabled);
+        Assert.False(result.UpdateAvailable);
     }
 
     /// <summary>
@@ -206,8 +205,8 @@ public sealed class UpdateOrchestratorAdapterTests
 
         var result = await adapter.SaveSettingsAsync(new UpdateSettingsUpdateRequest(true, "owner", "repo", "update.json", new TimeOnly(20, 0), new TimeOnly(6, 0), null, "svc", null, "custom", 200, true), TestContext.Current.CancellationToken);
 
-        result.Should().Be(savedSettings);
-        applied.Should().BeTrue();
+        Assert.Equal(savedSettings, result);
+        Assert.True(applied);
     }
 
     /// <summary>
@@ -237,9 +236,9 @@ public sealed class UpdateOrchestratorAdapterTests
 
         var result = await adapter.CheckAsync(TestContext.Current.CancellationToken);
 
-        result.UpdateAvailable.Should().BeFalse();
-        result.Message.Should().Be(UpdateErrorMessageMapper.GithubRateLimitMessage);
-        result.Status.LastError.Should().Be(UpdateErrorMessageMapper.GithubRateLimitMessage);
+        Assert.False(result.UpdateAvailable);
+        Assert.Equal(UpdateErrorMessageMapper.GithubRateLimitMessage, result.Message);
+        Assert.Equal(UpdateErrorMessageMapper.GithubRateLimitMessage, result.Status.LastError);
     }
 
     /// <summary>
@@ -260,7 +259,7 @@ public sealed class UpdateOrchestratorAdapterTests
 
         await adapter.StartInstallAsync(true, TestContext.Current.CancellationToken);
 
-        logger.Entries.Should().BeEmpty();
+        Assert.Empty(logger.Entries);
     }
 
     /// <summary>
@@ -329,7 +328,7 @@ public sealed class UpdateOrchestratorAdapterTests
 
         await adapter.StartInstallAsync(true, TestContext.Current.CancellationToken);
 
-        logger.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Warning);
+        Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Warning);
     }
 
     /// <summary>
@@ -351,8 +350,8 @@ public sealed class UpdateOrchestratorAdapterTests
 
         var status = await adapter.StartInstallAsync(true, TestContext.Current.CancellationToken);
 
-        status.Should().NotBeNull();
-        logger.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Warning);
+        Assert.NotNull(status);
+        Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Warning);
     }
 
     private static UpdateOrchestratorAdapter CreateAdapterForInstall(

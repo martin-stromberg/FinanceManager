@@ -1,5 +1,4 @@
 using FinanceManager.Domain.Postings;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.Postings;
 
@@ -35,19 +34,19 @@ public sealed class PostingReferenceInvariantTests
             description: null,
             securitySubType: null,
             quantity: null);
-        actMain.Should().Throw<ArgumentException>();
+        Assert.ThrowsAny<ArgumentException>(actMain);
 
         var actBasic = () => new Posting(Guid.NewGuid(), PostingKind.Bank, null, null, null, null, bookingDate, 100m);
-        actBasic.Should().Throw<ArgumentException>();
+        Assert.ThrowsAny<ArgumentException>(actBasic);
 
         var actDetailed = () => new Posting(Guid.NewGuid(), PostingKind.Bank, null, null, null, null, bookingDate, 100m, null, null, null, null);
-        actDetailed.Should().Throw<ArgumentException>();
+        Assert.ThrowsAny<ArgumentException>(actDetailed);
 
         var actWithQuantity = () => new Posting(Guid.NewGuid(), PostingKind.Bank, null, null, null, null, bookingDate, 100m, null, null, null, null, 1m);
-        actWithQuantity.Should().Throw<ArgumentException>();
+        Assert.ThrowsAny<ArgumentException>(actWithQuantity);
 
         var actWithValuta = () => new Posting(Guid.NewGuid(), PostingKind.Bank, null, null, null, null, bookingDate, bookingDate, 100m, null, null, null, null);
-        actWithValuta.Should().Throw<ArgumentException>();
+        Assert.ThrowsAny<ArgumentException>(actWithValuta);
     }
 
     /// <summary>
@@ -71,10 +70,10 @@ public sealed class PostingReferenceInvariantTests
             bookingDate: new DateTime(2025, 1, 15),
             amount: 100m);
 
-        posting.AccountId.Should().Be(accountId);
-        posting.ContactId.Should().Be(contactId);
-        posting.SavingsPlanId.Should().Be(savingsPlanId);
-        posting.SecurityId.Should().Be(securityId);
+        Assert.Equal(accountId, posting.AccountId);
+        Assert.Equal(contactId, posting.ContactId);
+        Assert.Equal(savingsPlanId, posting.SavingsPlanId);
+        Assert.Equal(securityId, posting.SecurityId);
     }
 
     /// <summary>
@@ -102,15 +101,15 @@ public sealed class PostingReferenceInvariantTests
         var securityId = Guid.NewGuid();
 
         var allReferences = new Posting(Guid.NewGuid(), PostingKind.Bank, accountId, contactId, savingsPlanId, securityId, new DateTime(2025, 1, 15), 100m);
-        allReferences.AccountId.Should().Be(accountId);
-        allReferences.ContactId.Should().Be(contactId);
-        allReferences.SavingsPlanId.Should().Be(savingsPlanId);
-        allReferences.SecurityId.Should().Be(securityId);
+        Assert.Equal(accountId, allReferences.AccountId);
+        Assert.Equal(contactId, allReferences.ContactId);
+        Assert.Equal(savingsPlanId, allReferences.SavingsPlanId);
+        Assert.Equal(securityId, allReferences.SecurityId);
 
         var twoReferences = new Posting(Guid.NewGuid(), PostingKind.Bank, accountId, contactId, null, null, new DateTime(2025, 1, 15), 50m);
-        twoReferences.AccountId.Should().Be(accountId);
-        twoReferences.ContactId.Should().Be(contactId);
-        twoReferences.SavingsPlanId.Should().BeNull();
-        twoReferences.SecurityId.Should().BeNull();
+        Assert.Equal(accountId, twoReferences.AccountId);
+        Assert.Equal(contactId, twoReferences.ContactId);
+        Assert.Null(twoReferences.SavingsPlanId);
+        Assert.Null(twoReferences.SecurityId);
     }
 }

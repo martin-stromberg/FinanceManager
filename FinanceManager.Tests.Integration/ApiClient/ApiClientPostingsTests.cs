@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -45,7 +44,7 @@ public class ApiClientPostingsTests : IClassFixture<TestWebApplicationFactory>
         var api = CreateClient();
         await EnsureAuthenticatedAsync(api);
         var links = await api.Postings_GetGroupLinksAsync(Guid.Empty, TestContext.Current.CancellationToken);
-        links.Should().BeNull();
+        Assert.Null(links);
     }
 
     /// <summary>
@@ -61,15 +60,15 @@ public class ApiClientPostingsTests : IClassFixture<TestWebApplicationFactory>
 
         // These will likely return empty due to no owned entities, but should succeed.
         var accList = await api.Postings_GetAccountAsync(Guid.NewGuid(), ct: TestContext.Current.CancellationToken);
-        accList.Should().NotBeNull();
+        Assert.NotNull(accList);
 
         var conList = await api.Postings_GetContactAsync(Guid.NewGuid(), ct: TestContext.Current.CancellationToken);
-        conList.Should().NotBeNull();
+        Assert.NotNull(conList);
 
         var spList = await api.Postings_GetSavingsPlanAsync(Guid.NewGuid(), ct: TestContext.Current.CancellationToken);
-        spList.Should().NotBeNull();
+        Assert.NotNull(spList);
 
         var secList = await api.Postings_GetSecurityAsync(Guid.NewGuid(), ct: TestContext.Current.CancellationToken);
-        secList.Should().NotBeNull();
+        Assert.NotNull(secList);
     }
 }

@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -46,19 +45,19 @@ public class ApiClientMetaHolidaysTests : IClassFixture<TestWebApplicationFactor
         await EnsureAuthenticatedAsync(api);
         // Providers
         var providers = await api.Meta_GetHolidayProvidersAsync(TestContext.Current.CancellationToken);
-        providers.Should().NotBeNull();
-        providers.Should().Contain(p => !string.IsNullOrWhiteSpace(p));
+        Assert.NotNull(providers);
+        Assert.Contains(providers, p => !string.IsNullOrWhiteSpace(p));
 
         // Countries
         var countries = await api.Meta_GetHolidayCountriesAsync(TestContext.Current.CancellationToken);
-        countries.Should().NotBeNull();
-        countries.Should().Contain("DE");
+        Assert.NotNull(countries);
+        Assert.Contains("DE", countries);
 
         // Subdivisions for valid provider + country
         // Use any provider returned, assume lowercase/uppercase tolerated by API
         var provider = providers.First();
         var subs = await api.Meta_GetHolidaySubdivisionsAsync(provider, "DE", TestContext.Current.CancellationToken);
-        subs.Should().NotBeNull();
+        Assert.NotNull(subs);
         // may be empty depending on provider implementation, but call should succeed
     }
 }

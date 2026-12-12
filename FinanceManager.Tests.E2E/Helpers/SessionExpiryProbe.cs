@@ -21,7 +21,7 @@ public sealed class SessionExpiryProbe(SessionExpiryWebAppFixture fixture, IPage
             new Uri(response.Url).AbsolutePath == "/api/auth/login" && response.Request.Method == "POST");
         await new AuthGateway(page, fixture.BaseUrl).LoginThroughUiAsync(username, password);
         var response = await loginResponseTask;
-        response.Status.Should().Be(200, "the actual form submission must authenticate successfully");
+        TestAssert.WithContext("the actual form submission must authenticate successfully", () => Assert.Equal(200, response.Status));
         var cookieHeader = (await response.HeadersArrayAsync()).First(h =>
             h.Name.Equals("set-cookie", StringComparison.OrdinalIgnoreCase)
             && h.Value.StartsWith("FinanceManager.Auth=", StringComparison.Ordinal)).Value;
@@ -49,7 +49,7 @@ public sealed class SessionExpiryProbe(SessionExpiryWebAppFixture fixture, IPage
             if (entry is not null)
             {
                 Record($"api sequence={entry.Sequence} path={path} status={entry.Status} url={new Uri(page.Url).AbsolutePath}");
-                entry.Status.Should().Be(status, $"{path} is the actual server API request after UI login; log: {fixture.ObservationPath}");
+                TestAssert.WithContext($"{path} is the actual server API request after UI login; log: {fixture.ObservationPath}", () => Assert.Equal(status, entry.Status));
 
                 return entry;
             }

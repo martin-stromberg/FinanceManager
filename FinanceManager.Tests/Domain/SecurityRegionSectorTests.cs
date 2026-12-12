@@ -1,5 +1,4 @@
 using FinanceManager.Domain.Securities;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.Securities;
 
@@ -26,7 +25,7 @@ public sealed class SecurityRegionSectorTests
 
         security.Update("Test Security", "ISIN123", null, null, "EUR", null, region, null);
 
-        security.Region.Should().Be(region);
+        Assert.Equal(region, security.Region);
     }
 
     /// <summary>
@@ -40,7 +39,7 @@ public sealed class SecurityRegionSectorTests
 
         var act = () => security.Update("Test Security", "ISIN123", null, null, "EUR", null, region, null);
 
-        act.Should().Throw<ArgumentException>().WithParameterName("region");
+        Assert.Equal("region", (Assert.ThrowsAny<ArgumentException>(act)).ParamName);
     }
 
     /// <summary>
@@ -54,7 +53,7 @@ public sealed class SecurityRegionSectorTests
 
         security.Update("Test Security", "ISIN123", null, null, "EUR", null, null, sector);
 
-        security.Sector.Should().Be(sector);
+        Assert.Equal(sector, security.Sector);
     }
 
     /// <summary>
@@ -68,7 +67,7 @@ public sealed class SecurityRegionSectorTests
 
         var act = () => security.Update("Test Security", "ISIN123", null, null, "EUR", null, null, sector);
 
-        act.Should().Throw<ArgumentException>().WithParameterName("sector");
+        Assert.Equal("sector", (Assert.ThrowsAny<ArgumentException>(act)).ParamName);
     }
 
     /// <summary>
@@ -81,7 +80,7 @@ public sealed class SecurityRegionSectorTests
 
         security.Update("Test Security", "ISIN123", null, null, "EUR", null, null, null);
 
-        security.Region.Should().BeNull();
-        security.Sector.Should().BeNull();
+        Assert.Null(security.Region);
+        Assert.Null(security.Sector);
     }
 }

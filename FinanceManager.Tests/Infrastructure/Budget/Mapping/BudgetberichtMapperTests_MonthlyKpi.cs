@@ -1,7 +1,6 @@
 using FinanceManager.Domain.Budget.ReportCalculation;
 using FinanceManager.Infrastructure.Budget.Mapping;
 using FinanceManager.Shared.Dtos.Budget;
-using FluentAssertions;
 using Xunit;
 using static FinanceManager.Tests.Budget.Domain.BudgetberichtTestFixtures;
 
@@ -34,10 +33,10 @@ public sealed class BudgetberichtMapperTests_MonthlyKpi
 
         var kpi = BudgetberichtMapper.MapToMonthlyKpiDto(BuildEntries(budgetbericht));
 
-        kpi.PlannedIncome.Should().Be(3000m);
-        kpi.BudgetedRealizedIncome.Should().Be(3000m);
-        kpi.ActualIncome.Should().Be(3000m);
-        kpi.ActualResult.Should().Be(3000m);
+        Assert.Equal(3000m, kpi.PlannedIncome);
+        Assert.Equal(3000m, kpi.BudgetedRealizedIncome);
+        Assert.Equal(3000m, kpi.ActualIncome);
+        Assert.Equal(3000m, kpi.ActualResult);
     }
 
     /// <summary>
@@ -60,9 +59,9 @@ public sealed class BudgetberichtMapperTests_MonthlyKpi
 
         var kpi = BudgetberichtMapper.MapToMonthlyKpiDto(BuildEntries(budgetbericht));
 
-        kpi.ActualIncome.Should().Be(155m);
-        kpi.ActualExpenseAbs.Should().Be(155m);
-        kpi.ActualResult.Should().Be(0m);
+        Assert.Equal(155m, kpi.ActualIncome);
+        Assert.Equal(155m, kpi.ActualExpenseAbs);
+        Assert.Equal(0m, kpi.ActualResult);
     }
 
     /// <summary>
@@ -81,10 +80,10 @@ public sealed class BudgetberichtMapperTests_MonthlyKpi
 
         var kpi = BudgetberichtMapper.MapToMonthlyKpiDto(BuildEntries(budgetbericht));
 
-        kpi.UnbudgetedExpenseAbs.Should().Be(9.99m);
-        kpi.UnbudgetedIncome.Should().Be(0m);
+        Assert.Equal(9.99m, kpi.UnbudgetedExpenseAbs);
+        Assert.Equal(0m, kpi.UnbudgetedIncome);
         // The cost-neutral +3 is part of Actual* but not Unbudgeted*.
-        kpi.ActualIncome.Should().Be(3m);
+        Assert.Equal(3m, kpi.ActualIncome);
     }
 
     /// <summary>
@@ -106,9 +105,9 @@ public sealed class BudgetberichtMapperTests_MonthlyKpi
 
         var kpi = BudgetberichtMapper.MapToMonthlyKpiDto(BuildEntries(budgetbericht));
 
-        kpi.RemainingPlannedExpenseAbs.Should().Be(200m);
-        kpi.ExpectedExpenseAbs.Should().Be(500m);
-        kpi.ExpectedTargetResult.Should().Be(-500m);
+        Assert.Equal(200m, kpi.RemainingPlannedExpenseAbs);
+        Assert.Equal(500m, kpi.ExpectedExpenseAbs);
+        Assert.Equal(-500m, kpi.ExpectedTargetResult);
     }
 
     /// <summary>
@@ -131,11 +130,11 @@ public sealed class BudgetberichtMapperTests_MonthlyKpi
 
         var kpi = BudgetberichtMapper.MapToMonthlyKpiDto(BuildEntries(budgetbericht));
 
-        kpi.RemainingPlannedExpenseAbs.Should().Be(0m);
-        kpi.BudgetedRealizedExpenseAbs.Should().Be(100m);
+        Assert.Equal(0m, kpi.RemainingPlannedExpenseAbs);
+        Assert.Equal(100m, kpi.BudgetedRealizedExpenseAbs);
         // The 40 overrun stays attributed to the "Groceries" purpose (not the generic Unbudgeted row),
         // so it does not show up as UnbudgetedExpenseAbs here.
-        kpi.UnbudgetedExpenseAbs.Should().Be(0m);
+        Assert.Equal(0m, kpi.UnbudgetedExpenseAbs);
     }
 
     /// <summary>
@@ -156,12 +155,12 @@ public sealed class BudgetberichtMapperTests_MonthlyKpi
 
         var kpi = BudgetberichtMapper.MapToMonthlyKpiDto(BuildEntries(budgetbericht));
 
-        kpi.PlannedIncome.Should().Be(2000m);
-        kpi.BudgetedRealizedIncome.Should().Be(1200m);
-        kpi.RemainingPlannedIncome.Should().Be(800m);
-        kpi.ActualIncome.Should().Be(1200m);
-        kpi.ExpectedIncome.Should().Be(2000m);
-        kpi.ExpectedTargetResult.Should().Be(2000m);
+        Assert.Equal(2000m, kpi.PlannedIncome);
+        Assert.Equal(1200m, kpi.BudgetedRealizedIncome);
+        Assert.Equal(800m, kpi.RemainingPlannedIncome);
+        Assert.Equal(1200m, kpi.ActualIncome);
+        Assert.Equal(2000m, kpi.ExpectedIncome);
+        Assert.Equal(2000m, kpi.ExpectedTargetResult);
     }
 
     /// <summary>
@@ -173,6 +172,6 @@ public sealed class BudgetberichtMapperTests_MonthlyKpi
     {
         var act = () => BudgetberichtMapper.MapToMonthlyKpiDto(null!);
 
-        act.Should().Throw<ArgumentNullException>();
+        Assert.ThrowsAny<ArgumentNullException>(act);
     }
 }

@@ -1,5 +1,4 @@
 using System.Net;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -42,11 +41,11 @@ public sealed class WellKnownEndpointIntegrationTests : IClassFixture<TestWebApp
 
         var response = await http.GetAsync("/.well-known/change-password", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        response.Headers.Location.Should().NotBeNull();
-        response.Headers.Location!.OriginalString.Should().Be("/change-password");
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.NotNull(response.Headers.Location);
+        Assert.Equal("/change-password", response.Headers.Location!.OriginalString);
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        body.Should().BeEmpty();
+        Assert.Empty(body);
     }
 
     /// <summary>
@@ -64,14 +63,14 @@ public sealed class WellKnownEndpointIntegrationTests : IClassFixture<TestWebApp
             await api.UpdateWellKnownSettingsAsync(new WellKnownSettingsUpdateRequest("/account/password"), TestContext.Current.CancellationToken);
 
             var dto = await api.GetWellKnownSettingsAsync(TestContext.Current.CancellationToken);
-            dto.Should().NotBeNull();
-            dto!.ChangePasswordUrl.Should().Be("/account/password");
+            Assert.NotNull(dto);
+            Assert.Equal("/account/password", dto!.ChangePasswordUrl);
 
             var http = CreateHttpClient();
             var response = await http.GetAsync("/.well-known/change-password", TestContext.Current.CancellationToken);
-            response.StatusCode.Should().Be(HttpStatusCode.Redirect);
-            response.Headers.Location.Should().NotBeNull();
-            response.Headers.Location!.OriginalString.Should().Be("/account/password");
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.NotNull(response.Headers.Location);
+            Assert.Equal("/account/password", response.Headers.Location!.OriginalString);
         }
         finally
         {
@@ -92,7 +91,7 @@ public sealed class WellKnownEndpointIntegrationTests : IClassFixture<TestWebApp
         var username = $"user_{Guid.NewGuid():N}";
         await userApi.Auth_RegisterAsync(new RegisterRequest(username, "Secret123", null, null), TestContext.Current.CancellationToken);
         Func<Task> forbidden = () => userApi.UpdateWellKnownSettingsAsync(new WellKnownSettingsUpdateRequest("/other"), TestContext.Current.CancellationToken);
-        var exception = await forbidden.Should().ThrowAsync<HttpRequestException>();
-        exception.Which.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var exception = await Assert.ThrowsAnyAsync<HttpRequestException>(forbidden);
+        Assert.Equal(HttpStatusCode.Forbidden, exception.StatusCode);
     }
 }

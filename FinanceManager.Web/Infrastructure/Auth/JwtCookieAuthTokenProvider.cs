@@ -18,6 +18,11 @@ namespace FinanceManager.Web.Infrastructure.Auth
         private readonly JwtTokenValidationParametersFactory _validationParametersFactory;
         private readonly IJwtRefreshService _refreshService;
         private readonly CircuitAuthTokenStore _tokenStore;
+        private readonly ILogger<JwtCookieAuthTokenProvider> _logger;
+
+        // Non-sensitive diagnostic instance id (issue #680): correlates scope-internal provider
+        // identity across diagnostic events. Never derived from user, token or cookie data.
+        private readonly string _diagnosticId = Guid.NewGuid().ToString("N")[..8];
 
         private readonly object _sync = new();
         private string? _cachedToken;
@@ -33,12 +38,36 @@ namespace FinanceManager.Web.Infrastructure.Auth
         [PersistentState]
         public string? PersistedTokenKey
         {
-            get => _cachedToken is null ? null : _tokenStore.StoreForHandoff(_cachedToken, _cachedExpiry);
+            get
+            {
+                // AuthHandoff.PersistedStatePersist (issue #680, non-sensitive): proves whether the
+                // prerender-scope instance had a filled cache when the persistent-state serialization ran.
+                var hasCache = _cachedToken is not null;
+                _logger.LogDebug(
+                    "AuthHandoff.PersistedStatePersist GetterInvoked={GetterInvoked} CachePresent={CachePresent} ValueNotNull={ValueNotNull} ProviderId={ProviderId}",
+                    true, hasCache, hasCache, _diagnosticId);
+                return _cachedToken is null ? null : _tokenStore.StoreForHandoff(_cachedToken, _cachedExpiry);
+            }
             set
             {
-                if (string.IsNullOrWhiteSpace(value)) { InvalidateCache(); return; }
+                // AuthHandoff.PersistedStateRestore (issue #680, non-sensitive): records only resolution
+                // categories and booleans - never the key, token or user identity.
+                var hadCacheBeforeRestore = _cachedToken is not null;
+                // NOTE: exact pre-instrumentation semantics are preserved during the diagnostic
+                // phase (issue #680); a failed restore invalidates the cache as before.
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    _logger.LogDebug(
+                        "AuthHandoff.PersistedStateRestore SetterInvoked={SetterInvoked} ValuePresent={ValuePresent} Resolution={Resolution} CachePresentBefore={CachePresentBefore} ProviderId={ProviderId}",
+                        true, false, "empty-value", hadCacheBeforeRestore, _diagnosticId);
+                    InvalidateCache();
+                    return;
+                }
                 if (!_tokenStore.TryTakeHandoff(value, out var token, out _) || string.IsNullOrWhiteSpace(token))
                 {
+                    _logger.LogDebug(
+                        "AuthHandoff.PersistedStateRestore SetterInvoked={SetterInvoked} ValuePresent={ValuePresent} Resolution={Resolution} CachePresentBefore={CachePresentBefore} ProviderId={ProviderId}",
+                        true, true, "unknown-or-consumed-key", hadCacheBeforeRestore, _diagnosticId);
                     InvalidateCache();
                     return;
                 }
@@ -54,9 +83,25 @@ namespace FinanceManager.Web.Infrastructure.Auth
                     {
                         _tokenStore.SetCurrent(userId, token, expiry);
                     }
+
+                    _logger.LogDebug(
+                        "AuthHandoff.PersistedStateRestore SetterInvoked={SetterInvoked} ValuePresent={ValuePresent} Resolution={Resolution} ValidationSucceeded={ValidationSucceeded} CacheFilledAfter={CacheFilledAfter} ProviderId={ProviderId}",
+                        true, true, "resolved", true, true, _diagnosticId);
                 }
-                catch (Microsoft.IdentityModel.Tokens.SecurityTokenException) { InvalidateCache(); }
-                catch (ArgumentException) { InvalidateCache(); }
+                catch (Microsoft.IdentityModel.Tokens.SecurityTokenException)
+                {
+                    _logger.LogDebug(
+                        "AuthHandoff.PersistedStateRestore SetterInvoked={SetterInvoked} ValuePresent={ValuePresent} Resolution={Resolution} ValidationSucceeded={ValidationSucceeded} ProviderId={ProviderId}",
+                        true, true, "validation-failed", false, _diagnosticId);
+                    InvalidateCache();
+                }
+                catch (ArgumentException)
+                {
+                    _logger.LogDebug(
+                        "AuthHandoff.PersistedStateRestore SetterInvoked={SetterInvoked} ValuePresent={ValuePresent} Resolution={Resolution} ValidationSucceeded={ValidationSucceeded} ProviderId={ProviderId}",
+                        true, true, "validation-failed", false, _diagnosticId);
+                    InvalidateCache();
+                }
             }
         }
 
@@ -68,19 +113,22 @@ namespace FinanceManager.Web.Infrastructure.Auth
         /// <param name="validationParametersFactory">Factory for shared JWT validation parameters.</param>
         /// <param name="refreshService">Service that validates and renews JWTs against current user state.</param>
         /// <param name="tokenStore">Process-wide store used for the prerender handoff and the per-user latest-token registry.</param>
+        /// <param name="logger">Optional logger for non-sensitive handoff diagnostics (issue #680).</param>
         /// <exception cref="ArgumentNullException">Thrown when either argument is <c>null</c>.</exception>
         public JwtCookieAuthTokenProvider(
             IHttpContextAccessor httpContextAccessor,
             IOptions<JwtOptions> options,
             JwtTokenValidationParametersFactory validationParametersFactory,
             IJwtRefreshService refreshService,
-            CircuitAuthTokenStore tokenStore)
+            CircuitAuthTokenStore tokenStore,
+            ILogger<JwtCookieAuthTokenProvider>? logger = null)
         {
             _httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
             _options = options ?? throw new ArgumentNullException(nameof(options));
             _validationParametersFactory = validationParametersFactory ?? throw new ArgumentNullException(nameof(validationParametersFactory));
             _refreshService = refreshService ?? throw new ArgumentNullException(nameof(refreshService));
             _tokenStore = tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
+            _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<JwtCookieAuthTokenProvider>.Instance;
         }
 
         /// <summary>
@@ -107,12 +155,19 @@ namespace FinanceManager.Web.Infrastructure.Auth
             // This prevents serving stale tokens from a different browser tab/user session.
             if (ctx != null && !ctx.Response.HasStarted)
             {
-                var cookie = ctx.Request.Cookies[AuthCookieName];
-                if (string.IsNullOrEmpty(cookie))
+                // AuthHandoff.TokenAccess (issue #680, non-sensitive): the HasStarted branch decision
+                // decides whether the cookie path can fill the prerender cache at all.
+                var cookiePresent = !string.IsNullOrEmpty(ctx.Request.Cookies[AuthCookieName]);
+                _logger.LogDebug(
+                    "AuthHandoff.TokenAccess Path={Path} CookiePresent={CookiePresent} CachePresent={CachePresent} HasStarted={HasStarted} HasHttpContext={HasHttpContext} ProviderId={ProviderId}",
+                    "http-cookie", cookiePresent, _cachedToken is not null, false, true, _diagnosticId);
+                if (!cookiePresent)
                 {
                     InvalidateCache();
                     return null;
                 }
+
+                var cookie = ctx.Request.Cookies[AuthCookieName]!;
 
                 if (_cachedToken != null
                     && string.Equals(_cachedToken, cookie, StringComparison.Ordinal)
@@ -123,6 +178,13 @@ namespace FinanceManager.Web.Infrastructure.Auth
 
                 return await ValidateAndRefreshTokenAsync(ctx, cookie, renewalWindow, now, cancellationToken);
             }
+
+            // AuthHandoff.TokenAccess (issue #680, non-sensitive): records why the cookie path was NOT
+            // taken. HasStarted==true during prerender means the cookie can never fill the cache.
+            var pathHint = ctx is null ? "no-http-context" : "response-started";
+            _logger.LogDebug(
+                "AuthHandoff.TokenAccess Path={Path} CachePresent={CachePresent} HasStarted={HasStarted} HasHttpContext={HasHttpContext} ProviderId={ProviderId}",
+                pathHint, _cachedToken is not null, ctx?.Response.HasStarted ?? false, ctx is not null, _diagnosticId);
 
             // When no request context is available (for example within a running Blazor circuit),
             // fall back to a still-valid cached token.

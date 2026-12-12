@@ -4,7 +4,6 @@ using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Budget;
 using FinanceManager.Shared.Dtos.Budget;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceManager.Tests.Budget;
@@ -37,8 +36,8 @@ public sealed class BudgetRulePurposePatternClearingTests
             false,
             CancellationToken.None);
 
-        created.PurposePattern.Should().Be("INVOICE*");
-        created.UseRegex.Should().BeFalse();
+        Assert.Equal("INVOICE*", created.PurposePattern);
+        Assert.False(created.UseRegex);
     }
 
     /// <summary>
@@ -65,7 +64,7 @@ public sealed class BudgetRulePurposePatternClearingTests
             false,
             CancellationToken.None);
 
-        created.PurposePattern.Should().Be("INVOICE*");
+        Assert.Equal("INVOICE*", created.PurposePattern);
 
         // Update and clear the pattern
         var updated = await sut.UpdateAsync(
@@ -80,9 +79,9 @@ public sealed class BudgetRulePurposePatternClearingTests
             false,
             CancellationToken.None);
 
-        updated.Should().NotBeNull();
-        updated!.PurposePattern.Should().BeNull();
-        updated.UseRegex.Should().BeFalse();
+        Assert.NotNull(updated);
+        Assert.Null(updated!.PurposePattern);
+        Assert.False(updated.UseRegex);
     }
 
     /// <summary>
@@ -109,7 +108,7 @@ public sealed class BudgetRulePurposePatternClearingTests
             false,
             CancellationToken.None);
 
-        created.PurposePattern.Should().Be("TEST*");
+        Assert.Equal("TEST*", created.PurposePattern);
 
         // Update with empty string
         var updated = await sut.UpdateAsync(
@@ -124,9 +123,9 @@ public sealed class BudgetRulePurposePatternClearingTests
             false,
             CancellationToken.None);
 
-        updated.Should().NotBeNull();
-        updated!.PurposePattern.Should().BeNull();
-        updated.UseRegex.Should().BeFalse();
+        Assert.NotNull(updated);
+        Assert.Null(updated!.PurposePattern);
+        Assert.False(updated.UseRegex);
     }
 
     /// <summary>
@@ -153,8 +152,8 @@ public sealed class BudgetRulePurposePatternClearingTests
             true,  // <- Regex enabled
             CancellationToken.None);
 
-        created.PurposePattern.Should().Be("INV.*");
-        created.UseRegex.Should().BeTrue();
+        Assert.Equal("INV.*", created.PurposePattern);
+        Assert.True(created.UseRegex);
 
         // Clear the pattern
         var updated = await sut.UpdateAsync(
@@ -169,9 +168,9 @@ public sealed class BudgetRulePurposePatternClearingTests
             false,  // <- UseRegex also reset
             CancellationToken.None);
 
-        updated.Should().NotBeNull();
-        updated!.PurposePattern.Should().BeNull();
-        updated.UseRegex.Should().BeFalse();
+        Assert.NotNull(updated);
+        Assert.Null(updated!.PurposePattern);
+        Assert.False(updated.UseRegex);
     }
 
     /// <summary>
@@ -214,9 +213,9 @@ public sealed class BudgetRulePurposePatternClearingTests
         // Reload and verify
         var retrieved = await sut.GetAsync(created.Id, ownerId, CancellationToken.None);
 
-        retrieved.Should().NotBeNull();
-        retrieved!.PurposePattern.Should().BeNull();
-        retrieved.UseRegex.Should().BeFalse();
+        Assert.NotNull(retrieved);
+        Assert.Null(retrieved!.PurposePattern);
+        Assert.False(retrieved.UseRegex);
     }
 
     private static async Task<AppDbContext> CreateDbAsync(Guid userId)

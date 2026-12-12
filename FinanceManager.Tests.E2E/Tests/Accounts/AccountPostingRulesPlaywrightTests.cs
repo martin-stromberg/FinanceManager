@@ -69,11 +69,11 @@ public sealed class AccountPostingRulesPlaywrightTests
         // The rule appears as a row showing the pattern
         await panel.GetByText("Zins", new() { Exact = true })
             .WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });
-        (await panel.InnerTextAsync()).Should().Contain("Zins");
+        Assert.Contains("Zins", (await panel.InnerTextAsync()), StringComparison.Ordinal);
 
         // The persisted rule is visible via the API as well
         var rules = await BrowserApiHelper.GetJsonAsync<List<AccountPostingRuleDto>>(page, $"/api/accounts/{account.Id}/posting-rules");
-        rules.Should().ContainSingle(r => r.Pattern == "Zins" && r.PostingType == BankPostingType.Interest);
+        Assert.Single(rules, r => r.Pattern == "Zins" && r.PostingType == BankPostingType.Interest);
 
         // Filter on a <td> with the exact pattern text so the add-row (whose select contains the
         // option "Zinsen") is excluded. The cell locator must be page-scoped: "Has" is evaluated
@@ -88,12 +88,12 @@ public sealed class AccountPostingRulesPlaywrightTests
         await ruleRow.Locator("button.icon-btn:has(use[href*='#edit'])").ClickAsync();
         var saveEditButton = panel.Locator("button.icon-btn:has(use[href*='#check'])");
         await saveEditButton.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });
-        (await panel.Locator("button.icon-btn:has(use[href*='#undo'])").CountAsync()).Should().Be(1);
+        Assert.Equal(1, (await panel.Locator("button.icon-btn:has(use[href*='#undo'])").CountAsync()));
         await saveEditButton.ClickAsync();
 
         // The unchanged rule is still present after saving the edit
         rules = await BrowserApiHelper.GetJsonAsync<List<AccountPostingRuleDto>>(page, $"/api/accounts/{account.Id}/posting-rules");
-        rules.Should().ContainSingle(r => r.Pattern == "Zins");
+        Assert.Single(rules, r => r.Pattern == "Zins");
 
         // Remove the rule through the row's #trash icon button
         await ruleRow.Locator("button.icon-btn.danger:has(use[href*='#trash'])").ClickAsync();
@@ -101,7 +101,7 @@ public sealed class AccountPostingRulesPlaywrightTests
             .WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 10_000 });
 
         rules = await BrowserApiHelper.GetJsonAsync<List<AccountPostingRuleDto>>(page, $"/api/accounts/{account.Id}/posting-rules");
-        rules.Should().BeEmpty();
+        Assert.Empty(rules);
     }
 
     /// <summary>
@@ -136,7 +136,7 @@ public sealed class AccountPostingRulesPlaywrightTests
 
         // The posting-type select (second select in the add row) must not offer "Unspecified" (value 0)
         var typeSelect = panel.Locator("select.card-input").Nth(1);
-        (await typeSelect.Locator("option[value='0']").CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await typeSelect.Locator("option[value='0']").CountAsync()));
 
         // Click the add icon button (#plus) without entering a pattern -> validation hint inside the panel
         await panel.Locator("button.icon-btn:has(use[href*='#plus'])").ClickAsync();
@@ -145,7 +145,7 @@ public sealed class AccountPostingRulesPlaywrightTests
         await errorCell.First.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });
 
         var rules = await BrowserApiHelper.GetJsonAsync<List<AccountPostingRuleDto>>(page, $"/api/accounts/{account.Id}/posting-rules");
-        rules.Should().BeEmpty();
+        Assert.Empty(rules);
     }
 
     /// <summary>
@@ -174,7 +174,7 @@ public sealed class AccountPostingRulesPlaywrightTests
 
         // The card is rendered but the posting-rules panel is not embedded anymore
         await page.Locator("button#Save").WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
-        (await page.Locator(".posting-rules-panel").CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await page.Locator(".posting-rules-panel").CountAsync()));
 
         // Ribbon action opens the modal overlay containing the panel and the localized title
         var openButton = page.Locator("button#OpenPostingRules");
@@ -183,21 +183,21 @@ public sealed class AccountPostingRulesPlaywrightTests
 
         var dialog = page.Locator(".split-dialog");
         await dialog.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
-        (await dialog.Locator(".posting-rules-panel").CountAsync()).Should().Be(1);
-        (await dialog.Locator("h2").InnerTextAsync()).Should().MatchRegex("Kontierungsregeln|Posting rules");
+        Assert.Equal(1, (await dialog.Locator(".posting-rules-panel").CountAsync()));
+        Assert.Matches("Kontierungsregeln|Posting rules", (await dialog.Locator("h2").InnerTextAsync()));
 
         // The rules table must fit inside the overlay dialog horizontally (no overflow)
         var dialogBox = await dialog.BoundingBoxAsync();
         var tableBox = await dialog.Locator(".posting-rules-panel table").BoundingBoxAsync();
-        dialogBox.Should().NotBeNull();
-        tableBox.Should().NotBeNull();
-        tableBox!.X.Should().BeGreaterThanOrEqualTo(dialogBox!.X - 1);
-        (tableBox.X + tableBox.Width).Should().BeLessThanOrEqualTo(dialogBox.X + dialogBox.Width + 1);
+        Assert.NotNull(dialogBox);
+        Assert.NotNull(tableBox);
+        TestAssert.GreaterThanOrEqualTo(tableBox!.X, dialogBox!.X - 1);
+        TestAssert.LessThanOrEqualTo((tableBox.X + tableBox.Width), dialogBox.X + dialogBox.Width + 1);
 
         // The close icon button removes the overlay; the card content stays intact
         await dialog.Locator("button.icon-btn:has(use[href*='#clear'])").ClickAsync();
         await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 10_000 });
-        (await page.Locator(".posting-rules-panel").CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await page.Locator(".posting-rules-panel").CountAsync()));
         await page.Locator("button#Save").WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });
     }
 
@@ -223,13 +223,13 @@ public sealed class AccountPostingRulesPlaywrightTests
 
         var openButton = page.Locator("button#OpenPostingRules");
         await openButton.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
-        (await openButton.IsDisabledAsync()).Should().BeTrue();
+        Assert.True((await openButton.IsDisabledAsync()));
         var title = await openButton.GetAttributeAsync("title");
-        title.Should().NotBeNullOrEmpty();
-        title!.Should().MatchRegex("gespeicherte Konten|saved accounts");
+        Assert.False(string.IsNullOrEmpty(title));
+        Assert.Matches("gespeicherte Konten|saved accounts", title!);
 
         // No overlay may be present while the button is disabled
-        (await page.Locator(".split-dialog").CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await page.Locator(".split-dialog").CountAsync()));
     }
 
     /// <summary>
@@ -260,9 +260,9 @@ public sealed class AccountPostingRulesPlaywrightTests
         await BrowserApiHelper.PostNoContentAsync(page, $"/api/statement-drafts/{draftId}/classify");
 
         var detail = await BrowserApiHelper.GetJsonAsync<StatementDraftDetailDto>(page, $"/api/statement-drafts/{draftId}");
-        var entry = detail.Entries.Should().ContainSingle(e => e.Id == entryId).Which;
-        entry.PostingType.Should().Be(BankPostingType.Interest);
-        entry.IsPostingTypeManual.Should().BeFalse();
+        var entry = Assert.Single(detail.Entries, e => e.Id == entryId);
+        Assert.Equal(BankPostingType.Interest, entry.PostingType);
+        Assert.False(entry.IsPostingTypeManual);
 
         // The draft card shows the posting type in the entry table (localized cell text)
         await page.GotoAsync($"/card/statement-drafts/{draftId}");
@@ -278,7 +278,7 @@ public sealed class AccountPostingRulesPlaywrightTests
         await postingTypeRow.Locator("select.card-input")
             .WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
         // "Unspecified" must not be a selectable option
-        (await postingTypeRow.Locator("option[value='Unspecified']").CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await postingTypeRow.Locator("option[value='Unspecified']").CountAsync()));
     }
 
     /// <summary>
@@ -321,7 +321,7 @@ public sealed class AccountPostingRulesPlaywrightTests
                 const match = Array.from(opts).find(o => /^\s*(steuer|tax)\s*$/i.test(o.textContent));
                 return match ? match.getAttribute('value') : null;
             }");
-        taxOptionValue.Should().NotBeNull("the posting-type dropdown must offer a 'Tax'/'Steuer' option");
+        TestAssert.WithContext("the posting-type dropdown must offer a 'Tax'/'Steuer' option", () => Assert.NotNull(taxOptionValue));
         await select.SelectOptionAsync(taxOptionValue!);
         await page.Locator("button#Save").ClickAsync();
 
@@ -331,9 +331,9 @@ public sealed class AccountPostingRulesPlaywrightTests
         // Re-classify the entry - the manual value must survive
         await BrowserApiHelper.PostNoContentAsync(page, $"/api/statement-drafts/{draftId}/entries/{entryId}/classify-entry");
         var detail = await BrowserApiHelper.GetJsonAsync<StatementDraftDetailDto>(page, $"/api/statement-drafts/{draftId}");
-        var entry = detail.Entries.Should().ContainSingle(e => e.Id == entryId).Which;
-        entry.PostingType.Should().Be(BankPostingType.Tax);
-        entry.IsPostingTypeManual.Should().BeTrue();
+        var entry = Assert.Single(detail.Entries, e => e.Id == entryId);
+        Assert.Equal(BankPostingType.Tax, entry.PostingType);
+        Assert.True(entry.IsPostingTypeManual);
     }
 
     /// <summary>
@@ -365,13 +365,13 @@ public sealed class AccountPostingRulesPlaywrightTests
         await BrowserApiHelper.PostJsonAsync(page, $"/api/statement-drafts/{draftId}/entries/{entryId}/contact", new StatementDraftSetContactRequest(contact.Id));
 
         var bookResponse = await BrowserApiHelper.PostWithStatusAsync<BookingResult>(page, $"/api/statement-drafts/{draftId}/book?forceWarnings=true");
-        bookResponse.Status.Should().Be(200);
-        bookResponse.Value.Should().NotBeNull();
-        bookResponse.Value!.Success.Should().BeTrue();
+        Assert.Equal(200, bookResponse.Status);
+        Assert.NotNull(bookResponse.Value);
+        Assert.True(bookResponse.Value!.Success);
 
         var postings = await BrowserApiHelper.GetJsonAsync<List<PostingServiceDto>>(page, $"/api/postings/account/{account.Id}");
-        var bankPosting = postings.Should().ContainSingle(p => p.Kind == PostingKind.Bank).Which;
-        bankPosting.PostingType.Should().Be(BankPostingType.Interest);
+        var bankPosting = Assert.Single(postings, p => p.Kind == PostingKind.Bank);
+        Assert.Equal(BankPostingType.Interest, bankPosting.PostingType);
 
         await page.GotoAsync($"/list/postings/account/{account.Id}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
@@ -466,7 +466,7 @@ public sealed class AccountPostingRulesPlaywrightTests
         await BrowserApiHelper.PostNoContentAsync(page, $"/api/statement-drafts/{draftId}/classify");
 
         var detail = await BrowserApiHelper.GetJsonAsync<StatementDraftDetailDto>(page, $"/api/statement-drafts/{draftId}");
-        detail.Entries.Should().ContainSingle(e => e.PostingType == BankPostingType.Outflow);
+        Assert.Single(detail.Entries, e => e.PostingType == BankPostingType.Outflow);
 
         await page.GotoAsync($"/card/statement-drafts/{draftId}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
@@ -502,8 +502,8 @@ public sealed class AccountPostingRulesPlaywrightTests
 
         var final = await BrowserApiHelper.GetJsonAsync<StatementDraftDetailDto>(page, $"/api/statement-drafts/{draftId}");
         var finalEntry = final.Entries.First(e => e.Id == entryId);
-        finalEntry.PostingType.Should().Be(expected);
-        finalEntry.IsPostingTypeManual.Should().Be(expectManual);
+        Assert.Equal(expected, finalEntry.PostingType);
+        Assert.Equal(expectManual, finalEntry.IsPostingTypeManual);
     }
 
     private static async Task WaitForPostingTypeAsync(IPage page, Guid accountId, BankPostingType expected)
@@ -520,7 +520,7 @@ public sealed class AccountPostingRulesPlaywrightTests
         }
 
         var final = await BrowserApiHelper.GetJsonAsync<List<PostingServiceDto>>(page, $"/api/postings/account/{accountId}");
-        final.Should().Contain(p => p.Kind == PostingKind.Bank && p.PostingType == expected);
+        Assert.Contains(final, p => p.Kind == PostingKind.Bank && p.PostingType == expected);
     }
 
     private AppDbContext CreateDbContext()

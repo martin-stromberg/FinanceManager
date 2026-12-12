@@ -1,7 +1,6 @@
 using FinanceManager.Domain.Budget.ReportCalculation;
 using FinanceManager.Infrastructure.Budget.Mapping;
 using FinanceManager.Shared.Dtos.Budget;
-using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
@@ -60,11 +59,11 @@ public sealed class BudgetberichtMapperTests_RawData
 
         // The category's own BudgetedExpense only reflects rules attached directly to the category; this
         // rule is purpose-level, so it is aggregated on the purpose row instead.
-        var housing = dto.Categories.Should().ContainSingle(c => c.CategoryName == "Housing").Subject;
-        housing.BudgetedExpense.Should().Be(0m);
-        var rent = housing.Purposes.Should().ContainSingle(p => p.PurposeName == "Rent").Subject;
-        rent.BudgetedExpense.Should().Be(-500m);
-        rent.Postings.Should().ContainSingle(p => p.Amount == -500m && p.IsValuedForBudgetPurpose);
+        var housing = Assert.Single(dto.Categories, c => c.CategoryName == "Housing");
+        Assert.Equal(0m, housing.BudgetedExpense);
+        var rent = Assert.Single(housing.Purposes, p => p.PurposeName == "Rent");
+        Assert.Equal(-500m, rent.BudgetedExpense);
+        Assert.Single(rent.Postings, p => p.Amount == -500m && p.IsValuedForBudgetPurpose);
     }
 
     /// <summary>
@@ -90,10 +89,11 @@ public sealed class BudgetberichtMapperTests_RawData
 
         var dto = BudgetberichtMapper.MapToRawDataDto(budgetbericht, new DateOnly(2026, 1, 1), new DateOnly(2026, 2, 28), purposeInfoById);
 
-        var streaming = dto.Categories.Should().ContainSingle().Subject.Purposes.Should().ContainSingle().Subject;
-        streaming.BudgetedExpense.Should().Be(-20m);
-        streaming.Postings.Should().HaveCount(2);
-        streaming.Postings.Should().OnlyContain(p => p.Amount == -10m);
+        var streamingCategory = Assert.Single(dto.Categories);
+        var streaming = Assert.Single(streamingCategory.Purposes);
+        Assert.Equal(-20m, streaming.BudgetedExpense);
+        Assert.Equal(2, (streaming.Postings).Count());
+        Assert.All(streaming.Postings, p => Assert.True(p.Amount == -10m));
     }
 
     /// <summary>
@@ -117,9 +117,9 @@ public sealed class BudgetberichtMapperTests_RawData
 
         var dto = BudgetberichtMapper.MapToRawDataDto(budgetbericht, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), purposeInfoById);
 
-        dto.Categories.Should().BeEmpty();
-        var gym = dto.UncategorizedPurposes.Should().ContainSingle(p => p.PurposeName == "Gym").Subject;
-        gym.BudgetedExpense.Should().Be(-20m);
+        Assert.Empty(dto.Categories);
+        var gym = Assert.Single(dto.UncategorizedPurposes, p => p.PurposeName == "Gym");
+        Assert.Equal(-20m, gym.BudgetedExpense);
     }
 
     /// <summary>
@@ -144,11 +144,11 @@ public sealed class BudgetberichtMapperTests_RawData
 
         var dto = BudgetberichtMapper.MapToRawDataDto(budgetbericht, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), EmptyPurposeInfo, logger.Object);
 
-        var unknown = dto.UncategorizedPurposes.Should().ContainSingle(p => p.PurposeName == "Unknown Source").Subject;
-        unknown.BudgetSourceType.Should().Be(BudgetSourceType.Contact);
-        unknown.SourceId.Should().Be(Guid.Empty);
-        unknown.SourceName.Should().Be(string.Empty);
-        unknown.ValuationType.Should().Be(BudgetValuationType.ExactPostings);
+        var unknown = Assert.Single(dto.UncategorizedPurposes, p => p.PurposeName == "Unknown Source");
+        Assert.Equal(BudgetSourceType.Contact, unknown.BudgetSourceType);
+        Assert.Equal(Guid.Empty, unknown.SourceId);
+        Assert.Equal(string.Empty, unknown.SourceName);
+        Assert.Equal(BudgetValuationType.ExactPostings, unknown.ValuationType);
 
         logger.Verify(
             l => l.Log(
@@ -183,9 +183,9 @@ public sealed class BudgetberichtMapperTests_RawData
 
         var dto = BudgetberichtMapper.MapToRawDataDto(budgetbericht, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), purposeInfoById);
 
-        var insurance = dto.UncategorizedPurposes.Should().ContainSingle().Subject;
-        insurance.Postings.Should().ContainSingle(p => p.Amount == 50m && !p.IsValuedForBudgetPurpose);
-        insurance.BudgetedExpense.Should().Be(-50m);
+        var insurance = Assert.Single(dto.UncategorizedPurposes);
+        Assert.Single(insurance.Postings, p => p.Amount == 50m && !p.IsValuedForBudgetPurpose);
+        Assert.Equal(-50m, insurance.BudgetedExpense);
     }
 
     /// <summary>
@@ -206,10 +206,10 @@ public sealed class BudgetberichtMapperTests_RawData
 
         var dto = BudgetberichtMapper.MapToRawDataDto(budgetbericht, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), EmptyPurposeInfo);
 
-        dto.UnbudgetedPostings.Should().HaveCount(2);
-        dto.UnbudgetedPostings.Should().ContainSingle(p => p.Amount == -9.99m && p.GroupId == null);
-        dto.UnbudgetedPostings.Should().ContainSingle(p => p.Amount == 3m && p.GroupId == mirrorGroupId);
-        dto.UnbudgetedPostings.Should().OnlyContain(p => !p.IsValuedForBudgetPurpose && p.BudgetCategoryId == null && p.BudgetPurposeId == null);
+        Assert.Equal(2, (dto.UnbudgetedPostings).Count());
+        Assert.Single(dto.UnbudgetedPostings, p => p.Amount == -9.99m && p.GroupId == null);
+        Assert.Single(dto.UnbudgetedPostings, p => p.Amount == 3m && p.GroupId == mirrorGroupId);
+        Assert.All(dto.UnbudgetedPostings, p => Assert.True(!p.IsValuedForBudgetPurpose && p.BudgetCategoryId == null && p.BudgetPurposeId == null));
     }
 
     /// <summary>
@@ -231,11 +231,11 @@ public sealed class BudgetberichtMapperTests_RawData
         var dto = BudgetberichtMapper.MapToRawDataDto(budgetbericht, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), EmptyPurposeInfo);
 
         // The category-direct rule's amount (-150) should appear on the category row's BudgetedExpense.
-        var utilities = dto.Categories.Should().ContainSingle(c => c.CategoryName == "Utilities").Subject;
-        utilities.BudgetedExpense.Should().Be(-150m);
-        utilities.BudgetedIncome.Should().Be(0m);
-        utilities.BudgetedTarget.Should().Be(-150m);
-        utilities.Purposes.Should().BeEmpty();
+        var utilities = Assert.Single(dto.Categories, c => c.CategoryName == "Utilities");
+        Assert.Equal(-150m, utilities.BudgetedExpense);
+        Assert.Equal(0m, utilities.BudgetedIncome);
+        Assert.Equal(-150m, utilities.BudgetedTarget);
+        Assert.Empty(utilities.Purposes);
     }
 
     /// <summary>
@@ -256,10 +256,10 @@ public sealed class BudgetberichtMapperTests_RawData
         var dto = BudgetberichtMapper.MapToRawDataDto(budgetbericht, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), EmptyPurposeInfo);
 
         // The category-direct rule's income (500) should appear on the category row's BudgetedIncome.
-        var bonus = dto.Categories.Should().ContainSingle(c => c.CategoryName == "Bonus").Subject;
-        bonus.BudgetedIncome.Should().Be(500m);
-        bonus.BudgetedExpense.Should().Be(0m);
-        bonus.BudgetedTarget.Should().Be(500m);
-        bonus.Purposes.Should().BeEmpty();
+        var bonus = Assert.Single(dto.Categories, c => c.CategoryName == "Bonus");
+        Assert.Equal(500m, bonus.BudgetedIncome);
+        Assert.Equal(0m, bonus.BudgetedExpense);
+        Assert.Equal(500m, bonus.BudgetedTarget);
+        Assert.Empty(bonus.Purposes);
     }
 }

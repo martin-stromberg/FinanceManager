@@ -14,5 +14,6 @@
   <data name="Link_RegisterPrompt"><value>Noch kein Benutzer?</value></data>
   <data name="Link_RegisterNow"><value>Jetzt registrieren</value></data>
   <data name="Error_LoginFailed"><value>Login fehlgeschlagen.</value></data>
+  <data name="Error_LoginRateLimited"><value>Zu viele Anmeldeversuche. Bitte versuchen Sie es in einigen Minuten erneut.</value></data>
   <data name="Error_Unexpected"><value>Unerwarteter Fehler: {0}</value></data>
 </root>

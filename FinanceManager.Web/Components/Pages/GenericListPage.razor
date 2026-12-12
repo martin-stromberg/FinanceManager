@@ -6,7 +6,7 @@
 
 @if (Provider == null)
 {
-    <p style="opacity:.7;">@(Localizer?["Generic_NoProvider"].Value ?? "No provider")</p>
+    <p class="generic-no-provider">@(Localizer?["Generic_NoProvider"].Value ?? "No provider")</p>
 }
 else
 {
@@ -41,8 +41,8 @@ else
                         <tr>
                             @foreach (var col in Provider.Columns)
                             {
-                                var alignStyle = col.Align == ListColumnAlign.Right ? "text-align:right;" : col.Align == ListColumnAlign.Center ? "text-align:center;" : null;
-                                <th style="@(string.IsNullOrWhiteSpace(col.Width) ? alignStyle : (alignStyle + $"width:{col.Width}"))" title="@(string.IsNullOrWhiteSpace(col.Title) ? null : col.Title)">@col.Title</th>
+                                var alignClass = col.Align == ListColumnAlign.Right ? "fm-align-right" : col.Align == ListColumnAlign.Center ? "fm-align-center" : null;
+                                <th class="@((alignClass + " " + FmWidthTokens.GetColumnWidthClass(col.Width)).Trim())" title="@(string.IsNullOrWhiteSpace(col.Title) ? null : col.Title)">@col.Title</th>
                             }
                         </tr>
                     </thead>
@@ -52,20 +52,16 @@ else
                     {
                         // row is muted if any cell has Muted == true
                         var isMuted = rec.Cells.Any(c => c.Muted);
-                        var rowStyle = isMuted ? "cursor:pointer;opacity:.6;" : "cursor:pointer;";
-                        <tr class="@(isMuted ? "muted-row" : null)" style="@rowStyle" @onclick="(()=> OnItemClicked(rec.Item))">
+                        <tr class="list-data-row @(isMuted ? "muted-row" : null)" @onclick="(()=> OnItemClicked(rec.Item))">
                             @for (int ci = 0; ci < rec.Cells.Count; ci++)
                             {
                                 var cell = rec.Cells[ci];
                                 var col = (Provider.Columns?.Count > ci) ? Provider.Columns[ci] : null;
-                                var alignStyle = col != null && col.Align == ListColumnAlign.Right ? "text-align:right;vertical-align:middle;" : null;
-                                var cellStyle = alignStyle + $"width:{col?.Width}";
-                                if (cell.Muted)
-                                {
-                                    // emphasize muted cells slightly by using less contrast
-                                    cellStyle += ";opacity:.7;color:var(--muted);";
-                                }
-                                <td style="@cellStyle" title="@GetCellTitle(cell)">
+                                var alignClass = col != null && col.Align == ListColumnAlign.Right ? "fm-align-right" : null;
+                                var widthClass = FmWidthTokens.GetColumnWidthClass(col?.Width);
+                                // emphasize muted cells slightly by using less contrast
+                                var mutedClass = cell.Muted ? "cell-muted" : null;
+                                <td class="@((alignClass + " " + widthClass + " " + mutedClass).Trim())" title="@GetCellTitle(cell)">
                                     @switch(cell.Kind)
                                     {
                                         case ListCellKind.Text:
@@ -84,8 +80,8 @@ else
                                         case ListCellKind.Symbol:
                                             if (cell.SymbolId.HasValue)
                                             {
-                                                <div class="cell-symbol" style="display:flex;align-items:center;gap:.5rem;">
-                                                    <img src="@($"api/attachments/{cell.SymbolId}/download")" alt="symbol" style="width:28px;height:28px;object-fit:contain;border-radius:6px;border:1px solid var(--border);" />
+                                                <div class="cell-symbol">
+                                                    <img src="@($"api/attachments/{cell.SymbolId}/download")" alt="symbol" class="cell-symbol-img" />
                                                     @if (!string.IsNullOrWhiteSpace(cell.Text))
                                                     {
                                                         <span>@cell.Text</span>
@@ -94,9 +90,9 @@ else
                                             }
                                             else
                                             {
-                                                <div class="cell-symbol" style="display:flex;align-items:center;gap:.5rem;">
-                                                    <div style="width:28px;height:28px;border-radius:6px;border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);">
-                                                        <svg style="width:16px;height:16px;opacity:.6;"><use href="icons/sprite.svg#image" /></svg>
+                                                <div class="cell-symbol">
+                                                    <div class="cell-symbol-empty">
+                                                        <svg><use href="icons/sprite.svg#image" /></svg>
                                                     </div>
                                                     @if (!string.IsNullOrWhiteSpace(cell.Text))
                                                     {
@@ -116,13 +112,13 @@ else
                         {
                             var hintText = (Localizer != null) ? LocalizeInline(Localizer?[rec.Hint] ?? rec.Hint) : LocalizeInline(rec.Hint);
                             <tr>
-                                <td colspan="@rec.Cells.Count" style="padding:.25rem .6rem .75rem .6rem;color:var(--muted);font-size:.9rem;" title="@hintText">@hintText</td>
+                                <td colspan="@rec.Cells.Count" class="fm-row-hint" title="@hintText">@hintText</td>
                             </tr>
                         }
                     }
                     @if (Provider.Loading)
                     {
-                        <tr><td colspan="99" style="opacity:.6;">@LoadingText</td></tr>
+                        <tr><td colspan="99" class="list-loading-note">@LoadingText</td></tr>
                     }
                 </tbody>
             </table>
@@ -166,12 +162,12 @@ else
                                                     case ListCellKind.Symbol:
                                                         if (cell.SymbolId.HasValue)
                                                         {
-                                                            <img src="@($"api/attachments/{cell.SymbolId}/download")" alt="symbol" style="width:32px;height:32px;object-fit:contain;border-radius:6px;border:1px solid var(--border);" />
+                                                            <img src="@($"api/attachments/{cell.SymbolId}/download")" alt="symbol" class="cell-symbol-img" />
                                                         }
                                                         else
                                                         {
-                                                            <div style="width:32px;height:32px;border-radius:6px;border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);">
-                                                                <svg style="width:16px;height:16px;opacity:.6;"><use href="icons/sprite.svg#image" /></svg>
+                                                            <div class="cell-symbol-empty">
+                                                                <svg><use href="icons/sprite.svg#image" /></svg>
                                                             </div>
                                                         }
                                                         break;
@@ -213,12 +209,12 @@ else
                                                 case ListCellKind.Symbol:
                                                     if (cell.SymbolId.HasValue)
                                                     {
-                                                        <img src="@($"api/attachments/{cell.SymbolId}/download")" alt="symbol" style="width:32px;height:32px;object-fit:contain;border-radius:6px;border:1px solid var(--border);" />
+                                                        <img src="@($"api/attachments/{cell.SymbolId}/download")" alt="symbol" class="cell-symbol-img" />
                                                     }
                                                     else
                                                     {
-                                                        <div style="width:32px;height:32px;border-radius:6px;border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);">
-                                                            <svg style="width:16px;height:16px;opacity:.6;"><use href="icons/sprite.svg#image" /></svg>
+                                                        <div class="cell-symbol-empty">
+                                                            <svg><use href="icons/sprite.svg#image" /></svg>
                                                         </div>
                                                     }
                                                     break;
@@ -262,12 +258,12 @@ else
                                         case ListCellKind.Symbol:
                                             if (cell.SymbolId.HasValue)
                                             {
-                                                <img src="@($"api/attachments/{cell.SymbolId}/download")" alt="symbol" style="width:32px;height:32px;object-fit:contain;border-radius:6px;border:1px solid var(--border);" />
+                                                <img src="@($"api/attachments/{cell.SymbolId}/download")" alt="symbol" class="cell-symbol-img" />
                                             }
                                             else
                                             {
-                                                <div style="width:32px;height:32px;border-radius:6px;border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);">
-                                                    <svg style="width:16px;height:16px;opacity:.6;"><use href="icons/sprite.svg#image" /></svg>
+                                                <div class="cell-symbol-empty">
+                                                    <svg><use href="icons/sprite.svg#image" /></svg>
                                                 </div>
                                             }
                                             break;
@@ -286,7 +282,7 @@ else
                 </div>
             }
         </div>
-        <div style="margin-top:.5rem;">
+        <div class="generic-list-footer">
             @if(Provider.CanLoadMore)
             {
                 <div @ref="_sentinel" class="infinite-sentinel" aria-hidden="true"></div>
@@ -296,12 +292,12 @@ else
                 // no EmptyText when the provider rendered a hint record instead of data rows
                 if (Provider.Records == null || Provider.Records.Count == 0)
                 {
-                    <span style="opacity:.6;font-size:.75rem;">@EmptyText</span>
+                    <span class="list-empty-note">@EmptyText</span>
                 }
             }
             else if(!Provider.CanLoadMore && Provider.Items.Count > 0)
             {
-                <div class="end-of-list" style="opacity:.6;font-size:.65rem;">@EndOfListText</div>
+                <div class="end-of-list">@EndOfListText</div>
             }
         </div>
     }

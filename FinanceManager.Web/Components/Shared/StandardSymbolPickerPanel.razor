@@ -4,14 +4,13 @@
 
 @* Standard symbol picker: renders the fixed StandardSymbolCatalog as a grid; picking an
    entry invokes OnPickAsync with the fixed catalog id and closes the overlay. *@
-<div class="standard-symbol-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr));gap:.75rem;padding:.25rem;">
+<div class="standard-symbol-grid">
     @foreach (var entry in StandardSymbolCatalog.Entries)
     {
         <button type="button" class="standard-symbol-item" @onclick="() => PickAsync(entry.Id)"
-                title="@(Localizer[entry.TitleResourceKey].Value)"
-                style="display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:.6rem .4rem;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;cursor:pointer;">
-            <img src="api/attachments/@entry.Id/download" alt="@entry.Key" style="width:40px;height:40px;object-fit:contain;" />
-            <span style="font-size:.7rem;opacity:.85;text-align:center;">@Localizer[entry.TitleResourceKey]</span>
+                title="@(Localizer[entry.TitleResourceKey].Value)">
+            <img class="standard-symbol-image" src="api/attachments/@entry.Id/download" alt="@entry.Key" />
+            <span class="standard-symbol-title">@Localizer[entry.TitleResourceKey]</span>
         </button>
     }
 </div>

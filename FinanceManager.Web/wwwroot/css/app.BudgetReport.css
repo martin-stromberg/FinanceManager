@@ -8,7 +8,8 @@
 
 .budget-report-page {
     width: 100%;
-    max-width: 100%;
+    max-width: 900px;
+    margin: 1rem auto;
     overflow-x: hidden;
 }
 
@@ -43,9 +44,141 @@
     width: 100%;
 }
 
+.budget-report-period {
+    font-size: .875rem;
+    color: var(--text-muted, #666);
+    margin-top: -.25rem;
+    margin-bottom: 1rem;
+}
+
+.budget-report-table th:first-child {
+    text-align: left;
+}
+
+.budget-report-table th:nth-child(n+2):nth-child(-n+5),
+.budget-report-table td:nth-child(n+2):nth-child(-n+5) {
+    text-align: right;
+}
+
+.budget-report-total-row {
+    font-weight: 600;
+}
+
+.budget-report-details-table {
+    margin-bottom: 1rem;
+}
+
+.budget-report-details-table th:last-child {
+    width: 1%;
+}
+
+.budget-report-details-table td:last-child {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.budget-report-purpose-row td:first-child {
+    padding-left: 1.5rem;
+}
+
 .budget-table-wrap {
     width: 100%;
     max-width: 100%;
+}
+
+.budget-report-postings-dialog {
+    max-width: 900px;
+}
+
+.budget-report-settings-dialog {
+    max-width: 600px;
+}
+
+.budget-report-dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: .5rem;
+}
+
+.budget-report-dialog-title {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.budget-table-wrap.budget-report-postings-scroll {
+    max-height: 60vh;
+    overflow: auto;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: .25rem;
+}
+
+.budget-report-postings-table {
+    width: 100%;
+    margin: 0;
+}
+
+.budget-report-postings-table th:nth-child(-n+3) {
+    text-align: left;
+}
+
+.budget-report-postings-table th:nth-child(4),
+.budget-report-postings-table td:nth-child(4) {
+    text-align: right;
+}
+
+.budget-report-postings-table td:nth-child(2) {
+    white-space: nowrap;
+}
+
+.budget-report-origin-symbol {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+    vertical-align: middle;
+    margin-right: .35rem;
+}
+
+.budget-report-settings-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .75rem;
+}
+
+.budget-report-settings-value-scope {
+    margin-top: .5rem;
+}
+
+.budget-report-settings-actions {
+    display: flex;
+    gap: .5rem;
+    justify-content: flex-end;
+    margin-top: 1rem;
+}
+
+.savings-plan-actual-report {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.savings-plan-actual-report-description,
+.savings-plan-actual-report-error {
+    margin: 0;
+}
+
+.savings-plan-actual-report-description {
+    color: var(--muted);
+}
+
+.savings-plan-actual-report-error {
+    color: var(--danger, #c00);
+}
+
+.savings-plan-actual-report-actions {
+    display: flex;
+    gap: .5rem;
+    justify-content: flex-end;
 }
 
 .budget-report-loading {
@@ -138,8 +271,10 @@
         border-radius: var(--radius);
     }
 
+    /* Keep the previously active mobile min-width, but not the max-content width:
+       the width override was inert before the migration because the inline width
+       had higher specificity; activating it now would change mobile geometry. */
     .budget-report-table {
-        width: max-content;
         min-width: 100%;
     }
 }

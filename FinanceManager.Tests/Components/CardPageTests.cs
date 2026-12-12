@@ -5,7 +5,6 @@ using FinanceManager.Shared;
 using FinanceManager.Shared.Dtos.Contacts;
 using FinanceManager.Web;
 using FinanceManager.Web.Components.Pages;
-using msTools.Web.Blazor;
 using FinanceManager.Web.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
@@ -69,6 +68,7 @@ namespace FinanceManager.Tests.Components
             Services.AddLocalization(options => options.ResourcesPath = "Resources");
             Services.AddSingleton(typeof(IStringLocalizer<Pages>), new PagesStringLocalizer());
             Services.AddSingleton<ICurrentUserService>(new TestCurrentUserService { IsAuthenticated = false });
+            Services.AddSingleton<FinanceManager.Web.Services.IFmCssVarsInterop, FinanceManager.Tests.TestHelpers.NoOpFmCssVarsInterop>();
 
             // Render CardPage for contacts
             var cut = Render<FinanceManager.Web.Components.Pages.CardPage>(parameters => parameters
@@ -122,6 +122,7 @@ namespace FinanceManager.Tests.Components
             Services.AddLocalization(options => options.ResourcesPath = "Resources");
             Services.AddSingleton(typeof(IStringLocalizer<Pages>), new PagesStringLocalizer());
             Services.AddSingleton<ICurrentUserService>(new TestCurrentUserService { IsAuthenticated = false });
+            Services.AddSingleton<FinanceManager.Web.Services.IFmCssVarsInterop, FinanceManager.Tests.TestHelpers.NoOpFmCssVarsInterop>();
 
             var cut = Render<FinanceManager.Web.Components.Pages.CardPage>(parameters => parameters
                 .Add(p => p.Kind, "contacts")
@@ -163,6 +164,7 @@ namespace FinanceManager.Tests.Components
             Services.AddLocalization(options => options.ResourcesPath = "Resources");
             Services.AddSingleton(typeof(IStringLocalizer<Pages>), new PagesStringLocalizer());
             Services.AddSingleton<ICurrentUserService>(new TestCurrentUserService { IsAuthenticated = false });
+            Services.AddSingleton<FinanceManager.Web.Services.IFmCssVarsInterop, FinanceManager.Tests.TestHelpers.NoOpFmCssVarsInterop>();
 
             // Act: render CardPage for contact
             var cut = Render<FinanceManager.Web.Components.Pages.CardPage>(parameters => parameters

@@ -1,0 +1,26 @@
+@inject Microsoft.Extensions.Options.IOptions<FinanceManager.Web.Services.LoadingBarOptions> LoadingBarOptionsAccessor
+@inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Components.Shared.LoadingBar> Localizer
+
+<div id="@Options.ElementId"
+     class="@CssClass"
+     data-fm-loading-bar
+     data-loading-colors="@ColorPalette"
+     aria-hidden="true"></div>
+
+@* Screenreader-Gegenstück zur rein visuellen Ladeleiste: financeManager.js aktualisiert den
+   Text dieser role=status-Live-Region bei Start/Stop aus den lokalisierten data-Attributen. *@
+<div class="visually-hidden"
+     role="status"
+     data-fm-loading-status
+     data-text-loading="@Localizer["LoadingBar_Loading"]"
+     data-text-finished="@Localizer["LoadingBar_Finished"]"></div>
+
+@code {
+    private FinanceManager.Web.Services.LoadingBarOptions Options => LoadingBarOptionsAccessor.Value;
+
+    private string CssClass => string.Join(
+        " ",
+        new[] { "fm-loading-bar", Options.CssClass }.Where(static value => !string.IsNullOrWhiteSpace(value)));
+
+    private string ColorPalette => string.Join(",", Options.Colors);
+}

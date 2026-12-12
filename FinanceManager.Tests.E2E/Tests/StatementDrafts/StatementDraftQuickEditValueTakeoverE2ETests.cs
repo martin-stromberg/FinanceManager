@@ -146,7 +146,7 @@ public sealed class StatementDraftQuickEditValueTakeoverE2ETests
         await PressKeyAsync(currentBookingDate, "Control+ArrowUp");
 
         await WaitForActiveElementAsync(page, expectedPreviousBookingDateId);
-        (await currentBookingDate.InputValueAsync()).Should().Be(bookingDate);
+        Assert.Equal(bookingDate, (await currentBookingDate.InputValueAsync()));
 
         var currentValutaDate = page.Locator("input[id^='qe_valuta_']").Nth(1);
         var nextValutaDate = page.Locator("input[id^='qe_valuta_']").Nth(2);
@@ -158,7 +158,7 @@ public sealed class StatementDraftQuickEditValueTakeoverE2ETests
         await PressKeyAsync(currentValutaDate, "Control+ArrowDown");
 
         await WaitForActiveElementAsync(page, expectedNextValutaDateId);
-        (await currentValutaDate.InputValueAsync()).Should().Be(valutaDate);
+        Assert.Equal(valutaDate, (await currentValutaDate.InputValueAsync()));
     }
 
     /// <summary>
@@ -180,7 +180,7 @@ public sealed class StatementDraftQuickEditValueTakeoverE2ETests
         var emptyValutaDate = page.Locator("input[id^='qe_valuta_']").Nth(0);
         const string copiedDate = "2026-08-30";
 
-        (await emptyValutaDate.InputValueAsync()).Should().BeEmpty();
+        Assert.Empty((await emptyValutaDate.InputValueAsync()));
 
         await bookingDateWithoutValuta.FillAsync(copiedDate);
         await bookingDateWithoutValuta.PressAsync("Tab");
@@ -192,7 +192,7 @@ public sealed class StatementDraftQuickEditValueTakeoverE2ETests
         var existingValutaValue = await existingValutaDate.InputValueAsync();
         const string changedBookingDate = "2026-09-15";
 
-        existingValutaValue.Should().NotBeNullOrWhiteSpace();
+        Assert.False(string.IsNullOrWhiteSpace(existingValutaValue));
 
         await bookingDateWithMatchedValuta.FillAsync(changedBookingDate);
         await bookingDateWithMatchedValuta.PressAsync("Tab");
@@ -217,7 +217,7 @@ public sealed class StatementDraftQuickEditValueTakeoverE2ETests
         await saveButton.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
 
         // No pending changes yet -> save should be disabled
-        (await saveButton.IsDisabledAsync()).Should().BeTrue();
+        Assert.True((await saveButton.IsDisabledAsync()));
 
         var bookingDateWithoutValuta = page.Locator("input[id^='qe_booking_']").Nth(0);
         var emptyValutaDate = page.Locator("input[id^='qe_valuta_']").Nth(0);
@@ -283,7 +283,7 @@ public sealed class StatementDraftQuickEditValueTakeoverE2ETests
         await page.GotoAsync($"{_fixture.BaseUrl}/card/statement-drafts/{draft.DraftId}");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
-        (await page.Locator("input[id^='qe_']").CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await page.Locator("input[id^='qe_']").CountAsync()));
         var input = page.Locator("input").First;
         await input.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
         var expectedId = await input.GetAttributeAsync("id");
@@ -313,7 +313,7 @@ public sealed class StatementDraftQuickEditValueTakeoverE2ETests
         const string typedSubject = "Manual quick edit text";
 
         await targetSubject.FillAsync(typedSubject);
-        (await targetSubject.InputValueAsync()).Should().Be(typedSubject);
+        Assert.Equal(typedSubject, (await targetSubject.InputValueAsync()));
 
         var expectedFromAbove = await sourceSubject.InputValueAsync();
         await PressKeyAsync(targetSubject, "F8");
@@ -323,8 +323,8 @@ public sealed class StatementDraftQuickEditValueTakeoverE2ETests
         const string typedAmount = "42";
 
         await targetAmount.FillAsync(typedAmount);
-        (await targetAmount.InputValueAsync()).Should().Be(typedAmount);
-        (await targetSubject.InputValueAsync()).Should().Be(expectedFromAbove);
+        Assert.Equal(typedAmount, (await targetAmount.InputValueAsync()));
+        Assert.Equal(expectedFromAbove, (await targetSubject.InputValueAsync()));
     }
 
     /// <summary>
@@ -387,7 +387,7 @@ public sealed class StatementDraftQuickEditValueTakeoverE2ETests
         await WaitForInputValueAsync(targetSubject, expected);
 
         var actual = await targetSubject.InputValueAsync();
-        actual.Should().Be(expected);
+        Assert.Equal(expected, actual);
     }
 
     /// <summary>
@@ -468,20 +468,20 @@ public sealed class StatementDraftQuickEditValueTakeoverE2ETests
         await PressKeyAsync(targetSubject, "Control+F8");
         await WaitForInputValueAsync(targetSubject, expectedSubject);
 
-        (await targetBookingDate.InputValueAsync()).Should().Be(await sourceBookingDate.InputValueAsync());
-        (await targetAmount.InputValueAsync()).Should().Be(await sourceAmount.InputValueAsync());
-        (await targetDescription.InputValueAsync()).Should().Be(await sourceDescription.InputValueAsync());
-        (await targetRecipient.InputValueAsync()).Should().Be(await sourceRecipient.InputValueAsync());
-        (await targetSubject.InputValueAsync()).Should().Be(await sourceSubject.InputValueAsync());
+        Assert.Equal(await sourceBookingDate.InputValueAsync(), (await targetBookingDate.InputValueAsync()));
+        Assert.Equal(await sourceAmount.InputValueAsync(), (await targetAmount.InputValueAsync()));
+        Assert.Equal(await sourceDescription.InputValueAsync(), (await targetDescription.InputValueAsync()));
+        Assert.Equal(await sourceRecipient.InputValueAsync(), (await targetRecipient.InputValueAsync()));
+        Assert.Equal(await sourceSubject.InputValueAsync(), (await targetSubject.InputValueAsync()));
 
         var sourceValutaValue = await sourceValuta.InputValueAsync();
         if (string.IsNullOrWhiteSpace(sourceValutaValue))
         {
-            (await targetValuta.InputValueAsync()).Should().BeEmpty();
+            Assert.Empty((await targetValuta.InputValueAsync()));
         }
         else
         {
-            (await targetValuta.InputValueAsync()).Should().Be(sourceValutaValue);
+            Assert.Equal(sourceValutaValue, (await targetValuta.InputValueAsync()));
         }
     }
 
@@ -519,14 +519,14 @@ public sealed class StatementDraftQuickEditValueTakeoverE2ETests
         await page.Locator("input[id^='qe_subject_']").Nth(1).WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
 
         var subject = page.Locator("input[id^='qe_subject_']").Nth(1);
-        (await subject.GetAttributeAsync("data-fm-quickedit-keepalive")).Should().NotBeNull();
+        Assert.NotNull((await subject.GetAttributeAsync("data-fm-quickedit-keepalive")));
         await subject.FillAsync(expectedSubject);
-        (await subject.InputValueAsync()).Should().Be(expectedSubject);
+        Assert.Equal(expectedSubject, (await subject.InputValueAsync()));
 
         await cookies.SetNearExpiryCookieAsync(page, username);
         var injectedCookie = (await page.Context.CookiesAsync()).Single(cookie => cookie.Name == "FinanceManager.Auth");
         var injectedToken = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(injectedCookie.Value);
-        injectedToken.ValidTo.Should().BeAfter(DateTime.UtcNow);
+        TestAssert.GreaterThan(injectedToken.ValidTo, DateTime.UtcNow);
         await PlaywrightTestTiming.WaitForForcedKeepaliveThrottleAsync(page);
         var response = await page.RunAndWaitForResponseAsync(async () =>
         {
@@ -534,12 +534,12 @@ public sealed class StatementDraftQuickEditValueTakeoverE2ETests
             await subject.BlurAsync();
         }, IsKeepaliveResponse);
 
-        response.Status.Should().Be(204);
-        (await subject.InputValueAsync()).Should().Be(expectedSubject);
+        Assert.Equal(204, response.Status);
+        Assert.Equal(expectedSubject, (await subject.InputValueAsync()));
 
         var profile = await BrowserApiHelper.GetWithStatusAsync<object>(page, "/api/user/settings/profile");
-        profile.Status.Should().Be(200);
-        page.Url.ToLowerInvariant().Should().NotContain("/login");
+        Assert.Equal(200, profile.Status);
+        Assert.DoesNotContain("/login", page.Url.ToLowerInvariant(), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -592,10 +592,10 @@ public sealed class StatementDraftQuickEditValueTakeoverE2ETests
             """);
 
         var response = await responseTask;
-        response.Status.Should().Be(204);
+        Assert.Equal(204, response.Status);
         await page.WaitForTimeoutAsync(250);
 
-        keepaliveRequests.Should().Be(1);
+        Assert.Equal(1, keepaliveRequests);
     }
 
     private static bool IsKeepaliveRequest(IRequest request)

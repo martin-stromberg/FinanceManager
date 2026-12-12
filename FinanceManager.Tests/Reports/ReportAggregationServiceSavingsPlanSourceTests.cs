@@ -5,7 +5,6 @@ using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Reports;
 using FinanceManager.Shared.Dtos.Postings;
 using FinanceManager.Shared.Dtos.Reports;
-using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -71,8 +70,8 @@ public sealed class ReportAggregationServiceSavingsPlanSourceTests
 
         var result = await sut.QueryAsync(Query(owner, SavingsPlanPostingSource.PlanPostings), CancellationToken.None);
 
-        result.Points.Should().Contain(p => p.GroupKey == $"SavingsPlan:{linked.Id}" && p.Amount == 111m);
-        result.Points.Should().Contain(p => p.GroupKey == $"SavingsPlan:{plain.Id}" && p.Amount == 55m);
+        Assert.Contains(result.Points, p => p.GroupKey == $"SavingsPlan:{linked.Id}" && p.Amount == 111m);
+        Assert.Contains(result.Points, p => p.GroupKey == $"SavingsPlan:{plain.Id}" && p.Amount == 55m);
         conn.Dispose();
     }
 
@@ -86,8 +85,8 @@ public sealed class ReportAggregationServiceSavingsPlanSourceTests
 
         var result = await sut.QueryAsync(Query(owner, SavingsPlanPostingSource.LinkedAccountPostings), CancellationToken.None);
 
-        result.Points.Should().Contain(p => p.GroupKey == $"SavingsPlan:{linked.Id}" && p.Amount == 700m);
-        result.Points.Should().NotContain(p => p.GroupKey == $"SavingsPlan:{linked.Id}" && p.Amount == 111m);
+        Assert.Contains(result.Points, p => p.GroupKey == $"SavingsPlan:{linked.Id}" && p.Amount == 700m);
+        Assert.DoesNotContain(result.Points, p => p.GroupKey == $"SavingsPlan:{linked.Id}" && p.Amount == 111m);
         conn.Dispose();
     }
 
@@ -101,7 +100,7 @@ public sealed class ReportAggregationServiceSavingsPlanSourceTests
 
         var result = await sut.QueryAsync(Query(owner, SavingsPlanPostingSource.LinkedAccountPostings), CancellationToken.None);
 
-        result.Points.Should().Contain(p => p.GroupKey == $"SavingsPlan:{plain.Id}" && p.Amount == 55m);
+        Assert.Contains(result.Points, p => p.GroupKey == $"SavingsPlan:{plain.Id}" && p.Amount == 55m);
         conn.Dispose();
     }
 
@@ -123,7 +122,7 @@ public sealed class ReportAggregationServiceSavingsPlanSourceTests
 
         var result = await sut.QueryAsync(Query(owner, SavingsPlanPostingSource.LinkedAccountPostings), CancellationToken.None);
 
-        result.Points.Should().NotContain(p => p.GroupKey == $"SavingsPlan:{foreignPlan.Id}");
+        Assert.DoesNotContain(result.Points, p => p.GroupKey == $"SavingsPlan:{foreignPlan.Id}");
         conn.Dispose();
     }
 }

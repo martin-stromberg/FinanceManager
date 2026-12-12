@@ -2,7 +2,6 @@ using FinanceManager.Application;
 using FinanceManager.Application.Budget;
 using FinanceManager.Shared.Dtos.Budget;
 using FinanceManager.Web.Controllers;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
@@ -51,9 +50,9 @@ public sealed class BudgetRulesControllerTests
 
         var result = await controller.CreateAsync(request, CancellationToken.None);
 
-        var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
-        var details = objectResult.Value.Should().BeOfType<ValidationProblemDetails>().Subject;
-        details.Errors.Should().ContainKey(nameof(BudgetRuleCreateRequest.PurposePattern));
+        var objectResult = Assert.IsType<ObjectResult>(result);
+        var details = Assert.IsType<ValidationProblemDetails>(objectResult.Value);
+        Assert.Contains(nameof(BudgetRuleCreateRequest.PurposePattern), details.Errors);
     }
 
     /// <summary>
@@ -89,9 +88,9 @@ public sealed class BudgetRulesControllerTests
 
         var result = await controller.UpdateAsync(Guid.NewGuid(), request, CancellationToken.None);
 
-        var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
-        var details = objectResult.Value.Should().BeOfType<ValidationProblemDetails>().Subject;
-        details.Errors.Should().ContainKey(nameof(BudgetRuleUpdateRequest.PurposePattern));
+        var objectResult = Assert.IsType<ObjectResult>(result);
+        var details = Assert.IsType<ValidationProblemDetails>(objectResult.Value);
+        Assert.Contains(nameof(BudgetRuleUpdateRequest.PurposePattern), details.Errors);
     }
 
     /// <summary>
@@ -141,7 +140,7 @@ public sealed class BudgetRulesControllerTests
 
         var result = await controller.UpdateAsync(ruleId, request, CancellationToken.None);
 
-        result.Should().BeOfType<NoContentResult>();
+        Assert.IsType<NoContentResult>(result);
         service.Verify(x => x.UpdateAsync(
             ruleId,
             It.IsAny<Guid>(),

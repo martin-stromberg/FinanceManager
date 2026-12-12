@@ -37,7 +37,7 @@ public sealed class SetupBackupTabPlaywrightTests
 
         var toggle = page.Locator("button.setup-section-toggle")
             .Filter(new LocatorFilterOptions { HasTextRegex = new Regex("Sicherung|Backup") });
-        (await toggle.CountAsync()).Should().Be(1, "the backup section must exist on the setup card");
+        await TestAssert.WithContextAsync("the backup section must exist on the setup card", async () => Assert.Equal(1, (await toggle.CountAsync())));
         await ExpandSectionAsync(page, toggle);
 
         var createAction = page.Locator("button#CreateBackup");
@@ -51,8 +51,8 @@ public sealed class SetupBackupTabPlaywrightTests
             """el => { const s = getComputedStyle(el); return s.color + '|' + s.backgroundColor; }""")
             ?? string.Empty;
         var parts = colors.Split('|');
-        parts[0].Should().Be("rgb(0, 0, 0)", "the delete glyph must render black in the non-hover state");
-        parts[0].Should().NotBe(parts[1], "icon color must differ from the button background");
+        TestAssert.WithContext("the delete glyph must render black in the non-hover state", () => Assert.Equal("rgb(0, 0, 0)", parts[0]));
+        TestAssert.WithContext("icon color must differ from the button background", () => Assert.NotEqual(parts[1], parts[0]));
     }
 
     /// <summary>
@@ -78,7 +78,8 @@ public sealed class SetupBackupTabPlaywrightTests
             await page.WaitForTimeoutAsync(700);
         }
 
-        (await toggle.GetAttributeAsync("aria-expanded")).Should().NotBeNull("the backup section did not expand");
+        await TestAssert.WithContextAsync("the backup section did not expand", async () =>
+        Assert.NotNull((await toggle.GetAttributeAsync("aria-expanded"))));
     }
 
     private async Task LoginAsAdminAsync(IPage page, string prefix)

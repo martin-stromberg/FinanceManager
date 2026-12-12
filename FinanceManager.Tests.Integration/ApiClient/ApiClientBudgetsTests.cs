@@ -1,5 +1,4 @@
 using FinanceManager.Shared.Dtos.Budget;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -55,8 +54,8 @@ public sealed class ApiClientBudgetsTests : IClassFixture<TestWebApplicationFact
 
         // Act + Assert: purposes empty
         var purposes0 = await api.Budgets_ListPurposesAsync(ct: TestContext.Current.CancellationToken);
-        purposes0.Should().NotBeNull();
-        purposes0.Should().BeEmpty();
+        Assert.NotNull(purposes0);
+        Assert.Empty(purposes0);
 
         BudgetPurposeDto createdPurpose;
         try
@@ -77,15 +76,15 @@ public sealed class ApiClientBudgetsTests : IClassFixture<TestWebApplicationFact
             throw new Xunit.Sdk.XunitException($"Budget purpose create failed. LastError: '{api.LastError}', LastErrorCode: '{api.LastErrorCode}'");
         }
 
-        createdPurpose.Id.Should().NotBeEmpty();
-        createdPurpose.Name.Should().Be("Groceries");
-        createdPurpose.ValuationType.Should().Be(BudgetValuationType.ExactPostings);
+        Assert.NotEqual(Guid.Empty, createdPurpose.Id);
+        Assert.Equal("Groceries", createdPurpose.Name);
+        Assert.Equal(BudgetValuationType.ExactPostings, createdPurpose.ValuationType);
 
         // Get purpose
         var gotPurpose = await api.Budgets_GetPurposeAsync(createdPurpose.Id, TestContext.Current.CancellationToken);
-        gotPurpose.Should().NotBeNull();
-        gotPurpose!.Id.Should().Be(createdPurpose.Id);
-        gotPurpose.ValuationType.Should().Be(BudgetValuationType.ExactPostings);
+        Assert.NotNull(gotPurpose);
+        Assert.Equal(createdPurpose.Id, gotPurpose!.Id);
+        Assert.Equal(BudgetValuationType.ExactPostings, gotPurpose.ValuationType);
 
         // Update purpose
         var updatedPurpose = await api.Budgets_UpdatePurposeAsync(createdPurpose.Id, new BudgetPurposeUpdateRequest(
@@ -96,10 +95,10 @@ public sealed class ApiClientBudgetsTests : IClassFixture<TestWebApplicationFact
             BudgetCategoryId: null,
             ValuationType: BudgetValuationType.TotalBudget), TestContext.Current.CancellationToken);
 
-        updatedPurpose.Should().NotBeNull();
-        updatedPurpose!.Name.Should().Be("Groceries2");
-        updatedPurpose.Description.Should().Be("desc");
-        updatedPurpose.ValuationType.Should().Be(BudgetValuationType.TotalBudget);
+        Assert.NotNull(updatedPurpose);
+        Assert.Equal("Groceries2", updatedPurpose!.Name);
+        Assert.Equal("desc", updatedPurpose.Description);
+        Assert.Equal(BudgetValuationType.TotalBudget, updatedPurpose.ValuationType);
 
         // Create rules (one yearly in January, one monthly)
         var ruleYearlyJan = await api.Budgets_CreateRuleAsync(new BudgetRuleCreateRequest(
@@ -130,46 +129,46 @@ public sealed class ApiClientBudgetsTests : IClassFixture<TestWebApplicationFact
             StartDate: new DateOnly(2026, 1, 1),
             EndDate: new DateOnly(2026, 2, 28)), TestContext.Current.CancellationToken);
 
-        ruleYearlyJan.Id.Should().NotBeEmpty();
-        ruleMonthly.Id.Should().NotBeEmpty();
-        ruleMonthlyEndsFeb.Id.Should().NotBeEmpty();
+        Assert.NotEqual(Guid.Empty, ruleYearlyJan.Id);
+        Assert.NotEqual(Guid.Empty, ruleMonthly.Id);
+        Assert.NotEqual(Guid.Empty, ruleMonthlyEndsFeb.Id);
 
         // List rules
         var rules = await api.Budgets_ListRulesByPurposeAsync(createdPurpose.Id, TestContext.Current.CancellationToken);
-        rules.Should().HaveCount(3);
+        Assert.Equal(3, (rules).Count());
 
         // Purposes overview with range filter: February 2026 should include monthly occurrence (10) + ending rule (5)
         var febPurposes = await api.Budgets_ListPurposesAsync(skip: 0, take: 200, sourceType: null, q: null, from: new DateOnly(2026, 2, 1), to: new DateOnly(2026, 2, 28), ct: TestContext.Current.CancellationToken);
 
-        febPurposes.Should().HaveCount(1);
-        febPurposes[0].Id.Should().Be(createdPurpose.Id);
-        febPurposes[0].RuleCount.Should().Be(3);
-        febPurposes[0].BudgetSum.Should().Be(15m);
-        febPurposes[0].ActualSum.Should().Be(0m);
-        febPurposes[0].Variance.Should().Be(-15m);
-        febPurposes[0].SourceName.Should().NotBeNull();
+        Assert.Equal(1, (febPurposes).Count());
+        Assert.Equal(createdPurpose.Id, febPurposes[0].Id);
+        Assert.Equal(3, febPurposes[0].RuleCount);
+        Assert.Equal(15m, febPurposes[0].BudgetSum);
+        Assert.Equal(0m, febPurposes[0].ActualSum);
+        Assert.Equal(-15m, febPurposes[0].Variance);
+        Assert.NotNull(febPurposes[0].SourceName);
 
         // Purposes overview with range filter: January 2026 should include yearly + monthly + ending rule (90 + 10 + 5)
         var janPurposes = await api.Budgets_ListPurposesAsync(skip: 0, take: 200, sourceType: null, q: null, from: new DateOnly(2026, 1, 1), to: new DateOnly(2026, 1, 31), ct: TestContext.Current.CancellationToken);
 
-        janPurposes.Should().HaveCount(1);
-        janPurposes[0].Id.Should().Be(createdPurpose.Id);
-        janPurposes[0].RuleCount.Should().Be(3);
-        janPurposes[0].BudgetSum.Should().Be(105m);
-        janPurposes[0].ActualSum.Should().Be(0m);
-        janPurposes[0].Variance.Should().Be(-105m);
-        janPurposes[0].SourceName.Should().NotBeNull();
+        Assert.Equal(1, (janPurposes).Count());
+        Assert.Equal(createdPurpose.Id, janPurposes[0].Id);
+        Assert.Equal(3, janPurposes[0].RuleCount);
+        Assert.Equal(105m, janPurposes[0].BudgetSum);
+        Assert.Equal(0m, janPurposes[0].ActualSum);
+        Assert.Equal(-105m, janPurposes[0].Variance);
+        Assert.NotNull(janPurposes[0].SourceName);
 
         // Purposes overview with range filter: March 2026 should include only the non-ending monthly rule (10)
         var marPurposes = await api.Budgets_ListPurposesAsync(skip: 0, take: 200, sourceType: null, q: null, from: new DateOnly(2026, 3, 1), to: new DateOnly(2026, 3, 31), ct: TestContext.Current.CancellationToken);
 
-        marPurposes.Should().HaveCount(1);
-        marPurposes[0].Id.Should().Be(createdPurpose.Id);
-        marPurposes[0].RuleCount.Should().Be(3);
-        marPurposes[0].BudgetSum.Should().Be(10m);
-        marPurposes[0].ActualSum.Should().Be(0m);
-        marPurposes[0].Variance.Should().Be(-10m);
-        marPurposes[0].SourceName.Should().NotBeNull();
+        Assert.Equal(1, (marPurposes).Count());
+        Assert.Equal(createdPurpose.Id, marPurposes[0].Id);
+        Assert.Equal(3, marPurposes[0].RuleCount);
+        Assert.Equal(10m, marPurposes[0].BudgetSum);
+        Assert.Equal(0m, marPurposes[0].ActualSum);
+        Assert.Equal(-10m, marPurposes[0].Variance);
+        Assert.NotNull(marPurposes[0].SourceName);
 
         // Update rule (monthly amount)
         var updatedRule = await api.Budgets_UpdateRuleAsync(ruleMonthly.Id, new BudgetRuleUpdateRequest(
@@ -179,8 +178,8 @@ public sealed class ApiClientBudgetsTests : IClassFixture<TestWebApplicationFact
             StartDate: new DateOnly(2026, 1, 1),
             EndDate: null), TestContext.Current.CancellationToken);
 
-        updatedRule.Should().NotBeNull();
-        updatedRule!.Amount.Should().Be(12m);
+        Assert.NotNull(updatedRule);
+        Assert.Equal(12m, updatedRule!.Amount);
 
         // Create override
         var createdOverride = await api.Budgets_CreateOverrideAsync(new BudgetOverrideCreateRequest(
@@ -188,43 +187,43 @@ public sealed class ApiClientBudgetsTests : IClassFixture<TestWebApplicationFact
             Period: new BudgetPeriodKey(2026, 3),
             Amount: 500m), TestContext.Current.CancellationToken);
 
-        createdOverride.Id.Should().NotBeEmpty();
+        Assert.NotEqual(Guid.Empty, createdOverride.Id);
 
         // List overrides
         var overrides = await api.Budgets_ListOverridesByPurposeAsync(createdPurpose.Id, TestContext.Current.CancellationToken);
-        overrides.Should().HaveCount(1);
-        overrides[0].Id.Should().Be(createdOverride.Id);
+        Assert.Equal(1, (overrides).Count());
+        Assert.Equal(createdOverride.Id, overrides[0].Id);
 
         // Update override
         var updatedOverride = await api.Budgets_UpdateOverrideAsync(createdOverride.Id, new BudgetOverrideUpdateRequest(
             Period: new BudgetPeriodKey(2026, 3),
             Amount: 550m), TestContext.Current.CancellationToken);
 
-        updatedOverride.Should().NotBeNull();
-        updatedOverride!.Amount.Should().Be(550m);
+        Assert.NotNull(updatedOverride);
+        Assert.Equal(550m, updatedOverride!.Amount);
 
         // Delete override
         var delOverrideOk = await api.Budgets_DeleteOverrideAsync(createdOverride.Id, TestContext.Current.CancellationToken);
-        delOverrideOk.Should().BeTrue();
-        (await api.Budgets_GetOverrideAsync(createdOverride.Id, TestContext.Current.CancellationToken)).Should().BeNull();
+        Assert.True(delOverrideOk);
+        Assert.Null((await api.Budgets_GetOverrideAsync(createdOverride.Id, TestContext.Current.CancellationToken)));
 
         // Delete rules
         var delRuleOk1 = await api.Budgets_DeleteRuleAsync(ruleYearlyJan.Id, TestContext.Current.CancellationToken);
-        delRuleOk1.Should().BeTrue();
-        (await api.Budgets_GetRuleAsync(ruleYearlyJan.Id, TestContext.Current.CancellationToken)).Should().BeNull();
+        Assert.True(delRuleOk1);
+        Assert.Null((await api.Budgets_GetRuleAsync(ruleYearlyJan.Id, TestContext.Current.CancellationToken)));
 
         var delRuleOk2 = await api.Budgets_DeleteRuleAsync(ruleMonthly.Id, TestContext.Current.CancellationToken);
-        delRuleOk2.Should().BeTrue();
-        (await api.Budgets_GetRuleAsync(ruleMonthly.Id, TestContext.Current.CancellationToken)).Should().BeNull();
+        Assert.True(delRuleOk2);
+        Assert.Null((await api.Budgets_GetRuleAsync(ruleMonthly.Id, TestContext.Current.CancellationToken)));
 
         var delRuleOk3 = await api.Budgets_DeleteRuleAsync(ruleMonthlyEndsFeb.Id, TestContext.Current.CancellationToken);
-        delRuleOk3.Should().BeTrue();
-        (await api.Budgets_GetRuleAsync(ruleMonthlyEndsFeb.Id, TestContext.Current.CancellationToken)).Should().BeNull();
+        Assert.True(delRuleOk3);
+        Assert.Null((await api.Budgets_GetRuleAsync(ruleMonthlyEndsFeb.Id, TestContext.Current.CancellationToken)));
 
         // Delete purpose
         var delPurposeOk = await api.Budgets_DeletePurposeAsync(createdPurpose.Id, TestContext.Current.CancellationToken);
-        delPurposeOk.Should().BeTrue();
-        (await api.Budgets_GetPurposeAsync(createdPurpose.Id, TestContext.Current.CancellationToken)).Should().BeNull();
+        Assert.True(delPurposeOk);
+        Assert.Null((await api.Budgets_GetPurposeAsync(createdPurpose.Id, TestContext.Current.CancellationToken)));
     }
 
     /// <summary>
@@ -274,16 +273,16 @@ public sealed class ApiClientBudgetsTests : IClassFixture<TestWebApplicationFact
             StartDate: new DateOnly(2026, 1, 1),
             EndDate: null), TestContext.Current.CancellationToken);
 
-        (await api.Budgets_ListRulesByPurposeAsync(purpose.Id, TestContext.Current.CancellationToken)).Should().HaveCount(2);
+        Assert.Equal(2, ((await api.Budgets_ListRulesByPurposeAsync(purpose.Id, TestContext.Current.CancellationToken))).Count());
 
         // Act
         var deleted = await api.Budgets_DeletePurposeAsync(purpose.Id, TestContext.Current.CancellationToken);
 
         // Assert
-        deleted.Should().BeTrue();
-        (await api.Budgets_GetPurposeAsync(purpose.Id, TestContext.Current.CancellationToken)).Should().BeNull();
+        Assert.True(deleted);
+        Assert.Null((await api.Budgets_GetPurposeAsync(purpose.Id, TestContext.Current.CancellationToken)));
 
-        (await api.Budgets_GetRuleAsync(rule1.Id, TestContext.Current.CancellationToken)).Should().BeNull();
-        (await api.Budgets_GetRuleAsync(rule2.Id, TestContext.Current.CancellationToken)).Should().BeNull();
+        Assert.Null((await api.Budgets_GetRuleAsync(rule1.Id, TestContext.Current.CancellationToken)));
+        Assert.Null((await api.Budgets_GetRuleAsync(rule2.Id, TestContext.Current.CancellationToken)));
     }
 }

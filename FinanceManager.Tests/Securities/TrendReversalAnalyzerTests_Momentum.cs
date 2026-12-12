@@ -1,5 +1,4 @@
 using FinanceManager.Application.Securities.TrendReversal;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.Securities;
 
@@ -37,11 +36,11 @@ public sealed class TrendReversalAnalyzerTests_Momentum
         var result = TrendReversalAnalyzer.Analyze(
             Series(100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 107, 105, 103, 101, 99, 97), Options);
 
-        result.Macd.Should().NotBeNull();
-        result.Macd!.BearishCrossover.Should().BeTrue();
-        result.Macd.Histogram.Should().BeLessThan(0);
-        result.Macd.CrossoverDate.Should().NotBeNull();
-        result.SignalList.Should().Contain(s => s.Type == TrendReversalSignalType.MacdBearishCrossover && s.Strength == TrendReversalSignalStrength.Moderate);
+        Assert.NotNull(result.Macd);
+        Assert.True(result.Macd!.BearishCrossover);
+        TestAssert.LessThan(result.Macd.Histogram, 0);
+        Assert.NotNull(result.Macd.CrossoverDate);
+        Assert.Contains(result.SignalList, s => s.Type == TrendReversalSignalType.MacdBearishCrossover && s.Strength == TrendReversalSignalStrength.Moderate);
     }
 
     /// <summary>A steadily rising series keeps the MACD line above the signal line - no crossover signal.</summary>
@@ -51,8 +50,8 @@ public sealed class TrendReversalAnalyzerTests_Momentum
         var result = TrendReversalAnalyzer.Analyze(
             Series(90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101), Options);
 
-        result.Macd!.BearishCrossover.Should().BeFalse();
-        result.SignalList.Should().NotContain(s => s.Type == TrendReversalSignalType.MacdBearishCrossover);
+        Assert.False(result.Macd!.BearishCrossover);
+        Assert.DoesNotContain(result.SignalList, s => s.Type == TrendReversalSignalType.MacdBearishCrossover);
     }
 
     /// <summary>A higher price swing high at a lower RSI value yields a bearish divergence signal.</summary>
@@ -64,10 +63,10 @@ public sealed class TrendReversalAnalyzerTests_Momentum
         var result = TrendReversalAnalyzer.Analyze(
             Series(90, 95, 100, 105, 110, 104, 106, 108, 111, 105, 100), Options);
 
-        result.Rsi.Should().NotBeNull();
-        result.Rsi!.BearishDivergence.Should().BeTrue();
-        result.Rsi.DivergenceDate.Should().Be(new DateTime(2024, 1, 9));
-        result.SignalList.Should().Contain(s => s.Type == TrendReversalSignalType.RsiBearishDivergence && s.Strength == TrendReversalSignalStrength.Moderate);
+        Assert.NotNull(result.Rsi);
+        Assert.True(result.Rsi!.BearishDivergence);
+        Assert.Equal(new DateTime(2024, 1, 9), result.Rsi.DivergenceDate);
+        Assert.Contains(result.SignalList, s => s.Type == TrendReversalSignalType.RsiBearishDivergence && s.Strength == TrendReversalSignalStrength.Moderate);
     }
 
     /// <summary>When the RSI confirms the higher price high there is no divergence signal.</summary>
@@ -79,7 +78,7 @@ public sealed class TrendReversalAnalyzerTests_Momentum
         var result = TrendReversalAnalyzer.Analyze(
             Series(110, 105, 100, 108, 112, 106, 110, 114, 118, 116), Options);
 
-        result.Rsi!.BearishDivergence.Should().BeFalse();
-        result.SignalList.Should().NotContain(s => s.Type == TrendReversalSignalType.RsiBearishDivergence);
+        Assert.False(result.Rsi!.BearishDivergence);
+        Assert.DoesNotContain(result.SignalList, s => s.Type == TrendReversalSignalType.RsiBearishDivergence);
     }
 }

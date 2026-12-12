@@ -72,10 +72,10 @@ public sealed class ListTableLayoutPlaywrightTests
         await list.WaitForAccountVisibleAsync(longName[..40]);
 
         var nameCell = page.Locator("tbody tr").Filter(new() { HasText = longName[..40] }).Locator("td").Nth(1);
-        (await nameCell.GetAttributeAsync("title")).Should().Be(longName);
+        Assert.Equal(longName, (await nameCell.GetAttributeAsync("title")));
 
         var isTruncated = await nameCell.EvaluateAsync<bool>("el => el.scrollWidth > el.clientWidth + 1");
-        isTruncated.Should().BeTrue("the overlong account name must be truncated inside the fixed-layout cell");
+        TestAssert.WithContext("the overlong account name must be truncated inside the fixed-layout cell", () => Assert.True(isTruncated));
 
         await list.AssertNoTableHorizontalOverflowAsync();
         await CaptureAsync(page, "s6-accounts-table-long-name");

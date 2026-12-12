@@ -76,7 +76,8 @@ public sealed class CardInfoBoxesTests : BunitContext
         var main = boxes[0].QuerySelector(".card-infobox-main");
         Assert.NotNull(main);
         Assert.Equal("1,000.00", main!.TextContent.Trim());
-        Assert.Contains("--success", main.GetAttribute("style"));
+        Assert.Contains("tone-positive", main.GetAttribute("class"));
+        Assert.Null(main.GetAttribute("style"));
         Assert.Equal("+5% vs prev", boxes[0].QuerySelector(".card-infobox-info")!.TextContent.Trim());
 
         var entries = boxes[0].QuerySelectorAll(".card-infobox-entries li");
@@ -311,7 +312,8 @@ public sealed class CardInfoBoxesTests : BunitContext
         cut.Find("button.symbol-btn").Click();
         var fileInput = cut.Find(".symbol-menu input[type='file']");
         Assert.Equal("-1", fileInput.GetAttribute("tabindex"));
-        Assert.Contains("display:none", fileInput.GetAttribute("style"));
+        Assert.Contains("cib-upload-input", fileInput.GetAttribute("class"));
+        Assert.Null(fileInput.GetAttribute("style"));
 
         var uploadItem = cut.FindAll(".symbol-menu .menu-item")
             .Single(i => i.QuerySelector("use[href='icons/sprite.svg#upload']") != null);

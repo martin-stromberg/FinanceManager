@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -46,27 +45,27 @@ public class ApiClientBackgroundTasksTests : IClassFixture<TestWebApplicationFac
 
         // Enqueue via generic endpoint
         var info = await api.BackgroundTasks_EnqueueAsync(BackgroundTaskType.RebuildAggregates, allowDuplicate: false, ct: TestContext.Current.CancellationToken);
-        info.Should().NotBeNull();
-        info.Type.Should().Be(BackgroundTaskType.RebuildAggregates);
-        info.Status.Should().BeOneOf(BackgroundTaskStatus.Queued, BackgroundTaskStatus.Running);
+        Assert.NotNull(info);
+        Assert.Equal(BackgroundTaskType.RebuildAggregates, info.Type);
+        Assert.Contains(info.Status, new[] { BackgroundTaskStatus.Queued, BackgroundTaskStatus.Running });
 
         // Active list should contain our task
         var active = await api.BackgroundTasks_GetActiveAsync(TestContext.Current.CancellationToken);
-        active.Should().NotBeNull();
-        active.Should().Contain(x => x.Id == info.Id);
+        Assert.NotNull(active);
+        Assert.Contains(active, x => x.Id == info.Id);
 
         // Detail should return the same
         var detail = await api.BackgroundTasks_GetDetailAsync(info.Id, TestContext.Current.CancellationToken);
-        detail.Should().NotBeNull();
-        detail!.Id.Should().Be(info.Id);
+        Assert.NotNull(detail);
+        Assert.Equal(info.Id, detail!.Id);
 
         // Aggregates specialized endpoint should return Accepted status with DTO
         var agg = await api.Aggregates_RebuildAsync(allowDuplicate: false, ct: TestContext.Current.CancellationToken);
-        agg.Running.Should().BeTrue();
+        Assert.True(agg.Running);
 
         // Status endpoint should return running true or false depending on timing
         var status = await api.Aggregates_GetRebuildStatusAsync(TestContext.Current.CancellationToken);
-        status.Should().NotBeNull();
+        Assert.NotNull(status);
     }
 
     /// <summary>
@@ -82,16 +81,16 @@ public class ApiClientBackgroundTasksTests : IClassFixture<TestWebApplicationFac
         await api.Auth_RegisterAsync(new RegisterRequest(username, "Secret123", null, null), TestContext.Current.CancellationToken);
 
         var info = await api.BackgroundTasks_EnqueueAsync(BackgroundTaskType.RebuildAggregates, ct: TestContext.Current.CancellationToken);
-        info.Should().NotBeNull();
+        Assert.NotNull(info);
 
         // Try cancel/remove depending on status
         var ok = await api.BackgroundTasks_CancelOrRemoveAsync(info.Id, TestContext.Current.CancellationToken);
         // Controller returns 204 for success, 400/404 for failure -> client maps to false on failure
-        ok.Should().BeTrue();
+        Assert.True(ok);
 
         // Subsequent detail may be null if removed while queued
         var after = await api.BackgroundTasks_GetDetailAsync(info.Id, TestContext.Current.CancellationToken);
         // Allow both outcomes depending on race (null if removed, info if transitioned to running quickly)
-        after.Should().BeNull();
+        Assert.Null(after);
     }
 }

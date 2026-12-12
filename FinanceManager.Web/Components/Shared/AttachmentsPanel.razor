@@ -9,64 +9,64 @@
 
 @if (!_loaded)
 {
-    <div style="opacity:.7;font-size:.8rem;">@Localizer["Loading"]</div>
+    <div class="ap-loading">@Localizer["Loading"]</div>
 }
 else
 {
-    <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.5rem;">
-        <label style="margin:0;">@Localizer["Filter_Category"]</label>
-        <select @bind="_selectedCategoryId" @bind:after="OnCategoryChanged" style="min-width:220px;">
+    <div class="ap-filter-bar">
+        <label class="ap-filter-label">@Localizer["Filter_Category"]</label>
+        <select @bind="_selectedCategoryId" @bind:after="OnCategoryChanged" class="ap-filter-select">
             <option value="">-- @Localizer["AllCategories"] --</option>
             @foreach (var c in _categories)
             {
                 <option value="@c.Id">@c.Name</option>
             }
         </select>
-        <span style="font-size:.75rem;opacity:.7;">@string.Format(Localizer["Count"], Filtered.Count)</span>
+        <span class="ap-filter-count">@string.Format(Localizer["Count"], Filtered.Count)</span>
     </div>
 
-    <div id="@_dropId" data-category="@_selectedCategoryId" class="drop-upload" style="margin:.5rem 0 1rem 0;padding:1rem;border:1px dashed #555;border-radius:6px;background:#1c1c1c;display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;">
-        <div style="display:flex;align-items:center;gap:.5rem;">
-            <svg class="icon" style="width:20px;height:20px;opacity:.8;"><use href="icons/sprite.svg#upload" /></svg>
-            <div style="opacity:.9;">
-                <div style="font-size:.9rem;">@Localizer["Upload_Hint"]</div>
-                <div style="font-size:.75rem;opacity:.8;">@Localizer["Upload_SubHint"]</div>
+    <div id="@_dropId" data-category="@_selectedCategoryId" class="drop-upload">
+        <div class="ap-drop-content">
+            <svg class="icon ap-drop-icon"><use href="icons/sprite.svg#upload" /></svg>
+            <div class="ap-drop-text">
+                <div class="ap-drop-hint">@Localizer["Upload_Hint"]</div>
+                <div class="ap-drop-subhint">@Localizer["Upload_SubHint"]</div>
             </div>
         </div>
-        <label class="icon-btn" style="padding:.35rem .7rem;cursor:pointer;">
-            <InputFile OnChange="OnFilesSelected" multiple accept="@AcceptAttr" style="display:none;" />
+        <label class="icon-btn ap-upload-btn">
+            <InputFile OnChange="OnFilesSelected" multiple accept="@AcceptAttr" class="ap-upload-input" />
             <svg class="icon"><use href="icons/sprite.svg#upload" /></svg>
-            <span style="margin-left:.35rem;">@Localizer["Btn_Upload"]</span>
+            <span class="ap-upload-label">@Localizer["Btn_Upload"]</span>
         </label>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(_uploadError))
     {
-        <div class="error" style="margin-bottom:.75rem;">@_uploadError</div>
+        <div class="error ap-upload-error">@_uploadError</div>
     }
     @if (_uploadBusy)
     {
-        <div style="margin-bottom:.75rem;opacity:.8;">
+        <div class="ap-upload-progress">
             @Localizer["Upload_Progress", _uploadDone, _uploadTotal]
         </div>
     }
 
     <!-- Limit the list height and allow scrolling to avoid oversized panel with many attachments -->
-    <div id="@_listContainerId" class="table-responsive" style="max-height: 440px; overflow: auto;">
+    <div id="@_listContainerId" class="table-responsive ap-list">
         <table class="fm-table wide">
             <thead>
                 <tr>
-                    <th style="width:10rem;">@Localizer["Th_Uploaded"]</th>
+                    <th class="ap-col-uploaded">@Localizer["Th_Uploaded"]</th>
                     <th>@Localizer["Th_Name"]</th>
-                    <th style="width:8rem;text-align:right;">@Localizer["Th_Size"]</th>
-                    <th style="width:12rem;">@Localizer["Th_Category"]</th>
-                    <th style="width:10rem;">@Localizer["Th_Actions"]</th>
+                    <th class="ap-col-size">@Localizer["Th_Size"]</th>
+                    <th class="ap-col-category">@Localizer["Th_Category"]</th>
+                    <th class="ap-col-actions">@Localizer["Th_Actions"]</th>
                 </tr>
             </thead>
             <tbody>
                 @if (Filtered.Count == 0)
                 {
-                    <tr><td colspan="6" style="opacity:.6;">@Localizer["NoEntries"]</td></tr>
+                    <tr><td colspan="6" class="ap-empty">@Localizer["NoEntries"]</td></tr>
                 }
                 else
                 {
@@ -85,12 +85,12 @@ else
                                     @a.FileName
                                 }
                             </td>
-                            <td style="text-align:right;">@FormatSize(a.SizeBytes)</td>
+                            <td class="ap-cell-size">@FormatSize(a.SizeBytes)</td>
                             <td>
                                 @if (isEditing)
                                 {
-                                    <div style="display:flex;gap:.35rem;align-items:center;">
-                                        <select @bind="_editCategoryId" style="min-width:180px;">
+                                    <div class="ap-edit-row">
+                                        <select @bind="_editCategoryId" class="ap-edit-select">
                                             <option value="">-- @Localizer["AllCategories"] --</option>
                                             @foreach (var c in _categories)
                                             {
@@ -107,7 +107,7 @@ else
                                     @(a.CategoryId.HasValue && _categoryNames.TryGetValue(a.CategoryId.Value, out var name) ? name : "-")
                                 }
                             </td>
-                            <td style="white-space:nowrap;display:flex;gap:.25rem;">
+                            <td class="ap-cell-actions">
                                 @if (!a.IsUrl)
                                 {
                                     <a href="@($"api/attachments/{a.Id}/download")" class="icon-btn" title="@Localizer["Download"]"><svg><use href="icons/sprite.svg#download" /></svg></a>
@@ -128,7 +128,7 @@ else
                 }
             </tbody>
         </table>
-        <div id="@_sentinelId" style="height:1px;"></div>
+        <div id="@_sentinelId" class="ap-scroll-sentinel"></div>
     </div>
 }
 

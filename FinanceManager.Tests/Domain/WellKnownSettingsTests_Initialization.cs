@@ -1,5 +1,4 @@
 using FinanceManager.Domain.WellKnown;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.WellKnownDomain;
 
@@ -16,8 +15,8 @@ public sealed class WellKnownSettingsTests_Initialization
     {
         var settings = WellKnownSettings.CreateDefault();
 
-        settings.ChangePasswordUrl.Should().Be("/change-password");
-        settings.ChangePasswordUrl.Should().Be(WellKnownSettings.DefaultChangePasswordUrl);
+        Assert.Equal("/change-password", settings.ChangePasswordUrl);
+        Assert.Equal(WellKnownSettings.DefaultChangePasswordUrl, settings.ChangePasswordUrl);
     }
 
     /// <summary>Verifies a local root path is accepted and stored.</summary>
@@ -28,8 +27,8 @@ public sealed class WellKnownSettingsTests_Initialization
 
         settings.Update("/account/password");
 
-        settings.ChangePasswordUrl.Should().Be("/account/password");
-        settings.ModifiedUtc.Should().NotBeNull();
+        Assert.Equal("/account/password", settings.ChangePasswordUrl);
+        Assert.NotNull(settings.ModifiedUtc);
     }
 
     /// <summary>Verifies an absolute http/https URL is accepted and stored.</summary>
@@ -43,7 +42,7 @@ public sealed class WellKnownSettingsTests_Initialization
 
         settings.Update(url);
 
-        settings.ChangePasswordUrl.Should().Be(url);
+        Assert.Equal(url, settings.ChangePasswordUrl);
     }
 
     /// <summary>
@@ -64,7 +63,7 @@ public sealed class WellKnownSettingsTests_Initialization
 
         var act = () => settings.Update(url);
 
-        act.Should().Throw<ArgumentException>();
-        settings.ChangePasswordUrl.Should().Be(WellKnownSettings.DefaultChangePasswordUrl);
+        Assert.ThrowsAny<ArgumentException>(act);
+        Assert.Equal(WellKnownSettings.DefaultChangePasswordUrl, settings.ChangePasswordUrl);
     }
 }

@@ -1,5 +1,4 @@
 using FinanceManager.Web.Extensions;
-using FluentAssertions;
 using Microsoft.AspNetCore.Components;
 
 namespace FinanceManager.Tests.Web;
@@ -33,7 +32,7 @@ public sealed class NavigationManagerExtensionsTests
     public void IsSameOriginUri_ShouldAcceptRelativeAndSameOriginTargets(string uri)
     {
         var nav = new TestNavigationManager();
-        nav.IsSameOriginUri(uri).Should().BeTrue();
+        Assert.True(nav.IsSameOriginUri(uri));
     }
 
     /// <summary>
@@ -75,7 +74,7 @@ public sealed class NavigationManagerExtensionsTests
     public void IsSameOriginUri_ShouldRejectForeignOrUnsafeTargets(string? uri)
     {
         var nav = new TestNavigationManager();
-        nav.IsSameOriginUri(uri).Should().BeFalse();
+        Assert.False(nav.IsSameOriginUri(uri));
     }
 
     /// <summary>
@@ -100,7 +99,7 @@ public sealed class NavigationManagerExtensionsTests
     public void IsHelpSurfaceUri_ShouldDetectHelpTargets(string uri)
     {
         var nav = new TestNavigationManager();
-        nav.IsHelpSurfaceUri(uri).Should().BeTrue();
+        Assert.True(nav.IsHelpSurfaceUri(uri));
     }
 
     /// <summary>
@@ -123,7 +122,7 @@ public sealed class NavigationManagerExtensionsTests
     public void IsHelpSurfaceUri_ShouldRejectNonHelpTargets(string? uri)
     {
         var nav = new TestNavigationManager();
-        nav.IsHelpSurfaceUri(uri).Should().BeFalse();
+        Assert.False(nav.IsHelpSurfaceUri(uri));
     }
 
     private sealed class TestNavigationManager : NavigationManager

@@ -1,6 +1,5 @@
 using FinanceManager.Shared.Dtos.Update;
 using FinanceManager.Web.Services.Updates;
-using FluentAssertions;
 using Moq;
 using msTools.Updater;
 
@@ -28,9 +27,9 @@ public sealed class UpdateOrchestratorAdapterLockAndScheduleTests
 
         var act = () => adapter.ResetLockAsync("reason");
 
-        var exception = await act.Should().ThrowAsync<UpdateLockResetException>();
-        exception.Which.Kind.Should().Be(UpdateLockResetFailureKind.NoLock);
-        exception.Which.FailureSource.Should().Be(UpdateLockResetFailureSource.FinanceManager);
+        var exception = await Assert.ThrowsAnyAsync<UpdateLockResetException>(act);
+        Assert.Equal(UpdateLockResetFailureKind.NoLock, exception.Kind);
+        Assert.Equal(UpdateLockResetFailureSource.FinanceManager, exception.FailureSource);
         packageStore.Verify(s => s.DeleteLockAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -51,9 +50,9 @@ public sealed class UpdateOrchestratorAdapterLockAndScheduleTests
 
         var act = () => adapter.ResetLockAsync("reason");
 
-        var exception = await act.Should().ThrowAsync<UpdateLockResetException>();
-        exception.Which.Kind.Should().Be(UpdateLockResetFailureKind.LockNotStale);
-        exception.Which.LockCreatedAt.Should().Be(lockCreatedAt);
+        var exception = await Assert.ThrowsAnyAsync<UpdateLockResetException>(act);
+        Assert.Equal(UpdateLockResetFailureKind.LockNotStale, exception.Kind);
+        Assert.Equal(lockCreatedAt, exception.LockCreatedAt);
         packageStore.Verify(s => s.DeleteLockAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -76,9 +75,9 @@ public sealed class UpdateOrchestratorAdapterLockAndScheduleTests
 
         var act = () => adapter.ResetLockAsync("reason");
 
-        var exception = await act.Should().ThrowAsync<UpdateLockResetException>();
-        exception.Which.Kind.Should().Be(UpdateLockResetFailureKind.LockDeleteFailed);
-        exception.Which.FailureSource.Should().Be(UpdateLockResetFailureSource.FinanceManager);
+        var exception = await Assert.ThrowsAnyAsync<UpdateLockResetException>(act);
+        Assert.Equal(UpdateLockResetFailureKind.LockDeleteFailed, exception.Kind);
+        Assert.Equal(UpdateLockResetFailureSource.FinanceManager, exception.FailureSource);
     }
 
     /// <summary>
@@ -102,10 +101,10 @@ public sealed class UpdateOrchestratorAdapterLockAndScheduleTests
 
         var act = () => adapter.ResetLockAsync("reason");
 
-        var exception = await act.Should().ThrowAsync<UpdateLockResetException>();
-        exception.Which.Kind.Should().Be(UpdateLockResetFailureKind.LockDeleteFailed);
-        exception.Which.FailureSource.Should().Be(UpdateLockResetFailureSource.Updater);
-        exception.Which.InnerException.Should().BeSameAs(ioException);
+        var exception = await Assert.ThrowsAnyAsync<UpdateLockResetException>(act);
+        Assert.Equal(UpdateLockResetFailureKind.LockDeleteFailed, exception.Kind);
+        Assert.Equal(UpdateLockResetFailureSource.Updater, exception.FailureSource);
+        Assert.Same(ioException, exception.InnerException);
     }
 
     /// <summary>
@@ -124,10 +123,10 @@ public sealed class UpdateOrchestratorAdapterLockAndScheduleTests
 
         var act = () => adapter.ResetLockAsync("reason");
 
-        var exception = await act.Should().ThrowAsync<UpdateLockResetException>();
-        exception.Which.Kind.Should().Be(UpdateLockResetFailureKind.ResetFailed);
-        exception.Which.FailureSource.Should().Be(UpdateLockResetFailureSource.Updater);
-        exception.Which.InnerException.Should().BeSameAs(ioException);
+        var exception = await Assert.ThrowsAnyAsync<UpdateLockResetException>(act);
+        Assert.Equal(UpdateLockResetFailureKind.ResetFailed, exception.Kind);
+        Assert.Equal(UpdateLockResetFailureSource.Updater, exception.FailureSource);
+        Assert.Same(ioException, exception.InnerException);
     }
 
     /// <summary>
@@ -150,9 +149,9 @@ public sealed class UpdateOrchestratorAdapterLockAndScheduleTests
 
         packageStore.Verify(s => s.DeleteLockAsync(It.IsAny<CancellationToken>()), Times.Once);
         var snapshot = statusService.GetSnapshot();
-        snapshot.IsLocked.Should().BeFalse();
-        snapshot.LockCreatedAt.Should().BeNull();
-        snapshot.LastError.Should().Be("Lock reset: stale lock cleared");
+        Assert.False(snapshot.IsLocked);
+        Assert.Null(snapshot.LockCreatedAt);
+        Assert.Equal("Lock reset: stale lock cleared", snapshot.LastError);
     }
 
     /// <summary>
@@ -174,8 +173,8 @@ public sealed class UpdateOrchestratorAdapterLockAndScheduleTests
 
         var result = await adapter.ScheduleAsync(scheduledTime, TestContext.Current.CancellationToken);
 
-        result.Should().Be(savedSettings);
-        applied.Should().BeTrue();
+        Assert.Equal(savedSettings, result);
+        Assert.True(applied);
         settingsStore.Verify(s => s.SaveScheduleAsync(scheduledTime, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

@@ -2,7 +2,6 @@ using FinanceManager.Application.Portfolio;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Portfolio;
 using FinanceManager.Shared.Dtos.Portfolio;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 
@@ -63,7 +62,7 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
         var first = await _sut.GetPortfolioReportAsync(userId, CancellationToken.None);
         var second = await _sut.GetPortfolioReportAsync(userId, CancellationToken.None);
 
-        second.Structure.TotalMarketValue.Should().Be(first.Structure.TotalMarketValue);
+        Assert.Equal(first.Structure.TotalMarketValue, second.Structure.TotalMarketValue);
         _serviceMock.Verify(s => s.GetPortfolioAnalysisReportAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -95,7 +94,7 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
 
         var result = await _sut.GetPortfolioReportAsync(userId, CancellationToken.None);
 
-        result.Structure.TotalMarketValue.Should().Be(999m);
+        Assert.Equal(999m, result.Structure.TotalMarketValue);
         _serviceMock.Verify(s => s.GetPortfolioAnalysisReportAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -132,7 +131,7 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
 
         var result = await _sut.GetPortfolioReportAsync(userId, CancellationToken.None);
 
-        result.Structure.TotalMarketValue.Should().Be(999m);
+        Assert.Equal(999m, result.Structure.TotalMarketValue);
         _serviceMock.Verify(s => s.GetPortfolioAnalysisReportAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -151,11 +150,11 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
             .ReturnsAsync(CreateReport(1000m, now, validUntil));
 
         await _sut.GetPortfolioReportAsync(userId, CancellationToken.None);
-        (await _db.ReportCacheEntries.CountAsync(e => e.OwnerUserId == userId, cancellationToken: TestContext.Current.CancellationToken)).Should().Be(1);
+        Assert.Equal(1, (await _db.ReportCacheEntries.CountAsync(e => e.OwnerUserId == userId, cancellationToken: TestContext.Current.CancellationToken)));
 
         await _sut.InvalidateCacheAsync(userId, CancellationToken.None);
 
-        (await _db.ReportCacheEntries.CountAsync(e => e.OwnerUserId == userId, cancellationToken: TestContext.Current.CancellationToken)).Should().Be(0);
+        Assert.Equal(0, (await _db.ReportCacheEntries.CountAsync(e => e.OwnerUserId == userId, cancellationToken: TestContext.Current.CancellationToken)));
 
         await _sut.GetPortfolioReportAsync(userId, CancellationToken.None);
         _serviceMock.Verify(s => s.GetPortfolioAnalysisReportAsync(userId, It.IsAny<CancellationToken>()), Times.Exactly(2));

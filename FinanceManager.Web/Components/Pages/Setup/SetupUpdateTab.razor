@@ -15,11 +15,11 @@
 else
 {
 <div class="setup-tab setup-update-tab">
-    <h4 style="margin-top:0;">@Localizer["SetupUpdate_Titel"]</h4>
+    <h4 class="tab-heading">@Localizer["SetupUpdate_Titel"]</h4>
 
     @if (!string.IsNullOrWhiteSpace(_vm?.LastError))
     {
-        <div class="error" style="margin-top:.5rem;">@_vm!.LastError</div>
+        <div class="error error-margin">@_vm!.LastError</div>
     }
 
     @if (_vm?.Settings is null || _vm.Status is null)
@@ -28,11 +28,11 @@ else
     }
     else if (_vm.Installing)
     {
-        <div class="info" style="margin-bottom:.75rem;">@Localizer[_vm.InstallPhase ?? "Msg_Update_Installing"]</div>
+        <div class="info setup-update-install-status">@Localizer[_vm.InstallPhase ?? "Msg_Update_Installing"]</div>
     }
     else
     {
-        <div class="setup-form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:.75rem;">
+        <div class="setup-form-grid">
             <label>
                 <input type="checkbox" data-testid="update-enabled-checkbox" checked="@_vm.Settings.Enabled" @onchange="OnEnabledChanged" />
                 @Localizer["SetupUpdate_Lbl_Enabled"]
@@ -65,7 +65,7 @@ else
             </label>
         </div>
 
-        <dl style="display:grid;grid-template-columns:max-content 1fr;gap:.35rem .75rem;margin-top:1rem;">
+        <dl class="setup-update-status-list">
             <dt>@Localizer["SetupUpdate_Dl_Status"]</dt><dd data-testid="update-status-value">@Localizer[UpdateStatusKey(_vm.Status.Status)]</dd>
             <dt>@Localizer["SetupUpdate_Dl_Installed"]</dt><dd>@(_vm.Status.InstalledVersion ?? Localizer["SetupUpdate_Val_Unknown"].Value)</dd>
             <dt>@Localizer["SetupUpdate_Dl_Platform"]</dt><dd>@_vm.Status.CurrentPlatform</dd>
@@ -77,7 +77,7 @@ else
 
         @if (_vm.Status.AvailableUpdate is not null)
         {
-            <div style="margin-top:1rem;">
+            <div class="setup-update-release-section">
                 <h5>@string.Format(Localizer["SetupUpdate_ReleaseHeading"].Value, _vm.Status.AvailableUpdate.Version)</h5>
                 <div class="table-responsive">
                     <table class="fm-table">
@@ -98,13 +98,13 @@ else
                                     <td>@asset.RuntimeIdentifier</td>
                                     <td>@asset.AssetName</td>
                                     <td>@FormatBytes(asset.SizeBytes)</td>
-                                    <td style="font-family:monospace;word-break:break-all;">@asset.Sha256</td>
+                                    <td class="setup-update-hash">@asset.Sha256</td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
-                <p style="white-space:pre-wrap;">@_vm.Status.AvailableUpdate.ReleaseNotes</p>
+                <p class="setup-update-release-notes">@_vm.Status.AvailableUpdate.ReleaseNotes</p>
             </div>
         }
     }

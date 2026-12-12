@@ -1,5 +1,4 @@
 using FinanceManager.Web.Infrastructure.Auth;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.Web;
 
@@ -28,7 +27,7 @@ public sealed class AuthReturnUrlTests
     [InlineData("%2Freports%3Ffilter%3Da%2526b%23section%25201", "/reports?filter=a%26b#section%201")]
     public void Validate_ShouldAcceptInternalRoutes(string input, string expected)
     {
-        AuthReturnUrl.Validate(input).Should().Be(expected);
+        Assert.Equal(expected, AuthReturnUrl.Validate(input));
     }
 
     /// <summary>
@@ -56,7 +55,7 @@ public sealed class AuthReturnUrlTests
     [InlineData("/api/user/settings/profile")]
     public void Validate_ShouldRejectUnsafeOrPublicTargets(string? input)
     {
-        AuthReturnUrl.Validate(input).Should().BeNull();
+        Assert.Null(AuthReturnUrl.Validate(input));
     }
 
     /// <summary>
@@ -70,7 +69,7 @@ public sealed class AuthReturnUrlTests
             "https://app.test/",
             "https://app.test/reports/dashboard?favoriteId=123&edit=false#details");
 
-        result.Should().Be("/reports/dashboard?favoriteId=123&edit=false#details");
+        Assert.Equal("/reports/dashboard?favoriteId=123&edit=false#details", result);
     }
 
     /// <summary>
@@ -85,7 +84,7 @@ public sealed class AuthReturnUrlTests
             "https://app.test/",
             "https://app.test/reports/dashboard?filter=a%26b#section%201");
 
-        result.Should().Be("/reports/dashboard?filter=a%26b#section%201");
+        Assert.Equal("/reports/dashboard?filter=a%26b#section%201", result);
     }
 
     /// <summary>
@@ -99,7 +98,7 @@ public sealed class AuthReturnUrlTests
             "https://app.test/",
             "https://evil.test/reports");
 
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -112,8 +111,7 @@ public sealed class AuthReturnUrlTests
     [Fact]
     public void BuildLoginUrl_ShouldEncodeSafeReturnUrl()
     {
-        AuthReturnUrl.BuildLoginUrl("/reports/dashboard?favoriteId=123#details")
-            .Should().Be("login?returnUrl=%2Freports%2Fdashboard%3FfavoriteId%3D123%23details");
+        Assert.Equal("login?returnUrl=%2Freports%2Fdashboard%3FfavoriteId%3D123%23details", AuthReturnUrl.BuildLoginUrl("/reports/dashboard?favoriteId=123#details"));
     }
 
     /// <summary>
@@ -124,7 +122,6 @@ public sealed class AuthReturnUrlTests
     [Fact]
     public void BuildLoginUrl_ShouldKeepEncodedReturnUrlDataBeforeEncodingParameter()
     {
-        AuthReturnUrl.BuildLoginUrl("/reports/dashboard?filter=a%26b#section%201")
-            .Should().Be("login?returnUrl=%2Freports%2Fdashboard%3Ffilter%3Da%2526b%23section%25201");
+        Assert.Equal("login?returnUrl=%2Freports%2Fdashboard%3Ffilter%3Da%2526b%23section%25201", AuthReturnUrl.BuildLoginUrl("/reports/dashboard?filter=a%26b#section%201"));
     }
 }

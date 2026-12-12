@@ -1,5 +1,4 @@
 using FinanceManager.Web.Services;
-using FluentAssertions;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace FinanceManager.Tests.Web;
@@ -23,11 +22,11 @@ public sealed class AlphaVantageSecretProtectorTests
 
         var stored = protector.Protect(" demo-key ");
 
-        stored.Should().NotBeNull();
-        stored.Should().StartWith(DataProtectionAlphaVantageSecretProtector.ProtectedPrefix);
-        stored.Should().NotBe("demo-key");
-        protector.Unprotect(stored).Should().Be("demo-key");
-        protector.IsProtected(stored).Should().BeTrue();
+        Assert.NotNull(stored);
+        Assert.StartsWith(DataProtectionAlphaVantageSecretProtector.ProtectedPrefix, stored, StringComparison.Ordinal);
+        Assert.NotEqual("demo-key", stored);
+        Assert.Equal("demo-key", protector.Unprotect(stored));
+        Assert.True(protector.IsProtected(stored));
     }
 
     /// <summary>
@@ -39,8 +38,8 @@ public sealed class AlphaVantageSecretProtectorTests
     {
         var protector = CreateProtector();
 
-        protector.Protect("  ").Should().BeNull();
-        protector.Unprotect(null).Should().BeNull();
+        Assert.Null(protector.Protect("  "));
+        Assert.Null(protector.Unprotect(null));
     }
 
     /// <summary>
@@ -52,8 +51,8 @@ public sealed class AlphaVantageSecretProtectorTests
     {
         var protector = CreateProtector();
 
-        protector.Unprotect(" legacy-key ").Should().Be("legacy-key");
-        protector.IsProtected(" legacy-key ").Should().BeFalse();
+        Assert.Equal("legacy-key", protector.Unprotect(" legacy-key "));
+        Assert.False(protector.IsProtected(" legacy-key "));
     }
 
     /// <summary>
@@ -69,9 +68,9 @@ public sealed class AlphaVantageSecretProtectorTests
 
         var act = () => protector.Unprotect(DataProtectionAlphaVantageSecretProtector.ProtectedPrefix + secretPayload);
 
-        act.Should().Throw<AlphaVantageSecretProtectionException>()
-            .WithMessage("Stored AlphaVantage API key cannot be read.")
-            .Which.Message.Should().NotContain(secretPayload);
+        var exception = Assert.ThrowsAny<AlphaVantageSecretProtectionException>(act);
+        Assert.Equal("Stored AlphaVantage API key cannot be read.", exception.Message);
+        Assert.DoesNotContain(secretPayload, exception.Message, StringComparison.Ordinal);
     }
 
     private static DataProtectionAlphaVantageSecretProtector CreateProtector()

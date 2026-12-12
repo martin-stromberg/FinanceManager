@@ -37,7 +37,7 @@ updates:
           - "minor"
           - "patch"
       # Alle uebrigen Third-Party-Pakete in einem Sammel-PR
-      # (z. B. itext + itext.bouncy-castle-adapter). Major-Updates bleiben
+      # (z. B. PdfPig + Markdig). Major-Updates bleiben
       # bewusst ungruppierte Einzel-PRs, damit Breaking Changes einzeln
       # bewertet werden koennen.
       third-party:

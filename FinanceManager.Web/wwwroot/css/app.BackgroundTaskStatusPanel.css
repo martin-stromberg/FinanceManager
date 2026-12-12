@@ -48,6 +48,9 @@
     left: 0;
     top: 0;
     bottom: 0;
+    /* Continuous progress width (Issue #672): data-fm-progress-percent applied as
+       validated --fm-progress-percent by the central bridge; 0 before it runs. */
+    width: calc(var(--fm-progress-percent, 0) * 1%);
     transition: width .25s;
 }
 

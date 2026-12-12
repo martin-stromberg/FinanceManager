@@ -1,5 +1,4 @@
 using FinanceManager.Application.Securities.TrendReversal;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.Securities;
 
@@ -35,11 +34,11 @@ public sealed class TrendReversalAnalyzerTests_LineBreak
         // Short SMA (101.67) stays above the long SMA (100.83): no death cross, single day below the line.
         var result = TrendReversalAnalyzer.Analyze(Series(90, 95, 100, 105, 110, 115, 80), Options);
 
-        result.LineBreak!.Classification.Should().Be(LineBreakClassification.ShortTermWeakness);
-        result.LineBreak.ConsecutiveDaysBelow.Should().Be(1);
-        result.LineBreak.BreakDate.Should().Be(new DateTime(2024, 1, 7));
-        result.LineBreak.PercentBelow.Should().BeLessThan(0);
-        result.SignalList.Should().Contain(s => s.Type == TrendReversalSignalType.LongTermLineBreak && s.Strength == TrendReversalSignalStrength.Weak);
+        Assert.Equal(LineBreakClassification.ShortTermWeakness, result.LineBreak!.Classification);
+        Assert.Equal(1, result.LineBreak.ConsecutiveDaysBelow);
+        Assert.Equal(new DateTime(2024, 1, 7), result.LineBreak.BreakDate);
+        TestAssert.LessThan(result.LineBreak.PercentBelow, 0);
+        Assert.Contains(result.SignalList, s => s.Type == TrendReversalSignalType.LongTermLineBreak && s.Strength == TrendReversalSignalStrength.Weak);
     }
 
     /// <summary>A close below the long average for at least the threshold days is a structural reversal.</summary>
@@ -48,10 +47,10 @@ public sealed class TrendReversalAnalyzerTests_LineBreak
     {
         var result = TrendReversalAnalyzer.Analyze(Series(90, 95, 100, 105, 110, 115, 85, 80, 75), Options);
 
-        result.LineBreak!.Classification.Should().Be(LineBreakClassification.StructuralReversal);
-        result.LineBreak.ConsecutiveDaysBelow.Should().Be(3);
-        result.LineBreak.BreakDate.Should().Be(new DateTime(2024, 1, 7));
-        result.SignalList.Should().Contain(s => s.Type == TrendReversalSignalType.LongTermLineBreak && s.Strength == TrendReversalSignalStrength.Strong);
+        Assert.Equal(LineBreakClassification.StructuralReversal, result.LineBreak!.Classification);
+        Assert.Equal(3, result.LineBreak.ConsecutiveDaysBelow);
+        Assert.Equal(new DateTime(2024, 1, 7), result.LineBreak.BreakDate);
+        Assert.Contains(result.SignalList, s => s.Type == TrendReversalSignalType.LongTermLineBreak && s.Strength == TrendReversalSignalStrength.Strong);
     }
 
     /// <summary>A close above the long average produces no line break signal.</summary>
@@ -60,9 +59,9 @@ public sealed class TrendReversalAnalyzerTests_LineBreak
     {
         var result = TrendReversalAnalyzer.Analyze(Series(90, 95, 100, 105, 110, 115, 120), Options);
 
-        result.LineBreak!.Classification.Should().Be(LineBreakClassification.None);
-        result.LineBreak.ConsecutiveDaysBelow.Should().Be(0);
-        result.LineBreak.BreakDate.Should().BeNull();
-        result.SignalList.Should().NotContain(s => s.Type == TrendReversalSignalType.LongTermLineBreak);
+        Assert.Equal(LineBreakClassification.None, result.LineBreak!.Classification);
+        Assert.Equal(0, result.LineBreak.ConsecutiveDaysBelow);
+        Assert.Null(result.LineBreak.BreakDate);
+        Assert.DoesNotContain(result.SignalList, s => s.Type == TrendReversalSignalType.LongTermLineBreak);
     }
 }

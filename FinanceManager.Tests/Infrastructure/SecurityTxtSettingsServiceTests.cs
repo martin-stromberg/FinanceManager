@@ -5,7 +5,6 @@ using FinanceManager.Application.Security;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Security;
 using FinanceManager.Tests.TestHelpers;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
@@ -62,10 +61,10 @@ public sealed class SecurityTxtSettingsServiceTests
 
         var result = await service.BuildContentAsync(SecurityTxtFormat.PlainText, CancellationToken.None);
 
-        result.Should().NotBeNull();
-        result.Should().Contain("Contact: mailto:security@example.com");
-        result.Should().Contain("Expires:");
-        result.Should().Contain("Canonical: https://example.com/.well-known/security.txt");
+        Assert.NotNull(result);
+        Assert.Contains("Contact: mailto:security@example.com", result, StringComparison.Ordinal);
+        Assert.Contains("Expires:", result, StringComparison.Ordinal);
+        Assert.Contains("Canonical: https://example.com/.well-known/security.txt", result, StringComparison.Ordinal);
     }
 
     // ---------------------------------------------------------------------------
@@ -85,11 +84,11 @@ public sealed class SecurityTxtSettingsServiceTests
 
         var result = await service.BuildContentAsync(SecurityTxtFormat.Markdown, CancellationToken.None);
 
-        result.Should().NotBeNull();
-        result.Should().Contain("## Contact");
-        result.Should().Contain("mailto:security@example.com");
-        result.Should().NotContain("<html");
-        result.Should().NotContain("<section");
+        Assert.NotNull(result);
+        Assert.Contains("## Contact", result, StringComparison.Ordinal);
+        Assert.Contains("mailto:security@example.com", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("<html", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("<section", result, StringComparison.Ordinal);
     }
 
     // ---------------------------------------------------------------------------
@@ -108,9 +107,9 @@ public sealed class SecurityTxtSettingsServiceTests
 
         var result = await service.BuildContentAsync(SecurityTxtFormat.Html, CancellationToken.None);
 
-        result.Should().NotBeNull();
-        result.Should().Contain("<section>");
-        result.Should().Contain("<h2>Contact</h2>");
+        Assert.NotNull(result);
+        Assert.Contains("<section>", result, StringComparison.Ordinal);
+        Assert.Contains("<h2>Contact</h2>", result, StringComparison.Ordinal);
     }
 
     // ---------------------------------------------------------------------------
@@ -130,7 +129,7 @@ public sealed class SecurityTxtSettingsServiceTests
 
         var result = await service.BuildContentAsync(SecurityTxtFormat.PlainText, CancellationToken.None);
 
-        result.Should().Contain("Canonical: https://myapp.example.org/.well-known/security.txt");
+        Assert.Contains("Canonical: https://myapp.example.org/.well-known/security.txt", result, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -146,8 +145,8 @@ public sealed class SecurityTxtSettingsServiceTests
 
         var result = await service.BuildContentAsync(SecurityTxtFormat.PlainText, CancellationToken.None);
 
-        result.Should().Contain("Canonical: https://security.example.org/.well-known/security.txt");
-        result.Should().NotContain("Canonical: https://myapp.example.org/.well-known/security.txt");
+        Assert.Contains("Canonical: https://security.example.org/.well-known/security.txt", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("Canonical: https://myapp.example.org/.well-known/security.txt", result, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -164,8 +163,8 @@ public sealed class SecurityTxtSettingsServiceTests
 
         var act = () => service.BuildContentAsync(SecurityTxtFormat.PlainText, CancellationToken.None);
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*Api:BaseAddress*");
+        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(act);
+        Assert.Contains("Api:BaseAddress", exception.Message, StringComparison.Ordinal);
     }
 
     // ---------------------------------------------------------------------------
@@ -185,13 +184,13 @@ public sealed class SecurityTxtSettingsServiceTests
 
         var result = await service.BuildContentAsync(SecurityTxtFormat.PlainText, CancellationToken.None);
 
-        result.Should().NotBeNull();
-        result.Should().Contain("Contact:");
-        result.Should().NotContain("Encryption:");
-        result.Should().NotContain("Acknowledgments:");
-        result.Should().NotContain("Preferred-Languages:");
-        result.Should().NotContain("Policy:");
-        result.Should().NotContain("Hiring:");
+        Assert.NotNull(result);
+        Assert.Contains("Contact:", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("Encryption:", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("Acknowledgments:", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("Preferred-Languages:", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("Policy:", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("Hiring:", result, StringComparison.Ordinal);
     }
 
     // ---------------------------------------------------------------------------
@@ -211,7 +210,7 @@ public sealed class SecurityTxtSettingsServiceTests
 
         var result = await service.BuildContentAsync(SecurityTxtFormat.PlainText, CancellationToken.None);
 
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     // ---------------------------------------------------------------------------
@@ -231,15 +230,15 @@ public sealed class SecurityTxtSettingsServiceTests
 
         var dto = await service.GetAsync(CancellationToken.None);
 
-        dto.Should().NotBeNull();
-        dto.Contact.Should().Be(request.Contact);
-        dto.Expires.Should().Be(request.Expires);
-        dto.Encryption.Should().Be(request.Encryption);
-        dto.Acknowledgments.Should().Be(request.Acknowledgments);
-        dto.PreferredLanguages.Should().Be(request.PreferredLanguages);
-        dto.Policy.Should().Be(request.Policy);
-        dto.Hiring.Should().Be(request.Hiring);
-        dto.Canonical.Should().Be(request.Canonical);
+        Assert.NotNull(dto);
+        Assert.Equal(request.Contact, dto.Contact);
+        Assert.Equal(request.Expires, dto.Expires);
+        Assert.Equal(request.Encryption, dto.Encryption);
+        Assert.Equal(request.Acknowledgments, dto.Acknowledgments);
+        Assert.Equal(request.PreferredLanguages, dto.PreferredLanguages);
+        Assert.Equal(request.Policy, dto.Policy);
+        Assert.Equal(request.Hiring, dto.Hiring);
+        Assert.Equal(request.Canonical, dto.Canonical);
     }
 
     // ---------------------------------------------------------------------------
@@ -263,8 +262,8 @@ public sealed class SecurityTxtSettingsServiceTests
 
         var dto = await service.GetAsync(CancellationToken.None);
 
-        dto.Contact.Should().Be("mailto:updated@example.com");
-        dto.Canonical.Should().BeNull();
+        Assert.Equal("mailto:updated@example.com", dto.Contact);
+        Assert.Null(dto.Canonical);
     }
 
     /// <summary>
@@ -281,7 +280,7 @@ public sealed class SecurityTxtSettingsServiceTests
 
         var dto = await service.GetAsync(CancellationToken.None);
 
-        dto.Canonical.Should().Be("https://security.example.com/.well-known/security.txt");
+        Assert.Equal("https://security.example.com/.well-known/security.txt", dto.Canonical);
     }
 
     /// <summary>
@@ -297,7 +296,7 @@ public sealed class SecurityTxtSettingsServiceTests
 
         var act = () => service.UpdateAsync(request, CancellationToken.None);
 
-        await act.Should().ThrowAsync<ArgumentOutOfRangeException>()
-            .WithMessage("*Expires must be in the future.*");
+        var exception = await Assert.ThrowsAnyAsync<ArgumentOutOfRangeException>(act);
+        Assert.Contains("Expires must be in the future.", exception.Message, StringComparison.Ordinal);
     }
 }

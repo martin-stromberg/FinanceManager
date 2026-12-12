@@ -1,11 +1,11 @@
 @using FinanceManager.Web.ViewModels.Accounts
 @using Microsoft.Extensions.Localization
 
-<div class="linked-ibans-panel" style="margin-top:1.25rem;">
-    <table class="fm-table card card-table" style="width:100%;">
+<div class="linked-ibans-panel">
+    <table class="fm-table card card-table">
         <thead>
             <tr>
-                <th colspan="2" style="text-align:left;padding:.5rem .6rem;font-weight:700;font-size:1rem;border-bottom:1px solid var(--border);">
+                <th colspan="2">
                     @(Localizer?["LinkedIbans_Section_Title"] ?? "Linked IBANs")
                 </th>
             </tr>
@@ -14,7 +14,7 @@
             @if (Vm?.LinkedIbans == null || !Vm.LinkedIbans.Any())
             {
                 <tr>
-                    <td colspan="2" style="padding:.5rem .6rem;color:var(--muted);font-style:italic;">
+                    <td colspan="2" class="linked-ibans-empty">
                         @(Localizer?["LinkedIbans_Empty"] ?? "No linked IBANs configured.")
                     </td>
                 </tr>
@@ -25,10 +25,9 @@
                 {
                     var ibanCapture = iban;
                     <tr>
-                        <td style="padding:.4rem .6rem;font-family:monospace;">@iban</td>
-                        <td style="padding:.4rem .6rem;text-align:right;white-space:nowrap;">
+                        <td class="linked-ibans-iban">@iban</td>
+                        <td class="linked-ibans-actions">
                             <button class="btn btn-sm btn-danger"
-                                    style="font-size:.8rem;padding:.2rem .6rem;"
                                     @onclick="() => RemoveIbanAsync(ibanCapture)"
                                     disabled="@_busy">
                                 @(Localizer?["LinkedIbans_Remove_Button"] ?? "Remove")
@@ -38,7 +37,7 @@
                 }
             }
             <tr>
-                <td style="padding:.5rem .6rem;">
+                <td class="linked-ibans-input-cell">
                     <input type="text"
                            class="card-input"
                            placeholder="@(Localizer?["LinkedIbans_Add_Placeholder"] ?? "Enter new IBAN...")"
@@ -47,9 +46,8 @@
                            @onkeydown="OnKeyDownAsync"
                            disabled="@_busy" />
                 </td>
-                <td style="padding:.5rem .6rem;text-align:right;white-space:nowrap;">
+                <td class="linked-ibans-add-cell">
                     <button class="btn btn-sm btn-primary"
-                            style="font-size:.8rem;padding:.2rem .6rem;"
                             @onclick="AddIbanAsync"
                             disabled="@_busy">
                         @(Localizer?["LinkedIbans_Add_Button"] ?? "Add")

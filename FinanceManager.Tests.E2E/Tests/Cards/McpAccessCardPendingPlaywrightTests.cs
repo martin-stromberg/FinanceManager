@@ -54,7 +54,7 @@ public sealed class McpAccessCardPendingPlaywrightTests
         var detail = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{created.Access.Id}");
         var persistedRow = detail.EffectiveScopes.SingleOrDefault(
             s => s.DataType == (short)McpDataType.Postings && s.Right == (short)McpRightKind.Read && s.Id != Guid.Empty);
-        persistedRow.Should().NotBeNull("the seeded individual scope row must be persisted before the test starts");
+        TestAssert.WithContext("the seeded individual scope row must be persisted before the test starts", () => Assert.NotNull(persistedRow));
         return new SeededAccess(created, detail, persistedRow!.Id, originalSettings);
     }
 
@@ -122,7 +122,7 @@ public sealed class McpAccessCardPendingPlaywrightTests
     {
         var option = select.Locator($"option[data-value='{rawMemberName}']");
         var value = await option.GetAttributeAsync("value");
-        value.Should().NotBeNull($"the enum select must offer an option with data-value '{rawMemberName}'");
+        TestAssert.WithContext($"the enum select must offer an option with data-value '{rawMemberName}'", () => Assert.NotNull(value));
         await select.SelectOptionAsync(value!);
     }
 
@@ -130,12 +130,12 @@ public sealed class McpAccessCardPendingPlaywrightTests
     {
         var badgeBox = await badge.BoundingBoxAsync();
         var containerBox = await container.BoundingBoxAsync();
-        badgeBox.Should().NotBeNull(because);
-        containerBox.Should().NotBeNull(because);
-        badgeBox!.X.Should().BeGreaterThanOrEqualTo(containerBox!.X - 1, because);
-        badgeBox.Y.Should().BeGreaterThanOrEqualTo(containerBox.Y - 1, because);
-        (badgeBox.X + badgeBox.Width).Should().BeLessThanOrEqualTo(containerBox.X + containerBox.Width + 1, because);
-        (badgeBox.Y + badgeBox.Height).Should().BeLessThanOrEqualTo(containerBox.Y + containerBox.Height + 1, because);
+        TestAssert.WithContext(because, () => Assert.NotNull(badgeBox));
+        TestAssert.WithContext(because, () => Assert.NotNull(containerBox));
+        TestAssert.GreaterThanOrEqualTo(badgeBox!.X, containerBox!.X - 1, because);
+        TestAssert.GreaterThanOrEqualTo(badgeBox.Y, containerBox.Y - 1, because);
+        TestAssert.LessThanOrEqualTo((badgeBox.X + badgeBox.Width), containerBox.X + containerBox.Width + 1, because);
+        TestAssert.LessThanOrEqualTo((badgeBox.Y + badgeBox.Height), containerBox.Y + containerBox.Height + 1, because);
     }
 
     /// <summary>
@@ -201,11 +201,11 @@ public sealed class McpAccessCardPendingPlaywrightTests
 
             // Server-side verification of all areas.
             var after = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{seed.Created.Access.Id}");
-            after.Description.Should().Be(newDescription);
-            after.EffectiveScopes.Should().Contain(s => s.DataType == (short)McpDataType.Contacts && s.Right == (short)McpRightKind.Read);
+            Assert.Equal(newDescription, after.Description);
+            Assert.Contains(after.EffectiveScopes, s => s.DataType == (short)McpDataType.Contacts && s.Right == (short)McpRightKind.Read);
             var postingsRow = after.EffectiveScopes.Single(s => s.DataType == (short)McpDataType.Postings && s.Right == (short)McpRightKind.Read);
-            postingsRow.AccountTypesCsv.Should().Be("0");
-            after.ApprovalGrants.Should().Contain(g => g.DataType == (short)McpDataType.Contacts && g.Right == (short)McpRightKind.Modify);
+            Assert.Equal("0", postingsRow.AccountTypesCsv);
+            Assert.Contains(after.ApprovalGrants, g => g.DataType == (short)McpDataType.Contacts && g.Right == (short)McpRightKind.Modify);
         }
         finally
         {
@@ -250,9 +250,8 @@ public sealed class McpAccessCardPendingPlaywrightTests
             await Microsoft.Playwright.Assertions.Expect(MatrixCell(page, "Contacts", "Read")).Not.ToBeCheckedAsync();
 
             var after = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{seed.Created.Access.Id}");
-            after.Description.Should().BeNull("the reset must not persist the discarded card edit");
-            after.EffectiveScopes.Should().NotContain(s => s.DataType == (short)McpDataType.Contacts,
-                "the reset must not persist the discarded matrix draft");
+            TestAssert.WithContext("the reset must not persist the discarded card edit", () => Assert.Null(after.Description));
+            TestAssert.WithContext("the reset must not persist the discarded matrix draft", () => Assert.DoesNotContain(after.EffectiveScopes, s => s.DataType == (short)McpDataType.Contacts));
         }
         finally
         {
@@ -329,13 +328,13 @@ public sealed class McpAccessCardPendingPlaywrightTests
             var dialogBox = await dialog.BoundingBoxAsync();
             var titleBox = await title.BoundingBoxAsync();
             var messageBox = await message.BoundingBoxAsync();
-            dialogBox.Should().NotBeNull();
-            titleBox.Should().NotBeNull();
-            messageBox.Should().NotBeNull();
-            titleBox!.X.Should().BeGreaterThanOrEqualTo(dialogBox!.X - 1);
-            messageBox!.X.Should().BeGreaterThanOrEqualTo(dialogBox.X - 1);
-            (messageBox.X + messageBox.Width).Should().BeLessThanOrEqualTo(dialogBox.X + dialogBox.Width + 1);
-            (messageBox.Y + messageBox.Height).Should().BeLessThanOrEqualTo(dialogBox.Y + dialogBox.Height + 1);
+            Assert.NotNull(dialogBox);
+            Assert.NotNull(titleBox);
+            Assert.NotNull(messageBox);
+            TestAssert.GreaterThanOrEqualTo(titleBox!.X, dialogBox!.X - 1);
+            TestAssert.GreaterThanOrEqualTo(messageBox!.X, dialogBox.X - 1);
+            TestAssert.LessThanOrEqualTo((messageBox.X + messageBox.Width), dialogBox.X + dialogBox.Width + 1);
+            TestAssert.LessThanOrEqualTo((messageBox.Y + messageBox.Height), dialogBox.Y + dialogBox.Height + 1);
 
             await CancelButton(page).ClickAsync();
 
@@ -344,8 +343,7 @@ public sealed class McpAccessCardPendingPlaywrightTests
             await Microsoft.Playwright.Assertions.Expect(Badge(page, "matrix")).ToBeVisibleAsync();
 
             var after = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{seed.Created.Access.Id}");
-            after.EffectiveScopes.Should().NotContain(s => s.DataType == (short)McpDataType.Contacts,
-                "a cancelled confirmation must not persist anything");
+            TestAssert.WithContext("a cancelled confirmation must not persist anything", () => Assert.DoesNotContain(after.EffectiveScopes, s => s.DataType == (short)McpDataType.Contacts));
         }
         finally
         {
@@ -393,10 +391,9 @@ public sealed class McpAccessCardPendingPlaywrightTests
             await Microsoft.Playwright.Assertions.Expect(Badge(page, "matrix")).ToHaveCountAsync(0, new() { Timeout = 15000 });
 
             var after = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{seed.Created.Access.Id}");
-            after.EffectiveScopes.Should().Contain(s => s.DataType == (short)McpDataType.Contacts && s.Right == (short)McpRightKind.Read);
+            Assert.Contains(after.EffectiveScopes, s => s.DataType == (short)McpDataType.Contacts && s.Right == (short)McpRightKind.Read);
             var postingsRow = after.EffectiveScopes.Single(s => s.DataType == (short)McpDataType.Postings && s.Right == (short)McpRightKind.Read);
-            postingsRow.AccountTypesCsv.Should().Be("0",
-                "the filter draft must travel inside the scope rows of the matrix save");
+            TestAssert.WithContext("the filter draft must travel inside the scope rows of the matrix save", () => Assert.Equal("0", postingsRow.AccountTypesCsv));
         }
         finally
         {
@@ -444,8 +441,7 @@ public sealed class McpAccessCardPendingPlaywrightTests
             await Microsoft.Playwright.Assertions.Expect(SaveButton(page)).ToBeEnabledAsync();
 
             var after = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{seed.Created.Access.Id}");
-            after.Level.Should().Be((short)McpAccessLevel.Individuell,
-                "the conflicting level update must not reach the server");
+            TestAssert.WithContext("the conflicting level update must not reach the server", () => Assert.Equal((short)McpAccessLevel.Individuell, after.Level));
 
             await ResetButton(page).ClickAsync();
             await Microsoft.Playwright.Assertions.Expect(Badge(page, "matrix")).ToHaveCountAsync(0);
@@ -494,7 +490,7 @@ public sealed class McpAccessCardPendingPlaywrightTests
             // Cancel: nothing must persist.
             await CancelButton(page).ClickAsync();
             var after = await BrowserApiHelper.GetJsonAsync<McpAccessDetailDto>(page, $"/api/mcp-accesses/{seed.Created.Access.Id}");
-            after.ApprovalMode.Should().Be((short)McpApprovalMode.PerAction);
+            Assert.Equal((short)McpApprovalMode.PerAction, after.ApprovalMode);
         }
         finally
         {

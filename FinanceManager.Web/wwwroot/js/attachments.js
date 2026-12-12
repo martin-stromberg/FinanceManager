@@ -14,8 +14,10 @@ export function registerDropArea(elementId, uploadUrl, dotnet){
 
   const ctx = { uploadUrl, dotnet };
   const onPrevent = e => { e.preventDefault(); e.stopPropagation(); };
-  const highlight = () => { el.style.background = '#222'; el.style.borderColor = '#777'; };
-  const unhighlight = () => { el.style.background = '#1c1c1c'; el.style.borderColor = '#555'; };
+  // Drag-over state is rendered purely via the .is-drag-over class; the colors live
+  // in css/app.Attachments.css (.drop-upload / .drop-upload.is-drag-over).
+  const highlight = () => { el.classList.add('is-drag-over'); };
+  const unhighlight = () => { el.classList.remove('is-drag-over'); };
 
   const onDrop = async (e) => {
     const files = e.dataTransfer?.files;

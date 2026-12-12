@@ -3085,6 +3085,8 @@
   <data name="McpList_Th_LastUsed" xml:space="preserve"><value>Zuletzt genutzt</value></data>
   <data name="Mcp_Disabled_Hint" xml:space="preserve"><value>Die KI-Integration (MCP) ist derzeit nicht aktiviert. Ein Administrator kann sie unter 'KI-Sicherheit' in den MCP-Einstellungen aktivieren.</value></data>
   <data name="Mcp_Value_NeverUsed" xml:space="preserve"><value>nie</value></data>
+  <data name="Mcp_Filter_ToolPlaceholder" xml:space="preserve"><value>fm_*</value></data>
+  <data name="Mcp_Value_NotAvailable" xml:space="preserve"><value>—</value></data>
   <data name="Mcp_Level_Analyse" xml:space="preserve"><value>Analyse</value></data>
   <data name="Mcp_Level_Assistent" xml:space="preserve"><value>Assistent</value></data>
   <data name="Mcp_Level_Sachbearbeiter" xml:space="preserve"><value>Sachbearbeiter</value></data>

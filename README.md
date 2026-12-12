@@ -34,18 +34,15 @@ Die Screenshots zeigen die Anwendung nach einer Erstregistrierung mit aktivierte
 
 ## Tech-Stack
 
-- **.NET 10 / ASP.NET Core**
+- **.NET 11 / ASP.NET Core**
 - **Blazor Server** mit interaktiven Razor Components
-- **Entity Framework Core 10** mit **SQLite**
+- **Entity Framework Core 11** mit **SQLite**
 - **ASP.NET Core Identity** und **JWT-Bearer-Authentifizierung**
-- **xUnit v3**, **FluentAssertions**, **bUnit** für Unit-/Komponententests
+- **xUnit v3** und **bUnit** für Unit-/Komponententests
 - **Microsoft.Playwright** für End-to-End-Tests
 - **Node.js 26.x** für Release-/Versionsskripte und GitHub-Workflows
 
-Zusätzlich werden lokale Paketquellen aus `external/` verwendet:
-
-- `external/msTools.Web.Blazor`
-- `external/msTools.Updater`
+Zusätzlich wird die lokale Paketquelle `external/msTools.Updater` für das Update-Paket verwendet.
 
 ## Projektstruktur
 
@@ -70,7 +67,9 @@ tools/FinanceManager.HelpSearchIndexGenerator
 
 Für die lokale Ausführung der Webanwendung:
 
-- .NET SDK **10.0**
+- .NET SDK **11.0** oder neuer innerhalb der .NET-11-Linie (mindestens `11.0.100`)
+
+Das Repository pinnt die SDK-Linie über `global.json` (`11.0.100`, `rollForward: latestFeature`, keine Vorabversionen). Dadurch verwenden `dotnet`-Befehle lokal reproduzierbar ein `11.0.*`-SDK, auch wenn zusätzlich ein neueres Haupt-SDK installiert ist. Neuere Patches und Feature-Bänder innerhalb von .NET 11 sind zulässig; die CI installiert entsprechend `11.0.x`. Ohne installiertes .NET-11-SDK schlägt der Start der `dotnet`-CLI mit einem SDK-Auflösungsfehler fehl.
 
 Zusätzlich für Release-/CI-nahe Aufgaben:
 

@@ -3,8 +3,9 @@
 @using Microsoft.Extensions.Localization
 @inject IServiceProvider Services
 @inject IStringLocalizer<Pages> Localizer
+@inject FinanceManager.Web.Services.IFmCssVarsInterop CssVars
 
-<div class="timeseries-tab">
+<div @ref="_root" class="timeseries-tab">
     @if (_vm?.IsLoading == true) { <div role="status">@Localizer["TimeSeries_Loading"]</div> }
     else if (_vm?.Data == null) { <div class="no-data-msg">@Localizer["TimeSeries_NoData"]</div> }
     else
@@ -34,7 +35,7 @@
                             <span class="bar-value @(isPos ? "pos" : "neg")">@yr.ReturnPercent.ToString("+0.0%;-0.0%")</span>
                             <div class="bar-wrap">
                                 <div class="bar @(isPos ? "pos" : "neg") @(yr.IsYtd ? "ytd" : "")"
-                                     style="height:@(height.ToString("F0"))%"></div>
+                                     data-fm-height-percent="@(height.ToString("F0", System.Globalization.CultureInfo.InvariantCulture))"></div>
                             </div>
                             <span class="bar-label">@yr.Year@(yr.IsYtd ? "*" : "")</span>
                         </div>
@@ -70,9 +71,9 @@
                             {
                                 var cell = _vm.Data.MonthlyReturns.FirstOrDefault(r => r.Year == year && r.Month == m);
                                 var pct = cell?.ReturnPercent;
-                                var bg = pct.HasValue ? GetHeatColor(pct.Value, maxAbsHeat) : "transparent";
+                                var stepClass = pct.HasValue ? GetHeatStepClass(pct.Value, maxAbsHeat) : null;
                                 var label = pct.HasValue ? pct.Value.ToString("+0.00%;-0.00%") : "-";
-                                <span class="heatmap-cell" role="cell" style="background:@bg" title="@year/@m: @label"
+                                <span class="heatmap-cell@(stepClass != null ? " " + stepClass : string.Empty)" role="cell" title="@year/@m: @label"
                                       aria-label="@($"{monthNames[m - 1]} {year}: {label}")">
                                     @(pct.HasValue ? pct.Value.ToString("+0%;-0%") : "")
                                 </span>
@@ -158,6 +159,16 @@
 
     private void VmOnStateChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
 
+    private ElementReference _root;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Whitelisted CSSOM bridge (Issue #672): the continuous annual bar heights exposed as
+        // data-fm-height-percent become validated --fm-* custom properties after every render.
+        await CssVars.ApplyAsync(_root);
+    }
+
     /// <summary>Calculates the SVG width for the dividend bar chart.</summary>
     private int DividendSvgWidth() =>
         Math.Max((_vm?.Data?.AnnualDividends?.Count ?? 0) * 40, 40);
@@ -195,13 +206,21 @@
         return sb.ToString();
     }
 
-    private static string GetHeatColor(decimal value, decimal maxAbs)
+    /// <summary>
+    /// Maps a monthly return onto one of the discrete heat intensity step classes
+    /// (<c>heat-pos-1..5</c>/<c>heat-neg-1..5</c>, Issue #672). The continuous interpolation of the
+    /// former inline rgb() style is quantized into five steps per sign; step boundaries follow
+    /// <c>ceil(intensity * 5)</c> so any non-zero intensity lands in at least step 1. Zero intensity
+    /// renders white (<c>heat-zero</c>), matching the previous rgb(255,255,255).
+    /// </summary>
+    private static string GetHeatStepClass(decimal value, decimal maxAbs)
     {
-        if (maxAbs == 0) { return "#f5f5f5"; }
+        if (maxAbs == 0) { return "heat-zero"; }
         var intensity = Math.Min(1m, Math.Abs(value) / maxAbs);
-        var pct = (int)(intensity * 180);
-        return value >= 0
-            ? $"rgb({255 - pct}, 255, {255 - pct})"
-            : $"rgb(255, {255 - pct}, {255 - pct})";
+        if (intensity <= 0m) { return "heat-zero"; }
+        var step = (int)Math.Ceiling(intensity * 5m);
+        if (step < 1) { step = 1; }
+        if (step > 5) { step = 5; }
+        return value >= 0 ? $"heat-pos-{step}" : $"heat-neg-{step}";
     }
 }

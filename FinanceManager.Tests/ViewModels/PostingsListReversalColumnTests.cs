@@ -2,7 +2,6 @@ using FinanceManager.Application;
 using FinanceManager.Shared;
 using FinanceManager.Web.ViewModels.Common;
 using FinanceManager.Web.ViewModels.Postings;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
@@ -95,9 +94,9 @@ public sealed class PostingsListReversalColumnTests
         await vm.InitializeAsync();
 
         // Assert – storno column is last cell (index 7)
-        vm.Records.Should().HaveCount(1);
+        Assert.Equal(1, (vm.Records).Count());
         var stornoCell = vm.Records[0].Cells.Last();
-        stornoCell.Text.Should().Be("✓", "a reversal posting is marked with a check");
+        TestAssert.WithContext("a reversal posting is marked with a check", () => Assert.Equal("✓", stornoCell.Text));
     }
 
     /// <summary>
@@ -121,9 +120,9 @@ public sealed class PostingsListReversalColumnTests
         await vm.InitializeAsync();
 
         // Assert
-        vm.Records.Should().HaveCount(1);
+        Assert.Equal(1, (vm.Records).Count());
         var stornoCell = vm.Records[0].Cells.Last();
-        stornoCell.Text.Should().Be("—", "a posting that has been reversed is marked with an em-dash");
+        TestAssert.WithContext("a posting that has been reversed is marked with an em-dash", () => Assert.Equal("—", stornoCell.Text));
     }
 
     /// <summary>
@@ -147,8 +146,8 @@ public sealed class PostingsListReversalColumnTests
         await vm.InitializeAsync();
 
         // Assert
-        vm.Records.Should().HaveCount(1);
+        Assert.Equal(1, (vm.Records).Count());
         var stornoCell = vm.Records[0].Cells.Last();
-        stornoCell.Text.Should().BeNullOrEmpty("a normal posting has no storno indicator");
+        TestAssert.WithContext("a normal posting has no storno indicator", () => Assert.True(string.IsNullOrEmpty(stornoCell.Text)));
     }
 }

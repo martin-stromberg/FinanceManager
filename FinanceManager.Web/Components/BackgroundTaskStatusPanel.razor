@@ -7,10 +7,12 @@
 @inject ICurrentUserService CurrentUser
 @inject IJSRuntime JS
 @inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Components.BackgroundTaskStatusPanel> Localizer
+@inject FinanceManager.Web.Services.IFmCssVarsInterop CssVars
 @code {
     [Parameter] public int PollInterval { get; set; } = 2000; // ms
     [Parameter] public BackgroundTaskType[]? AllowedTypes { get; set; } // optional filter only for deciding visibility
 
+    private ElementReference _root;
     private List<BackgroundTaskInfo> Tasks = new(); // always holds ALL active/queued tasks
     private BackgroundTaskInfo? ActiveTask => Tasks.FirstOrDefault(t => t.Status == BackgroundTaskStatus.Running);
     private List<BackgroundTaskInfo> QueuedTasks => Tasks.Where(t => t.Status == BackgroundTaskStatus.Queued).OrderBy(t => t.EnqueuedUtc).ToList();
@@ -23,6 +25,14 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // Whitelisted CSSOM bridge (Issue #672): progress widths exposed as data-fm-*
+        // attributes become validated --fm-* custom properties. Only applied while the
+        // panel is rendered; the reference is empty otherwise.
+        if (_shouldShow)
+        {
+            await CssVars.ApplyAsync(_root);
+        }
+
         if (firstRender && !_loopStarted)
         {
             if (!await CanPollAsync())
@@ -170,7 +180,7 @@
 }
 @if (_shouldShow)
 {
-<div class="bgt-panel">
+<div @ref="_root" class="bgt-panel">
     <h3>@Localizer["Bgt_Title"]</h3>
 
     <section class="bgt-active-section">
@@ -191,7 +201,7 @@
                     @if (ActiveTask.Total.HasValue && ActiveTask.Total > 0)
                     {
                         var pct = (int)Math.Round(100.0 * (ActiveTask.Processed ?? 0) / ActiveTask.Total.Value);
-                        <div class="bgt-bar" title="@pct%"><div class="bgt-bar-fill" style="width:@pct%"></div></div>
+                        <div class="bgt-bar" title="@pct%"><div class="bgt-bar-fill" data-fm-progress-percent="@pct"></div></div>
                         <div class="bgt-progress-label">@(ActiveTask.Processed ?? 0) / @(ActiveTask.Total ?? 0)</div>
                     }
                     else
@@ -203,7 +213,7 @@
                 {
                     var subPct = (int)Math.Round(100.0 * (ActiveTask.Processed2 ?? 0) / ActiveTask.Total2.Value);
                     <div class="bgt-progress sub">
-                        <div class="bgt-bar" title="@subPct%"><div class="bgt-bar-fill bgt-bar-fill-sub" style="width:@subPct%"></div></div>
+                        <div class="bgt-bar" title="@subPct%"><div class="bgt-bar-fill bgt-bar-fill-sub" data-fm-progress-percent="@subPct"></div></div>
                         <div class="bgt-progress-label">@(ActiveTask.Processed2 ?? 0) / @(ActiveTask.Total2 ?? 0)</div>
                     </div>
                 }

@@ -132,7 +132,7 @@
                 <span class="topbar-title">@_sectionTitle</span>
             </div>
         </div>
-        <div class="inner app-inner" style="@(_useFullWidth ? "max-width:none" : null)">
+        <div class="inner app-inner @(_useFullWidth ? "app-inner-fullwidth" : null)">
             @Body
         </div>
     </main>
@@ -292,8 +292,8 @@
         _isGuest = !CurrentUser.IsAuthenticated;
         _isHelpSection = section == "help";
 
-        // Full-width for table-heavy pages. "help" deliberately stays out: the inline
-        // style="max-width:none" attribute would be blocked by the restrictive help CSP
+        // Full-width for table-heavy pages. "help" deliberately stays out: an inline
+        // max-width override attribute would be blocked by the restrictive help CSP
         // (style-src 'self', no unsafe-inline); .help-shell bounds the width itself.
         _useFullWidth = section == "statement-drafts"
             || section == "accounts"

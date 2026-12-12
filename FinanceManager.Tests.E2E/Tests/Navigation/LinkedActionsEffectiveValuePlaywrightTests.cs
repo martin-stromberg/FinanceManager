@@ -51,13 +51,13 @@ public sealed class LinkedActionsEffectiveValuePlaywrightTests
         await SelectInLookupRowAsync(page, new Regex("Bankkontakt|Bank contact"), secondContactName);
 
         var button = page.Locator("#OpenBankContact");
-        (await button.IsDisabledAsync()).Should().BeFalse("an unsaved bank contact selection counts as the effective value");
+        await TestAssert.WithContextAsync("an unsaved bank contact selection counts as the effective value", async () => Assert.False((await button.IsDisabledAsync())));
         await button.ClickAsync();
 
         await page.WaitForURLAsync(url => url.Contains($"/card/contacts/{secondContactId}"));
-        page.Url.Should().Contain($"/card/contacts/{secondContactId}");
-        page.Url.Should().Contain("back=");
-        page.Url.Should().NotContain(account.BankContactId.ToString(), "the persisted bank contact must not be the navigation target");
+        Assert.Contains($"/card/contacts/{secondContactId}", page.Url, StringComparison.Ordinal);
+        Assert.Contains("back=", page.Url, StringComparison.Ordinal);
+        TestAssert.WithContext("the persisted bank contact must not be the navigation target", () => Assert.DoesNotContain(account.BankContactId.ToString(), page.Url, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -87,13 +87,13 @@ public sealed class LinkedActionsEffectiveValuePlaywrightTests
         await SelectInLookupRowAsync(page, new Regex("Bankkonto|Bank account"), accountB.Name);
 
         var button = page.Locator("#OpenAccountDetails");
-        (await button.IsDisabledAsync()).Should().BeFalse("an unsaved account selection counts as the effective value");
+        await TestAssert.WithContextAsync("an unsaved account selection counts as the effective value", async () => Assert.False((await button.IsDisabledAsync())));
         await button.ClickAsync();
 
         await page.WaitForURLAsync(url => url.Contains($"/card/accounts/{accountB.Id}"));
-        page.Url.Should().Contain($"/card/accounts/{accountB.Id}");
-        page.Url.Should().Contain("back=");
-        page.Url.Should().NotContain(accountA.Id.ToString(), "the persisted detected account must not be the navigation target");
+        Assert.Contains($"/card/accounts/{accountB.Id}", page.Url, StringComparison.Ordinal);
+        Assert.Contains("back=", page.Url, StringComparison.Ordinal);
+        TestAssert.WithContext("the persisted detected account must not be the navigation target", () => Assert.DoesNotContain(accountA.Id.ToString(), page.Url, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -135,13 +135,13 @@ public sealed class LinkedActionsEffectiveValuePlaywrightTests
         await SelectInLookupRowAsync(page, new Regex("Kontakt|Contact"), contactB.Name);
 
         var button = page.Locator("#OpenContact");
-        (await button.IsDisabledAsync()).Should().BeFalse("an unsaved contact selection counts as the effective value");
+        await TestAssert.WithContextAsync("an unsaved contact selection counts as the effective value", async () => Assert.False((await button.IsDisabledAsync())));
         await button.ClickAsync();
 
         await page.WaitForURLAsync(url => url.Contains($"/card/contacts/{contactB.Id}"));
-        page.Url.Should().Contain($"/card/contacts/{contactB.Id}");
-        page.Url.Should().Contain("back=");
-        page.Url.Should().NotContain(contactA.Id.ToString(), "the persisted contact must not be the navigation target");
+        Assert.Contains($"/card/contacts/{contactB.Id}", page.Url, StringComparison.Ordinal);
+        Assert.Contains("back=", page.Url, StringComparison.Ordinal);
+        TestAssert.WithContext("the persisted contact must not be the navigation target", () => Assert.DoesNotContain(contactA.Id.ToString(), page.Url, StringComparison.Ordinal));
     }
 
     private static async Task SelectInLookupRowAsync(IPage page, Regex labelPattern, string itemName)

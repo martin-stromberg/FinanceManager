@@ -254,6 +254,46 @@ public sealed class McpRightsEditorTests : Bunit.BunitContext
         });
     }
 
+    /// <summary>
+    /// Issue #672: the server-rendered markup carries no inline styles; layout and state
+    /// are expressed through the semantic classes of app.McpRights.css.
+    /// </summary>
+    [Fact]
+    public async Task Editor_RendersNoInlineStyles_UsesSemanticClasses()
+    {
+        var id = Guid.NewGuid();
+        var scopeId = Guid.NewGuid();
+        var vm = await CreateLoadedProviderAsync(id, Detail(id, McpApprovalMode.Granular,
+            new[] { Scope(McpDataType.Postings, McpRightKind.Read, scopeId) }));
+        var cut = Render<McpRightsEditor>(p => p.Add(x => x.Provider, vm));
+
+        Assert.DoesNotContain("style=", cut.Markup);
+        Assert.NotEmpty(cut.FindAll("table.fm-table.mcp-matrix-table"));
+        Assert.NotEmpty(cut.FindAll(".mcp-filters-section .mcp-filter-row"));
+    }
+
+    /// <summary>A removed matrix tuple marks its filter row with the is-removed modifier class.</summary>
+    [Fact]
+    public async Task Editor_RemovedFilterRow_CarriesIsRemovedModifier()
+    {
+        var id = Guid.NewGuid();
+        var scopeId = Guid.NewGuid();
+        var vm = await CreateLoadedProviderAsync(id, Detail(id, McpApprovalMode.PerAction,
+            new[] { Scope(McpDataType.Postings, McpRightKind.Read, scopeId) }));
+        var cut = Render<McpRightsEditor>(p => p.Add(x => x.Provider, vm));
+
+        var row = cut.Find("details.mcp-filter-row");
+        Assert.DoesNotContain("is-removed", row.ClassList);
+
+        vm.ToggleScopeCell(McpDataType.Postings, McpRightKind.Read);
+
+        cut.WaitForAssertion(() =>
+        {
+            var updated = cut.Find("details.mcp-filter-row");
+            Assert.Contains("is-removed", updated.ClassList);
+        });
+    }
+
     /// <summary>Regression: unchanged derived standard-level scopes never trigger the new-tuple filter hint.</summary>
     [Fact]
     public async Task Editor_StandardLevelWithoutMatrixChange_ShowsNoNewTupleHint()

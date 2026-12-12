@@ -8,7 +8,6 @@ using FinanceManager.Web.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
-using msTools.Web.Blazor;
 
 namespace FinanceManager.Tests.Components;
 
@@ -105,6 +104,7 @@ public sealed class ListPageTests : BunitContext
         Services.AddSingleton<ICurrentUserService>(new TestCurrentUserService());
         Services.AddSingleton(apiMock.Object);
         Services.AddSingleton(typeof(IStringLocalizer<>), typeof(PassthroughLocalizer<>));
+        Services.AddSingleton<FinanceManager.Web.Services.IFmCssVarsInterop, FinanceManager.Tests.TestHelpers.NoOpFmCssVarsInterop>();
     }
 
     private sealed class TestCurrentUserService : ICurrentUserService

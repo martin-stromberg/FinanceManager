@@ -35,18 +35,25 @@ public sealed class LoadingBarPlaywrightTests
 
         var bar = page.Locator("#fm-loading-bar");
         await bar.WaitForAsync();
-        (await bar.CountAsync()).Should().Be(1);
+        Assert.Equal(1, (await bar.CountAsync()));
+        Assert.True(await bar.EvaluateAsync<bool>("el => el.hasAttribute('data-fm-loading-bar')"));
+        Assert.False(await bar.EvaluateAsync<bool>("el => el.hasAttribute('style')"));
 
         await page.EvaluateAsync("window.financeManager.loadingBar.start()");
         await page.WaitForFunctionAsync("() => document.querySelector('#fm-loading-bar')?.classList.contains('is-visible')");
         var firstSequence = await bar.GetAttributeAsync("data-sequence");
+        var selectedColor = await bar.EvaluateAsync<string>("el => el.style.getPropertyValue('--fm-loading-bar-color')");
+        var configuredColors = (await bar.GetAttributeAsync("data-loading-colors"))!.Split(',');
+        Assert.Contains(selectedColor, configuredColors);
 
         await page.EvaluateAsync("window.financeManager.loadingBar.restart()");
-        (await bar.CountAsync()).Should().Be(1);
-        (await bar.GetAttributeAsync("class")).Should().Contain("is-visible");
+        Assert.Equal(1, (await bar.CountAsync()));
+        var classes = await bar.GetAttributeAsync("class");
+        Assert.Contains("is-visible", classes, StringComparison.Ordinal);
+        Assert.Contains("is-running", classes, StringComparison.Ordinal);
         var secondSequence = await bar.GetAttributeAsync("data-sequence");
 
-        int.Parse(secondSequence!).Should().BeGreaterThan(int.Parse(firstSequence!));
+        TestAssert.GreaterThan(int.Parse(secondSequence!), int.Parse(firstSequence!));
     }
 
     /// <summary>
@@ -69,11 +76,11 @@ public sealed class LoadingBarPlaywrightTests
                 return { top: rect.top, left: rect.left, width: rect.width, position: style.position, pointerEvents: style.pointerEvents };
             }");
 
-        metrics.Position.Should().Be("fixed");
-        metrics.PointerEvents.Should().Be("none");
-        metrics.Top.Should().BeApproximately(0, 0.5);
-        metrics.Left.Should().BeApproximately(0, 0.5);
-        metrics.Width.Should().BeGreaterThan(100);
+        Assert.Equal("fixed", metrics.Position);
+        Assert.Equal("none", metrics.PointerEvents);
+        TestAssert.EqualWithinTolerance(0, metrics.Top, 0.5);
+        TestAssert.EqualWithinTolerance(0, metrics.Left, 0.5);
+        TestAssert.GreaterThan(metrics.Width, 100);
     }
 
     /// <summary>
@@ -98,8 +105,8 @@ public sealed class LoadingBarPlaywrightTests
                 return { barTop: barRect.top, topbarBottom: topbarRect.bottom, barHeight: barRect.height };
             }");
 
-        metrics.BarTop.Should().BeApproximately(metrics.TopbarBottom, 2);
-        metrics.BarHeight.Should().BeApproximately(3, 0.5);
+        TestAssert.EqualWithinTolerance(metrics.TopbarBottom, metrics.BarTop, 2);
+        TestAssert.EqualWithinTolerance(3, metrics.BarHeight, 0.5);
     }
 
     /// <summary>
@@ -134,7 +141,7 @@ public sealed class LoadingBarPlaywrightTests
             null,
             new() { Timeout = 1500 });
 
-        (await page.Locator("#fm-loading-bar").GetAttributeAsync("class")).Should().NotContain("is-visible");
+        Assert.DoesNotContain("is-visible", (await page.Locator("#fm-loading-bar").GetAttributeAsync("class")), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -189,7 +196,7 @@ public sealed class LoadingBarPlaywrightTests
             null,
             new() { Timeout = 5000 });
 
-        (await page.Locator("#fm-loading-bar").GetAttributeAsync("class")).Should().NotContain("is-visible");
+        Assert.DoesNotContain("is-visible", (await page.Locator("#fm-loading-bar").GetAttributeAsync("class")), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -213,7 +220,7 @@ public sealed class LoadingBarPlaywrightTests
             null,
             new() { Timeout = 5000 });
 
-        (await page.Locator("#fm-loading-bar").GetAttributeAsync("class")).Should().NotContain("is-visible");
+        Assert.DoesNotContain("is-visible", (await page.Locator("#fm-loading-bar").GetAttributeAsync("class")), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -247,7 +254,7 @@ public sealed class LoadingBarPlaywrightTests
             null,
             new() { Timeout = 5000 });
 
-        (await page.Locator("#fm-loading-bar").GetAttributeAsync("class")).Should().NotContain("is-visible");
+        Assert.DoesNotContain("is-visible", (await page.Locator("#fm-loading-bar").GetAttributeAsync("class")), StringComparison.Ordinal);
     }
 
     private async Task EnsureAuthenticatedAsync(IPage page, string userPrefix)
@@ -265,7 +272,7 @@ public sealed class LoadingBarPlaywrightTests
         var isAvailable = await page.EvaluateAsync<bool>(
             "() => typeof window.financeManager?.loadingBar?.start === 'function' && typeof window.financeManager?.loadingBar?.stop === 'function'");
 
-        isAvailable.Should().BeTrue();
+        Assert.True(isAvailable);
     }
 
     private static Task InstallLoadingBarVisibilityObserverAsync(IPage page)
@@ -274,7 +281,7 @@ public sealed class LoadingBarPlaywrightTests
             @"() => {
                 window.__fmLoadingBarObservedVisible = false;
                 window.__fmLoadingBarObserver?.disconnect();
-                const bar = document.querySelector('[data-mst-loading-bar]') || document.querySelector('#fm-loading-bar');
+                const bar = document.querySelector('[data-fm-loading-bar]') || document.querySelector('#fm-loading-bar');
                 const markIfVisible = () => {
                     if (bar?.classList.contains('is-visible')) {
                         window.__fmLoadingBarObservedVisible = true;
@@ -296,7 +303,7 @@ public sealed class LoadingBarPlaywrightTests
                     window.__fmLoadingBarObservedVisible = false;
                     window.__fmLoadingBarObserver?.disconnect();
                     const markIfVisible = () => {
-                        const bar = document.querySelector('[data-mst-loading-bar]') || document.querySelector('#fm-loading-bar');
+                        const bar = document.querySelector('[data-fm-loading-bar]') || document.querySelector('#fm-loading-bar');
                         if (bar?.classList.contains('is-visible')) {
                             window.__fmLoadingBarObservedVisible = true;
                         }

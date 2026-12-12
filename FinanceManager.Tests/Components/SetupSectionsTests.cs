@@ -1,11 +1,9 @@
 using Bunit;
-using FluentAssertions;
 using FinanceManager.Application;
 using FinanceManager.Shared;
 using FinanceManager.Web;
 using FinanceManager.Web.Components.Pages;
 using FinanceManager.Web.Components.Shared;
-using msTools.Web.Blazor;
 using FinanceManager.Web.Services;
 using FinanceManager.Web.ViewModels.Setup;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,7 +50,7 @@ public sealed class SetupSectionsTests : BunitContext
         await vm.LoadAsync(Guid.Empty);
 
         var backupVm = vm.CreateSectionViewModel("backup", sp);
-        backupVm.Should().BeOfType<SetupBackupsViewModel>();
+        Assert.IsType<SetupBackupsViewModel>(backupVm);
 
         var uploadRequested = false;
         ((SetupBackupsViewModel)backupVm!).UploadRequested += (_, _) => uploadRequested = true;

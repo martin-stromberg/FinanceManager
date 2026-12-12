@@ -1,6 +1,5 @@
 using FinanceManager.Shared.Dtos.Postings;
 using FinanceManager.Shared.Dtos.Statements;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using Xunit;
@@ -84,7 +83,7 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
             SymbolAttachmentId: null,
             SavingsPlanExpectation: SavingsPlanExpectation.Optional,
             SecurityProcessingEnabled: true));
-        acc.Should().NotBeNull();
+        Assert.NotNull(acc);
 
         // Build an ING-format CSV for the account's IBAN
         var csv =
@@ -105,9 +104,9 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
 
         using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
         var upload = await api.StatementDrafts_UploadAsync(ms, "reversal_test.csv");
-        upload.Should().NotBeNull();
+        Assert.NotNull(upload);
         var draft = upload!.FirstDraft;
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
 
         // Assign a contact to satisfy the booking validation
         var contact = await api.Contacts_CreateAsync(new ContactCreateRequest(
@@ -116,10 +115,10 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
             Type: ContactType.Other,
             CategoryId: null,
             IsPaymentIntermediary: false));
-        contact.Should().NotBeNull();
+        Assert.NotNull(contact);
 
         var draftDetail = await api.StatementDrafts_GetAsync(draft!.DraftId);
-        draftDetail.Should().NotBeNull();
+        Assert.NotNull(draftDetail);
         var firstEntryId = draftDetail!.Entries.First().Id;
 
         await api.StatementDrafts_SetEntryContactAsync(
@@ -127,12 +126,16 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
             new StatementDraftSetContactRequest(contact!.Id));
 
         var bookResult = await api.StatementDrafts_BookAsync(draft.DraftId, forceWarnings: true);
-        bookResult.Should().NotBeNull();
-        bookResult!.Success.Should().BeTrue("booking must succeed to obtain a posting for reversal tests");
+        Assert.NotNull(bookResult);
+        TestAssert.WithContext("booking must succeed to obtain a posting for reversal tests", () => Assert.True(bookResult!.Success));
 
         // Retrieve the created posting from the account
         var postings = await api.Postings_GetAccountAsync(acc.Id, 0, 10);
-        postings.Should().NotBeNullOrEmpty("at least one posting must exist after booking");
+        TestAssert.WithContext("at least one posting must exist after booking", () =>
+        {
+            Assert.NotNull(postings);
+            Assert.NotEmpty(postings);
+        });
         var postingId = postings.First().Id;
 
         return (acc.Id, postingId);
@@ -158,10 +161,12 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
         var result = await api.Postings_ReverseAsync(postingId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Should().NotBeNull("reverse must succeed for the posting owner");
-        result!.ReversedPostingIds.Should().Contain(postingId);
-        result.CreatedReversalIds.Should().NotBeEmpty();
-        result.StatementDraftId.Should().NotBe(Guid.Empty);
+        TestAssert.WithContext("reverse must succeed for the posting owner", () =>
+        // Assert
+        Assert.NotNull(result));
+        Assert.Contains(postingId, result!.ReversedPostingIds);
+        Assert.NotEmpty(result.CreatedReversalIds);
+        Assert.NotEqual(Guid.Empty, result.StatementDraftId);
     }
 
     /// <summary>
@@ -177,14 +182,15 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
 
         // First reversal must succeed
         var first = await api.Postings_ReverseAsync(postingId, TestContext.Current.CancellationToken);
-        first.Should().NotBeNull("first reversal must succeed");
+        TestAssert.WithContext("first reversal must succeed", () => Assert.NotNull(first));
 
         // Act – second reversal on the same posting
         var response = await http.PostAsync($"/api/postings/{postingId}/reverse", null, TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict,
-            "reversing an already-reversed posting must result in 409 Conflict");
+        TestAssert.WithContext("reversing an already-reversed posting must result in 409 Conflict", () =>
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode));
     }
 
     /// <summary>
@@ -214,8 +220,11 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
         // Assert – HTTP 400 is the actual response (InvalidOperationException mapped to 400)
         // The controller would return 403 only if the service threw UnauthorizedAccessException,
         // which it currently does not for ownership violations.
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest,
-            "ownership violation currently maps to 400 (InvalidOperationException path in controller)");
+        TestAssert.WithContext("ownership violation currently maps to 400 (InvalidOperationException path in controller)", () =>
+        // Assert – HTTP 400 is the actual response (InvalidOperationException mapped to 400)
+        // The controller would return 403 only if the service threw UnauthorizedAccessException,
+        // which it currently does not for ownership violations.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode));
     }
 
     /// <summary>
@@ -233,8 +242,9 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
         var response = await http.PostAsync($"/api/postings/{nonExistentId}/reverse", null, TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest,
-            "a non-existent posting id results in 400 Bad Request");
+        TestAssert.WithContext("a non-existent posting id results in 400 Bad Request", () =>
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode));
     }
 
     /// <summary>
@@ -253,9 +263,9 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
         var validation = await api.Postings_ValidateReversalAsync(postingId, TestContext.Current.CancellationToken);
 
         // Assert
-        validation.Should().NotBeNull();
-        validation!.IsValid.Should().BeTrue("the owner should be able to reverse a fresh posting");
-        validation.Errors.Should().BeEmpty();
+        Assert.NotNull(validation);
+        TestAssert.WithContext("the owner should be able to reverse a fresh posting", () => Assert.True(validation!.IsValid));
+        Assert.Empty(validation.Errors);
     }
 
     /// <summary>
@@ -275,7 +285,8 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
         var response = await http.PostAsync($"/api/postings/{anyId}/reverse", null, TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized,
-            "unauthenticated requests must be rejected with 401");
+        TestAssert.WithContext("unauthenticated requests must be rejected with 401", () =>
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
     }
 }

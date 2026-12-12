@@ -2,7 +2,6 @@ using FinanceManager.Domain.Securities;
 using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Securities;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceManager.Tests.Infrastructure.Securities;
@@ -37,12 +36,12 @@ public sealed class SecurityServiceRegionSectorTests
 
         var dto = await sut.CreateAsync(ownerUserId, "Apple", "US0378331005", null, null, "USD", null, CancellationToken.None, region: "Nordamerika", sector: "Technologie");
 
-        dto.Region.Should().Be("Nordamerika");
-        dto.Sector.Should().Be("Technologie");
+        Assert.Equal("Nordamerika", dto.Region);
+        Assert.Equal("Technologie", dto.Sector);
 
         var stored = await db.Securities.AsNoTracking().SingleAsync(s => s.Id == dto.Id, cancellationToken: TestContext.Current.CancellationToken);
-        stored.Region.Should().Be("Nordamerika");
-        stored.Sector.Should().Be("Technologie");
+        Assert.Equal("Nordamerika", stored.Region);
+        Assert.Equal("Technologie", stored.Sector);
     }
 
     /// <summary>
@@ -55,8 +54,8 @@ public sealed class SecurityServiceRegionSectorTests
 
         var dto = await sut.CreateAsync(ownerUserId, "Apple", "US0378331005", null, null, "USD", null, CancellationToken.None);
 
-        dto.Region.Should().BeNull();
-        dto.Sector.Should().BeNull();
+        Assert.Null(dto.Region);
+        Assert.Null(dto.Sector);
     }
 
     /// <summary>
@@ -70,13 +69,13 @@ public sealed class SecurityServiceRegionSectorTests
 
         var updated = await sut.UpdateAsync(created.Id, ownerUserId, "Apple Inc.", "US0378331005", null, null, "USD", null, CancellationToken.None, region: "Europa", sector: "Pharma");
 
-        updated.Should().NotBeNull();
-        updated!.Region.Should().Be("Europa");
-        updated.Sector.Should().Be("Pharma");
+        Assert.NotNull(updated);
+        Assert.Equal("Europa", updated!.Region);
+        Assert.Equal("Pharma", updated.Sector);
 
         var stored = await db.Securities.AsNoTracking().SingleAsync(s => s.Id == created.Id, cancellationToken: TestContext.Current.CancellationToken);
-        stored.Region.Should().Be("Europa");
-        stored.Sector.Should().Be("Pharma");
+        Assert.Equal("Europa", stored.Region);
+        Assert.Equal("Pharma", stored.Sector);
     }
 
     /// <summary>
@@ -90,8 +89,8 @@ public sealed class SecurityServiceRegionSectorTests
 
         var updated = await sut.UpdateAsync(created.Id, ownerUserId, "Apple Inc.", "US0378331005", null, null, "USD", null, CancellationToken.None, region: null, sector: null);
 
-        updated.Should().NotBeNull();
-        updated!.Region.Should().BeNull();
-        updated.Sector.Should().BeNull();
+        Assert.NotNull(updated);
+        Assert.Null(updated!.Region);
+        Assert.Null(updated.Sector);
     }
 }

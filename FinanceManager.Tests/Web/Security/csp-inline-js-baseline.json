@@ -1,0 +1,4 @@
+{
+  "description": "Null ratchet baseline for productive JavaScript inline-style artifacts after completion of Issue #672. The files map is intentionally empty: any new violation outside the two hash-registered exception lines fails CspInlineArtifactGuardTests.",
+  "files": {}
+}

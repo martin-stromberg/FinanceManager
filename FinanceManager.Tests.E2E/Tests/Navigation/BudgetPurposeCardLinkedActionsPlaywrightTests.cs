@@ -52,12 +52,12 @@ public sealed class BudgetPurposeCardLinkedActionsPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         var button = page.Locator("#Category");
-        (await button.IsDisabledAsync()).Should().BeFalse("the purpose has a budget category assigned");
+        await TestAssert.WithContextAsync("the purpose has a budget category assigned", async () => Assert.False((await button.IsDisabledAsync())));
         await button.ClickAsync();
 
         await page.WaitForURLAsync(url => url.Contains($"/card/budget/categories/{category.Id}"));
-        page.Url.Should().Contain($"/card/budget/categories/{category.Id}");
-        page.Url.Should().NotContain("list/budget", "the pre-fix implementation produced the broken list/budget/card/... route");
+        Assert.Contains($"/card/budget/categories/{category.Id}", page.Url, StringComparison.Ordinal);
+        TestAssert.WithContext("the pre-fix implementation produced the broken list/budget/card/... route", () => Assert.DoesNotContain("list/budget", page.Url, StringComparison.Ordinal));
     }
 
     private async Task LoginNewUserAsync(IPage page, string prefix)

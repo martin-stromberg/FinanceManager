@@ -41,22 +41,20 @@ public sealed class PathBaseSmokePlaywrightTests
         await page.GotoAsync($"{PathBaseWebAppFixture.PathBasePrefix}/");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
-        (await page.Locator("base").GetAttributeAsync("href"))
-            .Should().Be($"{PathBaseWebAppFixture.PathBasePrefix}/");
+        Assert.Equal($"{PathBaseWebAppFixture.PathBasePrefix}/", (await page.Locator("base").GetAttributeAsync("href")));
 
         var links = page.Locator("nav.sidebar .nav-links a[href]");
         await links.First.WaitForAsync();
         var count = await links.CountAsync();
-        count.Should().BeGreaterThanOrEqualTo(12, "all rail links including the admin-only list/users entry must render");
+        TestAssert.WithContext("all rail links including the admin-only list/users entry must render", () => TestAssert.GreaterThanOrEqualTo(count, 12));
 
         for (var i = 0; i < count; i++)
         {
             var link = links.Nth(i);
             var href = await link.GetAttributeAsync("href");
-            href.Should().NotBeNull("every rail link must carry an href attribute");
-            href.Should().NotStartWith("/", "rail link hrefs must be relative to resolve under the PathBase prefix");
-            (await link.EvaluateAsync<string>("a => a.href"))
-                .Should().StartWith(PrefixedRoot, "the browser must resolve every rail link inside the PathBase prefix");
+            TestAssert.WithContext("every rail link must carry an href attribute", () => Assert.NotNull(href));
+            TestAssert.WithContext("rail link hrefs must be relative to resolve under the PathBase prefix", () => TestAssert.DoesNotStartWith(href, "/"));
+            await TestAssert.WithContextAsync("the browser must resolve every rail link inside the PathBase prefix", async () => Assert.StartsWith(PrefixedRoot, (await link.EvaluateAsync<string>("a => a.href")), StringComparison.Ordinal));
         }
     }
 
@@ -103,7 +101,7 @@ public sealed class PathBaseSmokePlaywrightTests
         await page.Locator("nav.sidebar .nav-links a[href='list/accounts']").ClickAsync();
         await page.WaitForURLAsync(url => new Uri(url).AbsolutePath == $"{PathBaseWebAppFixture.PathBasePrefix}/list/accounts");
 
-        new Uri(page.Url).AbsolutePath.Should().Be($"{PathBaseWebAppFixture.PathBasePrefix}/list/accounts");
+        Assert.Equal($"{PathBaseWebAppFixture.PathBasePrefix}/list/accounts", new Uri(page.Url).AbsolutePath);
         await Assertions.Expect(page.Locator(".list-page-title")).ToBeVisibleAsync();
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
@@ -117,7 +115,7 @@ public sealed class PathBaseSmokePlaywrightTests
             .Where(uri => !uri.AbsolutePath.StartsWith($"{PathBaseWebAppFixture.PathBasePrefix}/", StringComparison.Ordinal))
             .Select(uri => uri.PathAndQuery)
             .ToList();
-        outsidePrefix.Should().BeEmpty("no request issued by the prefixed document may leave the PathBase prefix");
+        TestAssert.WithContext("no request issued by the prefixed document may leave the PathBase prefix", () => Assert.Empty(outsidePrefix));
     }
 
     /// <summary>
@@ -142,10 +140,10 @@ public sealed class PathBaseSmokePlaywrightTests
             new StringContent(string.Empty),
             TestContext.Current.CancellationToken);
 
-        response.IsSuccessStatusCode.Should().BeTrue(
-            "the SignalR negotiate endpoint must match under the PathBase prefix (a 405 means routing ran before UsePathBase stripped it, killing the interactive circuit)");
+        TestAssert.WithContext("the SignalR negotiate endpoint must match under the PathBase prefix (a 405 means routing ran before UsePathBase stripped it, killing the interactive circuit)", () =>
+        Assert.True(response.IsSuccessStatusCode));
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        body.Should().Contain("\"connectionToken\"", "the negotiate response must establish a circuit connection");
+        TestAssert.WithContext("the negotiate response must establish a circuit connection", () => Assert.Contains("\"connectionToken\"", body, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -173,10 +171,8 @@ public sealed class PathBaseSmokePlaywrightTests
         await Assertions.Expect(page.Locator("#login-user")).ToBeVisibleAsync(new() { Timeout = 30000 });
 
         var url = new Uri(page.Url);
-        url.AbsolutePath.Should().Be($"{PathBaseWebAppFixture.PathBasePrefix}/login");
-        Uri.UnescapeDataString(url.Query).Should().Contain(
-            $"returnUrl={PathBaseWebAppFixture.PathBasePrefix}/list/accounts",
-            "the returnUrl must carry the PathBase prefix - the post-login force-load NavigateTo resolves it against the domain root, so an unprefixed value would escape the reverse-proxy subfolder");
+        Assert.Equal($"{PathBaseWebAppFixture.PathBasePrefix}/login", url.AbsolutePath);
+        TestAssert.WithContext("the returnUrl must carry the PathBase prefix - the post-login force-load NavigateTo resolves it against the domain root, so an unprefixed value would escape the reverse-proxy subfolder", () => Assert.Contains($"returnUrl={PathBaseWebAppFixture.PathBasePrefix}/list/accounts", Uri.UnescapeDataString(url.Query), StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -193,9 +189,8 @@ public sealed class PathBaseSmokePlaywrightTests
 
         var loginLink = guestPage.Locator(".login-status a[href]");
         await loginLink.WaitForAsync(new() { State = WaitForSelectorState.Attached });
-        (await loginLink.GetAttributeAsync("href")).Should().Be("login");
-        (await loginLink.EvaluateAsync<string>("a => a.href"))
-            .Should().Be($"{PrefixedRoot}login");
+        Assert.Equal("login", (await loginLink.GetAttributeAsync("href")));
+        Assert.Equal($"{PrefixedRoot}login", (await loginLink.EvaluateAsync<string>("a => a.href")));
 
         await using var session = await _fixture.CreateSessionAsync();
         var page = session.Page;
@@ -204,9 +199,8 @@ public sealed class PathBaseSmokePlaywrightTests
 
         var changePasswordLink = page.Locator("#change-password-link");
         await changePasswordLink.WaitForAsync(new() { State = WaitForSelectorState.Attached });
-        (await changePasswordLink.GetAttributeAsync("href")).Should().Be("change-password");
-        (await changePasswordLink.EvaluateAsync<string>("a => a.href"))
-            .Should().Be($"{PrefixedRoot}change-password");
+        Assert.Equal("change-password", (await changePasswordLink.GetAttributeAsync("href")));
+        Assert.Equal($"{PrefixedRoot}change-password", (await changePasswordLink.EvaluateAsync<string>("a => a.href")));
     }
 
     private async Task LoginAdminAsync(IPage page, string userPrefix)

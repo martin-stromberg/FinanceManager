@@ -42,7 +42,7 @@ public static class BrowserApiHelper
         var json = await page.EvaluateAsync<string>("""
             async ({ path, payloadJson }) => {
                 let xsrf;
-                try { const r = await fetch('/api/antiforgery', { credentials: 'include' }); if (r.ok) { xsrf = (await r.json()).requestToken; } } catch {}
+                try { const r = await fetch('api/antiforgery', { credentials: 'include' }); if (r.ok) { xsrf = (await r.json()).requestToken; } } catch {}
                 const headers = { 'Content-Type': 'application/json' };
                 if (xsrf) { headers['RequestVerificationToken'] = xsrf; }
                 const response = await fetch(path, {
@@ -195,7 +195,7 @@ public static class BrowserApiHelper
         var status = await page.EvaluateAsync<int>("""
             async (path) => {
                 let xsrf;
-                try { const r = await fetch('/api/antiforgery', { credentials: 'include' }); if (r.ok) { xsrf = (await r.json()).requestToken; } } catch {}
+                try { const r = await fetch('api/antiforgery', { credentials: 'include' }); if (r.ok) { xsrf = (await r.json()).requestToken; } } catch {}
                 const headers = xsrf ? { 'RequestVerificationToken': xsrf } : {};
                 const response = await fetch(path, { method: 'POST', credentials: 'include', headers });
                 return response.status;
@@ -246,7 +246,7 @@ public static class BrowserApiHelper
                 }
 
                 let xsrf;
-                try { const r = await fetch('/api/antiforgery', { credentials: 'include' }); if (r.ok) { xsrf = (await r.json()).requestToken; } } catch {}
+                try { const r = await fetch('api/antiforgery', { credentials: 'include' }); if (r.ok) { xsrf = (await r.json()).requestToken; } } catch {}
                 const headers = xsrf ? { 'RequestVerificationToken': xsrf } : {};
                 const response = await fetch(path, {
                     method: 'POST',
@@ -301,7 +301,7 @@ public static class BrowserApiHelper
         var json = await page.EvaluateAsync<string>("""
             async ({ method, path, payloadJson }) => {
                 let xsrf;
-                try { const r = await fetch('/api/antiforgery', { credentials: 'include' }); if (r.ok) { xsrf = (await r.json()).requestToken; } } catch {}
+                try { const r = await fetch('api/antiforgery', { credentials: 'include' }); if (r.ok) { xsrf = (await r.json()).requestToken; } } catch {}
                 const options = {
                     method,
                     credentials: 'include',

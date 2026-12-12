@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using FinanceManager.Application.Security;
 using FinanceManager.Tests.TestHelpers;
 using FinanceManager.Web.Controllers;
-using FluentAssertions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -79,9 +78,9 @@ public sealed class SecurityTxtControllerTests
 
         var result = await controller.GetSecurityTxtAsync(CancellationToken.None);
 
-        var content = result.Should().BeOfType<ContentResult>().Subject;
-        content.StatusCode.Should().BeNull(); // defaults to 200
-        content.Content.Should().Contain("Contact: mailto:security@example.com");
+        var content = Assert.IsType<ContentResult>(result);
+        Assert.Null(content.StatusCode); // defaults to 200
+        Assert.Contains("Contact: mailto:security@example.com", content.Content, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -98,8 +97,8 @@ public sealed class SecurityTxtControllerTests
 
         var result = await controller.GetSecurityTxtAsync(CancellationToken.None);
 
-        var status = result.Should().BeOfType<ObjectResult>().Subject;
-        status.StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
+        var status = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, status.StatusCode);
     }
 
     // ---------------------------------------------------------------------------
@@ -125,8 +124,8 @@ public sealed class SecurityTxtControllerTests
 
         var result = await controller.GetSettingsAsync(CancellationToken.None);
 
-        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
-        ok.Value.Should().BeEquivalentTo(dto);
+        var ok = Assert.IsType<OkObjectResult>(result);
+        Assert.Equivalent(dto, ok.Value, strict: true);
     }
 
     /// <summary>
@@ -143,11 +142,11 @@ public sealed class SecurityTxtControllerTests
         var method = typeof(SecurityTxtController)
             .GetMethod(nameof(SecurityTxtController.GetSettingsAsync));
 
-        method.Should().NotBeNull();
+        Assert.NotNull(method);
 
         var authorizeAttr = method!.GetCustomAttribute<AuthorizeAttribute>();
-        authorizeAttr.Should().NotBeNull("GetSettingsAsync must be protected by [Authorize]");
-        authorizeAttr!.Roles.Should().Be("Admin");
+        TestAssert.WithContext("GetSettingsAsync must be protected by [Authorize]", () => Assert.NotNull(authorizeAttr));
+        Assert.Equal("Admin", authorizeAttr!.Roles);
     }
 
     // ---------------------------------------------------------------------------
@@ -169,7 +168,7 @@ public sealed class SecurityTxtControllerTests
 
         var result = await controller.UpdateSettingsAsync(request, CancellationToken.None);
 
-        result.Should().BeOfType<NoContentResult>();
+        Assert.IsType<NoContentResult>(result);
     }
 
     /// <summary>
@@ -197,7 +196,7 @@ public sealed class SecurityTxtControllerTests
         // ValidationProblem() wraps the result in an ObjectResult; the exact HTTP status
         // is resolved by the middleware, but the contract is that it is NOT a success result
         // and the service must not have been called.
-        result.Should().BeAssignableTo<ObjectResult>();
+        Assert.IsAssignableFrom<ObjectResult>(result);
         service.Verify(s => s.UpdateAsync(It.IsAny<SecurityTxtSettingsUpdateRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -229,7 +228,7 @@ public sealed class SecurityTxtControllerTests
 
         var result = await controller.UpdateSettingsAsync(request, CancellationToken.None);
 
-        result.Should().BeAssignableTo<ObjectResult>();
+        Assert.IsAssignableFrom<ObjectResult>(result);
         service.Verify(s => s.UpdateAsync(It.IsAny<SecurityTxtSettingsUpdateRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -253,7 +252,7 @@ public sealed class SecurityTxtControllerTests
 
         var result = await controller.UpdateSettingsAsync(request, CancellationToken.None);
 
-        result.Should().BeAssignableTo<ObjectResult>();
+        Assert.IsAssignableFrom<ObjectResult>(result);
         service.Verify(s => s.UpdateAsync(It.IsAny<SecurityTxtSettingsUpdateRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

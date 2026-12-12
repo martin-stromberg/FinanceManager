@@ -1,0 +1,186 @@
+/* =====================================================
+   app.ReconnectModal.css - CSP-kompatible Blazor-Reconnect-UI (Issue #672, Paket 10)
+   Gestaltung aller sieben frameworkseitigen Zustandsklassen:
+     components-reconnect-show, components-reconnect-hide, components-reconnect-retrying,
+     components-reconnect-failed, components-reconnect-paused,
+     components-reconnect-resume-failed, components-reconnect-rejected
+   Die Zustandsklassen werden ausschließlich vom Framework (UserSpecifiedDisplay) am
+   Wurzelelement #components-reconnect-modal umgeschaltet; innerhalb des Modals schaltet
+   fm-reconnect-modal.js die Klasse reconnect-state-active an den passenden Zustandsblöcken.
+   ===================================================== */
+
+/* Grundzustand: vollständig ausgeblendet. */
+#components-reconnect-modal,
+#components-reconnect-modal.components-reconnect-hide {
+    display: none;
+}
+
+/* Alle sichtbaren Zustände. */
+#components-reconnect-modal.components-reconnect-show,
+#components-reconnect-modal.components-reconnect-retrying,
+#components-reconnect-modal.components-reconnect-failed,
+#components-reconnect-modal.components-reconnect-paused,
+#components-reconnect-modal.components-reconnect-resume-failed,
+#components-reconnect-modal.components-reconnect-rejected {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 10005;
+    pointer-events: none;
+}
+
+/* Nicht blockierende Zustände: Hinweis-Karte unten mittig, kein Backdrop. */
+#components-reconnect-modal .reconnect-backdrop {
+    display: none;
+}
+
+/* Blockierende Zustände: gedimmter Backdrop, Dialog zentriert. */
+#components-reconnect-modal.components-reconnect-failed .reconnect-backdrop,
+#components-reconnect-modal.components-reconnect-paused .reconnect-backdrop,
+#components-reconnect-modal.components-reconnect-resume-failed .reconnect-backdrop,
+#components-reconnect-modal.components-reconnect-rejected .reconnect-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, .45);
+}
+
+#components-reconnect-modal .reconnect-dialog {
+    position: absolute;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    width: min(480px, calc(100vw - 32px));
+    padding: 16px 20px;
+    border-radius: var(--radius, 12px);
+    border: 1px solid var(--glass-border, rgba(255, 255, 255, .12));
+    background: var(--panel-bg, #fff);
+    color: var(--text, inherit);
+    box-shadow: var(--shadow-card, 0 10px 30px -10px rgba(0, 0, 0, .5));
+    pointer-events: auto;
+}
+
+#components-reconnect-modal.components-reconnect-failed .reconnect-dialog,
+#components-reconnect-modal.components-reconnect-paused .reconnect-dialog,
+#components-reconnect-modal.components-reconnect-resume-failed .reconnect-dialog,
+#components-reconnect-modal.components-reconnect-rejected .reconnect-dialog {
+    bottom: auto;
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
+#components-reconnect-modal .reconnect-title {
+    margin: 0 0 8px;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+#components-reconnect-modal .reconnect-message {
+    margin: 0 0 12px;
+    line-height: 1.45;
+}
+
+#components-reconnect-modal .reconnect-countdown {
+    margin: 0 0 12px;
+    color: var(--muted, #666);
+    font-size: .875rem;
+}
+
+#components-reconnect-modal .reconnect-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+#components-reconnect-modal .reconnect-btn {
+    appearance: none;
+    border: 1px solid var(--border, rgba(0, 0, 0, .2));
+    border-radius: var(--radius, 12px);
+    padding: 8px 14px;
+    font: inherit;
+    cursor: pointer;
+    background: transparent;
+    color: inherit;
+}
+
+#components-reconnect-modal .reconnect-btn:hover {
+    border-color: var(--accent, #0d6efd);
+}
+
+#components-reconnect-modal .reconnect-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring, 0 0 0 2px rgba(13, 110, 253, .45));
+}
+
+#components-reconnect-modal .reconnect-btn-primary {
+    background: var(--accent, #0d6efd);
+    border-color: var(--accent, #0d6efd);
+    color: var(--accent-contrast, #fff);
+}
+
+#components-reconnect-modal .reconnect-btn-primary:hover {
+    background: var(--accent-hover, var(--accent, #0b5ed7));
+}
+
+/* Zustandsblöcke: von fm-reconnect-modal.js per reconnect-state-active umgeschaltet. */
+#components-reconnect-modal .reconnect-state {
+    display: none;
+}
+
+#components-reconnect-modal .reconnect-state.reconnect-state-active {
+    display: block;
+}
+
+/* Fallback ohne Wiring-Skript: der failed-Endzustand wird allein über die Framework-Klasse
+   am Wurzelelement sichtbar geschaltet, damit Meldung und Reload-Hinweis auch dann erscheinen,
+   wenn fm-reconnect-modal.js nicht läuft. Die Schaltflächen benötigen weiterhin JavaScript;
+   ohne Skript bleibt der manuelle Browser-Reload (z. B. F5) als Wiederherstellungsweg. */
+#components-reconnect-modal.components-reconnect-failed .reconnect-state[data-reconnect-state="failed"] {
+    display: block;
+}
+
+/* Rejoining-Animation (Punkte), nur in show/retrying sichtbar. */
+#components-reconnect-modal .components-rejoining-animation {
+    display: none;
+    position: relative;
+    height: 8px;
+    margin: 0 0 8px;
+}
+
+#components-reconnect-modal.components-reconnect-show .components-rejoining-animation,
+#components-reconnect-modal.components-reconnect-retrying .components-rejoining-animation {
+    display: block;
+}
+
+#components-reconnect-modal .components-rejoining-animation > div {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent, #0d6efd);
+    animation: reconnect-pulse 1.6s ease-in-out infinite;
+}
+
+#components-reconnect-modal .components-rejoining-animation > div:nth-child(2) {
+    animation-delay: .8s;
+}
+
+@keyframes reconnect-pulse {
+    0% { left: 0; opacity: .2; }
+    50% { left: calc(100% - 8px); opacity: 1; }
+    100% { left: 0; opacity: .2; }
+}
+
+/* Reduced motion: die endlose Pulsanimation entfällt; die Punkte bleiben statisch sichtbar. */
+@media (prefers-reduced-motion: reduce) {
+    #components-reconnect-modal .components-rejoining-animation > div {
+        animation: none;
+        opacity: 1;
+        left: 0;
+    }
+
+    #components-reconnect-modal .components-rejoining-animation > div:nth-child(2) {
+        left: 16px;
+    }
+}

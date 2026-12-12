@@ -19,6 +19,7 @@
 @inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Components.Pages.ReportDashboard> Localizer
 @inject FinanceManager.Shared.IApiClient Api
 @inject IConfirmationService ConfirmationService
+@inject IFmCssVarsInterop FmCssVars
 @using FinanceManager.Web.Components.Shared
 @using Microsoft.AspNetCore.Components
 @using FinanceManager.Web.ViewModels
@@ -29,7 +30,7 @@
 
 <ConfirmationDialogHost />
 
-<div class="report-dashboard-page">
+<div class="report-dashboard-page" @ref="_pageRoot">
     <h2 class="report-dashboard-heading">@(string.IsNullOrWhiteSpace(_vm?.FavoriteName) ? Localizer["Heading"] : _vm!.FavoriteName.Trim())</h2>
 
     @if(!_loaded)
@@ -78,10 +79,10 @@
                 <div class="row inline">
                     <label class="chk"><input type="checkbox" @bind="_includeCategory" @bind:after="OnIncludeCategoryChanged" /> @Localizer["Label_IncludeCategory"]</label>
                     <label class="take-label">@Localizer["Label_Take"] <input type="number" min="1" max="120" @bind="_take" class="take-input" /></label>
-                    <label class="chk" style="margin-left:1rem;"><input type="checkbox" @bind="_includeDividendRelated" @bind:after="OnIncludeDividendRelatedChanged" /> @Localizer["Label_IncludeDividendRelated"]</label>
+                    <label class="chk dividend-chk"><input type="checkbox" @bind="_includeDividendRelated" @bind:after="OnIncludeDividendRelatedChanged" /> @Localizer["Label_IncludeDividendRelated"]</label>
                 </div>
-                <div class="row inline" style="margin-top:.5rem;align-items:center;">
-                    <label style="margin-right:.5rem;">@Localizer["Label_DateKind"]</label>
+                <div class="row inline">
+                    <label class="filter-row-label">@Localizer["Label_DateKind"]</label>
                     <select value="@_dateKindString" @onchange="OnDateKindChange">
                         <option value="booking">@Localizer["DateKind_Booking"]</option>
                         <option value="valuta">@Localizer["DateKind_Valuta"]</option>
@@ -89,8 +90,8 @@
                 </div>
                 @if (_selectedKinds.Contains(PostingKind.SavingsPlan))
                 {
-                    <div class="row inline" style="margin-top:.5rem;align-items:center;">
-                        <label style="margin-right:.5rem;">@Localizer["Label_SavingsPlanPostingSource"]</label>
+                    <div class="row inline">
+                        <label class="filter-row-label">@Localizer["Label_SavingsPlanPostingSource"]</label>
                         <select value="@_savingsPlanPostingSourceString" @onchange="OnSavingsPlanPostingSourceChange">
                             <option value="plan">@Localizer["SavingsPlanPostingSource_PlanPostings"]</option>
                             <option value="linked">@Localizer["SavingsPlanPostingSource_LinkedAccountPostings"]</option>
@@ -151,7 +152,7 @@
                                     <th>@Localizer["ProjectionDetails_Entity"]</th>
                                     <th>@Localizer["ProjectionDetails_ExpectedDate"]</th>
                                     <th>@Localizer["ProjectionDetails_PriorYearDate"]</th>
-                                    <th style="text-align:right;">@Localizer["ProjectionDetails_Amount"]</th>
+                                    <th class="fm-align-right">@Localizer["ProjectionDetails_Amount"]</th>
                                     @if(_vm?.ActiveFavoriteId is not null)
                                     {
                                         <th></th>
@@ -166,7 +167,7 @@
                                         <td>@item.EntityName</td>
                                         <td>@item.ExpectedDate.ToString("d")</td>
                                         <td>@item.PriorYearDate.ToString("d")</td>
-                                        <td style="text-align:right;">@item.Amount.ToString("N2")</td>
+                                        <td class="fm-align-right">@item.Amount.ToString("N2")</td>
                                         @if(_vm?.ActiveFavoriteId is not null)
                                         {
                                             <td>
@@ -196,7 +197,7 @@
                                         <th>@Localizer["ProjectionDetails_Entity"]</th>
                                         <th>@Localizer["ProjectionDetails_ExpectedDate"]</th>
                                         <th>@Localizer["ProjectionDetails_PriorYearDate"]</th>
-                                        <th style="text-align:right;">@Localizer["ProjectionDetails_Amount"]</th>
+                                        <th class="fm-align-right">@Localizer["ProjectionDetails_Amount"]</th>
                                         <th></th>
                                     </tr>
                                 </thead>
@@ -208,7 +209,7 @@
                                             <td>@item.EntityName</td>
                                             <td>@item.ExpectedDate.ToString("d")</td>
                                             <td>@item.PriorYearDate.ToString("d")</td>
-                                            <td style="text-align:right;">@(item.Amount?.ToString("N2") ?? "-")</td>
+                                            <td class="fm-align-right">@(item.Amount?.ToString("N2") ?? "-")</td>
                                             <td>
                                                 <button type="button" class="btn secondary projection-unsuppress-btn" disabled="@(_projectionMutationBusy || _vm?.IsBusy == true)" @onclick="() => UnsuppressExpectationAsync(item)">
                                                     @Localizer["ProjectionDetails_Unsuppress"]
@@ -253,7 +254,7 @@
                                     <th>@Localizer["Postings_Th_Date"]</th>
                                     <th>@Localizer["Postings_Th_Origin"]</th>
                                     <th>@Localizer["Postings_Th_Description"]</th>
-                                    <th style="text-align:right;">@Localizer["Postings_Th_Amount"]</th>
+                                    <th>@Localizer["Postings_Th_Amount"]</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -263,14 +264,14 @@
                                         <td>@GetPostingEffectiveDate(p).ToString("d")</td>
                                         <td>@p.EntityName</td>
                                         <td>@FormatPostingDescription(p)</td>
-                                        <td style="text-align:right;">@p.Amount.ToString("N2")</td>
+                                        <td>@p.Amount.ToString("N2")</td>
                                     </tr>
                                 }
                             </tbody>
                             <tfoot>
                                 <tr>
-                                    <td colspan="3" style="font-weight:600;">@Localizer["Postings_Total"]</td>
-                                    <td style="text-align:right;font-weight:600;">@_vm!.PostingsOverlayTotalAmount.ToString("N2")</td>
+                                    <td colspan="3">@Localizer["Postings_Total"]</td>
+                                    <td>@_vm!.PostingsOverlayTotalAmount.ToString("N2")</td>
                                 </tr>
                             </tfoot>
                         </table>
@@ -306,7 +307,7 @@
                             {
                                 var h = bp.Sum>0 ? (int)Math.Round((double)(bp.Sum*scale)) : (int)Math.Round((double)(-bp.Sum*scale));
                                 <div class="bar-wrap" title="@bp.PeriodStart.ToString("yyyy-MM-dd") @bp.Sum">
-                                    <div class="bar-inner @(bp.Sum>=0?"pos":"neg")" style="height:@(h)px"></div>
+                                    <div class="bar-inner @(bp.Sum>=0?"pos":"neg")" data-fm-height-px="@h"></div>
                                 </div>
                             }
                         </div>
@@ -321,7 +322,7 @@
                                 var width = max == 0m ? 0 : (int)Math.Round((double)(Math.Abs(item.Amount) * 100m / max));
                                 <div class="allocation-item" title="@GetDisplayName(item) @item.Amount.ToString("N2")">
                                     <div class="allocation-label">@GetDisplayName(item)</div>
-                                    <div class="allocation-track"><div class="allocation-bar @(item.Amount>=0?"pos":"neg")" style="width:@width%"></div></div>
+                                    <div class="allocation-track"><div class="allocation-bar @(item.Amount>=0?"pos":"neg")" data-fm-width-percent="@width"></div></div>
                                     <div class="allocation-amount">@item.Amount.ToString("N2")</div>
                                 </div>
                             }
@@ -331,11 +332,41 @@
                     {
                         var slices = GetPieSlices();
                         <div class="pie-chart">
-                            <div class="pie" style="background:@BuildPieGradient(slices)"></div>
+                            <svg class="pie-svg" viewBox="0 0 36 36" role="img" aria-label="@Localizer["Aria_Chart"]">
+                                <g transform="rotate(-90 18 18)">
+                                    @{ var pieTotal = slices.Sum(x => x.Amount); }
+                                    @if (pieTotal <= 0m)
+                                    {
+                                        <circle cx="18" cy="18" r="9" fill="none" stroke="#64748b" stroke-width="18" />
+                                    }
+                                    else
+                                    {
+                                        var pieCircumference = 2.0 * Math.PI * 9.0;
+                                        var pieCursor = 0.0;
+                                        for (var i = 0; i < slices.Count; i++)
+                                        {
+                                            var fraction = (double)(slices[i].Amount / pieTotal);
+                                            if (fraction > 0.0)
+                                            {
+                                                var dashLength = fraction * pieCircumference;
+                                                var dashArray = string.Format(CultureInfo.InvariantCulture, "{0:F2} {1:F2}", dashLength, pieCircumference - dashLength);
+                                                var dashOffset = (-pieCursor).ToString("F2", CultureInfo.InvariantCulture);
+                                                <circle cx="18" cy="18" r="9" fill="none" stroke-width="18"
+                                                        stroke="@PieStroke(i)"
+                                                        stroke-dasharray="@dashArray"
+                                                        stroke-dashoffset="@dashOffset">
+                                                    <title>@slices[i].Label: @slices[i].Amount.ToString("N2")</title>
+                                                </circle>
+                                                pieCursor += dashLength;
+                                            }
+                                        }
+                                    }
+                                </g>
+                            </svg>
                             <div class="pie-legend">
                                 @for (var i = 0; i < slices.Count; i++)
                                 {
-                                    <div class="pie-legend-item"><span class="pie-color" style="background:@PieColors[i % PieColors.Length]"></span><span>@slices[i].Label</span><strong>@slices[i].Amount.ToString("N2")</strong></div>
+                                    <div class="pie-legend-item"><span class="pie-color fm-chart-bg-@(i + 1)"></span><span>@slices[i].Label</span><strong>@slices[i].Amount.ToString("N2")</strong></div>
                                 }
                             </div>
                         </div>
@@ -346,13 +377,13 @@
                 <table class="fm-table report-table expandable">
                     <thead>
                         <tr>
-                            <th style="width:24px;"></th>
+                            <th class="th-toggle"></th>
                             <th>@Localizer["Th_Group"]</th>
                             @if(ShowCategoryColumn){<th>@Localizer["Th_Category"]</th>}
-                            @if(ShowPreviousColumns){<th class="th-prev" style="text-align:right;">@PreviousHeaderLabel</th><th class="th-prev" style="text-align:right;">@Localizer["Th_DeltaPrev"]</th>}
-                            @if(_compareYear){<th class="th-year" style="text-align:right;">@YearHeaderLabel</th><th class="th-year" style="text-align:right;">@Localizer["Th_DeltaYear"]</th>}
-                            <th class="th-current" style="text-align:right;">@Localizer["Th_Amount"]</th>
-                            @if(ShowProjectionColumn){<th class="th-projection" style="text-align:right;">@Localizer["Th_Projection"]</th>}
+                            @if(ShowPreviousColumns){<th class="th-prev">@PreviousHeaderLabel</th><th class="th-prev">@Localizer["Th_DeltaPrev"]</th>}
+                            @if(_compareYear){<th class="th-year">@YearHeaderLabel</th><th class="th-year">@Localizer["Th_DeltaYear"]</th>}
+                            <th class="th-current">@Localizer["Th_Amount"]</th>
+                            @if(ShowProjectionColumn){<th class="th-projection">@Localizer["Th_Projection"]</th>}
                         </tr>
                     </thead>
                     <tbody>
@@ -372,29 +403,29 @@
                             </td>
                             <td>
                                 @{ var symTop = GetSymbolForPoint(top); }
-                                <div style="display:flex;align-items:center;gap:.5rem;">
+                                <div class="report-entity">
                                     @if (symTop != null)
                                     {
-                                        <div style="width:24px;height:24px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:6px;">
-                                            <img src="@($"api/attachments/{symTop}/download")" alt="symbol" style="max-width:100%;max-height:100%;display:block;" />
+                                        <div class="report-symbol">
+                                            <img src="@($"api/attachments/{symTop}/download")" alt="symbol" />
                                         </div>
                                     }
                                     else
                                     {
-                                        <div style="width:24px;height:24px;border-radius:6px;border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);">
-                                            <svg style="width:16px;height:16px;opacity:.6;"><use href="icons/sprite.svg#image" /></svg>
+                                        <div class="report-symbol report-symbol-empty">
+                                            <svg><use href="icons/sprite.svg#image" /></svg>
                                         </div>
                                     }
                                     <span>@GetDisplayName(top)</span>
                                 </div>
                             </td>
                             @if(ShowCategoryColumn){<td>@(string.IsNullOrWhiteSpace(top.CategoryName)?"-":top.CategoryName)</td>}
-                            @if(ShowPreviousColumns){<td class="amt-prev" style="text-align:right;"><span>@(top.PreviousAmount.HasValue? top.PreviousAmount.Value.ToString("N2") : "-")</span>@if(top.PreviousAmount.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(top, ReportPostingsPeriod.Previous)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-prev" style="text-align:right;">@FormatDelta(top.Amount, top.PreviousAmount)</td>}
-                            @if(_compareYear){<td class="amt-year" style="text-align:right;"><span>@(top.YearAgoAmount.HasValue? top.YearAgoAmount.Value.ToString("N2") : "-")</span>@if(top.YearAgoAmount.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(top, ReportPostingsPeriod.YearAgo)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-year" style="text-align:right;">@FormatDelta(top.Amount, top.YearAgoAmount)</td>}
-                            <td class="amt-current" style="text-align:right;"><span>@top.Amount.ToString("N2")</span><button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(top, ReportPostingsPeriod.Current)"><svg><use href="icons/sprite.svg#search" /></svg></button></td>
+                            @if(ShowPreviousColumns){<td class="amt-prev"><span>@(top.PreviousAmount.HasValue? top.PreviousAmount.Value.ToString("N2") : "-")</span>@if(top.PreviousAmount.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(top, ReportPostingsPeriod.Previous)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-prev">@FormatDelta(top.Amount, top.PreviousAmount)</td>}
+                            @if(_compareYear){<td class="amt-year"><span>@(top.YearAgoAmount.HasValue? top.YearAgoAmount.Value.ToString("N2") : "-")</span>@if(top.YearAgoAmount.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(top, ReportPostingsPeriod.YearAgo)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-year">@FormatDelta(top.Amount, top.YearAgoAmount)</td>}
+                            <td class="amt-current"><span>@top.Amount.ToString("N2")</span><button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(top, ReportPostingsPeriod.Current)"><svg><use href="icons/sprite.svg#search" /></svg></button></td>
                             @if(ShowProjectionColumn)
                             {
-                                <td class="amt-projection projection-cell" style="text-align:right;">
+                                <td class="amt-projection projection-cell">
                                     <span>@(top.ProjectionAmount.HasValue ? top.ProjectionAmount.Value.ToString("N2") : "-")</span>
                                     @if (top.ProjectionExpectedItems is { Count: > 0 })
                                     {
@@ -423,29 +454,29 @@
                                     </td>
                                     <td class="child-label">
                                         @{ var symChild = GetSymbolForPoint(child); }
-                                        <div style="display:flex;align-items:center;gap:.5rem;">
+                                        <div class="report-entity">
                                             @if (symChild != null)
                                             {
-                                                <div style="width:20px;height:20px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:6px;">
-                                                    <img src="@($"api/attachments/{symChild}/download")" alt="symbol" style="max-width:100%;max-height:100%;display:block;" />
+                                                <div class="report-symbol report-symbol-sm">
+                                                    <img src="@($"api/attachments/{symChild}/download")" alt="symbol" />
                                                 </div>
                                             }
                                             else
                                             {
-                                                <div style="width:20px;height:20px;border-radius:6px;border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);">
-                                                    <svg style="width:14px;height:14px;opacity:.6;"><use href="icons/sprite.svg#image" /></svg>
+                                                <div class="report-symbol report-symbol-sm report-symbol-empty">
+                                                    <svg><use href="icons/sprite.svg#image" /></svg>
                                                 </div>
                                             }
                                             <span>@GetDisplayName(child)</span>
                                         </div>
                                     </td>
                                     @if(ShowCategoryColumn){<td>@(string.IsNullOrWhiteSpace(child.CategoryName)?"-":child.CategoryName)</td>}
-                                    @if(ShowPreviousColumns){<td class="amt-prev" style="text-align:right;"><span>@(child.PreviousAmount.HasValue? child.PreviousAmount.Value.ToString("N2") : "-")</span>@if(child.PreviousAmount.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(child, ReportPostingsPeriod.Previous)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-prev" style="text-align:right;">@FormatDelta(child.Amount, child.PreviousAmount)</td>}
-                                    @if(_compareYear){<td class="amt-year" style="text-align:right;"><span>@(child.YearAgoAmount.HasValue? child.YearAgoAmount.Value.ToString("N2") : "-")</span>@if(child.YearAgoAmount.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(child, ReportPostingsPeriod.YearAgo)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-year" style="text-align:right;">@FormatDelta(child.Amount, child.YearAgoAmount)</td>}
-                                    <td class="amt-current" style="text-align:right;"><span>@child.Amount.ToString("N2")</span><button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(child, ReportPostingsPeriod.Current)"><svg><use href="icons/sprite.svg#search" /></svg></button></td>
+                                    @if(ShowPreviousColumns){<td class="amt-prev"><span>@(child.PreviousAmount.HasValue? child.PreviousAmount.Value.ToString("N2") : "-")</span>@if(child.PreviousAmount.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(child, ReportPostingsPeriod.Previous)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-prev">@FormatDelta(child.Amount, child.PreviousAmount)</td>}
+                                    @if(_compareYear){<td class="amt-year"><span>@(child.YearAgoAmount.HasValue? child.YearAgoAmount.Value.ToString("N2") : "-")</span>@if(child.YearAgoAmount.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(child, ReportPostingsPeriod.YearAgo)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-year">@FormatDelta(child.Amount, child.YearAgoAmount)</td>}
+                                    <td class="amt-current"><span>@child.Amount.ToString("N2")</span><button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(child, ReportPostingsPeriod.Current)"><svg><use href="icons/sprite.svg#search" /></svg></button></td>
                                     @if(ShowProjectionColumn)
                                     {
-                                        <td class="amt-projection projection-cell" style="text-align:right;">
+                                        <td class="amt-projection projection-cell">
                                             <span>@(child.ProjectionAmount.HasValue ? child.ProjectionAmount.Value.ToString("N2") : "-")</span>
                                             @if (child.ProjectionExpectedItems is { Count: > 0 })
                                             {
@@ -465,29 +496,29 @@
                                             <td></td>
                                             <td class="child-label">
                                                 @{ var symGrand = GetSymbolForPoint(grand); }
-                                                <div style="display:flex;align-items:center;gap:.5rem;">
+                                                <div class="report-entity">
                                                     @if (symGrand != null)
                                                     {
-                                                        <div style="width:20px;height:20px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:6px;">
-                                                            <img src="@($"api/attachments/{symGrand}/download")" alt="symbol" style="max-width:100%;max-height:100%;display:block;" />
+                                                        <div class="report-symbol report-symbol-sm">
+                                                            <img src="@($"api/attachments/{symGrand}/download")" alt="symbol" />
                                                         </div>
                                                     }
                                                     else
                                                     {
-                                                        <div style="width:20px;height:20px;border-radius:6px;border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);">
-                                                            <svg style="width:14px;height:14px;opacity:.6;"><use href="icons/sprite.svg#image" /></svg>
+                                                        <div class="report-symbol report-symbol-sm report-symbol-empty">
+                                                            <svg><use href="icons/sprite.svg#image" /></svg>
                                                         </div>
                                                     }
                                                     <span>@GetDisplayName(grand)</span>
                                                 </div>
                                             </td>
                                             @if(ShowCategoryColumn){<td></td>}
-                                            @if(ShowPreviousColumns){<td class="amt-prev" style="text-align:right;"><span>@(grand.PreviousAmount.HasValue? grand.PreviousAmount.Value.ToString("N2") : "-")</span>@if(grand.PreviousAmount.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(grand, ReportPostingsPeriod.Previous)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-prev" style="text-align:right;">@FormatDelta(grand.Amount, grand.PreviousAmount)</td>}
-                                            @if(_compareYear){<td class="amt-year" style="text-align:right;"><span>@(grand.YearAgoAmount.HasValue? grand.YearAgoAmount.Value.ToString("N2") : "-")</span>@if(grand.YearAgoAmount.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(grand, ReportPostingsPeriod.YearAgo)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-year" style="text-align:right;">@FormatDelta(grand.Amount, grand.YearAgoAmount)</td>}
-                                            <td class="amt-current" style="text-align:right;"><span>@grand.Amount.ToString("N2")</span><button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(grand, ReportPostingsPeriod.Current)"><svg><use href="icons/sprite.svg#search" /></svg></button></td>
+                                            @if(ShowPreviousColumns){<td class="amt-prev"><span>@(grand.PreviousAmount.HasValue? grand.PreviousAmount.Value.ToString("N2") : "-")</span>@if(grand.PreviousAmount.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(grand, ReportPostingsPeriod.Previous)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-prev">@FormatDelta(grand.Amount, grand.PreviousAmount)</td>}
+                                            @if(_compareYear){<td class="amt-year"><span>@(grand.YearAgoAmount.HasValue? grand.YearAgoAmount.Value.ToString("N2") : "-")</span>@if(grand.YearAgoAmount.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(grand, ReportPostingsPeriod.YearAgo)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-year">@FormatDelta(grand.Amount, grand.YearAgoAmount)</td>}
+                                            <td class="amt-current"><span>@grand.Amount.ToString("N2")</span><button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowCellPostingsAsync(grand, ReportPostingsPeriod.Current)"><svg><use href="icons/sprite.svg#search" /></svg></button></td>
                                             @if(ShowProjectionColumn)
                                             {
-                                                <td class="amt-projection projection-cell" style="text-align:right;">
+                                                <td class="amt-projection projection-cell">
                                                     <span>@(grand.ProjectionAmount.HasValue ? grand.ProjectionAmount.Value.ToString("N2") : "-")</span>
                                                     @if (grand.ProjectionExpectedItems is { Count: > 0 })
                                                     {
@@ -512,12 +543,12 @@
                                 <td></td>
                                 <td>@totalLabel</td>
                                 @if(_vm!.ShowCategoryColumn){<td></td>}
-                                @if(_vm!.ShowPreviousColumns){<td class="amt-prev" style="text-align:right;"><span>@(totals.Prev.HasValue ? totals.Prev.Value.ToString("N2") : "-")</span>@if(totals.Prev.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowTotalPostingsAsync(ReportPostingsPeriod.Previous)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-prev" style="text-align:right;">@(totals.Prev.HasValue ? FormatDelta(totals.Amount, totals.Prev) : "-")</td>}
-                                @if(_compareYear){<td class="amt-year" style="text-align:right;"><span>@(totals.Year.HasValue ? totals.Year.Value.ToString("N2") : "-")</span>@if(totals.Year.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowTotalPostingsAsync(ReportPostingsPeriod.YearAgo)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-year" style="text-align:right;">@(totals.Year.HasValue ? FormatDelta(totals.Amount, totals.Year) : "-")</td>}
-                                <td class="amt-current" style="text-align:right;"><span>@totals.Amount.ToString("N2")</span><button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowTotalPostingsAsync(ReportPostingsPeriod.Current)"><svg><use href="icons/sprite.svg#search" /></svg></button></td>
+                                @if(_vm!.ShowPreviousColumns){<td class="amt-prev"><span>@(totals.Prev.HasValue ? totals.Prev.Value.ToString("N2") : "-")</span>@if(totals.Prev.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowTotalPostingsAsync(ReportPostingsPeriod.Previous)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-prev">@(totals.Prev.HasValue ? FormatDelta(totals.Amount, totals.Prev) : "-")</td>}
+                                @if(_compareYear){<td class="amt-year"><span>@(totals.Year.HasValue ? totals.Year.Value.ToString("N2") : "-")</span>@if(totals.Year.HasValue){<button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowTotalPostingsAsync(ReportPostingsPeriod.YearAgo)"><svg><use href="icons/sprite.svg#search" /></svg></button>}</td><td class="delta amt-year">@(totals.Year.HasValue ? FormatDelta(totals.Amount, totals.Year) : "-")</td>}
+                                <td class="amt-current"><span>@totals.Amount.ToString("N2")</span><button type="button" class="icon-btn small" title="@Localizer["Postings_Open"]" @onclick="() => ShowTotalPostingsAsync(ReportPostingsPeriod.Current)"><svg><use href="icons/sprite.svg#search" /></svg></button></td>
                                 @if(ShowProjectionColumn)
                                 {
-                                    <td class="amt-projection projection-cell" style="text-align:right;">
+                                    <td class="amt-projection projection-cell">
                                         <span>@(totals.Projection.HasValue ? totals.Projection.Value.ToString("N2") : "-")</span>
                                         @if (totalProjectionDetails.Count > 0)
                                         {
@@ -600,8 +631,8 @@
                 </div>
                 @if ((PostingKind)_vm!.GetActiveFilterTabKind() == PostingKind.Bank)
                 {
-                    <div class="subtype-list" style="margin-top:.5rem;">
-                        <div class="group-title" style="margin-bottom:.25rem;">@Localizer["FilterGroup_BankTypes"]</div>
+                    <div class="subtype-list">
+                        <div class="group-title">@Localizer["FilterGroup_BankTypes"]</div>
                         <div class="scroll-box option-list">
                             <label class="mk-item line"><input type="checkbox" checked="@_vm!.IsBankPostingTypeSelectedTemp(BankPostingType.Inflow)" @onchange="e => _vm!.ToggleTempBankPostingType(BankPostingType.Inflow, e.Value is bool b && b)" /> @Localizer["BankType_Inflow"]</label>
                             <label class="mk-item line"><input type="checkbox" checked="@_vm!.IsBankPostingTypeSelectedTemp(BankPostingType.Outflow)" @onchange="e => _vm!.ToggleTempBankPostingType(BankPostingType.Outflow, e.Value is bool b && b)" /> @Localizer["BankType_Outflow"]</label>
@@ -612,8 +643,8 @@
                 }
                 @if ((PostingKind)_vm!.GetActiveFilterTabKind() == PostingKind.Security)
                 {
-                    <div class="subtype-list" style="margin-top:.5rem;">
-                        <div class="group-title" style="margin-bottom:.25rem;">@Localizer["FilterGroup_SecurityTypes"]</div>
+                    <div class="subtype-list">
+                        <div class="group-title">@Localizer["FilterGroup_SecurityTypes"]</div>
                         <div class="scroll-box option-list">
                             <label class="mk-item line"><input type="checkbox" checked="@_vm!.IsSecuritySubTypeSelectedTemp(SecurityPostingSubType.Buy)" @onchange="e => _vm!.ToggleTempSecuritySubType(SecurityPostingSubType.Buy, e.Value is bool b && b)" /> @Localizer["SecurityType_Buy"]</label>
                             <label class="mk-item line"><input type="checkbox" checked="@_vm!.IsSecuritySubTypeSelectedTemp(SecurityPostingSubType.Sell)" @onchange="e => _vm!.ToggleTempSecuritySubType(SecurityPostingSubType.Sell, e.Value is bool b && b)" /> @Localizer["SecurityType_Sell"]</label>
@@ -623,21 +654,21 @@
                         </div>
                     </div>
                 }
-                <div class="subtype-list" style="margin-top:.5rem;">
-                    <div class="group-title" style="margin-bottom:.25rem;">@Localizer["FilterGroup_TextFilters"]</div>
+                <div class="subtype-list">
+                    <div class="group-title">@Localizer["FilterGroup_TextFilters"]</div>
                     @foreach (var tf in _vm!.GetTempTextFilters(_vm!.GetActiveFilterTabKind()))
                     {
                         var entry = tf;
-                        <div class="mk-item line" style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;">
+                        <div class="mk-item line text-filter-entry">
                             <span>@entry</span>
-                            <button type="button" class="btn secondary" style="padding:.1rem .4rem;" title="@Localizer["TextFilter_Remove"]" aria-label="@Localizer["TextFilter_Remove"]" @onclick="(()=> _vm!.RemoveTempTextFilter(_vm!.GetActiveFilterTabKind(), entry))"><svg style="width:1rem;height:1rem;vertical-align:middle;"><use href="icons/sprite.svg#close"/></svg></button>
+                            <button type="button" class="btn secondary text-filter-remove" title="@Localizer["TextFilter_Remove"]" aria-label="@Localizer["TextFilter_Remove"]" @onclick="(()=> _vm!.RemoveTempTextFilter(_vm!.GetActiveFilterTabKind(), entry))"><svg><use href="icons/sprite.svg#close"/></svg></button>
                         </div>
                     }
-                    <div style="display:flex;gap:.5rem;align-items:center;margin-top:.25rem;">
-                        <input type="text" maxlength="@TextFilterList.MaxEntryLength" style="flex:1;" placeholder="@Localizer["TextFilter_Placeholder"]" @bind="_vm!.NewTextFilterInput" @bind:event="oninput" />
+                    <div class="text-filter-add-row">
+                        <input type="text" maxlength="@TextFilterList.MaxEntryLength" placeholder="@Localizer["TextFilter_Placeholder"]" @bind="_vm!.NewTextFilterInput" @bind:event="oninput" />
                         <button type="button" class="btn" disabled="@string.IsNullOrWhiteSpace(_vm!.NewTextFilterInput)" @onclick="(()=> _vm!.AddTempTextFilter(_vm!.GetActiveFilterTabKind(), _vm!.NewTextFilterInput))">@Localizer["TextFilter_Add"]</button>
                     </div>
-                    <div class="small-empty" style="margin-top:.25rem;">@Localizer["TextFilter_Hint"]</div>
+                    <div class="small-empty text-filter-hint">@Localizer["TextFilter_Hint"]</div>
                 </div>
             }
             <div class="dialog-actions">
@@ -697,8 +728,14 @@
     private bool _projectionMutationBusy;
 
     private readonly PostingKind[] _postingKindValues = new[]{ PostingKind.Bank, PostingKind.Contact, PostingKind.SavingsPlan, PostingKind.Security };
-    private static readonly string[] PieColors = new[] { "#2563eb", "#dc2626", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#65a30d", "#9333ea", "#64748b" };
-    private sealed record PieSlice(string Label, decimal Amount, string Color);
+
+    // The pie chart renders SVG segments colored through the finite theme chart palette
+    // (--chart-1 .. --chart-8, see Issue #672 migration guide). Slices are therefore capped
+    // at the palette size; overflow is aggregated into the "other" slice.
+    private const int PieSliceCap = 8;
+    private sealed record PieSlice(string Label, decimal Amount);
+
+    private static string PieStroke(int index) => $"var(--chart-{index + 1})";
 
     private IReadOnlyList<PieSlice> GetPieSlices()
     {
@@ -706,28 +743,13 @@
             .Select(p => (Label: GetDisplayName(p), Amount: Math.Abs(p.Amount)))
             .OrderByDescending(x => x.Amount)
             .ToList();
-        if (items.Count > PieColors.Length)
+        if (items.Count > PieSliceCap)
         {
-            items = items.Take(PieColors.Length - 1)
-                .Append((Label: Localizer["Chart_Other"].Value, Amount: items.Skip(PieColors.Length - 1).Sum(x => x.Amount)))
+            items = items.Take(PieSliceCap - 1)
+                .Append((Label: Localizer["Chart_Other"].Value, Amount: items.Skip(PieSliceCap - 1).Sum(x => x.Amount)))
                 .ToList();
         }
-        return items.Select((x, i) => new PieSlice(x.Label, x.Amount, PieColors[i % PieColors.Length])).ToList();
-    }
-
-    private static string BuildPieGradient(IReadOnlyList<PieSlice> slices)
-    {
-        var total = slices.Sum(x => x.Amount);
-        if (total <= 0m) { return "conic-gradient(#64748b 0deg 360deg)"; }
-        var parts = new List<string>();
-        var start = 0m;
-        foreach (var slice in slices)
-        {
-            var end = start + (slice.Amount * 360m / total);
-            parts.Add($"{slice.Color} {start.ToString("0.###", CultureInfo.InvariantCulture)}deg {end.ToString("0.###", CultureInfo.InvariantCulture)}deg");
-            start = end;
-        }
-        return $"conic-gradient({string.Join(", ", parts)})";
+        return items.Select(x => new PieSlice(x.Label, x.Amount)).ToList();
     }
 
     private bool IsMulti => _selectedKinds.Count > 1;
@@ -1094,12 +1116,24 @@
         }
     }
 
+    private ElementReference _pageRoot;
+
     protected override async Task OnInitializedAsync()
     {
         _vm = ActivatorUtilities.CreateInstance<ReportDashboardViewModel>(Services);
         _vm.StateChanged += (_, __) => { InvokeAsync(StateHasChanged); };
         _vm.UiActionRequestedEx += (_, e) => { if (e?.Action != null) { HandleRibbonAction(e.Action); } };
         await base.OnInitializedAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Applies the whitelisted CSSOM bridge (Issue #672) to the continuous chart values
+        // exposed through data-fm-* attributes (bar heights and allocation widths). The call
+        // is idempotent and must run after every render because data updates re-render the
+        // chart; during prerendering the interop no-ops and the neutral CSS defaults apply.
+        await FmCssVars.ApplyAsync(_pageRoot);
+        await base.OnAfterRenderAsync(firstRender);
     }
 
     protected override async Task OnParametersSetAsync()

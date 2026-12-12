@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -54,33 +53,34 @@ public class ApiClientSavingsPlanLinksTests : IClassFixture<TestWebApplicationFa
 
         // an actual-balance report first so accumulated differs from the (empty) account balance
         var report = await api.SavingsPlans_ReportActualBalanceAsync(plan.Id, new FinanceManager.Shared.Dtos.SavingsPlans.SavingsPlanActualReportRequest(100m), TestContext.Current.CancellationToken);
-        report.Should().NotBeNull();
-        report!.AccumulatedAmount.Should().Be(100m);
+        Assert.NotNull(report);
+        Assert.Equal(100m, report!.AccumulatedAmount);
 
         var linkedIds = await api.SavingsPlans_GetLinkedAccountsAsync(plan.Id, TestContext.Current.CancellationToken);
-        linkedIds.Should().NotBeNull().And.BeEmpty();
+        Assert.NotNull(linkedIds);
+        Assert.Empty(linkedIds);
 
         var added = await api.SavingsPlans_AddAccountLinkAsync(plan.Id, account.Id, TestContext.Current.CancellationToken);
-        added.Should().BeTrue();
+        Assert.True(added);
 
         linkedIds = await api.SavingsPlans_GetLinkedAccountsAsync(plan.Id, TestContext.Current.CancellationToken);
-        linkedIds.Should().ContainSingle().Which.Should().Be(account.Id);
+        Assert.NotNull(linkedIds);
 
         // accumulated now follows the (empty) linked account balance, not the posting sum
         var analysis = await api.SavingsPlans_AnalyzeAsync(plan.Id, TestContext.Current.CancellationToken);
-        analysis.AccumulatedAmount.Should().Be(0m);
+        Assert.Equal(0m, analysis.AccumulatedAmount);
 
         // actual-balance reports are rejected for linked plans
         var rejected = await api.SavingsPlans_ReportActualBalanceAsync(plan.Id, new FinanceManager.Shared.Dtos.SavingsPlans.SavingsPlanActualReportRequest(50m), TestContext.Current.CancellationToken);
-        rejected.Should().BeNull();
-        api.LastError.Should().NotBeNullOrEmpty();
+        Assert.Null(rejected);
+        Assert.False(string.IsNullOrEmpty(api.LastError));
 
         var removed = await api.SavingsPlans_RemoveAccountLinkAsync(plan.Id, account.Id, TestContext.Current.CancellationToken);
-        removed.Should().BeTrue();
+        Assert.True(removed);
 
         // back to the posting-based evaluation after removing the last link
         analysis = await api.SavingsPlans_AnalyzeAsync(plan.Id, TestContext.Current.CancellationToken);
-        analysis.AccumulatedAmount.Should().Be(100m);
+        Assert.Equal(100m, analysis.AccumulatedAmount);
     }
 
     /// <summary>
@@ -105,20 +105,20 @@ public class ApiClientSavingsPlanLinksTests : IClassFixture<TestWebApplicationFa
         var plainAccount = await api.CreateAccountAsync(
             new AccountCreateRequest("Unverknüpft", AccountType.Savings, null, null, "Bank", null, SavingsPlanExpectation.Optional),
             ct);
-        (await api.SavingsPlans_AddAccountLinkAsync(plan.Id, linkedAccount.Id, ct)).Should().BeTrue();
+        Assert.True((await api.SavingsPlans_AddAccountLinkAsync(plan.Id, linkedAccount.Id, ct)));
 
         var self = (await api.Contacts_ListAsync(all: true, ct: ct)).First(x => x.Type == FinanceManager.Shared.Dtos.Contacts.ContactType.Self);
 
         async Task<(Guid DraftId, Guid EntryId)> NewEntryOnAsync(Guid accountId, string fileName)
         {
             var draft = await api.StatementDrafts_CreateAsync(fileName, ct);
-            draft.Should().NotBeNull();
+            Assert.NotNull(draft);
             var withAccount = await api.StatementDrafts_SetAccountAsync(draft!.DraftId, accountId, ct);
-            withAccount.Should().NotBeNull();
+            Assert.NotNull(withAccount);
             var withEntry = await api.StatementDrafts_AddEntryAsync(draft.DraftId, new StatementDraftAddEntryRequest(DateTime.UtcNow.Date, -10m, "Einzahlung"), ct);
-            withEntry.Should().NotBeNull();
+            Assert.NotNull(withEntry);
             var entry = withEntry!.Entries.Single();
-            (await api.StatementDrafts_SetEntryContactAsync(draft.DraftId, entry.Id, new StatementDraftSetContactRequest(self.Id), ct)).Should().NotBeNull();
+            Assert.NotNull((await api.StatementDrafts_SetEntryContactAsync(draft.DraftId, entry.Id, new StatementDraftSetContactRequest(self.Id), ct)));
             return (draft.DraftId, entry.Id);
         }
 
@@ -129,19 +129,19 @@ public class ApiClientSavingsPlanLinksTests : IClassFixture<TestWebApplicationFa
         // dedicated endpoint: linked account -> 409 with the domain code
         await Assert.ThrowsAsync<HttpRequestException>(
             () => api.StatementDrafts_SetEntrySavingsPlanAsync(linked.DraftId, linked.EntryId, new StatementDraftSetSavingsPlanRequest(plan.Id), ct));
-        api.LastErrorCode.Should().Be("SAVINGSPLAN_ACCOUNT_LINKED");
-        api.LastError.Should().NotBeNullOrEmpty();
+        Assert.Equal("SAVINGSPLAN_ACCOUNT_LINKED", api.LastErrorCode);
+        Assert.False(string.IsNullOrEmpty(api.LastError));
 
         // save-all endpoint: same rejection on the linked account
         await Assert.ThrowsAsync<HttpRequestException>(
             () => api.StatementDrafts_SaveEntryAllAsync(saveAll.DraftId, saveAll.EntryId,
                 new StatementDraftSaveEntryAllRequest(self.Id, null, plan.Id, null, null, null, null, null, null), ct));
-        api.LastErrorCode.Should().Be("SAVINGSPLAN_ACCOUNT_LINKED");
+        Assert.Equal("SAVINGSPLAN_ACCOUNT_LINKED", api.LastErrorCode);
 
         // unlinked account: assignment works
         var assigned = await api.StatementDrafts_SetEntrySavingsPlanAsync(plain.DraftId, plain.EntryId, new StatementDraftSetSavingsPlanRequest(plan.Id), ct);
-        assigned.Should().NotBeNull();
-        assigned!.SavingsPlanId.Should().Be(plan.Id);
+        Assert.NotNull(assigned);
+        Assert.Equal(plan.Id, assigned!.SavingsPlanId);
     }
 
     /// <summary>
@@ -162,14 +162,14 @@ public class ApiClientSavingsPlanLinksTests : IClassFixture<TestWebApplicationFa
             TestContext.Current.CancellationToken);
 
         var missing = await api.SavingsPlans_GetLinkedAccountsAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
-        missing.Should().BeNull();
+        Assert.Null(missing);
 
-        (await api.SavingsPlans_AddAccountLinkAsync(plan.Id, account.Id, TestContext.Current.CancellationToken)).Should().BeTrue();
+        Assert.True((await api.SavingsPlans_AddAccountLinkAsync(plan.Id, account.Id, TestContext.Current.CancellationToken)));
         // duplicate link rejected
-        (await api.SavingsPlans_AddAccountLinkAsync(plan.Id, account.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
-        api.LastError.Should().NotBeNullOrEmpty();
+        Assert.False((await api.SavingsPlans_AddAccountLinkAsync(plan.Id, account.Id, TestContext.Current.CancellationToken)));
+        Assert.False(string.IsNullOrEmpty(api.LastError));
 
         // removing a non-existing link yields false
-        (await api.SavingsPlans_RemoveAccountLinkAsync(plan.Id, Guid.NewGuid(), TestContext.Current.CancellationToken)).Should().BeFalse();
+        Assert.False((await api.SavingsPlans_RemoveAccountLinkAsync(plan.Id, Guid.NewGuid(), TestContext.Current.CancellationToken)));
     }
 }

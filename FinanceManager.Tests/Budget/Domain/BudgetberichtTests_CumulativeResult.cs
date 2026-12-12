@@ -1,6 +1,5 @@
 using FinanceManager.Domain.Budget.ReportCalculation;
 using FinanceManager.Shared.Dtos.Budget;
-using FluentAssertions;
 using Xunit;
 using static FinanceManager.Tests.Budget.Domain.BudgetberichtTestFixtures;
 
@@ -28,9 +27,9 @@ public sealed class BudgetberichtTests_CumulativeResult
 
         var buckets = budgetbericht.GetCumulativeResult();
 
-        buckets.Should().HaveCount(3);
-        buckets.Select(b => b.IntervalLabel).Should().Equal("01/2026", "02/2026", "03/2026");
-        buckets.Should().OnlyContain(b => b.BudgetedAmount == -500m);
+        Assert.Equal(3, (buckets).Count());
+        Assert.Equal(new[] { "01/2026", "02/2026", "03/2026" }, buckets.Select(b => b.IntervalLabel));
+        Assert.All(buckets, b => Assert.True(b.BudgetedAmount == -500m));
     }
 
     /// <summary>
@@ -50,9 +49,9 @@ public sealed class BudgetberichtTests_CumulativeResult
 
         var buckets = budgetbericht.GetCumulativeResult();
 
-        buckets.Should().HaveCount(2);
-        buckets.Select(b => b.IntervalLabel).Should().Equal("Q1/2026", "Q2/2026");
-        buckets.Should().OnlyContain(b => b.BudgetedAmount == -1500m, "each quarter bucket sums 3 monthly occurrences of -500");
+        Assert.Equal(2, (buckets).Count());
+        Assert.Equal(new[] { "Q1/2026", "Q2/2026" }, buckets.Select(b => b.IntervalLabel));
+        TestAssert.WithContext("each quarter bucket sums 3 monthly occurrences of -500", () => Assert.All(buckets, b => Assert.True(b.BudgetedAmount == -1500m)));
     }
 
     /// <summary>
@@ -72,11 +71,11 @@ public sealed class BudgetberichtTests_CumulativeResult
 
         var buckets = budgetbericht.GetCumulativeResult();
 
-        buckets.Should().HaveCount(2);
+        Assert.Equal(2, (buckets).Count());
         var bucket2025 = buckets.Single(b => b.IntervalLabel == "2025");
         var bucket2026 = buckets.Single(b => b.IntervalLabel == "2026");
-        bucket2025.BudgetedAmount.Should().Be(-1000m, "Nov + Dec 2025");
-        bucket2026.BudgetedAmount.Should().Be(-1000m, "Jan + Feb 2026");
+        TestAssert.WithContext("Nov + Dec 2025", () => Assert.Equal(-1000m, bucket2025.BudgetedAmount));
+        TestAssert.WithContext("Jan + Feb 2026", () => Assert.Equal(-1000m, bucket2026.BudgetedAmount));
     }
 
     /// <summary>
@@ -98,8 +97,8 @@ public sealed class BudgetberichtTests_CumulativeResult
 
         var bucket = budgetbericht.GetCumulativeResult().Single();
 
-        bucket.Deviation.Should().Be(50m);
-        bucket.DeviationPercentage.Should().Be(10m);
+        Assert.Equal(50m, bucket.Deviation);
+        Assert.Equal(10m, bucket.DeviationPercentage);
     }
 
     /// <summary>
@@ -117,6 +116,6 @@ public sealed class BudgetberichtTests_CumulativeResult
 
         var bucket = budgetbericht.GetCumulativeResult().Single();
 
-        bucket.ActualAmount.Should().Be(-25m);
+        Assert.Equal(-25m, bucket.ActualAmount);
     }
 }

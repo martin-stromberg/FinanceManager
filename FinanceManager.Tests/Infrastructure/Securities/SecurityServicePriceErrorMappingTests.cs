@@ -2,7 +2,6 @@ using FinanceManager.Domain.Securities;
 using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Securities;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceManager.Tests.Infrastructure.Securities;
@@ -42,10 +41,10 @@ public sealed class SecurityServicePriceErrorMappingTests
 
         var dto = await sut.GetAsync(created.Id, ownerUserId, CancellationToken.None);
 
-        dto.Should().NotBeNull();
-        dto!.HasPriceError.Should().BeTrue();
-        dto.PriceErrorMessage.Should().Be("Symbol not found");
-        dto.PriceErrorSinceUtc.Should().Be(entity.PriceErrorSinceUtc);
+        Assert.NotNull(dto);
+        Assert.True(dto!.HasPriceError);
+        Assert.Equal("Symbol not found", dto.PriceErrorMessage);
+        Assert.Equal(entity.PriceErrorSinceUtc, dto.PriceErrorSinceUtc);
     }
 
     /// <summary>
@@ -59,9 +58,9 @@ public sealed class SecurityServicePriceErrorMappingTests
 
         var dto = await sut.GetAsync(created.Id, ownerUserId, CancellationToken.None);
 
-        dto.Should().NotBeNull();
-        dto!.HasPriceError.Should().BeFalse();
-        dto.PriceErrorMessage.Should().BeNull();
-        dto.PriceErrorSinceUtc.Should().BeNull();
+        Assert.NotNull(dto);
+        Assert.False(dto!.HasPriceError);
+        Assert.Null(dto.PriceErrorMessage);
+        Assert.Null(dto.PriceErrorSinceUtc);
     }
 }

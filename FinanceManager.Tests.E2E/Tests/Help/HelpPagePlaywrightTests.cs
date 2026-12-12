@@ -48,33 +48,33 @@ public sealed class HelpPagePlaywrightTests
         });
 
         var featureCards = await page.Locator("#featureList .help-topic-card").CountAsync();
-        featureCards.Should().Be(13);
+        Assert.Equal(13, featureCards);
 
         var featureListText = await page.Locator("#featureList").TextContentAsync();
-        featureListText.Should().Contain("Konten und Buchungen");
-        featureListText.Should().NotContain("API");
-        featureListText.Should().NotContain("Datenmodell");
+        Assert.Contains("Konten und Buchungen", featureListText, StringComparison.Ordinal);
+        Assert.DoesNotContain("API", featureListText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Datenmodell", featureListText, StringComparison.Ordinal);
 
         await page.Locator("#featureList .help-topic-card").Filter(new() { HasText = "Konten und Buchungen" }).ClickAsync();
         await page.WaitForURLAsync("**/help/view/konten-und-buchungen");
 
         await page.GetByRole(AriaRole.Heading, new() { Name = "Konten und Buchungen" }).First.WaitForAsync();
         var detailText = await page.Locator(".help-detail-shell").TextContentAsync();
-        detailText.Should().Contain("Vorlaeufige Buchungen");
-        detailText.Should().NotContain("API");
-        detailText.Should().NotContain("Datenmodell");
+        Assert.Contains("Vorlaeufige Buchungen", detailText, StringComparison.Ordinal);
+        Assert.DoesNotContain("API", detailText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Datenmodell", detailText, StringComparison.Ordinal);
 
         await page.GetByRole(AriaRole.Link, new() { Name = "Hilfeuebersicht" }).ClickAsync();
         await page.WaitForURLAsync("**/help");
 
         var emptyMessages = await page.GetByText("Es sind keine Hilfethemen verfuegbar").CountAsync();
-        emptyMessages.Should().Be(0);
+        Assert.Equal(0, emptyMessages);
 
         var loadingMessages = await page.GetByText("Hilfeinhalt wird geladen").CountAsync();
-        loadingMessages.Should().Be(0);
+        Assert.Equal(0, loadingMessages);
 
         var errorMessages = await page.GetByText("Hilfeseite nicht verfuegbar").CountAsync();
-        errorMessages.Should().Be(0);
+        Assert.Equal(0, errorMessages);
     }
 
     /// <summary>
@@ -99,10 +99,10 @@ public sealed class HelpPagePlaywrightTests
         await Assertions.Expect(page.Locator("nav.sidebar .nav-links")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("nav.sidebar .nav-links a[href='help']"))
             .ToHaveClassAsync(new System.Text.RegularExpressions.Regex("active"));
-        (await page.Locator(".topbar-title").First.TextContentAsync()).Should().Contain("Hilfe");
+        Assert.Contains("Hilfe", (await page.Locator(".topbar-title").First.TextContentAsync()), StringComparison.Ordinal);
 
         // The help surface must still be static: no Blazor circuit assets on the page.
-        (await page.Locator("script[src*='blazor.web.js']").CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await page.Locator("script[src*='blazor.web.js']").CountAsync()));
 
         await CaptureAsync(page, "s3-help-with-menu");
 
@@ -182,15 +182,15 @@ public sealed class HelpPagePlaywrightTests
         await Assertions.Expect(shell).ToBeVisibleAsync();
 
         var featureCards = await page.Locator("#featureList .help-topic-card").CountAsync();
-        featureCards.Should().Be(13);
+        Assert.Equal(13, featureCards);
 
         // The guest sidebar keeps the login link reachable - anonymous help is not a dead end.
         var loginLink = page.Locator("nav.sidebar .login-status a[href='login']");
         await Assertions.Expect(loginLink).ToBeVisibleAsync();
 
         var helpShellBox = await page.Locator(".help-shell").BoundingBoxAsync();
-        helpShellBox.Should().NotBeNull();
-        helpShellBox!.Width.Should().BeGreaterThan(440, "the guest-help modifier must widen the 440px guest column for help content");
+        Assert.NotNull(helpShellBox);
+        TestAssert.WithContext("the guest-help modifier must widen the 440px guest column for help content", () => TestAssert.GreaterThan(helpShellBox!.Width, 440));
 
         await CaptureAsync(page, "s3-help-guest-chrome");
     }

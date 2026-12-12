@@ -1,7 +1,6 @@
 using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Securities;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceManager.Tests.Infrastructure.Securities;
@@ -37,14 +36,14 @@ public sealed class SecurityServiceUnarchiveTests
     {
         var (db, sut, ownerUserId) = CreateSut();
         var created = await sut.CreateAsync(ownerUserId, "Apple", "US0378331005", null, null, "USD", null, CancellationToken.None);
-        (await sut.ArchiveAsync(created.Id, ownerUserId, CancellationToken.None)).Should().BeTrue();
+        Assert.True((await sut.ArchiveAsync(created.Id, ownerUserId, CancellationToken.None)));
 
         var result = await sut.UnarchiveAsync(created.Id, ownerUserId, CancellationToken.None);
 
-        result.Should().BeTrue();
+        Assert.True(result);
         var stored = await db.Securities.AsNoTracking().SingleAsync(s => s.Id == created.Id, cancellationToken: TestContext.Current.CancellationToken);
-        stored.IsActive.Should().BeTrue();
-        stored.ArchivedUtc.Should().BeNull();
+        Assert.True(stored.IsActive);
+        Assert.Null(stored.ArchivedUtc);
     }
 
     /// <summary>
@@ -58,7 +57,7 @@ public sealed class SecurityServiceUnarchiveTests
 
         var result = await sut.UnarchiveAsync(created.Id, ownerUserId, CancellationToken.None);
 
-        result.Should().BeFalse();
+        Assert.False(result);
     }
 
     /// <summary>
@@ -73,13 +72,13 @@ public sealed class SecurityServiceUnarchiveTests
         db.Users.Add(foreignOwner);
         db.SaveChanges();
         var created = await sut.CreateAsync(foreignOwner.Id, "Apple", "US0378331005", null, null, "USD", null, CancellationToken.None);
-        (await sut.ArchiveAsync(created.Id, foreignOwner.Id, CancellationToken.None)).Should().BeTrue();
+        Assert.True((await sut.ArchiveAsync(created.Id, foreignOwner.Id, CancellationToken.None)));
 
         var result = await sut.UnarchiveAsync(created.Id, ownerUserId, CancellationToken.None);
 
-        result.Should().BeFalse();
+        Assert.False(result);
         var stored = await db.Securities.AsNoTracking().SingleAsync(s => s.Id == created.Id, cancellationToken: TestContext.Current.CancellationToken);
-        stored.IsActive.Should().BeFalse();
-        stored.ArchivedUtc.Should().NotBeNull();
+        Assert.False(stored.IsActive);
+        Assert.NotNull(stored.ArchivedUtc);
     }
 }

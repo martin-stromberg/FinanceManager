@@ -4,7 +4,6 @@ using FinanceManager.Domain.Securities;
 using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Portfolio;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -96,9 +95,9 @@ public sealed class PortfolioAnalysisReportServiceTests_DepotDevelopment : IDisp
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
         var years = report.DepotDevelopment.Years;
-        years.Select(y => y.Year).Should().Equal(CurrentYear - 2, CurrentYear - 1, CurrentYear);
-        years[0].YearEndValue.Should().Be(1100m);
-        years[1].YearEndValue.Should().Be(1200m);
+        Assert.Equal(new[] { CurrentYear - 2, CurrentYear - 1, CurrentYear }, years.Select(y => y.Year));
+        Assert.Equal(1100m, years[0].YearEndValue);
+        Assert.Equal(1200m, years[1].YearEndValue);
     }
 
     /// <summary>
@@ -117,7 +116,7 @@ public sealed class PortfolioAnalysisReportServiceTests_DepotDevelopment : IDisp
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
         var years = report.DepotDevelopment.Years;
-        years[1].YearStartValue.Should().Be(years[0].YearEndValue);
+        Assert.Equal(years[0].YearEndValue, years[1].YearStartValue);
     }
 
     /// <summary>
@@ -136,8 +135,8 @@ public sealed class PortfolioAnalysisReportServiceTests_DepotDevelopment : IDisp
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
         var firstYear = report.DepotDevelopment.Years[0];
-        firstYear.YearStartValue.Should().Be(1000m);
-        firstYear.YearStartValue.Should().Be(firstYear.CumulativeInvestedCapital);
+        Assert.Equal(1000m, firstYear.YearStartValue);
+        Assert.Equal(firstYear.CumulativeInvestedCapital, firstYear.YearStartValue);
     }
 
     /// <summary>
@@ -156,7 +155,7 @@ public sealed class PortfolioAnalysisReportServiceTests_DepotDevelopment : IDisp
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.DepotDevelopment.Years.Single(y => y.Year == CurrentYear - 1).NetDividends.Should().Be(75m);
+        Assert.Equal(75m, report.DepotDevelopment.Years.Single(y => y.Year == CurrentYear - 1).NetDividends);
     }
 
     /// <summary>
@@ -176,8 +175,8 @@ public sealed class PortfolioAnalysisReportServiceTests_DepotDevelopment : IDisp
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.DepotDevelopment.Years.Single(y => y.Year == CurrentYear - 2).CumulativeInvestedCapital.Should().Be(1000m);
-        report.DepotDevelopment.Years.Single(y => y.Year == CurrentYear - 1).CumulativeInvestedCapital.Should().Be(600m);
+        Assert.Equal(1000m, report.DepotDevelopment.Years.Single(y => y.Year == CurrentYear - 2).CumulativeInvestedCapital);
+        Assert.Equal(600m, report.DepotDevelopment.Years.Single(y => y.Year == CurrentYear - 1).CumulativeInvestedCapital);
     }
 
     /// <summary>
@@ -198,8 +197,8 @@ public sealed class PortfolioAnalysisReportServiceTests_DepotDevelopment : IDisp
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.DepotDevelopment.Years.Single(y => y.Year == CurrentYear - 2).NetFlow.Should().Be(1000m);
-        report.DepotDevelopment.Years.Single(y => y.Year == CurrentYear - 1).NetFlow.Should().Be(-250m);
+        Assert.Equal(1000m, report.DepotDevelopment.Years.Single(y => y.Year == CurrentYear - 2).NetFlow);
+        Assert.Equal(-250m, report.DepotDevelopment.Years.Single(y => y.Year == CurrentYear - 1).NetFlow);
     }
 
     /// <summary>
@@ -217,9 +216,9 @@ public sealed class PortfolioAnalysisReportServiceTests_DepotDevelopment : IDisp
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
         var last = report.DepotDevelopment.Years[^1];
-        last.Year.Should().Be(CurrentYear);
-        last.IsYtd.Should().BeTrue();
-        report.DepotDevelopment.Years.Take(report.DepotDevelopment.Years.Count - 1).Should().OnlyContain(y => !y.IsYtd);
+        Assert.Equal(CurrentYear, last.Year);
+        Assert.True(last.IsYtd);
+        Assert.All(report.DepotDevelopment.Years.Take(report.DepotDevelopment.Years.Count - 1), y => Assert.True(!y.IsYtd));
     }
 
     /// <summary>
@@ -239,7 +238,7 @@ public sealed class PortfolioAnalysisReportServiceTests_DepotDevelopment : IDisp
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.DepotDevelopment.Years.Single(y => y.Year == CurrentYear - 1).YearEndValue.Should().Be(500m);
+        Assert.Equal(500m, report.DepotDevelopment.Years.Single(y => y.Year == CurrentYear - 1).YearEndValue);
     }
 
     /// <summary>
@@ -259,8 +258,8 @@ public sealed class PortfolioAnalysisReportServiceTests_DepotDevelopment : IDisp
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
         var years = report.DepotDevelopment.Years;
-        years.Select(y => y.Year).Should().Equal(CurrentYear - 2, CurrentYear - 1);
-        years.Should().OnlyContain(y => !y.IsYtd);
+        Assert.Equal(new[] { CurrentYear - 2, CurrentYear - 1 }, years.Select(y => y.Year));
+        Assert.All(years, y => Assert.True(!y.IsYtd));
     }
 
     /// <summary>
@@ -275,6 +274,6 @@ public sealed class PortfolioAnalysisReportServiceTests_DepotDevelopment : IDisp
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        report.DepotDevelopment.Years.Should().BeEmpty();
+        Assert.Empty(report.DepotDevelopment.Years);
     }
 }

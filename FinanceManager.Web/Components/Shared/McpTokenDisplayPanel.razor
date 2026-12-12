@@ -2,39 +2,39 @@
 @inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> L
 @inject Microsoft.JSInterop.IJSRuntime JS
 
-<div class="mcp-token-panel" style="display:flex;flex-direction:column;gap:.75rem;max-width:36rem;">
+<div class="mcp-token-panel">
     @if (!string.IsNullOrWhiteSpace(PlainTextToken))
     {
-        <div class="mcp-token-warning" style="padding:.6rem .75rem;border:1px solid rgba(230,160,60,.45);background:rgba(230,160,60,.08);border-radius:6px;">
+        <div class="mcp-token-warning">
             <strong>@L["McpToken_OnceWarning_Title"]</strong>
-            <div style="margin-top:.25rem;">@L["McpToken_OnceWarning_Message"]</div>
+            <div class="mcp-token-warning-message">@L["McpToken_OnceWarning_Message"]</div>
         </div>
 
         @if (ShowTlsWarning)
         {
-            <div class="mcp-token-tls" style="padding:.6rem .75rem;border:1px solid rgba(230,160,60,.35);background:rgba(230,160,60,.05);border-radius:6px;">
+            <div class="mcp-token-tls mcp-tls-warning">
                 @L["Mcp_Token_TlsWarning"]
             </div>
         }
 
-        <div style="display:flex;gap:.5rem;align-items:center;">
-            <input class="card-input" style="flex:1;font-family:monospace;" readonly value="@PlainTextToken" />
+        <div class="mcp-token-row">
+            <input class="card-input mcp-token-input" readonly value="@PlainTextToken" />
             <button type="button" class="btn" @onclick="CopyTokenAsync">@(_copied ? L["McpToken_Copied"] : L["McpToken_Copy"])</button>
         </div>
 
-        <label style="display:flex;gap:.5rem;align-items:center;">
+        <label class="mcp-token-confirm">
             <input type="checkbox" @bind="_confirmed" />
             <span>@L["McpToken_ConfirmSaved"]</span>
         </label>
 
-        <div style="display:flex;gap:.5rem;justify-content:flex-end;">
+        <div class="mcp-dialog-actions">
             <button type="button" class="btn btn-primary" disabled="@(!_confirmed)" @onclick="FinishAsync">@L["McpToken_Close"]</button>
         </div>
     }
     else
     {
         <div>@L["McpToken_NoToken"]</div>
-        <div style="display:flex;gap:.5rem;justify-content:flex-end;">
+        <div class="mcp-dialog-actions">
             <button type="button" class="btn" @onclick="FinishAsync">@L["Btn_Close"]</button>
         </div>
     }

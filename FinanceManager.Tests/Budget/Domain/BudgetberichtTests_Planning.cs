@@ -1,6 +1,5 @@
 using FinanceManager.Domain.Budget.ReportCalculation;
 using FinanceManager.Shared.Dtos.Budget;
-using FluentAssertions;
 using Xunit;
 using static FinanceManager.Tests.Budget.Domain.BudgetberichtTestFixtures;
 
@@ -30,7 +29,7 @@ public sealed class BudgetberichtTests_Planning
         foreach (var monthResult in budgetbericht.MonthlyResults)
         {
             var purposeExpectation = monthResult.ExpectationGroups.Single().Purposes.Single();
-            purposeExpectation.SumExpectedAmount.Should().Be(-500m);
+            Assert.Equal(-500m, purposeExpectation.SumExpectedAmount);
         }
     }
 
@@ -57,7 +56,7 @@ public sealed class BudgetberichtTests_Planning
         // StartDate is anchored on day 1, so this rule aligns with calendar quarter boundaries and is
         // homed to the period START's month (see ExpandRuleOccurrences) - the Jan-Mar occurrence shows in
         // January (index 0), not spread across the quarter's other months.
-        expectedAmounts.Should().Equal(-120m, 0m, 0m, -120m, 0m, 0m);
+        Assert.Equal(new[] { -120m, 0m, 0m, -120m, 0m, 0m }, expectedAmounts);
     }
 
     /// <summary>
@@ -79,8 +78,8 @@ public sealed class BudgetberichtTests_Planning
             .Select(m => m.ExpectationGroups.Single().Purposes.Single().SumExpectedAmount)
             .ToList();
 
-        expectedAmounts.Count(a => a == -240m).Should().Be(1);
-        expectedAmounts[2].Should().Be(-240m);
+        Assert.Equal(1, expectedAmounts.Count(a => a == -240m));
+        Assert.Equal(-240m, expectedAmounts[2]);
     }
 
     /// <summary>
@@ -105,7 +104,7 @@ public sealed class BudgetberichtTests_Planning
         // StartDate is anchored on day 1, so this rule aligns with calendar boundaries and is homed to the
         // period START's month (see ExpandRuleOccurrences) - the Jan-Feb occurrence shows in January
         // (index 0), the Mar-Apr occurrence in March (index 2).
-        expectedAmounts.Should().Equal(-30m, 0m, -30m, 0m);
+        Assert.Equal(new[] { -30m, 0m, -30m, 0m }, expectedAmounts);
     }
 
     /// <summary>
@@ -130,8 +129,8 @@ public sealed class BudgetberichtTests_Planning
         budgetbericht.SetPlanung(new[] { housing, leisure }, new[] { rentPurpose, cinemaPurpose }, rules);
 
         var groups = budgetbericht.MonthlyResults.Single().ExpectationGroups;
-        groups.Should().HaveCount(2);
-        groups.Select(g => g.CategoryName).Should().Contain(new[] { "Housing", "Leisure" });
+        Assert.Equal(2, (groups).Count());
+        Assert.All(new[] { "Housing", "Leisure" }, item => Assert.Contains(item, groups.Select(g => g.CategoryName)));
     }
 
     /// <summary>
@@ -155,8 +154,8 @@ public sealed class BudgetberichtTests_Planning
         budgetbericht.SetPlanung(new[] { category }, new[] { foodPurpose, bakeryPurpose }, rules);
 
         var group = budgetbericht.MonthlyResults.Single().ExpectationGroups.Single();
-        group.Purposes.Should().HaveCount(2);
-        group.Purposes.Select(p => p.Name).Should().Contain(new[] { "Food", "Bakeries" });
+        Assert.Equal(2, (group.Purposes).Count());
+        Assert.All(new[] { "Food", "Bakeries" }, item => Assert.Contains(item, group.Purposes.Select(p => p.Name)));
     }
 
     /// <summary>
@@ -174,8 +173,8 @@ public sealed class BudgetberichtTests_Planning
         budgetbericht.SetPlanung(Array.Empty<BudgetCategoryDto>(), new[] { purpose }, new[] { rule });
 
         var group = budgetbericht.MonthlyResults.Single().ExpectationGroups.Single();
-        group.BudgetCategoryId.Should().Be(Guid.Empty);
-        group.Purposes.Single().Name.Should().Be("Loose expense");
+        Assert.Equal(Guid.Empty, group.BudgetCategoryId);
+        Assert.Equal("Loose expense", group.Purposes.Single().Name);
     }
 
     /// <summary>
@@ -193,7 +192,7 @@ public sealed class BudgetberichtTests_Planning
         budgetbericht.SetPlanung(new[] { category }, Array.Empty<BudgetPurposeDto>(), new[] { rule });
 
         var group = budgetbericht.MonthlyResults.Single().ExpectationGroups.Single();
-        group.DirectExpectations.Single().SumExpectedAmount.Should().Be(-600m);
+        Assert.Equal(-600m, group.DirectExpectations.Single().SumExpectedAmount);
     }
 
     /// <summary>
@@ -209,7 +208,7 @@ public sealed class BudgetberichtTests_Planning
 
         var act = () => budgetbericht.SetPlanung(Array.Empty<BudgetCategoryDto>(), Array.Empty<BudgetPurposeDto>(), Array.Empty<BudgetRuleDto>());
 
-        act.Should().Throw<BudgetReportCalculationException>();
+        Assert.ThrowsAny<BudgetReportCalculationException>(act);
     }
 
     /// <summary>
@@ -227,7 +226,7 @@ public sealed class BudgetberichtTests_Planning
 
         var act = () => budgetbericht.SetPlanung(Array.Empty<BudgetCategoryDto>(), new[] { purpose }, new[] { rule });
 
-        act.Should().Throw<BudgetReportCalculationException>();
+        Assert.ThrowsAny<BudgetReportCalculationException>(act);
     }
 
     /// <summary>
@@ -245,7 +244,7 @@ public sealed class BudgetberichtTests_Planning
 
         var act = () => budgetbericht.SetPlanung(Array.Empty<BudgetCategoryDto>(), new[] { purpose }, new[] { rule });
 
-        act.Should().Throw<BudgetReportCalculationException>();
+        Assert.ThrowsAny<BudgetReportCalculationException>(act);
     }
 
     /// <summary>
@@ -263,6 +262,6 @@ public sealed class BudgetberichtTests_Planning
         budgetbericht.SetPlanung(Array.Empty<BudgetCategoryDto>(), new[] { purpose }, new[] { rule });
 
         var group = budgetbericht.MonthlyResults.Single().ExpectationGroups.Single();
-        group.Purposes.Single().SumExpectedAmount.Should().Be(0m);
+        Assert.Equal(0m, group.Purposes.Single().SumExpectedAmount);
     }
 }

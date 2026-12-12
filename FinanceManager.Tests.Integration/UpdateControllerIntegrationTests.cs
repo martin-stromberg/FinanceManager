@@ -5,7 +5,6 @@ using FinanceManager.Shared.Dtos.Common;
 using FinanceManager.Shared.Dtos.Update;
 using FinanceManager.Tests.Updates;
 using FinanceManager.Web.Services.Updates;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.FileProviders;
@@ -45,7 +44,7 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
         var response = await client.GetAsync("/health", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     /// <summary>
@@ -59,7 +58,7 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
         var response = await client.GetAsync("/api/setup/update/status", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     /// <summary>
@@ -90,11 +89,11 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
         put.EnsureSuccessStatusCode();
         var settings = await put.Content.ReadFromJsonAsync<UpdateSettingsDto>(cancellationToken: TestContext.Current.CancellationToken);
 
-        settings!.Enabled.Should().BeTrue();
-        settings.SourceCheckStartTime.Should().Be(new TimeOnly(20, 0));
-        settings.SourceCheckEndTime.Should().Be(new TimeOnly(6, 0));
-        settings.RepositoryOwner.Should().Be("martin-stromberg");
-        settings.IncludePrereleases.Should().BeTrue();
+        Assert.True(settings!.Enabled);
+        Assert.Equal(new TimeOnly(20, 0), settings.SourceCheckStartTime);
+        Assert.Equal(new TimeOnly(6, 0), settings.SourceCheckEndTime);
+        Assert.Equal("martin-stromberg", settings.RepositoryOwner);
+        Assert.True(settings.IncludePrereleases);
     }
 
     /// <summary>
@@ -117,9 +116,9 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
         var response = await client.PostAsJsonAsync("/api/setup/update/install/start", new UpdateStartRequest(true), cancellationToken: TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>(cancellationToken: TestContext.Current.CancellationToken);
-        error!.code.Should().Be("Err_Update_Locked");
+        Assert.Equal("Err_Update_Locked", error!.code);
     }
 
     /// <summary>
@@ -143,9 +142,9 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
         var response = await client.PostAsJsonAsync("/api/setup/update/install/start", new UpdateStartRequest(true), cancellationToken: TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>(cancellationToken: TestContext.Current.CancellationToken);
-        error!.code.Should().Be("Err_Update_NotReady");
+        Assert.Equal("Err_Update_NotReady", error!.code);
     }
 
     /// <summary>
@@ -170,8 +169,8 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
             var response = await client.PostAsJsonAsync("/api/setup/update/lock/reset", new UpdateLockResetRequest("integration test"), cancellationToken: TestContext.Current.CancellationToken);
 
-            response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-            File.Exists(lockPath).Should().BeFalse();
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            Assert.False(File.Exists(lockPath));
         }
         finally
         {
@@ -212,10 +211,10 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
         var response = await client.PostAsJsonAsync("/api/setup/update/lock/reset", new UpdateLockResetRequest("integration test"), cancellationToken: TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(statusCode);
+        Assert.Equal(statusCode, response.StatusCode);
         var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>(cancellationToken: TestContext.Current.CancellationToken);
-        error!.code.Should().Be(errorCode);
-        error.code.Should().NotBe("Err_Update_InstallRunning");
+        Assert.Equal(errorCode, error!.code);
+        Assert.NotEqual("Err_Update_InstallRunning", error.code);
     }
 
     /// <summary>
@@ -241,9 +240,9 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
         var response = await client.PostAsJsonAsync("/api/setup/update/lock/reset", new UpdateLockResetRequest("integration test"), cancellationToken: TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>(cancellationToken: TestContext.Current.CancellationToken);
-        error!.code.Should().Be("Err_Update_Reset_Failed");
+        Assert.Equal("Err_Update_Reset_Failed", error!.code);
     }
 
     /// <summary>
@@ -265,9 +264,9 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
             var response = await client.PostAsJsonAsync("/api/setup/update/lock/reset", new UpdateLockResetRequest("integration test"), cancellationToken: TestContext.Current.CancellationToken);
 
-            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
             var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>(cancellationToken: TestContext.Current.CancellationToken);
-            error!.code.Should().Be("Err_Update_Reset_NoLock");
+            Assert.Equal("Err_Update_Reset_NoLock", error!.code);
         }
         finally
         {
@@ -298,10 +297,10 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
             var response = await client.PostAsJsonAsync("/api/setup/update/lock/reset", new UpdateLockResetRequest("integration test"), cancellationToken: TestContext.Current.CancellationToken);
 
-            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
             var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>(cancellationToken: TestContext.Current.CancellationToken);
-            error!.code.Should().Be("Err_Update_Reset_LockNotStale");
-            File.Exists(lockPath).Should().BeTrue();
+            Assert.Equal("Err_Update_Reset_LockNotStale", error!.code);
+            Assert.True(File.Exists(lockPath));
         }
         finally
         {
@@ -339,7 +338,7 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
             var response = await client.PostAsJsonAsync("/api/setup/update/install/start", new UpdateStartRequest(true), cancellationToken: TestContext.Current.CancellationToken);
 
             response.EnsureSuccessStatusCode();
-            File.Exists(lockPath).Should().BeTrue();
+            Assert.True(File.Exists(lockPath));
         }
         finally
         {
@@ -385,11 +384,11 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
             var options = factory.Services.GetRequiredService<AutoUpdateOptions>();
 
-            options.ServiceName.Should().Be("PersistedServiceName");
-            options.SourceCheck.Interval.Should().Be(AutoUpdateOptionsMapper.DailySourceCheckIntervalMinutes);
-            options.SourceCheck.TimeRanges.Should().HaveCount(14);
-            options.HealthTimeoutSeconds.Should().Be(250);
-            options.AllowPrereleaseUpdates.Should().BeTrue();
+            Assert.Equal("PersistedServiceName", options.ServiceName);
+            Assert.Equal(AutoUpdateOptionsMapper.DailySourceCheckIntervalMinutes, options.SourceCheck.Interval);
+            Assert.Equal(14, (options.SourceCheck.TimeRanges).Count());
+            Assert.Equal(250, options.HealthTimeoutSeconds);
+            Assert.True(options.AllowPrereleaseUpdates);
         }
         finally
         {
@@ -427,7 +426,7 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
             response.EnsureSuccessStatusCode();
             var status = await response.Content.ReadFromJsonAsync<UpdateStatusDto>(cancellationToken: TestContext.Current.CancellationToken);
-            status!.Status.Should().Be(UpdateStatusKind.NoUpdate);
+            Assert.Equal(UpdateStatusKind.NoUpdate, status!.Status);
         }
         finally
         {
@@ -466,8 +465,8 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
             response.EnsureSuccessStatusCode();
             var status = await response.Content.ReadFromJsonAsync<UpdateStatusDto>(cancellationToken: TestContext.Current.CancellationToken);
-            status!.Status.Should().Be(UpdateStatusKind.Failed);
-            status.LastError.Should().Be($"Update failed. No update log found at {Path.Combine(tempDir.FullName, "update.log")}.");
+            Assert.Equal(UpdateStatusKind.Failed, status!.Status);
+            Assert.Equal($"Update failed. No update log found at {Path.Combine(tempDir.FullName, "update.log")}.", status.LastError);
         }
         finally
         {
@@ -515,11 +514,11 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
             response.EnsureSuccessStatusCode();
             var status = await response.Content.ReadFromJsonAsync<UpdateStatusDto>(cancellationToken: TestContext.Current.CancellationToken);
-            status!.Status.Should().Be(UpdateStatusKind.Ready);
-            status.AvailableVersion.Should().Be("2.3.4");
-            status.DownloadedAssetName.Should().Be("release.zip");
-            status.LastCheckedAt.Should().Be(new DateTimeOffset(2026, 11, 20, 10, 15, 30, TimeSpan.Zero));
-            status.LastError.Should().BeNull();
+            Assert.Equal(UpdateStatusKind.Ready, status!.Status);
+            Assert.Equal("2.3.4", status.AvailableVersion);
+            Assert.Equal("release.zip", status.DownloadedAssetName);
+            Assert.Equal(new DateTimeOffset(2026, 11, 20, 10, 15, 30, TimeSpan.Zero), status.LastCheckedAt);
+            Assert.Null(status.LastError);
         }
         finally
         {
@@ -547,7 +546,7 @@ public sealed class UpdateControllerIntegrationTests : IClassFixture<TestWebAppl
 
         var response = await client.PostAsJsonAsync("/api/setup/update/install/start", new UpdateStartRequest(false), cancellationToken: TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     private static Task WriteStatusAsync(string downloadPath, AutoUpdateStatusSnapshot snapshot)

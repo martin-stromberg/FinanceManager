@@ -36,7 +36,7 @@ public static class InitializationVisibilityProbe
     public static async Task AssertVisibleAsync(IPage page)
     {
         var errors = await page.EvaluateAsync<string>("() => sessionStorage.getItem('sessionVisibilityErrors') || '[]'");
-        errors.Should().Be("[]", "content that was already visible must not be hidden during initialization");
+        TestAssert.WithContext("content that was already visible must not be hidden during initialization", () => Assert.Equal("[]", errors));
         await Assertions.Expect(page.Locator(".app-shell")).ToBeVisibleAsync();
     }
 }

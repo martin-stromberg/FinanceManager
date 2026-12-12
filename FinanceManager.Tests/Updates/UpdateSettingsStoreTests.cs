@@ -1,6 +1,5 @@
 using FinanceManager.Shared.Dtos.Update;
 using FinanceManager.Web.Services.Updates;
-using FluentAssertions;
 using Microsoft.Extensions.Options;
 using msTools.Updater;
 
@@ -40,7 +39,7 @@ public sealed class UpdateSettingsStoreTests
                 30,
                 false), TestContext.Current.CancellationToken);
 
-            File.Exists(Path.Combine(packageStore.RootDirectory, "settings.json")).Should().BeTrue();
+            Assert.True(File.Exists(Path.Combine(packageStore.RootDirectory, "settings.json")));
         }
         finally
         {
@@ -65,10 +64,10 @@ public sealed class UpdateSettingsStoreTests
             var (restartedStore, _) = CreateStore(root.FullName);
             var settings = await restartedStore.GetAsync(TestContext.Current.CancellationToken);
 
-            settings.Enabled.Should().BeFalse();
-            settings.SourceCheckStartTime.Should().Be(new TimeOnly(21, 0));
-            settings.SourceCheckEndTime.Should().Be(new TimeOnly(5, 0));
-            settings.IncludePrereleases.Should().BeTrue();
+            Assert.False(settings.Enabled);
+            Assert.Equal(new TimeOnly(21, 0), settings.SourceCheckStartTime);
+            Assert.Equal(new TimeOnly(5, 0), settings.SourceCheckEndTime);
+            Assert.True(settings.IncludePrereleases);
         }
         finally
         {
@@ -109,10 +108,10 @@ public sealed class UpdateSettingsStoreTests
 
             var settings = await store.GetAsync(TestContext.Current.CancellationToken);
 
-            settings.ServiceName.Should().Be("FinanceManagerService");
-            settings.SourceCheckStartTime.Should().Be(new TimeOnly(20, 0));
-            settings.SourceCheckEndTime.Should().Be(new TimeOnly(6, 0));
-            settings.IncludePrereleases.Should().BeFalse();
+            Assert.Equal("FinanceManagerService", settings.ServiceName);
+            Assert.Equal(new TimeOnly(20, 0), settings.SourceCheckStartTime);
+            Assert.Equal(new TimeOnly(6, 0), settings.SourceCheckEndTime);
+            Assert.False(settings.IncludePrereleases);
         }
         finally
         {
@@ -135,9 +134,9 @@ public sealed class UpdateSettingsStoreTests
 
             var settings = await store.GetAsync(TestContext.Current.CancellationToken);
 
-            settings.SourceCheckStartTime.Should().Be(new TimeOnly(20, 0));
-            settings.SourceCheckEndTime.Should().Be(new TimeOnly(6, 0));
-            settings.IncludePrereleases.Should().BeFalse();
+            Assert.Equal(new TimeOnly(20, 0), settings.SourceCheckStartTime);
+            Assert.Equal(new TimeOnly(6, 0), settings.SourceCheckEndTime);
+            Assert.False(settings.IncludePrereleases);
         }
         finally
         {
@@ -176,9 +175,9 @@ public sealed class UpdateSettingsStoreTests
 
             var settings = await store.GetAsync(TestContext.Current.CancellationToken);
 
-            settings.SourceCheckStartTime.Should().Be(new TimeOnly(20, 0));
-            settings.SourceCheckEndTime.Should().Be(new TimeOnly(6, 0));
-            settings.IncludePrereleases.Should().BeFalse();
+            Assert.Equal(new TimeOnly(20, 0), settings.SourceCheckStartTime);
+            Assert.Equal(new TimeOnly(6, 0), settings.SourceCheckEndTime);
+            Assert.False(settings.IncludePrereleases);
         }
         finally
         {
@@ -215,14 +214,14 @@ public sealed class UpdateSettingsStoreTests
 
             store.ApplyToOptions(settings);
 
-            autoUpdateOptions.Enabled.Should().BeTrue();
-            autoUpdateOptions.SourceCheck.Interval.Should().Be(AutoUpdateOptionsMapper.DailySourceCheckIntervalMinutes);
-            autoUpdateOptions.SourceCheck.TimeRanges.Should().HaveCount(14);
-            autoUpdateOptions.ServiceName.Should().Be("FinanceManagerService");
-            autoUpdateOptions.DownloadPath.Should().Be("custom-updates");
-            autoUpdateOptions.HealthTimeoutSeconds.Should().Be(200);
-            autoUpdateOptions.ScheduledInstallTime.Should().Be(new TimeOnly(3, 0));
-            autoUpdateOptions.AllowPrereleaseUpdates.Should().BeTrue();
+            Assert.True(autoUpdateOptions.Enabled);
+            Assert.Equal(AutoUpdateOptionsMapper.DailySourceCheckIntervalMinutes, autoUpdateOptions.SourceCheck.Interval);
+            Assert.Equal(14, (autoUpdateOptions.SourceCheck.TimeRanges).Count());
+            Assert.Equal("FinanceManagerService", autoUpdateOptions.ServiceName);
+            Assert.Equal("custom-updates", autoUpdateOptions.DownloadPath);
+            Assert.Equal(200, autoUpdateOptions.HealthTimeoutSeconds);
+            Assert.Equal(new TimeOnly(3, 0), autoUpdateOptions.ScheduledInstallTime);
+            Assert.True(autoUpdateOptions.AllowPrereleaseUpdates);
         }
         finally
         {

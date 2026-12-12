@@ -8,8 +8,8 @@
 @if (_spec != null && _visible)
 {
     <div class="split-center" @onclick="(()=> CloseOverlay())">
-        <div class="split-dialog" style="max-width:@GetOverlayMaxWidth();" @onclick:stopPropagation="true">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem;">
+        <div class="split-dialog @FmWidthTokens.GetOverlayWidthClass(GetOverlayMaxWidth())" @onclick:stopPropagation="true">
+            <div class="dialog-header">
               <div class="overlay-header">
                 @* Prefer 'Title' parameter passed in UiOverlaySpec.Parameters; fallback to Attachments_Title *@
                 @{

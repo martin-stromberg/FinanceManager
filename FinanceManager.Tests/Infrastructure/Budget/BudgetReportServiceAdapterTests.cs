@@ -9,7 +9,6 @@ using FinanceManager.Shared.Dtos.Contacts;
 using FinanceManager.Shared.Dtos.Postings;
 using FinanceManager.Shared.Dtos.SavingsPlans;
 using FinanceManager.Shared.Dtos.Securities;
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
@@ -93,7 +92,7 @@ public sealed class BudgetReportServiceAdapterTests
         var service = CreateService();
         var result = await service.GetRawDataAsync(Guid.NewGuid(), new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), BudgetReportDateBasis.BookingDate, CancellationToken.None);
 
-        result.Should().BeSameAs(cached);
+        Assert.Same(cached, result);
         _categories.Verify(x => x.ListAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -160,11 +159,11 @@ public sealed class BudgetReportServiceAdapterTests
         // The category's own Budgeted* fields reflect only rules attached directly to the category;
         // this scenario has a purpose-level rule, so the category's own amount stays 0 while the
         // purpose row underneath it carries the -500 budget and the matched posting.
-        var housing = result.Categories.Should().ContainSingle(c => c.CategoryName == "Housing").Subject;
-        housing.BudgetedExpense.Should().Be(0m);
-        var rentPurpose = housing.Purposes.Should().ContainSingle(p => p.PurposeName == "Rent").Subject;
-        rentPurpose.BudgetedExpense.Should().Be(-500m);
-        rentPurpose.Postings.Should().ContainSingle(p => p.Amount == -500m && p.IsValuedForBudgetPurpose);
+        var housing = Assert.Single(result.Categories, c => c.CategoryName == "Housing");
+        Assert.Equal(0m, housing.BudgetedExpense);
+        var rentPurpose = Assert.Single(housing.Purposes, p => p.PurposeName == "Rent");
+        Assert.Equal(-500m, rentPurpose.BudgetedExpense);
+        Assert.Single(rentPurpose.Postings, p => p.Amount == -500m && p.IsValuedForBudgetPurpose);
         _cacheService.Verify(x => x.SetBudgetReportRawDataAsync(ownerUserId, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), BudgetReportDateBasis.BookingDate, result, false, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -201,8 +200,8 @@ public sealed class BudgetReportServiceAdapterTests
         var service = CreateService();
         var kpi = await service.GetMonthlyKpiAsync(ownerUserId, new DateOnly(2026, 2, 1), BudgetReportDateBasis.BookingDate, CancellationToken.None);
 
-        kpi.PlannedIncome.Should().Be(3000m);
-        kpi.ActualIncome.Should().Be(3000m);
-        kpi.ActualResult.Should().Be(3000m);
+        Assert.Equal(3000m, kpi.PlannedIncome);
+        Assert.Equal(3000m, kpi.ActualIncome);
+        Assert.Equal(3000m, kpi.ActualResult);
     }
 }

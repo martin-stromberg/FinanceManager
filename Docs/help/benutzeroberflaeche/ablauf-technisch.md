@@ -118,16 +118,17 @@ Beteiligte Komponenten:
 
 ### 8. Globale Ladeleiste
 
-Die globale Ladeleiste wird als wiederverwendbare Blazor-Komponente aus `msTools.Web.Blazor` im Dokumentrahmen gerendert. FinanceManager konfiguriert Farben, Höhe, Z-Index und mobile Positionierung hostseitig über `AddLoadingBar(...)`. Native Klick- und Submit-Listener in `financeManager.js` erkennen relevante interne Navigationen und Formularvorgänge frühzeitig; die JavaScript-Schicht liest die Farbpalette aus der gerenderten Komponente und definiert keine projektspezifischen Farben mehr. `MainLayout` startet die Leiste zusätzlich über `RegisterLocationChangingHandler` und beendet sie über `LocationChanged`; Validierungs- und Abschlussfälle stoppen sie ebenfalls über die JavaScript-Schnittstelle. Länger laufende Blazor-Aktionen werden über `LoadingBarService.RunAsync(...)` zentral umschlossen, damit auch komponenteninterne Ladevorgänge wie der Budgetbericht dieselbe globale Anzeige nutzen.
+Die globale Ladeleiste wird als lokale CSP-kompatible Blazor-Komponente im Dokumentrahmen gerendert. FinanceManager konfiguriert Element-ID, Farbpalette und die unterstützte Geometrie zentral über `AddLoadingBar(...)`; Höhe, Z-Index und mobile Positionierung stehen in `app.LoadingBar.css` statt in Inline-Styles. Native Klick- und Submit-Listener in `financeManager.js` erkennen relevante interne Navigationen und Formularvorgänge frühzeitig; die JavaScript-Schicht liest die Farbpalette aus der gerenderten Komponente und definiert keine projektspezifischen Farben mehr. `MainLayout` startet die Leiste zusätzlich über `RegisterLocationChangingHandler` und beendet sie über `LocationChanged`; Validierungs- und Abschlussfälle stoppen sie ebenfalls über die JavaScript-Schnittstelle. Länger laufende Blazor-Aktionen werden über `LoadingBarService.RunAsync(...)` zentral umschlossen, damit auch komponenteninterne Ladevorgänge wie der Budgetbericht dieselbe globale Anzeige nutzen.
 
 Beteiligte Komponenten:
-- `msTools.Web.Blazor/LoadingBar.razor` — rendert die eindeutige Ladeleisten-Instanz als wiederverwendbare Komponente.
-- `msTools.Web.Blazor/LoadingBarService.cs` — kapselt Start/Stop für Blazor-seitige async-Aktionen.
-- `msTools.Web.Blazor/LoadingBarOptions.cs` — definiert hostseitige Darstellungseinstellungen wie Farben, Höhe, Z-Index und mobile Positionierung.
-- `FinanceManager.Web/Components/App.razor` — bindet die Komponente und das globale Skript ein.
+- `FinanceManager.Web/Components/Shared/LoadingBar.razor` — rendert die eindeutige Ladeleisten-Instanz als lokale Komponente.
+- `FinanceManager.Web/Services/LoadingBarService.cs` — kapselt Start/Stop für Blazor-seitige async-Aktionen.
+- `FinanceManager.Web/Services/LoadingBarOptions.cs` — definiert hostseitige Darstellungseinstellungen wie Farben sowie das validierte Geometrieprofil.
+- `FinanceManager.Web/wwwroot/css/app.LoadingBar.css` — enthält Höhe, Positionierung, z-index, Sweep-Gradient und Animation ohne Inline-Styles.
+- `FinanceManager.Web/Components/App.razor` — bindet die Komponente, das Stylesheet und das globale Skript ein.
 - `FinanceManager.Web/Components/Layout/MainLayout.razor` — startet und beendet die Leiste beim Blazor-Navigationszyklus.
 - `FinanceManager.Web/Components/Shared/Ribbon.razor` — führt Ribbon-Aktionen über die zentrale Ladeleisten-Abstraktion aus.
-- `FinanceManager.Web/ProgramExtensions.cs` — registriert `AddLoadingBar(...)` mit der FinanceManager-Farbpalette.
+- `FinanceManager.Web/Extensions/CoreServicesExtensions.cs` — registriert `AddLoadingBar(...)` mit der FinanceManager-Farbpalette.
 - `FinanceManager.Web/wwwroot/js/financeManager.js` — stellt `financeManager.loadingBar.start`, `restart` und `stop` bereit, erkennt globale Browserereignisse und verhindert doppelte Listener.
 
 ### 9. Bestätigungsdialog oberhalb von Overlays
@@ -203,7 +204,7 @@ Beteiligte Komponenten:
 - Schlägt ein geschützter API-Aufruf mit `401 Unauthorized` fehl, veröffentlicht `ApiClient` ein zentrales Authentifizierungssignal. `AuthRedirect` behandelt dieses Signal unabhängig vom aufrufenden Seitenbaustein und leitet einmalig auf `/login` weiter.
 - Zusätzlich wirft `ApiClient` bei Authentifizierungsfehlern eine `ApiAuthenticationRequiredException` (Spezialisierung von `HttpRequestException`). Tritt sie während des serverseitigen Vorrenderns (Prerendering) auf – etwa bei einem vollständigen Seitenaufruf oder Browser-Neustart mit abgelaufenem Token – wandelt die `AuthenticationRedirectMiddleware` die Ausnahme in einen `302`-Redirect auf `/login?returnUrl=<aktuelle Route>` um, statt die generische Fehlerseite zu zeigen. API- und Blazor-Framework-Pfade, öffentliche Routen sowie Nicht-GET-Anfragen werden dabei nicht umgeleitet, sondern an die reguläre Fehlerbehandlung weitergereicht.
 - Vor der Weiterleitung wird aus der aktuellen Navigation ein relatives internes Ziel mit Pfad, Querystring und Fragment gebildet und als URL-kodierter `returnUrl` an die Login-Seite übergeben. Öffentliche Routen, API-Routen, absolute oder externe Ziele sowie `/login`, `/register` und `/error` werden nicht als Rückkehrziel verwendet.
-- Nach erfolgreicher Anmeldung validiert `Login` den optionalen `returnUrl` und navigiert genau einmal zu diesem Ziel. Fehlt das Ziel oder wird es abgelehnt, erfolgt die Navigation zu `/`. Die Validierung verhindert damit auch eine externe Weiterleitung.
+- Nach erfolgreicher Anmeldung validiert `Login` den optionalen `returnUrl` und navigiert genau einmal zu diesem Ziel. Fehlt das Ziel oder wird es abgelehnt, erfolgt die Navigation zu `/`. Die Validierung verhindert damit auch eine externe Weiterleitung. Die Navigation erfolgt zwingend als vollständiger Dokumentenreload (`forceLoad: true`): Er erzeugt einen neuen authentifizierten Prerender-Request, der den Token-Handoff (`PersistedTokenKey`) in einen frischen interaktiven Circuit serialisiert. Dieser Reload-/Prerender-Handoff ist der unterstützte Post-Login-Pfad; Enhanced Navigation nach dem Login ist nicht Teil dieses Vertrags, weil dabei der unauthentifizierte Circuit-Scope erhalten bliebe.
 - `403 Forbidden` führt nur bei einem ausdrücklich als Authentifizierungsfehler gekennzeichneten API-Signal zur Login-Weiterleitung. Gewöhnliche Fach- oder Berechtigungsfehler bleiben im normalen Fehlerpfad.
 - Bei nicht initialisiertem Browserkontext wirft `PlaywrightWebAppFixture.CreateSessionAsync(...)` eine `InvalidOperationException`.
 - In UI-Komponenten bleiben bestehende Fallbacks aktiv (z. B. Laden/Leerzustände und defensive `try/catch`-Abschnitte bei JS-Interop).

@@ -1,6 +1,5 @@
 using System.Net;
 using FinanceManager.Shared;
-using FluentAssertions;
 
 namespace FinanceManager.Tests.ApiClientTests;
 
@@ -25,10 +24,10 @@ public sealed class ApiClientUserSettingsTests
 
         var result = await api.UserSettings_ChangePasswordAsync(request, TestContext.Current.CancellationToken);
 
-        result.Should().BeTrue();
-        capturedRequest.Should().NotBeNull();
-        capturedRequest!.Method.Should().Be(HttpMethod.Put);
-        capturedRequest.RequestUri!.AbsolutePath.Should().Be("/api/user/settings/password");
+        Assert.True(result);
+        Assert.NotNull(capturedRequest);
+        Assert.Equal(HttpMethod.Put, capturedRequest!.Method);
+        Assert.Equal("/api/user/settings/password", capturedRequest.RequestUri!.AbsolutePath);
     }
 
     /// <summary>Verifies a rejected password change returns false and surfaces the server error message via LastError.</summary>
@@ -43,8 +42,8 @@ public sealed class ApiClientUserSettingsTests
 
         var result = await api.UserSettings_ChangePasswordAsync(request, TestContext.Current.CancellationToken);
 
-        result.Should().BeFalse();
-        api.LastError.Should().Be("The current password is not correct.");
-        api.LastErrorCode.Should().Be("Err_InvalidCurrentPassword");
+        Assert.False(result);
+        Assert.Equal("The current password is not correct.", api.LastError);
+        Assert.Equal("Err_InvalidCurrentPassword", api.LastErrorCode);
     }
 }

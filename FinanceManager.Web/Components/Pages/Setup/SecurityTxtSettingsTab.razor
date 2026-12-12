@@ -11,7 +11,7 @@
 else
 {
     <div class="setup-tab setup-securitytxt-tab">
-        <h4 style="margin-top:0;">@Localizer["SetupSecurityTxt_Title"]</h4>
+        <h4 class="tab-heading">@Localizer["SetupSecurityTxt_Title"]</h4>
 
         @if (_vm is null)
         {
@@ -23,7 +23,7 @@ else
         }
         else
         {
-            <fieldset class="form-grid" disabled="@_vm.Busy" style="border:0;padding:0;margin:0;min-width:0;">
+            <fieldset class="form-grid setup-securitytxt-fieldset" disabled="@_vm.Busy">
                 <div class="form-row"><label for="securitytxt-contact">@Localizer["SetupSecurityTxt_Label_Contact"]</label><input id="securitytxt-contact" @bind="_vm.Model.Contact" @bind:after="_vm.OnChanged" /></div>
                 <div class="form-row"><label for="securitytxt-expires">@Localizer["SetupSecurityTxt_Label_Expires"]</label><input id="securitytxt-expires" type="datetime-local" value="@_vm.ExpiresText" @onchange="OnExpiresChanged" /></div>
                 <div class="form-row"><label for="securitytxt-canonical">@Localizer["SetupSecurityTxt_Label_Canonical"]</label><input id="securitytxt-canonical" @bind="_vm.Model.Canonical" @bind:after="_vm.OnChanged" /></div>

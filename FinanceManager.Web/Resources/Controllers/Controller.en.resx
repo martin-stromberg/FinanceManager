@@ -106,6 +106,9 @@
 	<data name="API_Auth_Err_InvalidCredentials" xml:space="preserve">
 		<value>Username or password is invalid.</value>
 	</data>
+	<data name="API_Auth_Err_LoginRateLimited" xml:space="preserve">
+		<value>Too many sign-in attempts. Please try again later.</value>
+	</data>
 	<data name="API_Auth_Err_RegistrationDisabled" xml:space="preserve">
 		<value>Registration is not available.</value>
 	</data>

@@ -15,7 +15,6 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Moq;
-using msTools.Web.Blazor;
 using System;
 using System.Globalization;
 using System.Linq;
@@ -497,6 +496,7 @@ namespace FinanceManager.Tests.Components
             Services.AddLocalization(options => options.ResourcesPath = "Resources");
             Services.AddSingleton(typeof(IStringLocalizer<Pages>), new PagesStringLocalizer());
             Services.AddSingleton<ICurrentUserService>(new TestCurrentUserService { IsAuthenticated = false });
+            Services.AddSingleton<FinanceManager.Web.Services.IFmCssVarsInterop, FinanceManager.Tests.TestHelpers.NoOpFmCssVarsInterop>();
         }
 
         /// <summary>

@@ -1,5 +1,4 @@
 using FinanceManager.Application.Securities.ReturnAnalysis;
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanceManager.Tests.Securities;
@@ -31,7 +30,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTotalReturn(invested, marketValue, dividends);
 
         // Assert
-        result.Should().Be(0.25m);
+        Assert.Equal(0.25m, result);
     }
 
     /// <summary>
@@ -50,7 +49,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTotalReturn(invested, marketValue, dividends);
 
         // Assert
-        result.Should().Be(-0.20m);
+        Assert.Equal(-0.20m, result);
     }
 
     /// <summary>
@@ -63,7 +62,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTotalReturn(0m, 500m, 0m);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -82,7 +81,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTotalReturn(invested, marketValue, dividends);
 
         // Assert
-        result.Should().Be(0.10m);
+        Assert.Equal(0.10m, result);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -102,7 +101,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTwr(periods);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -127,7 +126,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTwr(periods);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -151,7 +150,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTwr(periods);
 
         // Assert
-        result.Should().BeApproximately(0.10m, 0.0001m);
+        TestAssert.EqualWithinTolerance(0.10m, result, 0.0001m);
     }
 
     /// <summary>
@@ -181,7 +180,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTwr(periods);
 
         // Assert
-        result.Should().BeApproximately(0.21m, 0.0001m);
+        TestAssert.EqualWithinTolerance(0.21m, result, 0.0001m);
     }
 
     /// <summary>
@@ -212,7 +211,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTwr(periods);
 
         // Assert
-        result.Should().BeApproximately(0.10m, 0.0001m);
+        TestAssert.EqualWithinTolerance(0.10m, result, 0.0001m);
     }
 
     /// <summary>
@@ -238,7 +237,7 @@ public sealed class ReturnCalculationServiceTests
 
         // Assert
         // (1150 - 1000 - 100) / (1000 + 0.5*100) = 50 / 1050 ≈ 0.047619
-        result.Should().BeApproximately(50m / 1050m, 0.0001m);
+        TestAssert.EqualWithinTolerance(50m / 1050m, result, 0.0001m);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -262,7 +261,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateIrr(cashflows);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -283,8 +282,8 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateIrr(cashflows);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Value.Should().BeApproximately(0.10m, 0.001m);
+        Assert.NotNull(result);
+        TestAssert.EqualWithinTolerance(0.10m, result!.Value, 0.001m);
     }
 
     /// <summary>
@@ -306,8 +305,8 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateIrr(cashflows);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Value.Should().BeGreaterThan(0m);
+        Assert.NotNull(result);
+        TestAssert.GreaterThan(result!.Value, 0m);
     }
 
     /// <summary>
@@ -346,7 +345,7 @@ public sealed class ReturnCalculationServiceTests
 
         // The method must not throw; it should return either a value or null
         Action act = () => _sut.CalculateIrr(pathological, maxIterations: 2);
-        act.Should().NotThrow();
+        TestAssert.DoesNotThrow(act);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -368,8 +367,8 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateCagr(start, end, years);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Value.Should().BeApproximately(0.10m, 0.0001m);
+        Assert.NotNull(result);
+        TestAssert.EqualWithinTolerance(0.10m, result!.Value, 0.0001m);
     }
 
     /// <summary>
@@ -382,7 +381,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateCagr(0m, 1_000m, 2.0);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -395,7 +394,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateCagr(1_000m, 1_100m, 0.0);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -413,8 +412,8 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateCagr(start, end, years);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Value.Should().BeApproximately(-0.19m, 0.0001m);
+        Assert.NotNull(result);
+        TestAssert.EqualWithinTolerance(-0.19m, result!.Value, 0.0001m);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -431,7 +430,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateVolatility([100m]);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -447,8 +446,8 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateVolatility(prices);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Value.Should().Be(0m);
+        Assert.NotNull(result);
+        Assert.Equal(0m, result!.Value);
     }
 
     /// <summary>
@@ -464,8 +463,8 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateVolatility(prices);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Value.Should().BeGreaterThan(0m);
+        Assert.NotNull(result);
+        TestAssert.GreaterThan(result!.Value, 0m);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -482,7 +481,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateMaxDrawdown([100m]);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -498,8 +497,8 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateMaxDrawdown(values);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Value.Should().Be(0m);
+        Assert.NotNull(result);
+        Assert.Equal(0m, result!.Value);
     }
 
     /// <summary>
@@ -515,8 +514,8 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateMaxDrawdown(values);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Value.Should().BeApproximately(-0.25m, 0.0001m);
+        Assert.NotNull(result);
+        TestAssert.EqualWithinTolerance(-0.25m, result!.Value, 0.0001m);
     }
 
     /// <summary>
@@ -532,8 +531,8 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateMaxDrawdown(values);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Value.Should().BeLessThan(0m);
+        Assert.NotNull(result);
+        TestAssert.LessThan(result!.Value, 0m);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -555,8 +554,8 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateSharpeRatio(annualisedReturn, riskFree, volatility);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Value.Should().BeApproximately(0.5m, 0.0001m);
+        Assert.NotNull(result);
+        TestAssert.EqualWithinTolerance(0.5m, result!.Value, 0.0001m);
     }
 
     /// <summary>
@@ -569,7 +568,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateSharpeRatio(0.10m, 0.04m, 0m);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -588,9 +587,9 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateSharpeRatio(annualisedReturn, riskFree, volatility);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Value.Should().BeLessThan(0m);
-        result!.Value.Should().BeApproximately(-0.2m, 0.0001m);
+        Assert.NotNull(result);
+        TestAssert.LessThan(result!.Value, 0m);
+        TestAssert.EqualWithinTolerance(-0.2m, result!.Value, 0.0001m);
     }
 
     /// <summary>
@@ -608,7 +607,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateSharpeRatio(annualisedReturn, riskFreeRate, volatility);
 
         // Assert
-        result.Should().Be(0m);
+        Assert.Equal(0m, result);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -630,7 +629,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateDividendYield(totalDividends, investedCapital);
 
         // Assert
-        result.Should().Be(0.05m);
+        Assert.Equal(0.05m, result);
     }
 
     /// <summary>
@@ -643,7 +642,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateDividendYield(50m, 0m);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -656,7 +655,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateDividendYield(0m, 1_000m);
 
         // Assert
-        result.Should().Be(0m);
+        Assert.Equal(0m, result);
     }
 
     /// <summary>
@@ -673,7 +672,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateDividendYield(totalDividends, investedCapital);
 
         // Assert
-        result.Should().Be(-0.03m);
+        Assert.Equal(-0.03m, result);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -694,7 +693,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTaxRate(totalTaxes, grossReturn);
 
         // Assert
-        result.Should().Be(0.20m);
+        Assert.Equal(0.20m, result);
     }
 
     /// <summary>
@@ -707,7 +706,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTaxRate(20m, 0m);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -720,7 +719,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTaxRate(0m, 200m);
 
         // Assert
-        result.Should().Be(0m);
+        Assert.Equal(0m, result);
     }
 
     /// <summary>
@@ -738,7 +737,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTaxRate(totalTaxes, grossReturn);
 
         // Assert – 10 / 200 = 0.05
-        result.Should().Be(0.05m);
+        Assert.Equal(0.05m, result);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -762,7 +761,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTotalReturn(invested, marketValue, netDividends);
 
         // Assert
-        result.Should().Be(0.08m);
+        Assert.Equal(0.08m, result);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -782,7 +781,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateIrr(cashflows);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -795,7 +794,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateIrr(Array.Empty<CashflowPoint>());
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -808,7 +807,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateIrr(null!);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -828,7 +827,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateIrr(cashflows);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -845,7 +844,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateCagr(1_000m, 1_500m, -1.0);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -858,7 +857,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateCagr(1_000m, -500m, 1.5);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -875,7 +874,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateVolatility(null!);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -894,7 +893,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateVolatility(prices);
 
         // Assert – default 0.0 entries still satisfy !NaN && !Infinity, so validCount ≥ 2 → 0 returned
-        result.Should().Be(0m);
+        Assert.Equal(0m, result);
     }
 
     /// <summary>
@@ -912,7 +911,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateVolatility(prices);
 
         // Assert – documents BUG-2: factual minimum is 3 prices, not 2
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -929,7 +928,8 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateVolatility(prices);
 
         // Assert
-        result.Should().NotBeNull().And.BeGreaterThan(0m);
+        Assert.NotNull(result);
+        TestAssert.GreaterThan(result!.Value, 0m);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -946,7 +946,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTwr(null!);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -967,7 +967,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateTwr(periods);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -984,7 +984,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateMaxDrawdown(null!);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -1000,7 +1000,7 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateMaxDrawdown(values);
 
         // Assert
-        result.Should().Be(0m);
+        Assert.Equal(0m, result);
     }
 
     /// <summary>
@@ -1019,6 +1019,6 @@ public sealed class ReturnCalculationServiceTests
         decimal? result = _sut.CalculateMaxDrawdown(values);
 
         // Assert
-        result.Should().Be(0m);
+        Assert.Equal(0m, result);
     }
 }

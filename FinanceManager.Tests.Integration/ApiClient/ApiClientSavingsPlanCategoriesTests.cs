@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -47,33 +46,33 @@ public class ApiClientSavingsPlanCategoriesTests : IClassFixture<TestWebApplicat
 
         // initial list
         var list = await api.SavingsPlanCategories_ListAsync(TestContext.Current.CancellationToken);
-        list.Should().NotBeNull();
+        Assert.NotNull(list);
 
         // create
         var created = await api.SavingsPlanCategories_CreateAsync(new SavingsPlanCategoryDto { Name = "CatA" }, TestContext.Current.CancellationToken);
-        created.Should().NotBeNull();
-        created!.Name.Should().Be("CatA");
+        Assert.NotNull(created);
+        Assert.Equal("CatA", created!.Name);
 
         // get
         var got = await api.SavingsPlanCategories_GetAsync(created.Id, TestContext.Current.CancellationToken);
-        got.Should().NotBeNull();
-        got!.Id.Should().Be(created.Id);
+        Assert.NotNull(got);
+        Assert.Equal(created.Id, got!.Id);
 
         // update
         var updated = await api.SavingsPlanCategories_UpdateAsync(created.Id, new SavingsPlanCategoryDto { Name = "CatB" }, TestContext.Current.CancellationToken);
-        updated.Should().NotBeNull();
-        updated!.Name.Should().Be("CatB");
+        Assert.NotNull(updated);
+        Assert.Equal("CatB", updated!.Name);
 
         // set/clear symbol (no actual attachment, just expect not found=false semantics)
         var setOk = await api.SavingsPlanCategories_SetSymbolAsync(created.Id, Guid.NewGuid(), TestContext.Current.CancellationToken);
-        setOk.Should().BeTrue();
+        Assert.True(setOk);
         var clearOk = await api.SavingsPlanCategories_ClearSymbolAsync(created.Id, TestContext.Current.CancellationToken);
-        clearOk.Should().BeTrue();
+        Assert.True(clearOk);
 
         // delete
         var del = await api.SavingsPlanCategories_DeleteAsync(created.Id, TestContext.Current.CancellationToken);
-        del.Should().BeTrue();
+        Assert.True(del);
         var gone = await api.SavingsPlanCategories_GetAsync(created.Id, TestContext.Current.CancellationToken);
-        gone.Should().BeNull();
+        Assert.Null(gone);
     }
 }

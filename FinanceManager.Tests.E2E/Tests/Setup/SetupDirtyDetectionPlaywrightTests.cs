@@ -40,7 +40,7 @@ public sealed class SetupDirtyDetectionPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         var toggle = page.Locator("button.setup-section-toggle").Filter(new LocatorFilterOptions { HasTextRegex = new System.Text.RegularExpressions.Regex("^(Kontoauszüge|Statements)") });
-        (await toggle.CountAsync()).Should().Be(1);
+        Assert.Equal(1, (await toggle.CountAsync()));
         await ExpandSectionAsync(page, toggle);
 
         var section = page.Locator("section.setup-section-accordion-item").Filter(new LocatorFilterOptions { Has = toggle });
@@ -120,7 +120,7 @@ public sealed class SetupDirtyDetectionPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         var toggle = page.Locator("button.setup-section-toggle").Filter(new LocatorFilterOptions { HasTextRegex = new System.Text.RegularExpressions.Regex("^(Renditeanalyse|Return analysis)", System.Text.RegularExpressions.RegexOptions.IgnoreCase) });
-        (await toggle.CountAsync()).Should().Be(1);
+        Assert.Equal(1, (await toggle.CountAsync()));
         await ExpandSectionAsync(page, toggle);
 
         var section = page.Locator("section.setup-section-accordion-item").Filter(new LocatorFilterOptions { Has = toggle });
@@ -182,7 +182,8 @@ public sealed class SetupDirtyDetectionPlaywrightTests
             }
         }
 
-        (await toggle.GetAttributeAsync("aria-expanded")).Should().NotBeNull("the section must expand after clicking the toggle");
+        await TestAssert.WithContextAsync("the section must expand after clicking the toggle", async () =>
+        Assert.NotNull((await toggle.GetAttributeAsync("aria-expanded"))));
     }
 
     private async Task<PlaywrightBrowserSession> LoginAsAdminAsync(string locale)

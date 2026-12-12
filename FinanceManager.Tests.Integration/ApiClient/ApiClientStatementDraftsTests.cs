@@ -1,6 +1,5 @@
 using FinanceManager.Shared.Dtos.Budget;
 using FinanceManager.Shared.Dtos.Statements;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -70,13 +69,13 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
 
         var analysis = await api.StatementDrafts_ProcessMassImportAsync(analyzeRequest, TestContext.Current.CancellationToken);
 
-        analysis.Should().NotBeNull();
-        analysis!.RequiresConfirmation.Should().BeTrue();
-        analysis.DialogRequired.Should().BeTrue();
-        analysis.Files.Should().ContainSingle();
-        analysis.Files[0].FileId.Should().Be(fileId);
-        analysis.Files[0].FileType.Should().Be(MassImportFileType.Unknown);
-        analysis.Files[0].ExecutionStatus.Should().Be(MassImportFileExecutionStatus.Pending);
+        Assert.NotNull(analysis);
+        Assert.True(analysis!.RequiresConfirmation);
+        Assert.True(analysis.DialogRequired);
+        Assert.Single(analysis.Files);
+        Assert.Equal(fileId, analysis.Files[0].FileId);
+        Assert.Equal(MassImportFileType.Unknown, analysis.Files[0].FileType);
+        Assert.Equal(MassImportFileExecutionStatus.Pending, analysis.Files[0].ExecutionStatus);
 
         var confirmRequest = new MassImportBatchRequestDto
         {
@@ -95,11 +94,11 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
 
         var execution = await api.StatementDrafts_ProcessMassImportAsync(confirmRequest, TestContext.Current.CancellationToken);
 
-        execution.Should().NotBeNull();
-        execution!.RequiresConfirmation.Should().BeFalse();
-        execution.Files.Should().ContainSingle();
-        execution.Files[0].ExecutionStatus.Should().Be(MassImportFileExecutionStatus.Skipped);
-        execution.Files[0].DecisionSource.Should().Be(MassImportDecisionSource.UserConfirmed);
+        Assert.NotNull(execution);
+        Assert.False(execution!.RequiresConfirmation);
+        Assert.Single(execution.Files);
+        Assert.Equal(MassImportFileExecutionStatus.Skipped, execution.Files[0].ExecutionStatus);
+        Assert.Equal(MassImportDecisionSource.UserConfirmed, execution.Files[0].DecisionSource);
     }
 
     /// <summary>
@@ -137,8 +136,8 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
 
         // Initially no drafts
         var open = await api.StatementDrafts_ListOpenAsync(0, 3, TestContext.Current.CancellationToken);
-        open.Should().NotBeNull();
-        open.Should().BeEmpty();
+        Assert.NotNull(open);
+        Assert.Empty(open);
 
         // Upload
         var csv = "Umsatzanzeige;Datei erstellt am: 02.12.2025 19:04\r\n" +
@@ -157,21 +156,21 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
             "02.12.2025;02.12.2025;Testempfänger;Überweisung;Ihr Einkauf;2.776,45;EUR;-206,44;EUR\r\n";
         using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
         var upload = await api.StatementDrafts_UploadAsync(ms, "statement.csv", TestContext.Current.CancellationToken);
-        upload.Should().NotBeNull();
+        Assert.NotNull(upload);
         var first = upload!.FirstDraft;
-        first.Should().NotBeNull();
-        first!.DetectedAccountId.Should().Be(accountId);
+        Assert.NotNull(first);
+        Assert.Equal(accountId, first!.DetectedAccountId);
 
         // List open drafts should have one
         open = await api.StatementDrafts_ListOpenAsync(0, 3, TestContext.Current.CancellationToken);
-        open.Should().HaveCount(1);
+        Assert.Equal(1, (open).Count());
 
         // Get detail
         var detail = await api.StatementDrafts_GetAsync(first!.DraftId, ct: TestContext.Current.CancellationToken);
-        detail.Should().NotBeNull();
-        detail!.DraftId.Should().Be(first!.DraftId);
-        detail.Entries.Should().NotBeNull();
-        detail.Entries.Count.Should().BeGreaterThan(0);
+        Assert.NotNull(detail);
+        Assert.Equal(first!.DraftId, detail!.DraftId);
+        Assert.NotNull(detail.Entries);
+        TestAssert.GreaterThan(detail.Entries.Count, 0);
 
         // Switch account
         var secondAccount = await api.CreateAccountAsync(new AccountCreateRequest(
@@ -184,26 +183,26 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
                 SavingsPlanExpectation: SavingsPlanExpectation.Optional,
                 SecurityProcessingEnabled: true), TestContext.Current.CancellationToken);
         var afterAccount = await api.StatementDrafts_SetAccountAsync(first.DraftId, secondAccount.Id, TestContext.Current.CancellationToken);
-        afterAccount.Should().NotBeNull();
-        afterAccount!.DetectedAccountId.Should().Be(secondAccount.Id);
+        Assert.NotNull(afterAccount);
+        Assert.Equal(secondAccount.Id, afterAccount!.DetectedAccountId);
 
         // Add a manual entry
         var added = await api.StatementDrafts_AddEntryAsync(first.DraftId, new StatementDraftAddEntryRequest(DateTime.UtcNow.Date, 10.00m, "Manual"), TestContext.Current.CancellationToken);
-        added.Should().NotBeNull();
-        added!.Entries.Should().NotBeNull();
-        added!.Entries.Any(e => e.Subject == "Manual").Should().BeTrue();
+        Assert.NotNull(added);
+        Assert.NotNull(added!.Entries);
+        Assert.True(added!.Entries.Any(e => e.Subject == "Manual"));
 
         // Validate draft
         var val = await api.StatementDrafts_ValidateAsync(first.DraftId, TestContext.Current.CancellationToken);
-        val.Should().NotBeNull();
-        val!.DraftId.Should().Be(first.DraftId);
+        Assert.NotNull(val);
+        Assert.Equal(first.DraftId, val!.DraftId);
 
         // Attempt booking (expect warning/error due to missing contact on first entry)
         var book = await api.StatementDrafts_BookAsync(first.DraftId, forceWarnings: false, ct: TestContext.Current.CancellationToken);
-        book.Should().NotBeNull();
-        book!.Success.Should().BeFalse();
-        book.HasWarnings.Should().BeFalse();
-        book.Validation.Messages.Any(m => m.Code == "ENTRY_NO_CONTACT" || m.Message.Contains("Kein Kontakt")).Should().BeTrue();
+        Assert.NotNull(book);
+        Assert.False(book!.Success);
+        Assert.False(book.HasWarnings);
+        Assert.True(book.Validation.Messages.Any(m => m.Code == "ENTRY_NO_CONTACT" || m.Message.Contains("Kein Kontakt")));
 
         // Assign a contact to the first entry then re-book
         var firstEntryId = detail.Entries.First().Id;
@@ -214,19 +213,19 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
             Type: ContactType.Other,
             CategoryId: null,
             IsPaymentIntermediary: false), TestContext.Current.CancellationToken);
-        contact.Should().NotBeNull();
+        Assert.NotNull(contact);
         var assign = await api.StatementDrafts_SetEntryContactAsync(first.DraftId, firstEntryId, new StatementDraftSetContactRequest(contact!.Id), TestContext.Current.CancellationToken);
-        assign.Should().NotBeNull();
-        assign.ContactId.Should().Be(contact.Id);
+        Assert.NotNull(assign);
+        Assert.Equal(contact.Id, assign.ContactId);
 
         var book2 = await api.StatementDrafts_BookAsync(first.DraftId, forceWarnings: true, ct: TestContext.Current.CancellationToken);
-        book2.Should().NotBeNull();
-        book2!.Success.Should().BeTrue();
+        Assert.NotNull(book2);
+        Assert.True(book2!.Success);
 
         // After successful booking, the draft should be gone
         open = await api.StatementDrafts_ListOpenAsync(0, 3, TestContext.Current.CancellationToken);
-        open.Should().NotBeNull();
-        open.Should().BeEmpty();
+        Assert.NotNull(open);
+        Assert.Empty(open);
     }
 
     /// <summary>
@@ -268,20 +267,20 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
                   "02.12.2025;02.12.2025;Testempfänger;Überweisung;Ihr Einkauf;2.776,45;EUR;-206,44;EUR\r\n";
         using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
         var upload = await api.StatementDrafts_UploadAsync(ms, "statement2.csv", TestContext.Current.CancellationToken);
-        upload.Should().NotBeNull();
+        Assert.NotNull(upload);
         var first = upload!.FirstDraft;
-        first.Should().NotBeNull();
+        Assert.NotNull(first);
 
         var open = await api.StatementDrafts_ListOpenAsync(0, 3, TestContext.Current.CancellationToken);
-        open.Should().NotBeNull();
-        open.Should().NotBeEmpty();
+        Assert.NotNull(open);
+        Assert.NotEmpty(open);
 
         var ok = await api.StatementDrafts_DeleteAllAsync(TestContext.Current.CancellationToken);
-        ok.Should().BeTrue();
+        Assert.True(ok);
 
         open = await api.StatementDrafts_ListOpenAsync(0, 3, TestContext.Current.CancellationToken);
-        open.Should().NotBeNull();
-        open.Should().BeEmpty();
+        Assert.NotNull(open);
+        Assert.Empty(open);
     }
 
     /// <summary>
@@ -312,7 +311,7 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
             Type: ContactType.Other,
             CategoryId: null,
             IsPaymentIntermediary: false), TestContext.Current.CancellationToken);
-        contact.Should().NotBeNull();
+        Assert.NotNull(contact);
 
         // Arrange: budget purpose linked to the contact with a monthly rule
         var today = DateOnly.FromDateTime(DateTime.Today);
@@ -322,7 +321,7 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
             SourceId: contact!.Id,
             Description: null,
             BudgetCategoryId: null), TestContext.Current.CancellationToken);
-        purpose.Should().NotBeNull();
+        Assert.NotNull(purpose);
 
         await api.Budgets_CreateRuleAsync(new BudgetRuleCreateRequest(
             BudgetPurposeId: purpose.Id,
@@ -344,26 +343,26 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
                   "02.12.2025;02.12.2025;Budget Contact;Überweisung;Einkauf;2.776,45;EUR;-50,00;EUR\r\n";
         using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
         var upload = await api.StatementDrafts_UploadAsync(ms, "budget_impact.csv", TestContext.Current.CancellationToken);
-        upload.Should().NotBeNull();
+        Assert.NotNull(upload);
         var draft = upload!.FirstDraft;
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
 
         // Assign the contact to the single entry
         var detail = await api.StatementDrafts_GetAsync(draft!.DraftId, ct: TestContext.Current.CancellationToken);
-        detail.Should().NotBeNull();
+        Assert.NotNull(detail);
         var entryId = detail!.Entries.First().Id;
         var assign = await api.StatementDrafts_SetEntryContactAsync(draft.DraftId, entryId, new StatementDraftSetContactRequest(contact.Id), TestContext.Current.CancellationToken);
-        assign.Should().NotBeNull();
+        Assert.NotNull(assign);
 
         // Act: book the full draft
         var result = await api.StatementDrafts_BookAsync(draft.DraftId, forceWarnings: true, ct: TestContext.Current.CancellationToken);
 
         // Assert: booking succeeded and BudgetImpactSummary is delivered to the client
-        result.Should().NotBeNull();
-        result!.Success.Should().BeTrue();
-        result.BudgetImpactSummary.Should().NotBeNull();
-        result.BudgetImpactSummary!.DraftId.Should().Be(draft.DraftId);
-        result.BudgetImpactSummary.Items.Should().NotBeEmpty();
+        Assert.NotNull(result);
+        Assert.True(result!.Success);
+        Assert.NotNull(result.BudgetImpactSummary);
+        Assert.Equal(draft.DraftId, result.BudgetImpactSummary!.DraftId);
+        Assert.NotEmpty(result.BudgetImpactSummary.Items);
     }
 
     /// <summary>
@@ -420,22 +419,22 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
                   "02.12.2025;02.12.2025;Pattern Contact;Überweisung;Vertrag XX12;2.776,45;EUR;-50,00;EUR\r\n";
         using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
         var upload = await api.StatementDrafts_UploadAsync(ms, "budget_impact_pattern.csv", TestContext.Current.CancellationToken);
-        upload.Should().NotBeNull();
+        Assert.NotNull(upload);
         var draft = upload!.FirstDraft;
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
 
         var detail = await api.StatementDrafts_GetAsync(draft!.DraftId, ct: TestContext.Current.CancellationToken);
-        detail.Should().NotBeNull();
+        Assert.NotNull(detail);
         var entryId = detail!.Entries.First().Id;
         await api.StatementDrafts_SetEntryContactAsync(draft.DraftId, entryId, new StatementDraftSetContactRequest(contact.Id), TestContext.Current.CancellationToken);
 
         var result = await api.StatementDrafts_BookAsync(draft.DraftId, forceWarnings: true, ct: TestContext.Current.CancellationToken);
 
-        result.Should().NotBeNull();
-        result!.Success.Should().BeTrue();
+        Assert.NotNull(result);
+        Assert.True(result!.Success);
         if (result.BudgetImpactSummary != null)
         {
-            result.BudgetImpactSummary.Items.Should().BeEmpty();
+            Assert.Empty(result.BudgetImpactSummary.Items);
         }
     }
 
@@ -493,21 +492,21 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
                   "02.12.2025;02.12.2025;Pattern Contact Regex Match;Überweisung;Vertrag XX12;2.776,45;EUR;-50,00;EUR\r\n";
         using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
         var upload = await api.StatementDrafts_UploadAsync(ms, "budget_impact_pattern_regex_match.csv", TestContext.Current.CancellationToken);
-        upload.Should().NotBeNull();
+        Assert.NotNull(upload);
         var draft = upload!.FirstDraft;
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
 
         var detail = await api.StatementDrafts_GetAsync(draft!.DraftId, ct: TestContext.Current.CancellationToken);
-        detail.Should().NotBeNull();
+        Assert.NotNull(detail);
         var entryId = detail!.Entries.First().Id;
         await api.StatementDrafts_SetEntryContactAsync(draft.DraftId, entryId, new StatementDraftSetContactRequest(contact.Id), TestContext.Current.CancellationToken);
 
         var result = await api.StatementDrafts_BookAsync(draft.DraftId, forceWarnings: true, ct: TestContext.Current.CancellationToken);
 
-        result.Should().NotBeNull();
-        result!.Success.Should().BeTrue();
-        result.BudgetImpactSummary.Should().NotBeNull();
-        result.BudgetImpactSummary!.Items.Should().NotBeEmpty();
+        Assert.NotNull(result);
+        Assert.True(result!.Success);
+        Assert.NotNull(result.BudgetImpactSummary);
+        Assert.NotEmpty(result.BudgetImpactSummary!.Items);
     }
 
     /// <summary>
@@ -564,21 +563,21 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
                   "02.12.2025;02.12.2025;Pattern Contact Contains Match;Überweisung;Vertragsnummer ABC123;2.776,45;EUR;-50,00;EUR\r\n";
         using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
         var upload = await api.StatementDrafts_UploadAsync(ms, "budget_impact_pattern_contains_match.csv", TestContext.Current.CancellationToken);
-        upload.Should().NotBeNull();
+        Assert.NotNull(upload);
         var draft = upload!.FirstDraft;
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
 
         var detail = await api.StatementDrafts_GetAsync(draft!.DraftId, ct: TestContext.Current.CancellationToken);
-        detail.Should().NotBeNull();
+        Assert.NotNull(detail);
         var entryId = detail!.Entries.First().Id;
         await api.StatementDrafts_SetEntryContactAsync(draft.DraftId, entryId, new StatementDraftSetContactRequest(contact.Id), TestContext.Current.CancellationToken);
 
         var result = await api.StatementDrafts_BookAsync(draft.DraftId, forceWarnings: true, ct: TestContext.Current.CancellationToken);
 
-        result.Should().NotBeNull();
-        result!.Success.Should().BeTrue();
-        result.BudgetImpactSummary.Should().NotBeNull();
-        result.BudgetImpactSummary!.Items.Should().NotBeEmpty();
+        Assert.NotNull(result);
+        Assert.True(result!.Success);
+        Assert.NotNull(result.BudgetImpactSummary);
+        Assert.NotEmpty(result.BudgetImpactSummary!.Items);
     }
 
     /// <summary>
@@ -609,7 +608,7 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
             Type: ContactType.Other,
             CategoryId: null,
             IsPaymentIntermediary: false), TestContext.Current.CancellationToken);
-        contact.Should().NotBeNull();
+        Assert.NotNull(contact);
 
         // Arrange: budget purpose + rule
         var today = DateOnly.FromDateTime(DateTime.Today);
@@ -641,13 +640,13 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
                   "01.12.2025;01.12.2025;Budget Entry Contact;Überweisung;Einkauf 2;2.826,45;EUR;-20,00;EUR\r\n";
         using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
         var upload = await api.StatementDrafts_UploadAsync(ms, "budget_entry_impact.csv", TestContext.Current.CancellationToken);
-        upload.Should().NotBeNull();
+        Assert.NotNull(upload);
         var draft = upload!.FirstDraft;
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
 
         // Assign the contact to both entries
         var detail = await api.StatementDrafts_GetAsync(draft!.DraftId, ct: TestContext.Current.CancellationToken);
-        detail.Should().NotBeNull();
+        Assert.NotNull(detail);
         foreach (var entry in detail!.Entries)
         {
             await api.StatementDrafts_SetEntryContactAsync(draft.DraftId, entry.Id, new StatementDraftSetContactRequest(contact.Id), TestContext.Current.CancellationToken);
@@ -658,12 +657,12 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
         var result = await api.StatementDrafts_BookEntryAsync(draft.DraftId, firstEntryId, forceWarnings: true, ct: TestContext.Current.CancellationToken);
 
         // Assert: partial booking succeeded and BudgetImpactSummary is delivered to the client
-        result.Should().NotBeNull();
-        result!.Success.Should().BeTrue();
-        result.BudgetImpactSummary.Should().NotBeNull();
-        result.BudgetImpactSummary!.DraftId.Should().Be(draft.DraftId);
-        result.BudgetImpactSummary.EntryId.Should().Be(firstEntryId);
-        result.BudgetImpactSummary.Items.Should().NotBeEmpty();
+        Assert.NotNull(result);
+        Assert.True(result!.Success);
+        Assert.NotNull(result.BudgetImpactSummary);
+        Assert.Equal(draft.DraftId, result.BudgetImpactSummary!.DraftId);
+        Assert.Equal(firstEntryId, result.BudgetImpactSummary.EntryId);
+        Assert.NotEmpty(result.BudgetImpactSummary.Items);
     }
 
     /// <summary>
@@ -694,7 +693,7 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
             Type: ContactType.Other,
             CategoryId: null,
             IsPaymentIntermediary: false), TestContext.Current.CancellationToken);
-        contact.Should().NotBeNull();
+        Assert.NotNull(contact);
 
         // Arrange: upload draft
         var csvIban = acc.Iban;
@@ -707,12 +706,12 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
                   "02.12.2025;02.12.2025;No Budget Contact;Überweisung;Zahlung;2.776,45;EUR;-10,00;EUR\r\n";
         using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
         var upload = await api.StatementDrafts_UploadAsync(ms, "no_budget.csv", TestContext.Current.CancellationToken);
-        upload.Should().NotBeNull();
+        Assert.NotNull(upload);
         var draft = upload!.FirstDraft;
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
 
         var detail = await api.StatementDrafts_GetAsync(draft!.DraftId, ct: TestContext.Current.CancellationToken);
-        detail.Should().NotBeNull();
+        Assert.NotNull(detail);
         var entryId = detail!.Entries.First().Id;
         await api.StatementDrafts_SetEntryContactAsync(draft.DraftId, entryId, new StatementDraftSetContactRequest(contact!.Id), TestContext.Current.CancellationToken);
 
@@ -720,12 +719,12 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
         var result = await api.StatementDrafts_BookAsync(draft.DraftId, forceWarnings: true, ct: TestContext.Current.CancellationToken);
 
         // Assert: booking succeeded and returned a neutral budget impact summary
-        result.Should().NotBeNull();
-        result!.Success.Should().BeTrue();
+        Assert.NotNull(result);
+        Assert.True(result!.Success);
         if (result.BudgetImpactSummary != null)
         {
-            result.BudgetImpactSummary.Items.Should().BeEmpty();
-            result.BudgetImpactSummary.HighestSeverity.Should().Be(BudgetImpactHintType.Neutral);
+            Assert.Empty(result.BudgetImpactSummary.Items);
+            Assert.Equal(BudgetImpactHintType.Neutral, result.BudgetImpactSummary.HighestSeverity);
         }
     }
 
@@ -742,22 +741,22 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
         await EnsureAuthenticatedAsync(api);
 
         var draft = await api.StatementDrafts_CreateAsync("export.csv", TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
         await api.StatementDrafts_AddEntryAsync(draft!.DraftId, new StatementDraftAddEntryRequest(new DateTime(2026, 1, 5), -42.5m, "Alpha"), TestContext.Current.CancellationToken);
         await api.StatementDrafts_AddEntryAsync(draft.DraftId, new StatementDraftAddEntryRequest(new DateTime(2026, 1, 10), 17m, "Beta"), TestContext.Current.CancellationToken);
 
         var resp = await http.GetAsync($"/api/statement-drafts/{draft.DraftId}/export?format=csv", TestContext.Current.CancellationToken);
 
-        resp.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
-        resp.Content.Headers.ContentType!.MediaType.Should().Be("text/csv");
+        Assert.Equal(System.Net.HttpStatusCode.OK, resp.StatusCode);
+        Assert.Equal("text/csv", resp.Content.Headers.ContentType!.MediaType);
         var disposition = resp.Content.Headers.ContentDisposition?.ToString()
             ?? (resp.Headers.TryGetValues("Content-Disposition", out var cds) ? string.Join(";", cds) : string.Empty);
-        disposition.Should().Contain("StatementDraft_");
-        disposition.Should().Contain(".csv");
+        Assert.Contains("StatementDraft_", disposition, StringComparison.Ordinal);
+        Assert.Contains(".csv", disposition, StringComparison.Ordinal);
         var body = await resp.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        body.Should().Contain("EntryNumber;BookingDate;ValutaDate;Amount;Currency;Subject");
-        body.Should().Contain("\"Alpha\"");
-        body.Should().Contain("\"Beta\"");
+        Assert.Contains("EntryNumber;BookingDate;ValutaDate;Amount;Currency;Subject", body, StringComparison.Ordinal);
+        Assert.Contains("\"Alpha\"", body, StringComparison.Ordinal);
+        Assert.Contains("\"Beta\"", body, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -772,16 +771,16 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
         await EnsureAuthenticatedAsync(api);
 
         var draft = await api.StatementDrafts_CreateAsync("export.xlsx.csv", TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
         await api.StatementDrafts_AddEntryAsync(draft!.DraftId, new StatementDraftAddEntryRequest(new DateTime(2026, 1, 5), -10m, "Alpha"), TestContext.Current.CancellationToken);
 
         var resp = await http.GetAsync($"/api/statement-drafts/{draft.DraftId}/export?format=xlsx", TestContext.Current.CancellationToken);
 
-        resp.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
-        resp.Content.Headers.ContentType!.MediaType.Should().Be("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        Assert.Equal(System.Net.HttpStatusCode.OK, resp.StatusCode);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", resp.Content.Headers.ContentType!.MediaType);
         var disposition = resp.Content.Headers.ContentDisposition?.ToString()
             ?? (resp.Headers.TryGetValues("Content-Disposition", out var cds) ? string.Join(";", cds) : string.Empty);
-        disposition.Should().Contain(".xlsx");
+        Assert.Contains(".xlsx", disposition, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -795,7 +794,7 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
         var ownerApi = new FinanceManager.Shared.ApiClient(ownerHttp);
         await EnsureAuthenticatedAsync(ownerApi);
         var draft = await ownerApi.StatementDrafts_CreateAsync("foreign.csv", TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
 
         var otherHttp = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var otherApi = new FinanceManager.Shared.ApiClient(otherHttp);
@@ -803,6 +802,6 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
 
         var resp = await otherHttp.GetAsync($"/api/statement-drafts/{draft!.DraftId}/export?format=csv", TestContext.Current.CancellationToken);
 
-        resp.StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, resp.StatusCode);
     }
 }

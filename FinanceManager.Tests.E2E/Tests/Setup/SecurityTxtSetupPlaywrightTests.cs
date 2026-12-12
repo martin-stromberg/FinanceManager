@@ -33,13 +33,13 @@ public sealed class SecurityTxtSetupPlaywrightTests
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
         var securityToggle = page.Locator("button.setup-section-toggle").Filter(new LocatorFilterOptions { HasText = "security.txt" });
-        (await securityToggle.CountAsync()).Should().Be(1);
+        Assert.Equal(1, (await securityToggle.CountAsync()));
 
         await securityToggle.ClickAsync();
         await page.Locator("#securitytxt-contact").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
 
         var saveButton = page.Locator("#Save");
-        (await saveButton.IsDisabledAsync()).Should().BeTrue();
+        Assert.True((await saveButton.IsDisabledAsync()));
 
         await page.Locator("#securitytxt-contact").FillAsync("mailto:security@example.org");
         await page.Locator("#securitytxt-contact").PressAsync("Tab");
@@ -57,9 +57,9 @@ public sealed class SecurityTxtSetupPlaywrightTests
         await securityToggle.ClickAsync();
         await page.Locator("#securitytxt-contact").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
 
-        (await page.Locator("#securitytxt-contact").InputValueAsync()).Should().Be("mailto:security@example.org");
-        (await page.Locator("#securitytxt-canonical").InputValueAsync()).Should().Be("https://security.example.org/.well-known/security.txt");
-        (await page.Locator("#securitytxt-policy").InputValueAsync()).Should().Be("https://example.org/security");
+        Assert.Equal("mailto:security@example.org", (await page.Locator("#securitytxt-contact").InputValueAsync()));
+        Assert.Equal("https://security.example.org/.well-known/security.txt", (await page.Locator("#securitytxt-canonical").InputValueAsync()));
+        Assert.Equal("https://example.org/security", (await page.Locator("#securitytxt-policy").InputValueAsync()));
     }
 
     /// <summary>
@@ -93,7 +93,7 @@ public sealed class SecurityTxtSetupPlaywrightTests
         await securityToggle.ClickAsync();
         await page.Locator("#securitytxt-canonical").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
 
-        (await page.Locator("#securitytxt-canonical").InputValueAsync()).Should().Be("https://security-canonical.example.org/.well-known/security.txt");
+        Assert.Equal("https://security-canonical.example.org/.well-known/security.txt", (await page.Locator("#securitytxt-canonical").InputValueAsync()));
     }
 
     /// <summary>
@@ -122,8 +122,8 @@ public sealed class SecurityTxtSetupPlaywrightTests
         var response = await page.GotoAsync("/.well-known/security.txt");
         var content = await response!.TextAsync();
 
-        content.Should().Contain("Canonical: https://security-public.example.org/.well-known/security.txt");
-        content.Split('\n').Count(line => line.StartsWith("Canonical: ")).Should().Be(1);
+        Assert.Contains("Canonical: https://security-public.example.org/.well-known/security.txt", content, StringComparison.Ordinal);
+        Assert.Equal(1, content.Split('\n').Count(line => line.StartsWith("Canonical: ")));
     }
 
     /// <summary>
@@ -153,8 +153,8 @@ public sealed class SecurityTxtSetupPlaywrightTests
         var content = await response!.TextAsync();
         var canonicalLine = content.Split('\n').First(line => line.StartsWith("Canonical: "));
 
-        canonicalLine.Should().NotContain("security-public.example.org");
-        canonicalLine.Should().EndWith("/.well-known/security.txt");
+        Assert.DoesNotContain("security-public.example.org", canonicalLine, StringComparison.Ordinal);
+        Assert.EndsWith("/.well-known/security.txt", canonicalLine, StringComparison.Ordinal);
     }
 
     private async Task<PlaywrightBrowserSession> LoginAsAdminAsync()

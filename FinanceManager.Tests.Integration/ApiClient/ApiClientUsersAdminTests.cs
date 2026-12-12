@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Net.Http.Json;
@@ -43,34 +42,34 @@ public class ApiClientUsersAdminTests : IClassFixture<TestWebApplicationFactory>
 
         // Create user (min length >= 3)
         var created = await api.Admin_CreateUserAsync(new CreateUserRequest("user1", "Secret123", IsAdmin: false), TestContext.Current.CancellationToken);
-        created.Username.Should().Be("user1");
+        Assert.Equal("user1", created.Username);
 
         // Get single user
         var fetched = await api.Admin_GetUserAsync(created.Id, TestContext.Current.CancellationToken);
-        fetched.Should().NotBeNull();
-        fetched!.Id.Should().Be(created.Id);
-        fetched.Username.Should().Be("user1");
+        Assert.NotNull(fetched);
+        Assert.Equal(created.Id, fetched!.Id);
+        Assert.Equal("user1", fetched.Username);
 
         // List contains new user
         var users = await api.Admin_ListUsersAsync(TestContext.Current.CancellationToken);
-        users.Should().Contain(u => u.Username == "user1");
+        Assert.Contains(users, u => u.Username == "user1");
 
         // Update
         var updated = await api.Admin_UpdateUserAsync(created.Id, new UpdateUserRequest("user1x", false, true, null), TestContext.Current.CancellationToken);
-        updated!.Username.Should().Be("user1x");
-        updated.Active.Should().BeTrue();
+        Assert.Equal("user1x", updated!.Username);
+        Assert.True(updated.Active);
 
         // Reset password
         var okReset = await api.Admin_ResetPasswordAsync(created.Id, new ResetPasswordRequest("Newpass123"), TestContext.Current.CancellationToken);
-        okReset.Should().BeTrue();
+        Assert.True(okReset);
 
         // Unlock
         var okUnlock = await api.Admin_UnlockUserAsync(created.Id, TestContext.Current.CancellationToken);
-        okUnlock.Should().BeTrue();
+        Assert.True(okUnlock);
 
         // Delete
         var okDel = await api.Admin_DeleteUserAsync(created.Id, TestContext.Current.CancellationToken);
-        okDel.Should().BeTrue();
+        Assert.True(okDel);
     }
 
     /// <summary>
@@ -97,7 +96,7 @@ public class ApiClientUsersAdminTests : IClassFixture<TestWebApplicationFactory>
             await http.DeleteAsync($"/api/admin/users/{id}", TestContext.Current.CancellationToken)
         };
 
-        responses.Should().AllSatisfy(response => response.StatusCode.Should().Be(HttpStatusCode.Forbidden));
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode));
     }
 
     /// <summary>
@@ -122,13 +121,12 @@ public class ApiClientUsersAdminTests : IClassFixture<TestWebApplicationFactory>
         var createResponse = await nonAdminHttp.PostAsJsonAsync("/api/admin/users", new CreateUserRequest(blockedCreateName, "Secret123", IsAdmin: false), cancellationToken: TestContext.Current.CancellationToken);
         var updateResponse = await nonAdminHttp.PutAsJsonAsync($"/api/admin/users/{protectedUser.Id}", new UpdateUserRequest("changed-by-non-admin", false, true, null), cancellationToken: TestContext.Current.CancellationToken);
 
-        createResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        updateResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        Assert.Equal(HttpStatusCode.Forbidden, createResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, updateResponse.StatusCode);
 
         var users = await adminApi.Admin_ListUsersAsync(TestContext.Current.CancellationToken);
-        users.Should().NotContain(u => u.Username == blockedCreateName);
-        users.Should().ContainSingle(u => u.Id == protectedUser.Id)
-            .Which.Username.Should().Be(protectedUser.Username);
+        Assert.DoesNotContain(users, u => u.Username == blockedCreateName);
+        Assert.Equal(protectedUser.Username, Assert.Single(users, u => u.Id == protectedUser.Id).Username);
     }
 
     /// <summary>
@@ -142,6 +140,6 @@ public class ApiClientUsersAdminTests : IClassFixture<TestWebApplicationFactory>
 
         var response = await http.GetAsync("/api/admin/users", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }

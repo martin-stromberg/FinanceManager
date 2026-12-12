@@ -126,8 +126,8 @@ public sealed class ReportBankPostingTypeFilterPlaywrightTests
         var overlay = page.Locator(".projection-detail-overlay");
         await overlay.WaitForAsync(new() { State = WaitForSelectorState.Visible });
         var rows = overlay.Locator(".projection-detail-table tbody tr");
-        (await rows.CountAsync()).Should().Be(1, "only the selected posting type may produce an expectation");
-        (await overlay.InnerTextAsync()).Should().Contain("120");
+        await TestAssert.WithContextAsync("only the selected posting type may produce an expectation", async () => Assert.Equal(1, (await rows.CountAsync())));
+        Assert.Contains("120", (await overlay.InnerTextAsync()), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -163,8 +163,8 @@ public sealed class ReportBankPostingTypeFilterPlaywrightTests
         dialog = await gateway.OpenFilterDialogAsync(edit: false);
         var inflow = gateway.BankPostingTypeCheckbox(dialog, BankPostingType.Inflow);
         await inflow.WaitForAsync(new() { State = WaitForSelectorState.Visible });
-        (await inflow.IsCheckedAsync()).Should().BeTrue("the saved favorite must restore the posting-type selection");
-        (await gateway.BankPostingTypeCheckbox(dialog, BankPostingType.Outflow).IsCheckedAsync()).Should().BeFalse();
+        await TestAssert.WithContextAsync("the saved favorite must restore the posting-type selection", async () => Assert.True((await inflow.IsCheckedAsync())));
+        Assert.False((await gateway.BankPostingTypeCheckbox(dialog, BankPostingType.Outflow).IsCheckedAsync()));
     }
 
     /// <summary>
@@ -207,11 +207,11 @@ public sealed class ReportBankPostingTypeFilterPlaywrightTests
             Filters = new ReportFavoriteFiltersDto(null, null, null, null, null, null, null, null, null,
                 BankPostingTypes: new[] { (int)BankPostingType.Inflow })
         });
-        fav.Should().NotBeNull();
+        Assert.NotNull(fav);
 
         var kpi = await BrowserApiHelper.PostJsonAsync<HomeKpiCreateRequest, HomeKpiDto>(page, "/api/home-kpis",
             new HomeKpiCreateRequest(HomeKpiKind.ReportFavorite, fav!.Id, null, "E2E KPI", HomeKpiDisplayMode.TotalOnly, 0));
-        kpi.Should().NotBeNull();
+        Assert.NotNull(kpi);
 
         await page.GotoAsync("/");
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);

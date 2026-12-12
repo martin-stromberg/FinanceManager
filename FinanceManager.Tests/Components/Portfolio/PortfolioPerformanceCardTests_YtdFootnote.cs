@@ -32,6 +32,7 @@ public sealed class PortfolioPerformanceCardTests_YtdFootnote : BunitContext
         {
             Services.AddLocalization(options => options.ResourcesPath = "Resources");
             Services.AddSingleton(typeof(IStringLocalizer<Pages>), new PagesStringLocalizer());
+            Services.AddSingleton<FinanceManager.Web.Services.IFmCssVarsInterop, FinanceManager.Tests.TestHelpers.NoOpFmCssVarsInterop>();
 
             var data = BuildData(
             [
@@ -57,6 +58,7 @@ public sealed class PortfolioPerformanceCardTests_YtdFootnote : BunitContext
         {
             Services.AddLocalization(options => options.ResourcesPath = "Resources");
             Services.AddSingleton(typeof(IStringLocalizer<Pages>), new PagesStringLocalizer());
+            Services.AddSingleton<FinanceManager.Web.Services.IFmCssVarsInterop, FinanceManager.Tests.TestHelpers.NoOpFmCssVarsInterop>();
 
             var data = BuildData(
             [
@@ -80,6 +82,7 @@ public sealed class PortfolioPerformanceCardTests_YtdFootnote : BunitContext
         {
             Services.AddLocalization(options => options.ResourcesPath = "Resources");
             Services.AddSingleton(typeof(IStringLocalizer<Pages>), new PagesStringLocalizer());
+            Services.AddSingleton<FinanceManager.Web.Services.IFmCssVarsInterop, FinanceManager.Tests.TestHelpers.NoOpFmCssVarsInterop>();
 
             var data = BuildData([]);
 

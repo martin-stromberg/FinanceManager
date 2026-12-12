@@ -5,7 +5,7 @@
 @using FinanceManager.Web.ViewModels
 
 <div class="setup-tab setup-notifications-tab">
-  <h4 style="margin-top:0;">@Localizer["Notifications_TabTitle"]</h4>
+  <h4 class="tab-heading">@Localizer["Notifications_TabTitle"]</h4>
 
   @if (_vm == null)
   {
@@ -50,31 +50,31 @@
               </div>
           </div>
 
-          <div class="form-row" style="display:flex;align-items:center;gap:.4rem;justify-content:flex-start;">
-              <label style="min-width:10rem;">@Localizer["Notifications_Holidays_Provider"]</label>
-              <select @bind="_vm.Model.HolidayProvider" @bind:after="(()=> _vm.OnProviderChanged())" style="width:12rem;">
+          <div class="form-row setup-choice-row">
+              <label class="setup-control-label">@Localizer["Notifications_Holidays_Provider"]</label>
+              <select class="setup-holiday-provider-select" @bind="_vm.Model.HolidayProvider" @bind:after="(()=> _vm.OnProviderChanged())">
                 <option value="Memory">Memory</option>
                 <option value="NagerDate">Nager.Date</option>
               </select>
-              <span style="opacity:.7;">@Localizer["Notifications_Holidays_Provider_Help"]</span>
+              <span class="setup-inline-help">@Localizer["Notifications_Holidays_Provider_Help"]</span>
           </div>
 
-          <div class="form-row time-row" style="display:flex;align-items:flex-start;gap:.5rem;justify-content:flex-start;flex-wrap:nowrap;">
-              <label style="min-width:10rem;">@Localizer["Notifications_MonthlyReminder_Time"]</label>
-              <div class="time-group" style="display:flex;align-items:center;gap:.25rem;flex-wrap:nowrap;">
-                  <input type="number" min="0" max="23" style="width:5rem;" @bind="_vm.Hour" @bind:after="(()=> _vm.OnTimeChanged())" />
+          <div class="form-row time-row setup-time-row">
+              <label class="setup-control-label">@Localizer["Notifications_MonthlyReminder_Time"]</label>
+              <div class="time-group setup-time-input-group">
+                  <input type="number" min="0" max="23" class="setup-time-input" @bind="_vm.Hour" @bind:after="(()=> _vm.OnTimeChanged())" />
                   <span>:</span>
-                  <input type="number" min="0" max="59" style="width:5rem;" @bind="_vm.Minute" @bind:after="(()=> _vm.OnTimeChanged())" />
+                  <input type="number" min="0" max="59" class="setup-time-input" @bind="_vm.Minute" @bind:after="(()=> _vm.OnTimeChanged())" />
               </div>
-              <span style="opacity:.7;">@Localizer["Notifications_MonthlyReminder_Time_Help"]</span>
+              <span class="setup-inline-help">@Localizer["Notifications_MonthlyReminder_Time_Help"]</span>
           </div>
 
-          <div class="form-row" style="display:flex;align-items:center;gap:.4rem;justify-content:flex-start;">
-              <label style="min-width:10rem;">@Localizer["Notifications_Holidays_Region"]</label>
-              <input placeholder="@Localizer["Notifications_Holidays_Region_Placeholder"]" style="width:6rem;" @bind="_vm.Model.HolidayCountryCode" @bind:after="(()=> _vm.OnCountryChanged())" />
+          <div class="form-row setup-choice-row">
+              <label class="setup-control-label">@Localizer["Notifications_Holidays_Region"]</label>
+              <input class="setup-holiday-country-input" placeholder="@Localizer["Notifications_Holidays_Region_Placeholder"]" @bind="_vm.Model.HolidayCountryCode" @bind:after="(()=> _vm.OnCountryChanged())" />
               @if (_vm.Model.HolidayProvider != "Memory")
               {
-                  <select style="width:10rem;" @bind="_vm.Model.HolidaySubdivisionCode" @bind:after="(()=> _vm.OnChanged())">
+                  <select class="setup-holiday-subdivision-select" @bind="_vm.Model.HolidaySubdivisionCode" @bind:after="(()=> _vm.OnChanged())">
                       <option value="">--</option>
                       @if (_vm.Subdivisions is not null)
                       {
@@ -85,14 +85,14 @@
                       }
                   </select>
               }
-              <span style="opacity:.7;">@Localizer["Notifications_Holidays_Region_Help"]</span>
+              <span class="setup-inline-help">@Localizer["Notifications_Holidays_Region_Help"]</span>
           </div>
 
       </div>
 
       @if (!string.IsNullOrWhiteSpace(_vm.SaveError))
       {
-          <div class="error" style="margin-top:.5rem;">@_vm.SaveError</div>
+          <div class="error error-margin">@_vm.SaveError</div>
       }
   }
 </div>

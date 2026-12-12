@@ -5,7 +5,6 @@ using FinanceManager.Domain.Savings;
 using FinanceManager.Domain.Securities;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Reports;
-using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -73,8 +72,8 @@ public sealed class ReportAggregationServiceTextFilterTests
             AnalysisDate: Month1, Filters: new ReportAggregationFilters(BankTextFilters: new[] { "tankstelle" })),
             CancellationToken.None);
 
-        result.Points.Should().Contain(p => p.GroupKey == $"Account:{acc.Id}" && p.PeriodStart == Month1 && p.Amount == -50m);
-        result.Points.Where(p => p.GroupKey == $"Account:{acc.Id}").Sum(p => p.Amount).Should().Be(-50m);
+        Assert.Contains(result.Points, p => p.GroupKey == $"Account:{acc.Id}" && p.PeriodStart == Month1 && p.Amount == -50m);
+        Assert.Equal(-50m, result.Points.Where(p => p.GroupKey == $"Account:{acc.Id}").Sum(p => p.Amount));
         conn.Dispose();
     }
 
@@ -97,7 +96,7 @@ public sealed class ReportAggregationServiceTextFilterTests
             AnalysisDate: Month1, Filters: new ReportAggregationFilters(BankTextFilters: new[] { "Miete", "Strom" })),
             CancellationToken.None);
 
-        result.Points.Where(p => p.GroupKey == $"Account:{acc.Id}").Sum(p => p.Amount).Should().Be(-50m);
+        Assert.Equal(-50m, result.Points.Where(p => p.GroupKey == $"Account:{acc.Id}").Sum(p => p.Amount));
         conn.Dispose();
     }
 
@@ -119,7 +118,7 @@ public sealed class ReportAggregationServiceTextFilterTests
             AnalysisDate: Month1, Filters: new ReportAggregationFilters(BankTextFilters: new[] { "Miete" })),
             CancellationToken.None);
 
-        result.Points.Where(p => p.GroupKey == $"Account:{acc.Id}").Sum(p => p.Amount).Should().Be(-40m);
+        Assert.Equal(-40m, result.Points.Where(p => p.GroupKey == $"Account:{acc.Id}").Sum(p => p.Amount));
         conn.Dispose();
     }
 
@@ -140,8 +139,8 @@ public sealed class ReportAggregationServiceTextFilterTests
             Filters: new ReportAggregationFilters(BankTextFilters: new[] { "Miete" })),
             CancellationToken.None);
 
-        result.Points.Should().Contain(p => p.GroupKey == $"Account:{acc.Id}" && p.PeriodStart == Month2 && p.Amount == -60m);
-        result.Points.Should().NotContain(p => p.GroupKey == $"Account:{acc.Id}" && p.PeriodStart == Month1);
+        Assert.Contains(result.Points, p => p.GroupKey == $"Account:{acc.Id}" && p.PeriodStart == Month2 && p.Amount == -60m);
+        Assert.DoesNotContain(result.Points, p => p.GroupKey == $"Account:{acc.Id}" && p.PeriodStart == Month1);
         conn.Dispose();
     }
 
@@ -166,8 +165,8 @@ public sealed class ReportAggregationServiceTextFilterTests
             CancellationToken.None);
 
         // Real valuta date wins -> Month2 bucket; MinValue falls back to booking date -> Month1 bucket.
-        result.Points.Should().Contain(p => p.GroupKey == $"Account:{acc.Id}" && p.PeriodStart == Month2 && p.Amount == -60m);
-        result.Points.Should().Contain(p => p.GroupKey == $"Account:{acc.Id}" && p.PeriodStart == Month1 && p.Amount == -40m);
+        Assert.Contains(result.Points, p => p.GroupKey == $"Account:{acc.Id}" && p.PeriodStart == Month2 && p.Amount == -60m);
+        Assert.Contains(result.Points, p => p.GroupKey == $"Account:{acc.Id}" && p.PeriodStart == Month1 && p.Amount == -40m);
         conn.Dispose();
     }
 
@@ -200,10 +199,10 @@ public sealed class ReportAggregationServiceTextFilterTests
             CancellationToken.None);
 
         // Only contactA (category member) with its matching "Miete" posting survives.
-        result.Points.Should().Contain(p => p.GroupKey == $"Contact:{contactA.Id}" && p.PeriodStart == Month1 && p.Amount == 100m);
-        result.Points.Where(p => p.GroupKey == $"Contact:{contactA.Id}").Sum(p => p.Amount).Should().Be(100m);
-        result.Points.Should().NotContain(p => p.GroupKey == $"Contact:{contactB.Id}");
-        result.Points.Should().Contain(p => p.GroupKey == $"Category:Contact:{catA.Id}" && p.Amount == 100m && p.CategoryName == "Kat A");
+        Assert.Contains(result.Points, p => p.GroupKey == $"Contact:{contactA.Id}" && p.PeriodStart == Month1 && p.Amount == 100m);
+        Assert.Equal(100m, result.Points.Where(p => p.GroupKey == $"Contact:{contactA.Id}").Sum(p => p.Amount));
+        Assert.DoesNotContain(result.Points, p => p.GroupKey == $"Contact:{contactB.Id}");
+        Assert.Contains(result.Points, p => p.GroupKey == $"Category:Contact:{catA.Id}" && p.Amount == 100m && p.CategoryName == "Kat A");
         conn.Dispose();
     }
 
@@ -230,8 +229,8 @@ public sealed class ReportAggregationServiceTextFilterTests
             Filters: new ReportAggregationFilters(BankTextFilters: new[] { "Miete" })),
             CancellationToken.None);
 
-        result.Points.Should().Contain(p => p.GroupKey == $"Account:{acc.Id}" && p.Amount == -50m);
-        result.Points.Should().Contain(p => p.GroupKey == $"Contact:{contact.Id}" && p.Amount == 10m);
+        Assert.Contains(result.Points, p => p.GroupKey == $"Account:{acc.Id}" && p.Amount == -50m);
+        Assert.Contains(result.Points, p => p.GroupKey == $"Contact:{contact.Id}" && p.Amount == 10m);
         conn.Dispose();
     }
 
@@ -258,8 +257,8 @@ public sealed class ReportAggregationServiceTextFilterTests
             AnalysisDate: Month1, Filters: new ReportAggregationFilters(BankTextFilters: new[] { "Miete" })),
             CancellationToken.None);
 
-        result.Points.Should().NotContain(p => p.GroupKey == $"Account:{foreignAcc.Id}");
-        result.Points.Where(p => p.GroupKey == $"Account:{acc.Id}").Sum(p => p.Amount).Should().Be(-50m);
+        Assert.DoesNotContain(result.Points, p => p.GroupKey == $"Account:{foreignAcc.Id}");
+        Assert.Equal(-50m, result.Points.Where(p => p.GroupKey == $"Account:{acc.Id}").Sum(p => p.Amount));
         conn.Dispose();
     }
 
@@ -289,8 +288,8 @@ public sealed class ReportAggregationServiceTextFilterTests
             Filters: new ReportAggregationFilters(SavingsPlanTextFilters: new[] { "Spareinlage" })),
             CancellationToken.None);
 
-        result.Points.Should().Contain(p => p.GroupKey == $"SavingsPlan:{linked.Id}" && p.PeriodStart == Month1 && p.Amount == 100m);
-        result.Points.Where(p => p.GroupKey == $"SavingsPlan:{linked.Id}").Sum(p => p.Amount).Should().Be(100m);
+        Assert.Contains(result.Points, p => p.GroupKey == $"SavingsPlan:{linked.Id}" && p.PeriodStart == Month1 && p.Amount == 100m);
+        Assert.Equal(100m, result.Points.Where(p => p.GroupKey == $"SavingsPlan:{linked.Id}").Sum(p => p.Amount));
         conn.Dispose();
     }
 
@@ -325,7 +324,7 @@ public sealed class ReportAggregationServiceTextFilterTests
             CancellationToken.None);
 
         // Only the matching group's net (100 dividend - 5 fee) contributes.
-        result.Points.Where(p => p.GroupKey == $"Security:{sec.Id}").Sum(p => p.Amount).Should().Be(95m);
+        Assert.Equal(95m, result.Points.Where(p => p.GroupKey == $"Security:{sec.Id}").Sum(p => p.Amount));
         conn.Dispose();
     }
 
@@ -349,7 +348,7 @@ public sealed class ReportAggregationServiceTextFilterTests
             AnalysisDate: Month1, Filters: new ReportAggregationFilters(BankPostingTypes: new[] { (int)BankPostingType.Interest, (int)BankPostingType.Tax })),
             CancellationToken.None);
 
-        result.Points.Where(p => p.GroupKey == $"Account:{acc.Id}").Sum(p => p.Amount).Should().Be(4m);
+        Assert.Equal(4m, result.Points.Where(p => p.GroupKey == $"Account:{acc.Id}").Sum(p => p.Amount));
         conn.Dispose();
     }
 }

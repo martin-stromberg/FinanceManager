@@ -6,7 +6,6 @@ using FinanceManager.Domain.Statements;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Postings;
 using FinanceManager.Shared.Dtos.Securities;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.InMemory.Infrastructure.Internal;
@@ -85,18 +84,18 @@ public sealed class PostingReversalServiceTests
 
         var result = await service.ReversePostingAsync(posting.Id, OwnerId, TestContext.Current.CancellationToken);
 
-        result.ReversedPostingIds.Should().Contain(posting.Id);
-        result.CreatedReversalIds.Should().HaveCount(1);
+        Assert.Contains(posting.Id, result.ReversedPostingIds);
+        Assert.Equal(1, (result.CreatedReversalIds).Count());
         var reversalId = result.CreatedReversalIds.Single();
         var reversal = await context.Postings.FindAsync(new object?[] { reversalId }, TestContext.Current.CancellationToken);
-        reversal.Should().NotBeNull();
-        reversal!.Amount.Should().Be(-250m);
-        reversal.Subject.Should().StartWith("REVERSAL:");
-        reversal.ReversalForPostingId.Should().Be(posting.Id);
+        Assert.NotNull(reversal);
+        Assert.Equal(-250m, reversal!.Amount);
+        Assert.StartsWith("REVERSAL:", reversal.Subject, StringComparison.Ordinal);
+        Assert.Equal(posting.Id, reversal.ReversalForPostingId);
 
         var updated = await context.Postings.FindAsync(new object?[] { posting.Id }, TestContext.Current.CancellationToken);
-        updated!.ReversedByPostingId.Should().Be(reversalId);
-        updated.ReversedByUserId.Should().Be(OwnerId);
+        Assert.Equal(reversalId, updated!.ReversedByPostingId);
+        Assert.Equal(OwnerId, updated.ReversedByUserId);
     }
 
     /// <summary>
@@ -122,13 +121,13 @@ public sealed class PostingReversalServiceTests
 
         var result = await service.ReversePostingAsync(posting1.Id, OwnerId, TestContext.Current.CancellationToken);
 
-        result.ReversedPostingIds.Should().HaveCount(2);
-        result.CreatedReversalIds.Should().HaveCount(2);
+        Assert.Equal(2, (result.ReversedPostingIds).Count());
+        Assert.Equal(2, (result.CreatedReversalIds).Count());
 
         var updated1 = await context.Postings.FindAsync(new object?[] { posting1.Id }, TestContext.Current.CancellationToken);
         var updated2 = await context.Postings.FindAsync(new object?[] { posting2.Id }, TestContext.Current.CancellationToken);
-        updated1!.IsReversed.Should().BeTrue();
-        updated2!.IsReversed.Should().BeTrue();
+        Assert.True(updated1!.IsReversed);
+        Assert.True(updated2!.IsReversed);
     }
 
     /// <summary>
@@ -149,7 +148,7 @@ public sealed class PostingReversalServiceTests
         await service.ReversePostingAsync(posting.Id, OwnerId, TestContext.Current.CancellationToken);
 
         var act = async () => await service.ReversePostingAsync(posting.Id, OwnerId);
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(act);
     }
 
     /// <summary>
@@ -168,8 +167,8 @@ public sealed class PostingReversalServiceTests
         var service = CreateService(context);
 
         var act = async () => await service.ReversePostingAsync(posting.Id, OtherId);
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage($"*{OtherId}*");
+        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(act);
+        Assert.Contains($"{OtherId}", exception.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -191,8 +190,8 @@ public sealed class PostingReversalServiceTests
         var service = CreateService(context);
 
         var act = async () => await service.ReversePostingAsync(reversal.Id, OwnerId);
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*reversal*");
+        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(act);
+        Assert.Contains("reversal", exception.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -221,8 +220,8 @@ public sealed class PostingReversalServiceTests
         var service = CreateService(context);
 
         var act = async () => await service.ReversePostingAsync(posting1.Id, OwnerId);
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*partially reversed*");
+        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(act);
+        Assert.Contains("partially reversed", exception.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -236,8 +235,8 @@ public sealed class PostingReversalServiceTests
 
         var nonExistentId = Guid.NewGuid();
         var act = async () => await service.ReversePostingAsync(nonExistentId, OwnerId);
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage($"*{nonExistentId}*");
+        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(act);
+        Assert.Contains($"{nonExistentId}", exception.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -257,8 +256,8 @@ public sealed class PostingReversalServiceTests
 
         var validation = await service.CanReverseAsync(posting.Id, OwnerId, TestContext.Current.CancellationToken);
 
-        validation.IsValid.Should().BeTrue();
-        validation.Errors.Should().BeEmpty();
+        Assert.True(validation.IsValid);
+        Assert.Empty(validation.Errors);
     }
 
     /// <summary>
@@ -286,8 +285,8 @@ public sealed class PostingReversalServiceTests
 
         var related = await service.GetRelatedPostingsAsync(posting1.Id, TestContext.Current.CancellationToken);
 
-        related.Should().HaveCount(1);
-        related.Single().Id.Should().Be(posting2.Id);
+        Assert.Equal(1, (related).Count());
+        Assert.Equal(posting2.Id, related.Single().Id);
     }
 
     // ─── L07–L21: Additional service tests ───────────────────────────────────
@@ -307,8 +306,8 @@ public sealed class PostingReversalServiceTests
         var result = await service.CanReverseAsync(nonExistentId, OwnerId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().ContainMatch($"*{nonExistentId}*");
+        Assert.False(result.IsValid);
+        TestAssert.ContainsWildcardMatch(result.Errors, $"*{nonExistentId}*");
     }
 
     /// <summary>
@@ -330,8 +329,8 @@ public sealed class PostingReversalServiceTests
         var result = await service.CanReverseAsync(posting.Id, OtherId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().ContainMatch($"*{OtherId}*");
+        Assert.False(result.IsValid);
+        TestAssert.ContainsWildcardMatch(result.Errors, $"*{OtherId}*");
     }
 
     /// <summary>
@@ -356,8 +355,8 @@ public sealed class PostingReversalServiceTests
         var result = await service.CanReverseAsync(posting.Id, OwnerId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().ContainMatch("*already been reversed*");
+        Assert.False(result.IsValid);
+        TestAssert.ContainsWildcardMatch(result.Errors, "*already been reversed*");
     }
 
     /// <summary>
@@ -381,8 +380,8 @@ public sealed class PostingReversalServiceTests
         var result = await service.CanReverseAsync(reversalPosting.Id, OwnerId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().ContainMatch("*reversal*");
+        Assert.False(result.IsValid);
+        TestAssert.ContainsWildcardMatch(result.Errors, "*reversal*");
     }
 
     /// <summary>
@@ -414,8 +413,8 @@ public sealed class PostingReversalServiceTests
         var result = await service.CanReverseAsync(p1.Id, OwnerId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().ContainMatch("*partially reversed*");
+        Assert.False(result.IsValid);
+        TestAssert.ContainsWildcardMatch(result.Errors, "*partially reversed*");
     }
 
     /// <summary>
@@ -439,9 +438,9 @@ public sealed class PostingReversalServiceTests
         // Assert
         var reversalId = result.CreatedReversalIds.Single();
         var reversal = await context.Postings.FindAsync(new object?[] { reversalId }, TestContext.Current.CancellationToken);
-        reversal.Should().NotBeNull();
-        reversal!.Amount.Should().Be(-500m);
-        reversal.Subject.Should().StartWith("REVERSAL:");
+        Assert.NotNull(reversal);
+        Assert.Equal(-500m, reversal!.Amount);
+        Assert.StartsWith("REVERSAL:", reversal.Subject, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -464,9 +463,9 @@ public sealed class PostingReversalServiceTests
 
         // Assert
         var updated = await context.Postings.FindAsync(new object?[] { posting.Id }, TestContext.Current.CancellationToken);
-        updated!.IsReversed.Should().BeTrue();
-        updated.ReversedByPostingId.Should().Be(result.CreatedReversalIds.Single());
-        updated.ReversedByUserId.Should().Be(OwnerId);
+        Assert.True(updated!.IsReversed);
+        Assert.Equal(result.CreatedReversalIds.Single(), updated.ReversedByPostingId);
+        Assert.Equal(OwnerId, updated.ReversedByUserId);
     }
 
     /// <summary>
@@ -490,8 +489,8 @@ public sealed class PostingReversalServiceTests
         // Assert
         var reversalId = result.CreatedReversalIds.Single();
         var reversal = await context.Postings.FindAsync(new object?[] { reversalId }, TestContext.Current.CancellationToken);
-        reversal!.IsReversal.Should().BeTrue();
-        reversal.ReversalForPostingId.Should().Be(posting.Id);
+        Assert.True(reversal!.IsReversal);
+        Assert.Equal(posting.Id, reversal.ReversalForPostingId);
     }
 
     /// <summary>
@@ -513,9 +512,9 @@ public sealed class PostingReversalServiceTests
         var result = await service.ReversePostingAsync(posting.Id, OwnerId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.StatementDraftId.Should().NotBe(Guid.Empty);
+        Assert.NotEqual(Guid.Empty, result.StatementDraftId);
         var draft = await context.StatementDrafts.FindAsync(new object?[] { result.StatementDraftId }, TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
     }
 
     /// <summary>
@@ -541,10 +540,10 @@ public sealed class PostingReversalServiceTests
         var draft = await context.StatementDrafts
             .Include(d => d.Entries)
             .FirstOrDefaultAsync(d => d.Id == result.StatementDraftId, cancellationToken: TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
         var entry = draft!.Entries.Single();
-        entry.Amount.Should().Be(100m, "the entry amount must equal the original posting amount");
-        entry.Subject.Should().Be("Gehalt Januar", "the entry subject must equal the original posting subject without any prefix");
+        TestAssert.WithContext("the entry amount must equal the original posting amount", () => Assert.Equal(100m, entry.Amount));
+        TestAssert.WithContext("the entry subject must equal the original posting subject without any prefix", () => Assert.Equal("Gehalt Januar", entry.Subject));
     }
 
     /// <summary>
@@ -566,8 +565,8 @@ public sealed class PostingReversalServiceTests
         var result = await service.ReversePostingAsync(posting.Id, OwnerId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.ReversedPostingIds.Should().ContainSingle().Which.Should().Be(posting.Id);
-        result.CreatedReversalIds.Should().ContainSingle();
+        Assert.Equal(posting.Id, Assert.Single(result.ReversedPostingIds));
+        Assert.Single(result.CreatedReversalIds);
     }
 
     /// <summary>
@@ -601,8 +600,8 @@ public sealed class PostingReversalServiceTests
         var act = async () => await service.CanReverseAsync(posting.Id, OwnerId);
 
         // Assert – ownership determination throws when AccountId is null
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*account*");
+        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(act);
+        Assert.Contains("account", exception.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -629,12 +628,12 @@ public sealed class PostingReversalServiceTests
         var result = await service.ReversePostingAsync(p1.Id, OwnerId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.CreatedReversalIds.Should().HaveCount(2);
+        Assert.Equal(2, (result.CreatedReversalIds).Count());
         var reversals = await context.Postings
             .Where(p => result.CreatedReversalIds.Contains(p.Id))
             .ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
-        reversals.Should().AllSatisfy(r => r.GroupId.Should().NotBe(Guid.Empty));
-        reversals.Select(r => r.GroupId).Distinct().Should().ContainSingle("all reversals share one GroupId");
+        Assert.All(reversals, r => Assert.NotEqual(Guid.Empty, r.GroupId));
+        TestAssert.WithContext("all reversals share one GroupId", () => Assert.Single(reversals.Select(r => r.GroupId).Distinct()));
     }
 
     /// <summary>
@@ -659,7 +658,7 @@ public sealed class PostingReversalServiceTests
         // Assert
         var reversalId = result.CreatedReversalIds.Single();
         var reversal = await context.Postings.FindAsync(new object?[] { reversalId }, TestContext.Current.CancellationToken);
-        reversal!.AccountId.Should().Be(account.Id);
+        Assert.Equal(account.Id, reversal!.AccountId);
     }
 
     /// <summary>
@@ -696,8 +695,8 @@ public sealed class PostingReversalServiceTests
         var result = await service.ReversePostingAsync(posting.Id, OwnerId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.ReversedPostingIds.Should().ContainSingle();
-        result.CreatedReversalIds.Should().ContainSingle();
+        Assert.Single(result.ReversedPostingIds);
+        Assert.Single(result.CreatedReversalIds);
     }
 
     /// <summary>
@@ -724,7 +723,9 @@ public sealed class PostingReversalServiceTests
         var related = await service.GetRelatedPostingsAsync(posting.Id, TestContext.Current.CancellationToken);
 
         // Assert – currently fails because the query returns `unrelated`
-        related.Should().BeEmpty("a posting with no GroupId should have no related postings");
+        TestAssert.WithContext("a posting with no GroupId should have no related postings", () =>
+        // Assert – currently fails because the query returns `unrelated`
+        Assert.Empty(related));
     }
 
     /// <summary>
@@ -761,9 +762,9 @@ public sealed class PostingReversalServiceTests
         var draft = await context.StatementDrafts
             .Include(d => d.Entries)
             .FirstOrDefaultAsync(d => d.Id == result.StatementDraftId, cancellationToken: TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
         var entry = draft!.Entries.Single();
-        entry.ContactId.Should().Be(contactId, "contact must be derived from the related contact posting");
+        TestAssert.WithContext("contact must be derived from the related contact posting", () => Assert.Equal(contactId, entry.ContactId));
     }
 
     /// <summary>
@@ -800,9 +801,9 @@ public sealed class PostingReversalServiceTests
         var draft = await context.StatementDrafts
             .Include(d => d.Entries)
             .FirstOrDefaultAsync(d => d.Id == result.StatementDraftId, cancellationToken: TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
         var entry = draft!.Entries.Single();
-        entry.SavingsPlanId.Should().Be(savingsPlanId, "savings plan must be derived from the related savings plan posting");
+        TestAssert.WithContext("savings plan must be derived from the related savings plan posting", () => Assert.Equal(savingsPlanId, entry.SavingsPlanId));
     }
 
     /// <summary>
@@ -847,13 +848,13 @@ public sealed class PostingReversalServiceTests
         var draft = await context.StatementDrafts
             .Include(d => d.Entries)
             .FirstOrDefaultAsync(d => d.Id == result.StatementDraftId, cancellationToken: TestContext.Current.CancellationToken);
-        draft.Should().NotBeNull();
+        Assert.NotNull(draft);
         var entry = draft!.Entries.Single();
-        entry.SecurityId.Should().Be(securityId, "security must be derived from the security posting");
-        entry.SecurityTransactionType.Should().Be(SecurityTransactionType.Buy);
-        entry.SecurityQuantity.Should().Be(10m);
-        entry.SecurityFeeAmount.Should().Be(30m, "fee amount must be the absolute value of the fee posting");
-        entry.SecurityTaxAmount.Should().Be(20m, "tax amount must be the absolute value of the tax posting");
+        TestAssert.WithContext("security must be derived from the security posting", () => Assert.Equal(securityId, entry.SecurityId));
+        Assert.Equal(SecurityTransactionType.Buy, entry.SecurityTransactionType);
+        Assert.Equal(10m, entry.SecurityQuantity);
+        TestAssert.WithContext("fee amount must be the absolute value of the fee posting", () => Assert.Equal(30m, entry.SecurityFeeAmount));
+        TestAssert.WithContext("tax amount must be the absolute value of the tax posting", () => Assert.Equal(20m, entry.SecurityTaxAmount));
     }
 
     /// <summary>
@@ -949,6 +950,6 @@ public sealed class PostingReversalServiceTests
         var act = async () => await service.ReversePostingAsync(bankPosting.Id, OwnerId);
 
         // Assert
-        await act.Should().NotThrowAsync();
+        await TestAssert.DoesNotThrowAsync(act);
     }
 }

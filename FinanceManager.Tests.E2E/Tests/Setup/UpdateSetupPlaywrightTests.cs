@@ -29,7 +29,7 @@ public sealed class UpdateSetupPlaywrightTests
         await using var _ = session;
 
         var status = await gateway.GetStatusValueAsync();
-        status.Should().NotBeNullOrWhiteSpace();
+        Assert.False(string.IsNullOrWhiteSpace(status));
     }
 
     /// <summary>
@@ -65,7 +65,7 @@ public sealed class UpdateSetupPlaywrightTests
         await page.ReloadAsync();
         await gateway.OpenAsync();
 
-        (await gateway.IsEnabledCheckedAsync()).Should().BeFalse();
+        Assert.False((await gateway.IsEnabledCheckedAsync()));
 
         // Update settings are a single app-wide row, not scoped to the admin user created for this test, so
         // leaving Enabled=false here would leak into whichever other test in this class (sharing the same

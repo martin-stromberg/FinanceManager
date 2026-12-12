@@ -6,7 +6,6 @@ using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Securities.ReturnAnalysis;
 using FinanceManager.Tests.TestHelpers;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -139,7 +138,7 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         ReturnSummaryDto? result = await _sut.GetReturnSummaryAsync(security.Id, otherUserId, CancellationToken.None);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -156,7 +155,7 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         ReturnSummaryDto? result = await _sut.GetReturnSummaryAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -176,9 +175,9 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         ReturnSummaryDto? result = await _sut.GetReturnSummaryAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.HasMissingPrices.Should().BeTrue();
-        result.MissingPricesHint.Should().NotBeNullOrEmpty();
+        Assert.NotNull(result);
+        Assert.True(result!.HasMissingPrices);
+        Assert.False(string.IsNullOrEmpty(result.MissingPricesHint));
     }
 
     /// <summary>
@@ -205,9 +204,9 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         ReturnSummaryDto? result = await _sut.GetReturnSummaryAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.HasMissingPrices.Should().BeTrue();
-        result.MissingPricesHint.Should().Be("Oversell detected");
+        Assert.NotNull(result);
+        Assert.True(result!.HasMissingPrices);
+        Assert.Equal("Oversell detected", result.MissingPricesHint);
     }
 
     /// <summary>
@@ -290,13 +289,11 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         ReturnSummaryDto? result = await sut.GetReturnSummaryAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.TotalSharesHeld.Should().Be(0m, because: "all 25 shares were sold");
-        result.CurrentMarketValue.Should().Be(0m, because: "no shares remain → no market value");
-        result.InvestedCapital.Should().Be(0m,
-            because: "InvestedCapital shows FIFO cost basis of currently held shares; fully sold means 0");
-        result.TotalReturnAbsolute.Should().BeApproximately(expectedReturnAbsolute, 0.01m,
-            because: $"net sales proceeds ({expectedSalesProceeds}) minus historical invested capital ({historicalInvestedCapital}) = {expectedReturnAbsolute}");
+        Assert.NotNull(result);
+        TestAssert.WithContext("all 25 shares were sold", () => Assert.Equal(0m, result!.TotalSharesHeld));
+        TestAssert.WithContext("no shares remain → no market value", () => Assert.Equal(0m, result.CurrentMarketValue));
+        TestAssert.WithContext("InvestedCapital shows FIFO cost basis of currently held shares; fully sold means 0", () => Assert.Equal(0m, result.InvestedCapital));
+        TestAssert.WithContext($"net sales proceeds ({expectedSalesProceeds}) minus historical invested capital ({historicalInvestedCapital}) = {expectedReturnAbsolute}", () => TestAssert.EqualWithinTolerance(expectedReturnAbsolute, result.TotalReturnAbsolute, 0.01m));
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -316,7 +313,7 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         SparklineDataDto? result = await _sut.GetSparklineDataAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -341,7 +338,7 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         SparklineDataDto? result = await _sut.GetSparklineDataAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -367,8 +364,8 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         SparklineDataDto? result = await _sut.GetSparklineDataAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Points.Should().NotBeEmpty();
+        Assert.NotNull(result);
+        Assert.NotEmpty(result!.Points);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -390,7 +387,7 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         CashflowTimelineDto? result = await _sut.GetCashflowTimelineAsync(randomSecurityId, randomUserId, CancellationToken.None);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -408,9 +405,9 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         CashflowTimelineDto? result = await _sut.GetCashflowTimelineAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert – must be non-null with empty collections (not null)
-        result.Should().NotBeNull();
-        result!.Entries.Should().BeEmpty();
-        result.AnnualSummaries.Should().BeEmpty();
+        Assert.NotNull(result);
+        Assert.Empty(result!.Entries);
+        Assert.Empty(result.AnnualSummaries);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -431,7 +428,7 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         BenchmarkComparisonDto? result = await _sut.GetBenchmarkComparisonAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -455,7 +452,7 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         BenchmarkComparisonDto? result = await _sut.GetBenchmarkComparisonAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -481,7 +478,7 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             user.Id, foreignSecurity.Id, false, 0.02m, CancellationToken.None);
 
         // Assert
-        await act.Should().ThrowAsync<ArgumentException>();
+        await Assert.ThrowsAnyAsync<ArgumentException>(act);
     }
 
     /// <summary>
@@ -500,7 +497,7 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
 
         // Assert – reload the user entity and verify the benchmark was cleared
         await _db.Entry(user).ReloadAsync(TestContext.Current.CancellationToken);
-        user.BenchmarkSecurityId.Should().BeNull();
+        Assert.Null(user.BenchmarkSecurityId);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -567,8 +564,8 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         DetailedReturnMetricsDto? result = await _sut.GetDetailedMetricsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert – Sharpe Ratio must be null, and the calculation must never be invoked
-        result.Should().NotBeNull();
-        result!.SharpeRatio.Should().BeNull();
+        Assert.NotNull(result);
+        Assert.Null(result!.SharpeRatio);
         _calcMock.Verify(
             c => c.CalculateSharpeRatio(It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>()),
             Times.Never);
@@ -597,8 +594,8 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         DetailedReturnMetricsDto? result = await _sut.GetDetailedMetricsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert – division by zero must be guarded; Sharpe Ratio stays null
-        result.Should().NotBeNull();
-        result!.SharpeRatio.Should().BeNull();
+        Assert.NotNull(result);
+        Assert.Null(result!.SharpeRatio);
         _calcMock.Verify(
             c => c.CalculateSharpeRatio(It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>()),
             Times.Never);
@@ -623,7 +620,7 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, otherUserId, CancellationToken.None);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -640,7 +637,7 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     /// <summary>
@@ -661,9 +658,8 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert – all five KPI breakdowns must be present
-        result.Should().NotBeNull();
-        result!.Select(b => b.KpiKey)
-            .Should().BeEquivalentTo(["TotalReturn", "MarketValue", "InvestedCapital", "Cagr", "Irr"]);
+        Assert.NotNull(result);
+        Assert.Equivalent(new[] { "TotalReturn", "MarketValue", "InvestedCapital", "Cagr", "Irr" }, result!.Select(b => b.KpiKey), strict: true);
     }
 
     /// <summary>
@@ -682,13 +678,13 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Should().AllSatisfy(b =>
+        Assert.NotNull(result);
+        Assert.All(result!, b =>
         {
-            b.DisplayName.Should().NotBeNullOrEmpty();
-            b.FormulaText.Should().NotBeNullOrEmpty();
-            b.Description.Should().NotBeNullOrEmpty();
-            b.Groups.Should().NotBeNull();
+            Assert.False(string.IsNullOrEmpty(b.DisplayName));
+            Assert.False(string.IsNullOrEmpty(b.FormulaText));
+            Assert.False(string.IsNullOrEmpty(b.Description));
+            Assert.NotNull(b.Groups);
         });
     }
 
@@ -717,13 +713,13 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var ic = result!.First(b => b.KpiKey == "InvestedCapital");
         var fifoGroup = ic.Groups.FirstOrDefault(g => g.GroupName == "FIFO-Kostenbasis (gehaltene Anteile)");
 
-        fifoGroup.Should().NotBeNull();
-        fifoGroup!.Items.Should().HaveCount(2, "one item per remaining FIFO lot");
-        fifoGroup.GroupTotal.Should().Be(1_100m); // 5*100 + 6*100
+        Assert.NotNull(fifoGroup);
+        TestAssert.WithContext("one item per remaining FIFO lot", () => Assert.Equal(2, (fifoGroup!.Items).Count()));
+        Assert.Equal(1_100m, fifoGroup.GroupTotal); // 5*100 + 6*100
     }
 
     /// <summary>
@@ -753,14 +749,15 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var tr = result!.First(b => b.KpiKey == "TotalReturn");
         var dividendsGroup = tr.Groups.FirstOrDefault(g => g.GroupName == "Dividenden (netto)");
 
-        dividendsGroup.Should().NotBeNull("group 'Dividenden (netto)' must be present in TotalReturn");
-        dividendsGroup!.Items.Should().HaveCount(1);
-        dividendsGroup.Items[0].Amount.Should().Be(50m);
-        dividendsGroup.GroupTotal.Should().Be(50m, "netDividends = 50 Dividende − 0 Steuern");
+        TestAssert.WithContext("group 'Dividenden (netto)' must be present in TotalReturn", () =>
+        Assert.NotNull(dividendsGroup));
+        Assert.Equal(1, (dividendsGroup!.Items).Count());
+        Assert.Equal(50m, dividendsGroup.Items[0].Amount);
+        TestAssert.WithContext("netDividends = 50 Dividende − 0 Steuern", () => Assert.Equal(50m, dividendsGroup.GroupTotal));
     }
 
     /// <summary>
@@ -789,46 +786,51 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert – group order: [0] Marktwert, [1] Investiertes Kapital, [2] Dividenden (netto), [3] Gesamtrendite
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var tr = result!.First(b => b.KpiKey == "TotalReturn");
 
-        tr.Groups.Should().HaveCount(4, "TotalReturn must have exactly four formula groups");
-        tr.Groups[0].GroupName.Should().Be("Aktueller Marktwert");
-        tr.Groups[1].GroupName.Should().Be("Investiertes Kapital");
-        tr.Groups[2].GroupName.Should().Be("Dividenden (netto)");
-        tr.Groups[3].GroupName.Should().Be("Gesamtrendite");
+        TestAssert.WithContext("TotalReturn must have exactly four formula groups", () =>
+        Assert.Equal(4, (tr.Groups).Count()));
+        Assert.Equal("Aktueller Marktwert", tr.Groups[0].GroupName);
+        Assert.Equal("Investiertes Kapital", tr.Groups[1].GroupName);
+        Assert.Equal("Dividenden (netto)", tr.Groups[2].GroupName);
+        Assert.Equal("Gesamtrendite", tr.Groups[3].GroupName);
 
         // Group[0]: Aktueller Marktwert – single item = 10 × 120 = 1 200
         var marktwertGroup = tr.Groups[0];
-        marktwertGroup.IsPositiveContribution.Should().BeTrue();
-        marktwertGroup.Items.Should().HaveCount(1, "exactly one item: current market value");
-        marktwertGroup.Items[0].Amount.Should().Be(1_200m, "market value = 10 shares × 120");
-        marktwertGroup.Items[0].Note.Should().Contain("Anteile", "note must reference share count and price");
-        marktwertGroup.GroupTotal.Should().Be(1_200m);
+        Assert.True(marktwertGroup.IsPositiveContribution);
+        TestAssert.WithContext("exactly one item: current market value", () => Assert.Equal(1, (marktwertGroup.Items).Count()));
+        TestAssert.WithContext("market value = 10 shares × 120", () => Assert.Equal(1_200m, marktwertGroup.Items[0].Amount));
+        TestAssert.WithContext("note must reference share count and price", () => Assert.Contains("Anteile", marktwertGroup.Items[0].Note, StringComparison.Ordinal));
+        Assert.Equal(1_200m, marktwertGroup.GroupTotal);
 
         // Group[1]: Investiertes Kapital – buy item negated (outflow)
         var icGroup = tr.Groups[1];
-        icGroup.IsPositiveContribution.Should().BeFalse();
-        icGroup.Items.Should().HaveCount(1, "one item per buy posting");
-        icGroup.Items[0].Amount.Should().Be(-1_000m, "invested capital must appear as a negative outflow");
-        icGroup.Items[0].Note.Should().Contain("Anteile", "note must reference the number of shares and price per share");
-        icGroup.GroupTotal.Should().Be(-1_000m, "GroupTotal = −investedCapital");
+        Assert.False(icGroup.IsPositiveContribution);
+        TestAssert.WithContext("one item per buy posting", () => Assert.Equal(1, (icGroup.Items).Count()));
+        TestAssert.WithContext("invested capital must appear as a negative outflow", () => Assert.Equal(-1_000m, icGroup.Items[0].Amount));
+        TestAssert.WithContext("note must reference the number of shares and price per share", () => Assert.Contains("Anteile", icGroup.Items[0].Note, StringComparison.Ordinal));
+        TestAssert.WithContext("GroupTotal = −investedCapital", () => Assert.Equal(-1_000m, icGroup.GroupTotal));
 
         // Group[2]: Dividenden (netto) – no dividends in this test
-        tr.Groups[2].Items.Should().BeEmpty("no dividend postings were created");
-        tr.Groups[2].GroupTotal.Should().Be(0m);
+        TestAssert.WithContext("no dividend postings were created", () =>
+        // Group[2]: Dividenden (netto) – no dividends in this test
+        Assert.Empty(tr.Groups[2].Items));
+        Assert.Equal(0m, tr.Groups[2].GroupTotal);
 
         // Group[3]: Gesamtrendite – totalReturnAbsolute = 1200 − 1000 + 0 = 200
         var resultGroup = tr.Groups[3];
-        resultGroup.Items.Should().HaveCount(1, "one summary item for total return");
-        resultGroup.Items[0].Amount.Should().Be(200m, "total return = market value − invested capital + net dividends");
-        resultGroup.IsPositiveContribution.Should().BeTrue("positive total return");
-        resultGroup.GroupTotal.Should().Be(200m);
+        TestAssert.WithContext("one summary item for total return", () => Assert.Equal(1, (resultGroup.Items).Count()));
+        TestAssert.WithContext("total return = market value − invested capital + net dividends", () => Assert.Equal(200m, resultGroup.Items[0].Amount));
+        TestAssert.WithContext("positive total return", () => Assert.True(resultGroup.IsPositiveContribution));
+        Assert.Equal(200m, resultGroup.GroupTotal);
 
         // GroupTotalPercent must be set so the info panel can show both % and € side by side.
         // The mock returns 0.05 m for CalculateTotalReturn (see constructor setup).
-        resultGroup.GroupTotalPercent.Should().Be(0.05m,
-            "Group[3] must carry the percentage return so the info-panel can render '▲+5.00 % (200,00 EUR)'");
+        TestAssert.WithContext("Group[3] must carry the percentage return so the info-panel can render '▲+5.00 % (200,00 EUR)'", () =>
+        // GroupTotalPercent must be set so the info panel can show both % and € side by side.
+        // The mock returns 0.05 m for CalculateTotalReturn (see constructor setup).
+        Assert.Equal(0.05m, resultGroup.GroupTotalPercent));
     }
 
     /// <summary>
@@ -869,39 +871,48 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert – TotalReturn Group[1] "Investiertes Kapital" must contain negated items for each fee
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var tr = result!.First(b => b.KpiKey == "TotalReturn");
 
         // Verify group order
-        tr.Groups[0].GroupName.Should().Be("Aktueller Marktwert");
-        tr.Groups[1].GroupName.Should().Be("Investiertes Kapital");
-        tr.Groups[2].GroupName.Should().Be("Dividenden (netto)");
-        tr.Groups[3].GroupName.Should().Be("Gesamtrendite");
+        Assert.Equal("Aktueller Marktwert", tr.Groups[0].GroupName);
+        Assert.Equal("Investiertes Kapital", tr.Groups[1].GroupName);
+        Assert.Equal("Dividenden (netto)", tr.Groups[2].GroupName);
+        Assert.Equal("Gesamtrendite", tr.Groups[3].GroupName);
 
         // Group[1]: one buy + two standalone fees = 3 items, all negated
         var icGroup = tr.Groups[1];
-        icGroup.IsPositiveContribution.Should().BeFalse("invested capital is a negative contribution to total return");
-        icGroup.Items.Should().HaveCount(3, "one buy item + two fee items must each appear separately");
+        TestAssert.WithContext("invested capital is a negative contribution to total return", () => Assert.False(icGroup.IsPositiveContribution));
+        TestAssert.WithContext("one buy item + two fee items must each appear separately", () => Assert.Equal(3, (icGroup.Items).Count()));
 
         // buy item (index 0)
-        icGroup.Items[0].Amount.Should().Be(-1_000m, "buy amount must be negated (outflow)");
+        TestAssert.WithContext("buy amount must be negated (outflow)", () =>
+        // buy item (index 0)
+        Assert.Equal(-1_000m, icGroup.Items[0].Amount));
 
         // fee1 (index 1) – standalone, appears after the buy
-        icGroup.Items[1].Amount.Should().Be(-4m, "first fee amount must be negated (outflow)");
-        icGroup.Items[1].Date.Should().Be(DateTime.Today.AddDays(-100));
-        icGroup.Items[1].Note.Should().Be("Gebühr (ohne Kaufzuordnung)");
+        TestAssert.WithContext("first fee amount must be negated (outflow)", () =>
+        // fee1 (index 1) – standalone, appears after the buy
+        Assert.Equal(-4m, icGroup.Items[1].Amount));
+        Assert.Equal(DateTime.Today.AddDays(-100), icGroup.Items[1].Date);
+        Assert.Equal("Gebühr (ohne Kaufzuordnung)", icGroup.Items[1].Note);
 
         // fee2 (index 2)
-        icGroup.Items[2].Amount.Should().Be(-5.64m, "second fee amount must be negated (outflow)");
-        icGroup.Items[2].Date.Should().Be(DateTime.Today.AddDays(-50));
-        icGroup.Items[2].Note.Should().Be("Gebühr (ohne Kaufzuordnung)");
+        TestAssert.WithContext("second fee amount must be negated (outflow)", () =>
+        // fee2 (index 2)
+        Assert.Equal(-5.64m, icGroup.Items[2].Amount));
+        Assert.Equal(DateTime.Today.AddDays(-50), icGroup.Items[2].Date);
+        Assert.Equal("Gebühr (ohne Kaufzuordnung)", icGroup.Items[2].Note);
 
         // Regression: Items must never be empty when fee postings exist
-        icGroup.Items.Should().NotBeEmpty("Items must be populated – not just GroupTotal");
+        TestAssert.WithContext("Items must be populated – not just GroupTotal", () =>
+        // Regression: Items must never be empty when fee postings exist
+        Assert.NotEmpty(icGroup.Items));
 
         // No separate fees group in TotalReturn any more
-        tr.Groups.Should().NotContain(g => g.GroupName == "Gebühren (Abzug)",
-            "fees are now embedded in 'Investiertes Kapital', not a standalone group");
+        TestAssert.WithContext("fees are now embedded in 'Investiertes Kapital', not a standalone group", () =>
+        // No separate fees group in TotalReturn any more
+        Assert.DoesNotContain(tr.Groups, g => g.GroupName == "Gebühren (Abzug)"));
     }
 
     /// <summary>
@@ -963,46 +974,50 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert – InvestedCapital "FIFO-Kostenbasis" group (remaining lots)
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var ic = result!.First(b => b.KpiKey == "InvestedCapital");
         var fifoGroup = ic.Groups.First(g => g.GroupName == "FIFO-Kostenbasis (gehaltene Anteile)");
 
-        fifoGroup.Items.Should().HaveCount(2, "one item per remaining FIFO lot");
+        TestAssert.WithContext("one item per remaining FIFO lot", () =>
+        Assert.Equal(2, (fifoGroup.Items).Count()));
 
         // lot1: 5 shares at 102 (buy + linked fee embedded) = 510
-        fifoGroup.Items[0].Date.Should().Be(DateTime.Today.AddDays(-200));
-        fifoGroup.Items[0].Amount.Should().Be(510m, "lot1: 5 × 102");
-        fifoGroup.Items[0].Note.Should().Contain("Anteile");
+        Assert.Equal(DateTime.Today.AddDays(-200), fifoGroup.Items[0].Date);
+        TestAssert.WithContext("lot1: 5 × 102", () => Assert.Equal(510m, fifoGroup.Items[0].Amount));
+        Assert.Contains("Anteile", fifoGroup.Items[0].Note, StringComparison.Ordinal);
 
         // lot2: 6 shares at 100 = 600
-        fifoGroup.Items[1].Date.Should().Be(DateTime.Today.AddDays(-100));
-        fifoGroup.Items[1].Amount.Should().Be(600m, "lot2: 6 × 100");
+        Assert.Equal(DateTime.Today.AddDays(-100), fifoGroup.Items[1].Date);
+        TestAssert.WithContext("lot2: 6 × 100", () => Assert.Equal(600m, fifoGroup.Items[1].Amount));
 
-        fifoGroup.GroupTotal.Should().Be(1_110m, "displayInvestedCapital = TotalCostBasis(1115) − StandaloneFeeTotal(5)");
+        TestAssert.WithContext("displayInvestedCapital = TotalCostBasis(1115) − StandaloneFeeTotal(5)", () =>
+        Assert.Equal(1_110m, fifoGroup.GroupTotal));
 
         // Assert – TotalReturn Group[1] "Investiertes Kapital" (same items but negated; market value is now Group[0])
         var tr = result.First(b => b.KpiKey == "TotalReturn");
 
         // Verify group order: [0] Marktwert, [1] Investiertes Kapital, [2] Dividenden (netto), [3] Gesamtrendite
-        tr.Groups[0].GroupName.Should().Be("Aktueller Marktwert");
-        tr.Groups[1].GroupName.Should().Be("Investiertes Kapital");
-        tr.Groups[2].GroupName.Should().Be("Dividenden (netto)");
-        tr.Groups[3].GroupName.Should().Be("Gesamtrendite");
+        Assert.Equal("Aktueller Marktwert", tr.Groups[0].GroupName);
+        Assert.Equal("Investiertes Kapital", tr.Groups[1].GroupName);
+        Assert.Equal("Dividenden (netto)", tr.Groups[2].GroupName);
+        Assert.Equal("Gesamtrendite", tr.Groups[3].GroupName);
 
         var icGroupTr = tr.Groups[1];
-        icGroupTr.IsPositiveContribution.Should().BeFalse();
-        icGroupTr.Items.Should().HaveCount(4,
-            "two buys + one linked fee + one standalone fee must each appear as a negative item");
+        Assert.False(icGroupTr.IsPositiveContribution);
+        TestAssert.WithContext("two buys + one linked fee + one standalone fee must each appear as a negative item", () => Assert.Equal(4, (icGroupTr.Items).Count()));
 
-        icGroupTr.Items[0].Amount.Should().Be(-500m, "buy1 must appear as negative outflow");
-        icGroupTr.Items[1].Amount.Should().Be(-10m, "linked fee must appear as negative outflow");
-        icGroupTr.Items[2].Amount.Should().Be(-600m, "buy2 must appear as negative outflow");
-        icGroupTr.Items[3].Amount.Should().Be(-5m, "standalone fee must appear as negative outflow");
+        TestAssert.WithContext("buy1 must appear as negative outflow", () =>
+        Assert.Equal(-500m, icGroupTr.Items[0].Amount));
+        TestAssert.WithContext("linked fee must appear as negative outflow", () => Assert.Equal(-10m, icGroupTr.Items[1].Amount));
+        TestAssert.WithContext("buy2 must appear as negative outflow", () => Assert.Equal(-600m, icGroupTr.Items[2].Amount));
+        TestAssert.WithContext("standalone fee must appear as negative outflow", () => Assert.Equal(-5m, icGroupTr.Items[3].Amount));
 
         // Group[0]: current market value as separate positive group
-        tr.Groups[0].Items.Should().HaveCount(1, "exactly one item: current market value");
-        tr.Groups[0].Items[0].Amount.Should().BeGreaterThanOrEqualTo(0m, "market value must be positive");
-        tr.Groups[0].Items[0].Note.Should().Contain("Anteile", "note must reference share count and price");
+        TestAssert.WithContext("exactly one item: current market value", () =>
+        // Group[0]: current market value as separate positive group
+        Assert.Equal(1, (tr.Groups[0].Items).Count()));
+        TestAssert.WithContext("market value must be positive", () => TestAssert.GreaterThanOrEqualTo(tr.Groups[0].Items[0].Amount, 0m));
+        TestAssert.WithContext("note must reference share count and price", () => Assert.Contains("Anteile", tr.Groups[0].Items[0].Note, StringComparison.Ordinal));
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -1031,15 +1046,16 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var cagr = result!.First(b => b.KpiKey == "Cagr");
 
-        cagr.Groups.Should().HaveCount(5, "CAGR breakdown must have exactly 5 formula groups");
-        cagr.Groups[0].GroupName.Should().Be("Marktwert");
-        cagr.Groups[1].GroupName.Should().Be("Nettodividenden (Dividenden − Steuern)");
-        cagr.Groups[2].GroupName.Should().Be("Investiertes Kapital");
-        cagr.Groups[3].GroupName.Should().Be("Anlagedauer");
-        cagr.Groups[4].GroupName.Should().Be("CAGR (Ergebnis)");
+        TestAssert.WithContext("CAGR breakdown must have exactly 5 formula groups", () =>
+        Assert.Equal(5, (cagr.Groups).Count()));
+        Assert.Equal("Marktwert", cagr.Groups[0].GroupName);
+        Assert.Equal("Nettodividenden (Dividenden − Steuern)", cagr.Groups[1].GroupName);
+        Assert.Equal("Investiertes Kapital", cagr.Groups[2].GroupName);
+        Assert.Equal("Anlagedauer", cagr.Groups[3].GroupName);
+        Assert.Equal("CAGR (Ergebnis)", cagr.Groups[4].GroupName);
     }
 
     /// <summary>
@@ -1065,16 +1081,18 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var cagrGroup0 = result!.First(b => b.KpiKey == "Cagr").Groups[0];
 
-        cagrGroup0.GroupName.Should().Be("Marktwert");
-        cagrGroup0.IsPositiveContribution.Should().BeTrue();
-        cagrGroup0.Items.Should().HaveCount(1, "exactly one item: total shares held × current price");
+        Assert.Equal("Marktwert", cagrGroup0.GroupName);
+        Assert.True(cagrGroup0.IsPositiveContribution);
+        TestAssert.WithContext("exactly one item: total shares held × current price", () => Assert.Equal(1, (cagrGroup0.Items).Count()));
 
         // Single item: 11 shares × 110 = 1210
-        cagrGroup0.Items[0].Amount.Should().Be(11m * 110m, "11 shares held × 110 EUR current price");
-        cagrGroup0.Items[0].Note.Should().Contain("Anteile", "note must reference share count and current price");
+        TestAssert.WithContext("11 shares held × 110 EUR current price", () =>
+        // Single item: 11 shares × 110 = 1210
+        Assert.Equal(11m * 110m, cagrGroup0.Items[0].Amount));
+        TestAssert.WithContext("note must reference share count and current price", () => Assert.Contains("Anteile", cagrGroup0.Items[0].Note, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -1115,20 +1133,25 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var cagrGroup1 = result!.First(b => b.KpiKey == "Cagr").Groups[1];
 
-        cagrGroup1.GroupName.Should().Be("Nettodividenden (Dividenden − Steuern)");
-        cagrGroup1.Items.Should().HaveCount(2, "one dividend item + one linked tax item");
+        Assert.Equal("Nettodividenden (Dividenden − Steuern)", cagrGroup1.GroupName);
+        TestAssert.WithContext("one dividend item + one linked tax item", () => Assert.Equal(2, (cagrGroup1.Items).Count()));
 
         // Dividend item
-        cagrGroup1.Items[0].Amount.Should().Be(80m, "gross dividend amount");
+        TestAssert.WithContext("gross dividend amount", () =>
+        // Dividend item
+        Assert.Equal(80m, cagrGroup1.Items[0].Amount));
 
         // Tax item (negative)
-        cagrGroup1.Items[1].Amount.Should().Be(-20m, "tax is a negative deduction");
-        cagrGroup1.Items[1].Note.Should().Be("Steuer");
+        TestAssert.WithContext("tax is a negative deduction", () =>
+        // Tax item (negative)
+        Assert.Equal(-20m, cagrGroup1.Items[1].Amount));
+        Assert.Equal("Steuer", cagrGroup1.Items[1].Note);
 
-        cagrGroup1.GroupTotal.Should().Be(60m, "netDividends = 80 − 20 = 60");
+        TestAssert.WithContext("netDividends = 80 − 20 = 60", () =>
+        Assert.Equal(60m, cagrGroup1.GroupTotal));
     }
 
     /// <summary>
@@ -1154,15 +1177,15 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var cagrGroup2 = result!.First(b => b.KpiKey == "Cagr").Groups[2];
 
-        cagrGroup2.GroupName.Should().Be("Investiertes Kapital");
-        cagrGroup2.IsPositiveContribution.Should().BeFalse("invested capital is a cost, hence negative contribution");
-        cagrGroup2.Items.Should().HaveCount(2, "one item per buy posting");
-        cagrGroup2.Items[0].Amount.Should().Be(500m, "buy1 amount positive");
-        cagrGroup2.Items[1].Amount.Should().Be(600m, "buy2 amount positive");
-        cagrGroup2.GroupTotal.Should().Be(1_100m, "GroupTotal = investedCapital");
+        Assert.Equal("Investiertes Kapital", cagrGroup2.GroupName);
+        TestAssert.WithContext("invested capital is a cost, hence negative contribution", () => Assert.False(cagrGroup2.IsPositiveContribution));
+        TestAssert.WithContext("one item per buy posting", () => Assert.Equal(2, (cagrGroup2.Items).Count()));
+        TestAssert.WithContext("buy1 amount positive", () => Assert.Equal(500m, cagrGroup2.Items[0].Amount));
+        TestAssert.WithContext("buy2 amount positive", () => Assert.Equal(600m, cagrGroup2.Items[1].Amount));
+        TestAssert.WithContext("GroupTotal = investedCapital", () => Assert.Equal(1_100m, cagrGroup2.GroupTotal));
     }
 
     /// <summary>
@@ -1188,19 +1211,20 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var cagrGroup3 = result!.First(b => b.KpiKey == "Cagr").Groups[3];
 
-        cagrGroup3.GroupName.Should().Be("Anlagedauer");
-        cagrGroup3.GroupNote.Should().NotBeNullOrEmpty("GroupNote must contain the human-readable duration");
-        cagrGroup3.GroupNote.Should().Contain("Jahr", "duration text must mention years");
+        Assert.Equal("Anlagedauer", cagrGroup3.GroupName);
+        TestAssert.WithContext("GroupNote must contain the human-readable duration", () => Assert.False(string.IsNullOrEmpty(cagrGroup3.GroupNote)));
+        TestAssert.WithContext("duration text must mention years", () => Assert.Contains("Jahr", cagrGroup3.GroupNote, StringComparison.Ordinal));
 
-        cagrGroup3.Items.Should().HaveCount(3, "items: Erster Kauf, Heute, Zeitraum");
-        cagrGroup3.Items[0].Note.Should().Be("Erster Kauf");
-        cagrGroup3.Items[0].Date.Should().Be(firstBuyDate);
-        cagrGroup3.Items[1].Note.Should().Be("Heute");
-        cagrGroup3.Items[1].Date.Should().Be(DateTime.Today);
-        cagrGroup3.Items[2].Note.Should().Contain("Zeitraum", "third item must describe the time span");
+        TestAssert.WithContext("items: Erster Kauf, Heute, Zeitraum", () =>
+        Assert.Equal(3, (cagrGroup3.Items).Count()));
+        Assert.Equal("Erster Kauf", cagrGroup3.Items[0].Note);
+        Assert.Equal(firstBuyDate, cagrGroup3.Items[0].Date);
+        Assert.Equal("Heute", cagrGroup3.Items[1].Note);
+        Assert.Equal(DateTime.Today, cagrGroup3.Items[1].Date);
+        TestAssert.WithContext("third item must describe the time span", () => Assert.Contains("Zeitraum", cagrGroup3.Items[2].Note, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -1229,12 +1253,12 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var cagrGroup4 = result!.First(b => b.KpiKey == "Cagr").Groups[4];
 
-        cagrGroup4.GroupName.Should().Be("CAGR (Ergebnis)");
-        cagrGroup4.GroupTotalPercent.Should().Be(0.12m, "GroupTotalPercent must carry the CAGR decimal value");
-        cagrGroup4.Items.Should().BeEmpty("result group has no individual items");
+        Assert.Equal("CAGR (Ergebnis)", cagrGroup4.GroupName);
+        TestAssert.WithContext("GroupTotalPercent must carry the CAGR decimal value", () => Assert.Equal(0.12m, cagrGroup4.GroupTotalPercent));
+        TestAssert.WithContext("result group has no individual items", () => Assert.Empty(cagrGroup4.Items));
     }
 
     /// <summary>
@@ -1259,11 +1283,11 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var cagrGroup4 = result!.First(b => b.KpiKey == "Cagr").Groups[4];
 
-        cagrGroup4.GroupTotalPercent.Should().Be(0m,
-            "when holding period is 0 years, CAGR must be 0 (edge case guard)");
+        TestAssert.WithContext("when holding period is 0 years, CAGR must be 0 (edge case guard)", () =>
+        Assert.Equal(0m, cagrGroup4.GroupTotalPercent));
 
         // CalculateCagr must NOT be called because cagrYears <= 0
         _calcMock.Verify(
@@ -1304,11 +1328,11 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var cagrGroup4 = result!.First(b => b.KpiKey == "Cagr").Groups[4];
 
-        cagrGroup4.GroupTotalPercent.Should().Be(0m,
-            "when invested capital is 0, CAGR must be 0 to avoid division by zero");
+        TestAssert.WithContext("when invested capital is 0, CAGR must be 0 to avoid division by zero", () =>
+        Assert.Equal(0m, cagrGroup4.GroupTotalPercent));
 
         // CalculateCagr must NOT be called because investedCapital <= 0
         _calcMock.Verify(
@@ -1333,13 +1357,14 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var cagr = result!.First(b => b.KpiKey == "Cagr");
 
-        cagr.FormulaText.Should().Contain("Marktwert", "formula must reference Marktwert");
-        cagr.FormulaText.Should().Contain("Nettodividenden", "formula must reference Nettodividenden");
-        cagr.FormulaText.Should().Contain("Investiertes Kapital", "formula must reference Investiertes Kapital");
-        cagr.FormulaText.Should().Contain("Jahre", "formula must reference Jahre");
+        TestAssert.WithContext("formula must reference Marktwert", () =>
+        Assert.Contains("Marktwert", cagr.FormulaText, StringComparison.Ordinal));
+        TestAssert.WithContext("formula must reference Nettodividenden", () => Assert.Contains("Nettodividenden", cagr.FormulaText, StringComparison.Ordinal));
+        TestAssert.WithContext("formula must reference Investiertes Kapital", () => Assert.Contains("Investiertes Kapital", cagr.FormulaText, StringComparison.Ordinal));
+        TestAssert.WithContext("formula must reference Jahre", () => Assert.Contains("Jahre", cagr.FormulaText, StringComparison.Ordinal));
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -1364,13 +1389,14 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var irr = result!.First(b => b.KpiKey == "Irr");
 
-        irr.Groups.Should().HaveCount(3, "IRR breakdown must have exactly 3 formula groups");
-        irr.Groups[0].GroupName.Should().Be("Cashflows & Barwerte (XIRR-Berechnung)");
-        irr.Groups[1].GroupName.Should().Be("Summe der Barwerte (Probe)");
-        irr.Groups[2].GroupName.Should().Be("IRR (Ergebnis)");
+        TestAssert.WithContext("IRR breakdown must have exactly 3 formula groups", () =>
+        Assert.Equal(3, (irr.Groups).Count()));
+        Assert.Equal("Cashflows & Barwerte (XIRR-Berechnung)", irr.Groups[0].GroupName);
+        Assert.Equal("Summe der Barwerte (Probe)", irr.Groups[1].GroupName);
+        Assert.Equal("IRR (Ergebnis)", irr.Groups[2].GroupName);
     }
 
     /// <summary>
@@ -1396,15 +1422,17 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var timelineGroup = result!.First(b => b.KpiKey == "Irr").Groups[0];
 
         var dates = timelineGroup.Items.Select(i => i.Date).ToList();
-        dates.Should().BeInAscendingOrder("cashflow items must be sorted chronologically, oldest first");
+        TestAssert.WithContext("cashflow items must be sorted chronologically, oldest first", () =>
+            Assert.Equal(dates.OrderBy(x => x).ToArray(), dates.ToArray()));
 
         // Last item must be terminal (today)
-        timelineGroup.Items[^1].Date.Date.Should().Be(DateTime.Today,
-            "the terminal market-value cashflow must have today's date and be last");
+        TestAssert.WithContext("the terminal market-value cashflow must have today's date and be last", () =>
+        // Last item must be terminal (today)
+        Assert.Equal(DateTime.Today, timelineGroup.Items[^1].Date.Date));
     }
 
     /// <summary>
@@ -1424,13 +1452,13 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var timelineItems = result!.First(b => b.KpiKey == "Irr").Groups[0].Items;
 
         var buyItems = timelineItems.Where(i => i.Note != null && i.Note.StartsWith("Kauf")).ToList();
-        buyItems.Should().HaveCount(1, "one buy posting should produce one cashflow item");
-        buyItems[0].Amount.Should().BeNegative("buys are outflows and must be negative cashflows");
-        buyItems[0].Amount.Should().Be(-1_000m, "buy amount = −1000 (no linked fees)");
+        TestAssert.WithContext("one buy posting should produce one cashflow item", () => Assert.Equal(1, (buyItems).Count()));
+        TestAssert.WithContext("buys are outflows and must be negative cashflows", () => TestAssert.LessThan(buyItems[0].Amount, 0));
+        TestAssert.WithContext("buy amount = −1000 (no linked fees)", () => Assert.Equal(-1_000m, buyItems[0].Amount));
     }
 
     /// <summary>
@@ -1461,13 +1489,13 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var timelineItems = result!.First(b => b.KpiKey == "Irr").Groups[0].Items;
 
         var divItems = timelineItems.Where(i => i.Note == "Dividende (netto)").ToList();
-        divItems.Should().HaveCount(1, "one dividend posting must produce one net-dividend cashflow item");
-        divItems[0].Amount.Should().Be(60m, "net dividend = 80 gross − 20 tax = 60");
-        divItems[0].Amount.Should().BePositive("dividends (net) are inflows and must be positive");
+        TestAssert.WithContext("one dividend posting must produce one net-dividend cashflow item", () => Assert.Equal(1, (divItems).Count()));
+        TestAssert.WithContext("net dividend = 80 gross − 20 tax = 60", () => Assert.Equal(60m, divItems[0].Amount));
+        TestAssert.WithContext("dividends (net) are inflows and must be positive", () => TestAssert.GreaterThan(divItems[0].Amount, 0));
     }
 
     /// <summary>
@@ -1491,13 +1519,13 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var timelineItems = result!.First(b => b.KpiKey == "Irr").Groups[0].Items;
 
         var lastItem = timelineItems[^1];
-        lastItem.Date.Date.Should().Be(DateTime.Today, "terminal cashflow must have today's date");
-        lastItem.Amount.Should().Be(1_300m, "terminal cashflow = 10 shares × 130 = 1 300");
-        lastItem.Note.Should().Contain("Marktwert", "note must identify the entry as the market-value terminal cashflow");
+        TestAssert.WithContext("terminal cashflow must have today's date", () => Assert.Equal(DateTime.Today, lastItem.Date.Date));
+        TestAssert.WithContext("terminal cashflow = 10 shares × 130 = 1 300", () => Assert.Equal(1_300m, lastItem.Amount));
+        TestAssert.WithContext("note must identify the entry as the market-value terminal cashflow", () => Assert.Contains("Marktwert", lastItem.Note, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -1520,11 +1548,12 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var irrResultGroup = result!.First(b => b.KpiKey == "Irr").Groups[2];
 
-        irrResultGroup.Items.Should().BeEmpty("result group has no line items, only a percentage total");
-        irrResultGroup.GroupTotalPercent.Should().Be(0.124m, "GroupTotalPercent must match the value returned by CalculateIrr");
+        TestAssert.WithContext("result group has no line items, only a percentage total", () =>
+        Assert.Empty(irrResultGroup.Items));
+        TestAssert.WithContext("GroupTotalPercent must match the value returned by CalculateIrr", () => Assert.Equal(0.124m, irrResultGroup.GroupTotalPercent));
     }
 
     /// <summary>
@@ -1543,12 +1572,13 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var irr = result!.First(b => b.KpiKey == "Irr");
 
-        irr.FormulaText.Should().Contain("IRR", "formula must reference the IRR abbreviation");
-        irr.FormulaText.Should().Contain("Σ", "formula must include the summation symbol");
-        irr.FormulaText.Should().Contain("Cashflow", "formula must reference Cashflow");
+        TestAssert.WithContext("formula must reference the IRR abbreviation", () =>
+        Assert.Contains("IRR", irr.FormulaText, StringComparison.Ordinal));
+        TestAssert.WithContext("formula must include the summation symbol", () => Assert.Contains("Σ", irr.FormulaText, StringComparison.Ordinal));
+        TestAssert.WithContext("formula must reference Cashflow", () => Assert.Contains("Cashflow", irr.FormulaText, StringComparison.Ordinal));
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -1589,12 +1619,13 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
             // Assert
-            result.Should().NotBeNull();
+            Assert.NotNull(result);
             var timelineGroup = result!.First(b => b.KpiKey == "Irr").Groups[0];
 
-            timelineGroup.GroupNote.Should().NotBeNullOrEmpty("timeline group must carry a GroupNote when IRR is available");
-            timelineGroup.GroupNote.Should().Contain("3,95", "GroupNote must include the IRR rate formatted as a percentage");
-            timelineGroup.GroupNote.Should().Contain("%", "GroupNote must include the % sign");
+            TestAssert.WithContext("timeline group must carry a GroupNote when IRR is available", () =>
+            Assert.False(string.IsNullOrEmpty(timelineGroup.GroupNote)));
+            TestAssert.WithContext("GroupNote must include the IRR rate formatted as a percentage", () => Assert.Contains("3,95", timelineGroup.GroupNote, StringComparison.Ordinal));
+            TestAssert.WithContext("GroupNote must include the % sign", () => Assert.Contains("%", timelineGroup.GroupNote, StringComparison.Ordinal));
         }
         finally
         {
@@ -1626,15 +1657,15 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var items = result!.First(b => b.KpiKey == "Irr").Groups[0].Items;
 
-        items.Should().NotBeEmpty();
+        Assert.NotEmpty(items);
         foreach (var item in items)
         {
-            item.YearsSinceT0.Should().NotBeNull("every item must have YearsSinceT0 when IRR is available");
-            item.DiscountFactor.Should().NotBeNull("every item must have DiscountFactor when IRR is available");
-            item.OriginalCashflow.Should().NotBeNull("every item must have OriginalCashflow when IRR is available");
+            TestAssert.WithContext("every item must have YearsSinceT0 when IRR is available", () => Assert.NotNull(item.YearsSinceT0));
+            TestAssert.WithContext("every item must have DiscountFactor when IRR is available", () => Assert.NotNull(item.DiscountFactor));
+            TestAssert.WithContext("every item must have OriginalCashflow when IRR is available", () => Assert.NotNull(item.OriginalCashflow));
         }
     }
 
@@ -1658,11 +1689,12 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var firstItem = result!.First(b => b.KpiKey == "Irr").Groups[0].Items[0];
 
-        firstItem.YearsSinceT0.Should().Be(0m, "the first item is at t₀, years since t₀ must be 0");
-        firstItem.DiscountFactor.Should().Be(1m, "discount factor at t=0 is always 1/(1+r)^0 = 1");
+        TestAssert.WithContext("the first item is at t₀, years since t₀ must be 0", () =>
+        Assert.Equal(0m, firstItem.YearsSinceT0));
+        TestAssert.WithContext("discount factor at t=0 is always 1/(1+r)^0 = 1", () => Assert.Equal(1m, firstItem.DiscountFactor));
     }
 
     /// <summary>
@@ -1687,18 +1719,17 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var items = result!.First(b => b.KpiKey == "Irr").Groups[0].Items;
 
         foreach (var item in items)
         {
-            item.OriginalCashflow.Should().NotBeNull();
-            item.YearsSinceT0.Should().NotBeNull();
-            item.DiscountFactor.Should().NotBeNull();
+            Assert.NotNull(item.OriginalCashflow);
+            Assert.NotNull(item.YearsSinceT0);
+            Assert.NotNull(item.DiscountFactor);
 
             decimal expectedPv = item.OriginalCashflow!.Value * item.DiscountFactor!.Value;
-            item.Amount.Should().BeApproximately(expectedPv, 0.01m,
-                "Amount must equal OriginalCashflow × DiscountFactor = Cashflow / (1+r)^t");
+            TestAssert.WithContext("Amount must equal OriginalCashflow × DiscountFactor = Cashflow / (1+r)^t", () => TestAssert.EqualWithinTolerance(expectedPv, item.Amount, 0.01m));
         }
     }
 
@@ -1732,14 +1763,15 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         IReadOnlyList<KpiBreakdownDto>? result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
         var sumGroup = result!.First(b => b.KpiKey == "Irr").Groups[1];
 
-        sumGroup.GroupName.Should().Be("Summe der Barwerte (Probe)");
+        Assert.Equal("Summe der Barwerte (Probe)", sumGroup.GroupName);
         // The sum of PVs = PV(−1000 at t=0) + PV(1100 at t=1)
         // = −1000 + 1100/1.10 = −1000 + 1000 = 0
-        sumGroup.GroupTotal.Should().BeApproximately(0m, 1.0m,
-            "sum of all present values must be approximately 0 when IRR is correctly computed");
+        TestAssert.WithContext("sum of all present values must be approximately 0 when IRR is correctly computed", () =>        // The sum of PVs = PV(−1000 at t=0) + PV(1100 at t=1)
+        // = −1000 + 1100/1.10 = −1000 + 1000 = 0
+        TestAssert.EqualWithinTolerance(0m, sumGroup.GroupTotal, 1.0m));
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -1794,17 +1826,17 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             security.Id, user.Id, ChartTimeRange.All, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
 
         var pointsAfterSell = result!.PortfolioValues
             .Where(p => p.Date.Date >= sellDate.Date)
             .ToList();
 
-        pointsAfterSell.Should().NotBeEmpty("there must be chart data points on and after the sell date");
-        pointsAfterSell.Should().AllSatisfy(p =>
-            p.Value.Should().Be(0m,
-                $"market value on {p.Date:d} must be 0 because all shares have been sold " +
-                $"(bug: negative sell quantity subtracted as positive would double share count instead)"));
+        TestAssert.WithContext("there must be chart data points on and after the sell date", () =>
+        Assert.NotEmpty(pointsAfterSell));
+        Assert.All(pointsAfterSell, p =>
+            TestAssert.WithContext($"market value on {p.Date:d} must be 0 because all shares have been sold " +
+                $"(bug: negative sell quantity subtracted as positive would double share count instead)", () => Assert.Equal(0m, p.Value)));
     }
 
     /// <summary>
@@ -1852,27 +1884,29 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             security.Id, user.Id, ChartTimeRange.All, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull("chart must be produced even without real price data");
+        TestAssert.WithContext("chart must be produced even without real price data", () =>
+        // Assert
+        Assert.NotNull(result));
 
         var valuesByDate = result!.PortfolioValues.ToDictionary(p => p.Date.Date);
 
         // 15.01: 10 shares × 10€ = 100
-        valuesByDate[buyDate.Date].Value.Should().BeApproximately(100m, 0.01m,
-            "buy date: 10 shares × simulated price 10€");
+        TestAssert.WithContext("buy date: 10 shares × simulated price 10€", () =>
+        // 15.01: 10 shares × 10€ = 100
+        TestAssert.EqualWithinTolerance(100m, valuesByDate[buyDate.Date].Value, 0.01m));
 
         // 16.01 – 19.01: linearly interpolated prices 11€ – 14€
-        valuesByDate[new DateTime(2020, 1, 16)].Value.Should().BeApproximately(110m, 0.01m,
-            "day +1: 10 shares × 11€");
-        valuesByDate[new DateTime(2020, 1, 17)].Value.Should().BeApproximately(120m, 0.01m,
-            "day +2: 10 shares × 12€");
-        valuesByDate[new DateTime(2020, 1, 18)].Value.Should().BeApproximately(130m, 0.01m,
-            "day +3: 10 shares × 13€");
-        valuesByDate[new DateTime(2020, 1, 19)].Value.Should().BeApproximately(140m, 0.01m,
-            "day +4: 10 shares × 14€");
+        TestAssert.WithContext("day +1: 10 shares × 11€", () =>
+        // 16.01 – 19.01: linearly interpolated prices 11€ – 14€
+        TestAssert.EqualWithinTolerance(110m, valuesByDate[new DateTime(2020, 1, 16)].Value, 0.01m));
+        TestAssert.WithContext("day +2: 10 shares × 12€", () => TestAssert.EqualWithinTolerance(120m, valuesByDate[new DateTime(2020, 1, 17)].Value, 0.01m));
+        TestAssert.WithContext("day +3: 10 shares × 13€", () => TestAssert.EqualWithinTolerance(130m, valuesByDate[new DateTime(2020, 1, 18)].Value, 0.01m));
+        TestAssert.WithContext("day +4: 10 shares × 14€", () => TestAssert.EqualWithinTolerance(140m, valuesByDate[new DateTime(2020, 1, 19)].Value, 0.01m));
 
         // 20.01: all shares sold → 0 shares × 15€ = 0
-        valuesByDate[sellDate.Date].Value.Should().Be(0m,
-            "sell date: all shares sold, market value = 0");
+        TestAssert.WithContext("sell date: all shares sold, market value = 0", () =>
+        // 20.01: all shares sold → 0 shares × 15€ = 0
+        Assert.Equal(0m, valuesByDate[sellDate.Date].Value));
     }
 
     /// <summary>
@@ -1916,23 +1950,25 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             security.Id, user.Id, ChartTimeRange.All, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull("chart must include the ownership period even though real prices only start after the sell");
+        TestAssert.WithContext("chart must include the ownership period even though real prices only start after the sell", () =>
+        // Assert
+        Assert.NotNull(result));
 
         var valuesByDate = result!.PortfolioValues.ToDictionary(p => p.Date.Date);
 
         // Ownership start must be present (simulated)
-        valuesByDate.Should().ContainKey(buyDate.Date,
-            "buy date must be covered by simulated prices");
+        TestAssert.WithContext("buy date must be covered by simulated prices", () => Assert.Contains(buyDate.Date, valuesByDate));
 
         // Jan 15: 10 shares × 10€ = 100€
-        valuesByDate[buyDate.Date].Value.Should().BeApproximately(100m, 0.01m,
-            "buy date: 10 shares × simulated price 10€");
+        TestAssert.WithContext("buy date: 10 shares × simulated price 10€", () =>
+        // Jan 15: 10 shares × 10€ = 100€
+        TestAssert.EqualWithinTolerance(100m, valuesByDate[buyDate.Date].Value, 0.01m));
 
         // Sell date and after: no shares held → 0
-        valuesByDate[sellDate.Date].Value.Should().Be(0m,
-            "sell date: all shares sold → 0");
-        valuesByDate[priceDate.Date].Value.Should().Be(0m,
-            "after sell with real price: 0 shares × 20€ = 0");
+        TestAssert.WithContext("sell date: all shares sold → 0", () =>
+        // Sell date and after: no shares held → 0
+        Assert.Equal(0m, valuesByDate[sellDate.Date].Value));
+        TestAssert.WithContext("after sell with real price: 0 shares × 20€ = 0", () => Assert.Equal(0m, valuesByDate[priceDate.Date].Value));
     }
 
     /// <summary>
@@ -1981,25 +2017,24 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             security.Id, user.Id, ChartTimeRange.All, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull("chart must start from the buy date, not the first real price");
+        TestAssert.WithContext("chart must start from the buy date, not the first real price", () =>
+        // Assert
+        Assert.NotNull(result));
 
         var valuesByDate = result!.PortfolioValues.ToDictionary(p => p.Date.Date);
 
         // Jan 1: pre-price-history gap → must be simulated (10€/share)
-        valuesByDate.Should().ContainKey(buyDate.Date,
-            "buy date must be present via simulated price");
-        valuesByDate[buyDate.Date].Value.Should().BeApproximately(100m, 0.01m,
-            "buy date: 10 shares × simulated price 10€ = 100€");
+        TestAssert.WithContext("buy date must be present via simulated price", () => Assert.Contains(buyDate.Date, valuesByDate));
+        TestAssert.WithContext("buy date: 10 shares × simulated price 10€ = 100€", () => TestAssert.EqualWithinTolerance(100m, valuesByDate[buyDate.Date].Value, 0.01m));
 
         // Jan 11: must use real price 25€, NOT simulated ~15€
-        valuesByDate.Should().ContainKey(priceDate.Date,
-            "first real price date must be in the chart");
-        valuesByDate[priceDate.Date].Value.Should().BeApproximately(250m, 0.01m,
-            "Jan 11: 10 shares × real price 25€ = 250€ (not simulated ~150€)");
+        TestAssert.WithContext("first real price date must be in the chart", () => Assert.Contains(priceDate.Date, valuesByDate));
+        TestAssert.WithContext("Jan 11: 10 shares × real price 25€ = 250€ (not simulated ~150€)", () => TestAssert.EqualWithinTolerance(250m, valuesByDate[priceDate.Date].Value, 0.01m));
 
         // Jan 21: all sold → 0
-        valuesByDate[sellDate.Date].Value.Should().Be(0m,
-            "sell date: all shares sold → 0");
+        TestAssert.WithContext("sell date: all shares sold → 0", () =>
+        // Jan 21: all sold → 0
+        Assert.Equal(0m, valuesByDate[sellDate.Date].Value));
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -2036,13 +2071,12 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
 
         var years = result!.AnnualReturns.Select(r => r.Year).ToList();
-        years.Should().BeEquivalentTo(new[] { 2020, 2021 },
-            "only the years with activity should appear; no empty years after the sell");
-        result.AnnualReturns.Should().AllSatisfy(r =>
-            r.IsYtd.Should().BeFalse("position is fully closed, no year is a YTD estimate"));
+        TestAssert.WithContext("only the years with activity should appear; no empty years after the sell", () => Assert.Equivalent(new[] { 2020, 2021 }, years, strict: true));
+        Assert.All(result.AnnualReturns, r =>
+            TestAssert.WithContext("position is fully closed, no year is a YTD estimate", () => Assert.False(r.IsYtd)));
     }
 
     /// <summary>
@@ -2072,12 +2106,11 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
 
         var annual2022 = result!.AnnualReturns.FirstOrDefault(r => r.Year == 2022);
-        annual2022.Should().NotBeNull("2022 must have an annual return entry");
-        annual2022!.ReturnPercent.Should().BeGreaterThan(0m,
-            "the stock appreciated 20 % in the buy year, so the return must be positive");
+        TestAssert.WithContext("2022 must have an annual return entry", () => Assert.NotNull(annual2022));
+        TestAssert.WithContext("the stock appreciated 20 % in the buy year, so the return must be positive", () => TestAssert.GreaterThan(annual2022!.ReturnPercent, 0m));
     }
 
     /// <summary>
@@ -2121,12 +2154,11 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
 
         var annual2023 = result!.AnnualReturns.FirstOrDefault(r => r.Year == 2023);
-        annual2023.Should().NotBeNull("2023 must have an annual return entry");
-        annual2023!.ReturnPercent.Should().BeGreaterThan(0m,
-            "the position was sold at a 30 % gain in 2023, so the annual return must be positive");
+        TestAssert.WithContext("2023 must have an annual return entry", () => Assert.NotNull(annual2023));
+        TestAssert.WithContext("the position was sold at a 30 % gain in 2023, so the annual return must be positive", () => TestAssert.GreaterThan(annual2023!.ReturnPercent, 0m));
     }
 
     /// <summary>
@@ -2155,13 +2187,11 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             security.Id, user.Id, CancellationToken.None);
 
         // Assert
-        result.Should().NotBeNull();
+        Assert.NotNull(result);
 
         var march2022 = result!.MonthlyReturns.FirstOrDefault(r => r.Year == 2022 && r.Month == 3);
-        march2022.Should().NotBeNull("March 2022 must be present");
-        march2022!.ReturnPercent.Should().NotBeNull(
-            "the month has capital deployed (buy + prices), so a return must be computed");
-        march2022.ReturnPercent!.Value.Should().BeGreaterThan(0m,
-            "stock gained 10 % from the buy day to month-end");
+        TestAssert.WithContext("March 2022 must be present", () => Assert.NotNull(march2022));
+        TestAssert.WithContext("the month has capital deployed (buy + prices), so a return must be computed", () => Assert.NotNull(march2022!.ReturnPercent));
+        TestAssert.WithContext("stock gained 10 % from the buy day to month-end", () => TestAssert.GreaterThan(march2022!.ReturnPercent!.Value, 0m));
     }
 }

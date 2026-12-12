@@ -90,6 +90,9 @@
 .bar-inner {
     width: 10px;
     border-radius: 2px;
+    /* Continuous bar height in px (Issue #672): data-fm-height-px applied as
+       validated --fm-height-px by the central bridge; 0 before it runs. */
+    height: calc(var(--fm-height-px, 0) * 1px);
 }
 
 /* Marker showing current saldo on KPI bar */
