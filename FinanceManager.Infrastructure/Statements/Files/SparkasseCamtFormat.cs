@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO.Compression;
 using System.Xml;
 using System.Xml.Linq;
@@ -129,7 +129,7 @@ namespace FinanceManager.Infrastructure.Statements.Files
         /// <see cref="MaxCompressionRatio"/>; a declared total above <see cref="MaxTotalUncompressedBytes"/>;
         /// and any mismatch between the declared and the actually extracted entry size.
         /// <see cref="InvalidDataException"/> is caught around the whole operation because
-        /// <see cref="ZipArchive.Entries"/>, the size metadata and <see cref="ZipArchiveEntry.Open"/>
+        /// <see cref="ZipArchive.Entries"/>, the size metadata and <see cref="ZipArchiveEntry.Open()"/>
         /// can all throw it (e.g. truncated archives or unsupported compression methods).
         /// </remarks>
         internal static bool TryExtractEntries(byte[] zipBytes, out IReadOnlyList<CamtArchiveEntry>? entries)
@@ -177,7 +177,7 @@ namespace FinanceManager.Infrastructure.Statements.Files
                 var extracted = new List<CamtArchiveEntry>(zip.Entries.Count);
                 foreach (var entry in zip.Entries)
                 {
-                    using var entryStream = entry.Open();
+                    using var entryStream = entry.Open(FileAccess.Read);
                     using var output = new MemoryStream();
                     if (!CopyBounded(entryStream, output, MaxUncompressedBytesPerEntry))
                     {
