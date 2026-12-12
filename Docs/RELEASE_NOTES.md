@@ -2,6 +2,12 @@
 
 ## Important Notes Before Update
 
+- Attachment downloads: anonymous token-based download links are removed — `POST api/attachments/{id}/download-token` no longer exists, and existing tokens or `token` query parameters no longer work; external API integrations must use authenticated owner access for downloads (issue #660).
+
+## What's New
+
+- Security: user attachments are now downloadable only by the authenticated owner — anonymous access to non-catalog attachments returns 401, while foreign, missing or deleted attachments return 404; help content remains intentionally public, and fixed standard-symbol catalog assets remain anonymously available (issue #660).
+
 - Reverse proxy deployments: verify the trusted proxies/networks configured via `ReverseProxy:KnownProxies` or `ReverseProxy:KnownNetworks`; forwarded headers are now ignored without an explicit trust configuration, and the new per-client-IP login rate limit can otherwise group all users under the proxy address (issue #658).
 - Reverse proxies must not cache HTML responses or override the `Cache-Control: no-store, no-cache` / `Pragma: no-cache` headers — with the new CSP hardening, HTML pages carry a per-response security nonce and are delivered uncacheable; a cached HTML document would re-serve a stale nonce (issue #653).
 
@@ -24,6 +30,12 @@
 - UI: optional browser caching of home page KPIs is now initialized reliably before the KPI tiles load, even when the interactive page initialization completes in a different order, so cached KPI values are consistently available for faster subsequent home page visits (issue #668).
 
 ## Wichtige Hinweise vor dem Update
+
+- Attachment-Downloads: anonyme tokenbasierte Download-Links entfallen — `POST api/attachments/{id}/download-token` existiert nicht mehr, und bestehende Tokens oder `token`-Query-Parameter wirken nicht mehr; externe API-Integrationen müssen Downloads authentifiziert im Owner-Kontext ausführen (Issue #660).
+
+## Neuerungen
+
+- Sicherheit: benutzerbezogene Attachments sind nur noch für den authentifizierten Owner abrufbar — anonymer Zugriff auf Nicht-Katalog-Attachments liefert 401, Fremdzugriffe sowie fehlende oder gelöschte Attachments liefern 404; Hilfeinhalte bleiben bewusst öffentlich, und feste Standardsymbol-Katalogassets bleiben anonym verfügbar (Issue #660).
 
 - Reverse-Proxy-Deployments: die über `ReverseProxy:KnownProxies` bzw. `ReverseProxy:KnownNetworks` konfigurierten vertrauenswürdigen Proxys/Netzwerke prüfen; ohne explizite Trust-Konfiguration werden Forwarded Headers jetzt ignoriert, und das neue Client-IP-basierte Login-Rate-Limit kann sonst alle Benutzer unter der Proxy-Adresse bündeln (Issue #658).
 - Reverse-Proxies dürfen HTML-Antworten nicht zwischenspeichern und die Header `Cache-Control: no-store, no-cache` / `Pragma: no-cache` nicht überschreiben — mit der neuen CSP-Härtung tragen HTML-Seiten eine response-bezogene Sicherheits-Nonce und werden uncacheable ausgeliefert; ein zwischengespeichertes HTML-Dokument würde eine veraltete Nonce erneut ausliefern (Issue #653).
