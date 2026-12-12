@@ -11,7 +11,7 @@ const os = require('os');
 const http = require('http');
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
-const appDll = path.join(repoRoot, 'FinanceManager.Web', 'bin', 'Release', 'net10.0', 'publish', 'FinanceManager.Web.dll');
+const appDll = path.join(repoRoot, 'FinanceManager.Web', 'bin', 'Release', 'net11.0', 'publish', 'FinanceManager.Web.dll');
 
 function getFreePort() {
   return new Promise((resolve, reject) => {

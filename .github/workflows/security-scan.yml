@@ -1,10 +1,11 @@
 name: Security Scan
 
-# Independent, schedule-driven dependency vulnerability scan for all NuGet dependencies
-# (direct + transitive). The PR-time scan runs as Gate 2 of the "static-checks" job in
-# pr-staging-ci.yml and staging-ci.yml, using the same composite action (see
-# .github/actions/security-scan), so the scan logic itself only exists once instead of being
-# duplicated between the two trigger points - see ci-target-schema.md section 4.9.
+# Independent, schedule-driven dependency vulnerability scan for all NuGet and root npm
+# dependencies (direct + transitive). The PR-time NuGet scan runs as Gate 2 of the
+# "static-checks" job in pr-staging-ci.yml and staging-ci.yml, using the same composite
+# action (see .github/actions/security-scan), so the scan logic itself only exists once
+# instead of being duplicated between the trigger points - see ci-target-schema.md section 4.9.
+# The npm gate is intentionally enabled only in this weekly/manual workflow.
 on:
   schedule:
     # Weekly on Monday 04:00 UTC, so newly disclosed advisories are also caught against
@@ -23,12 +24,17 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
 
       - name: Restore dependencies
         run: dotnet restore
@@ -39,3 +45,4 @@ jobs:
         with:
           solution-path: FinanceManager.sln
           artifact-name: vulnerable-packages-scan
+          scan-npm: 'true'

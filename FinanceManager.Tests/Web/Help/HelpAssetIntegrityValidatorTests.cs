@@ -336,8 +336,8 @@ public sealed class HelpAssetIntegrityValidatorTests : IDisposable
     {
         var candidates = new[]
         {
-            Path.Combine(webProjectRoot, "bin", "FromFinanceManagerTests", BuildConfiguration, "net10.0"),
-            Path.Combine(webProjectRoot, "bin", BuildConfiguration, "net10.0")
+            Path.Combine(webProjectRoot, "bin", "FromFinanceManagerTests", BuildConfiguration, "net11.0"),
+            Path.Combine(webProjectRoot, "bin", BuildConfiguration, "net11.0")
         };
 
         return candidates.First(candidate => File.Exists(Path.Combine(candidate, "wwwroot", "help", "help-assets.sha256")));
