@@ -288,8 +288,8 @@ Beteiligte Komponenten: `BackgroundTaskStatusPanel`, `ICurrentUserService`, `Api
 ### 11. Self-Update-Pruefung und Download
 
 Die Self-Update-Logik wird aus dem externen NuGet-Paket
-`msTools.Updater` eingebunden. Das gepruefte Paket `0.11.0-rc.8` liegt unter
-`external/msTools.Updater/msTools.Updater.0.11.0-rc.8.nupkg`; der Ordner
+`msTools.Updater` eingebunden. Das gepruefte Paket `1.0.0-rc.1` liegt unter
+`external/msTools.Updater/msTools.Updater.1.0.0-rc.1.nupkg`; der Ordner
 `external/msTools.Updater` ist in `NuGet.config` als lokale Paketquelle
 `local-msTools.Updater` registriert. Die Bibliothek wird ueber
 `builder.UseAutoUpdate(...)` in `ProgramExtensions` registriert.
@@ -351,8 +351,8 @@ Beteiligte Komponenten: `UpdateController`, `AutoUpdateCheckerService`,
    (`Updates:ScheduledInstallTime`) bei Status `Ready`. Liegt der geplante
    Zeitpunkt bereits in der Vergangenheit — etwa weil der Prozess zu diesem
    Zeitpunkt nicht lief oder das Paket erst spaeter bereitstand —, holt
-   `AutoUpdateSchedulerService` die Installation seit `msTools.Updater`
-   `0.11.0-rc.8` unmittelbar nach, statt auf den naechsten geplanten Termin
+   `AutoUpdateSchedulerService` die Installation in der eingebundenen
+   `msTools.Updater`-Version unmittelbar nach, statt auf den naechsten geplanten Termin
    zu warten.
 2. Der Orchestrator lehnt den Start ab, wenn kein vorbereitetes Paket vorliegt,
    ein Lock aktiv ist, keine Downtime-Bestaetigung vorliegt oder bereits
