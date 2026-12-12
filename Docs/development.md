@@ -17,9 +17,9 @@ Diese Dokumentation ergänzt die [README](../README.md) um Details für Entwickl
 
 ### Voraussetzungen
 
-- [.NET SDK 10.0](https://dotnet.microsoft.com) oder neuer innerhalb der .NET-10-Linie (mindestens `10.0.100`)
+- [.NET SDK 11.0](https://dotnet.microsoft.com) oder neuer innerhalb der .NET-11-Linie (mindestens `11.0.100`)
 
-Die SDK-Auswahl ist über [`global.json`](../global.json) festgelegt: `10.0.100` ist die Untergrenze, `rollForward: latestFeature` erlaubt neuere Patches und Feature-Bänder innerhalb der .NET-10-Linie, und `allowPrerelease: false` schließt Vorabversionen aus. Ein installiertes .NET-11-SDK wird dadurch im Repository nicht mehr unbeabsichtigt ausgewählt. Die CI verwendet mit `10.0.x` dieselbe Updatepolitik; ohne ein installiertes .NET-10-SDK können `dotnet`-Befehle im Repository nicht ausgeführt werden.
+Die SDK-Auswahl ist über [`global.json`](../global.json) festgelegt: `11.0.100` ist die Untergrenze, `rollForward: latestFeature` erlaubt neuere Patches und Feature-Bänder innerhalb der .NET-11-Linie, und `allowPrerelease: false` schließt Vorabversionen aus. Ein installiertes SDK einer anderen Hauptversion wird dadurch im Repository nicht unbeabsichtigt ausgewählt. Die CI verwendet mit `11.0.x` dieselbe Updatepolitik; ohne ein installiertes .NET-11-SDK können `dotnet`-Befehle im Repository nicht ausgeführt werden.
 
 Für release-nahe Aufgaben zusätzlich:
 
@@ -56,7 +56,7 @@ Beim Anwendungsstart prüft `ApplyMigrationsAndSeed` SQLite-Datenbanken zusätzl
 Der Demodaten-Bestand lässt sich lokal ohne externe Dienste erzeugen:
 
 1. `dotnet publish FinanceManager.Web -c Release` aus dem Repository-Root ausführen.
-2. Die App aus dem Publish-Verzeichnis (`FinanceManager.Web/bin/Release/net10.0/publish/`) starten. Die benötigten Umgebungsvariablen stehen vollständig in [`scripts/screenshots/generate-screenshots.js`](../scripts/screenshots/generate-screenshots.js): freier Port für `ASPNETCORE_URLS` und `Api__BaseAddress`, frische SQLite-Datei über `ConnectionStrings__Default`, `BackgroundTasks__Enabled=true` sowie deaktivierte externe Worker (`Workers__SecurityPriceWorker__Enabled=false`, `Updates__HostedServicesEnabled=false`).
+2. Die App aus dem Publish-Verzeichnis (`FinanceManager.Web/bin/Release/net11.0/publish/`) starten. Die benötigten Umgebungsvariablen stehen vollständig in [`scripts/screenshots/generate-screenshots.js`](../scripts/screenshots/generate-screenshots.js): freier Port für `ASPNETCORE_URLS` und `Api__BaseAddress`, frische SQLite-Datei über `ConnectionStrings__Default`, `BackgroundTasks__Enabled=true` sowie deaktivierte externe Worker (`Workers__SecurityPriceWorker__Enabled=false`, `Updates__HostedServicesEnabled=false`).
 3. Auf `/register` den ersten Benutzer mit aktivierter Checkbox `Demodaten anlegen` registrieren; die Registrierung meldet den Browser nicht an, anschließend über `/login` einloggen.
 4. Der Hintergrundtask `CreateDemoData` legt danach Stammdaten, Konten, Wertpapiere, Budgets und gebuchte Kontoauszüge für 24 Monate an (~1 Minute). Danach zeigen Startseite, Listen und Berichte den Demo-Datenbestand.
 
