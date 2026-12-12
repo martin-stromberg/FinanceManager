@@ -33,7 +33,7 @@ runs:
     - name: Setup .NET 10
       uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: '10.0.x'
+        dotnet-version: '11.0.x'
 
     - name: Restore solution
       run: dotnet restore FinanceManager.sln
@@ -50,7 +50,7 @@ runs:
 
         foreach ($runtime in @("win-x64", "linux-x64")) {
           $output = Join-Path "publish" $runtime
-          dotnet publish FinanceManager.Web/FinanceManager.Web.csproj --configuration Release --framework net10.0 --runtime $runtime --self-contained true --output $output
+          dotnet publish FinanceManager.Web/FinanceManager.Web.csproj --configuration Release --framework net11.0 --runtime $runtime --self-contained true --output $output
           if ($LASTEXITCODE -ne 0) {
             throw "Publish failed for $runtime."
           }

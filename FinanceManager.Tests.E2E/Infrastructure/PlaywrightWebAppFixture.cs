@@ -462,8 +462,8 @@ public sealed class PlaywrightWebAppFixture : IAsyncLifetime
         var root = GetRepoRoot();
         var candidates = new[]
         {
-            Path.Combine(root, "FinanceManager.Web", "bin", "Debug", "net10.0", "FinanceManager.Web.dll"),
-            Path.Combine(root, "FinanceManager.Web", "bin", "Release", "net10.0", "FinanceManager.Web.dll"),
+            Path.Combine(root, "FinanceManager.Web", "bin", "Debug", "net11.0", "FinanceManager.Web.dll"),
+            Path.Combine(root, "FinanceManager.Web", "bin", "Release", "net11.0", "FinanceManager.Web.dll"),
         };
 
         foreach (var candidate in candidates)
