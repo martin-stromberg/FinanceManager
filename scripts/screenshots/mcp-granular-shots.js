@@ -7,7 +7,7 @@ const http = require('http');
 
 const repoRoot = path.resolve(__dirname, '..', '..');
 const outputDir = path.join(repoRoot, 'Docs', 'screenshots');
-const appDll = path.join(repoRoot, 'FinanceManager.Web', 'bin', 'Debug', 'net10.0', 'FinanceManager.Web.dll');
+const appDll = path.join(repoRoot, 'FinanceManager.Web', 'bin', 'Debug', 'net11.0', 'FinanceManager.Web.dll');
 const tempDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fm-mcp-shots-'));
 const tempDb = path.join(tempDbDir, 'financemanager.db');
 const appLogPath = path.join(tempDbDir, 'app.log');

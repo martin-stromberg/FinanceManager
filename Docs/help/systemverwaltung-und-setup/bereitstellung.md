@@ -124,7 +124,7 @@ registriert wird. FinanceManager greift ausschliesslich ueber einen Adapter
 Setup-UI bleiben davon unberuehrt.
 
 Das Paket ist vendored eingebunden: Das gepruefte Paket
-`msTools.Updater.0.11.0-rc.8.nupkg` liegt unter `external/msTools.Updater/`;
+`msTools.Updater.1.0.0-rc.1.nupkg` liegt unter `external/msTools.Updater/`;
 der Ordner ist in `NuGet.config` als lokale Paketquelle
 `local-msTools.Updater` registriert. Die Versionsauswahl erfolgt ueber
 `PackageReference`-Eintraege in `FinanceManager.Web.csproj`,

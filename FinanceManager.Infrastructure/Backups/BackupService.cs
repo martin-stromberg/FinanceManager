@@ -1,4 +1,4 @@
-using FinanceManager.Application.Backups;
+﻿using FinanceManager.Application.Backups;
 using FinanceManager.Application.Statements;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -131,7 +131,7 @@ public sealed class BackupService : IBackupService
         using (var zip = new ZipArchive(fs, ZipArchiveMode.Create, leaveOpen: false))
         {
             var entry = zip.CreateEntry(dataFileName, CompressionLevel.Optimal);
-            await using var es = entry.Open();
+            await using var es = entry.Open(FileAccess.Write);
             await es.WriteAsync(ndjsonBytes, 0, ndjsonBytes.Length, ct);
         }
 
@@ -402,7 +402,7 @@ public sealed class BackupService : IBackupService
             ValidateEntry(entry);
 
             var outMs = new MemoryStream();
-            await using (var es = entry.Open())
+            await using (var es = entry.Open(FileAccess.Read))
             {
                 await CopyBoundedAsync(es, outMs, _securityOptions.MaxUncompressedNdjsonBytes, ct);
             }
