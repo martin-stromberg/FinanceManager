@@ -37,10 +37,10 @@ public sealed class AttachmentDownloadPlaywrightTests
         var downloadLink = attachment.Row.Locator("a.icon-btn").First;
         var download = await page.RunAndWaitForDownloadAsync(() => downloadLink.ClickAsync());
 
-        download.SuggestedFilename.Should().Be(attachment.FileName);
+        Assert.Equal(attachment.FileName, download.SuggestedFilename);
         var path = await download.PathAsync();
         var downloaded = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
-        downloaded.Should().Be(attachment.Content);
+        Assert.Equal(attachment.Content, downloaded);
     }
 
     /// <summary>
@@ -56,12 +56,12 @@ public sealed class AttachmentDownloadPlaywrightTests
 
         var dialogBox = await attachment.OverlayDialog.BoundingBoxAsync();
         var contentBox = await attachment.OverlayDialog.Locator(".table-responsive").BoundingBoxAsync();
-        dialogBox.Should().NotBeNull();
-        contentBox.Should().NotBeNull();
-        contentBox!.X.Should().BeGreaterThanOrEqualTo(dialogBox!.X - 1);
-        contentBox.Y.Should().BeGreaterThanOrEqualTo(dialogBox.Y - 1);
-        (contentBox.X + contentBox.Width).Should().BeLessThanOrEqualTo(dialogBox.X + dialogBox.Width + 1);
-        (contentBox.Y + contentBox.Height).Should().BeLessThanOrEqualTo(dialogBox.Y + dialogBox.Height + 1);
+        Assert.NotNull(dialogBox);
+        Assert.NotNull(contentBox);
+        Assert.True(contentBox!.X >= dialogBox!.X - 1, $"content X {contentBox.X} < dialog X {dialogBox.X}");
+        Assert.True(contentBox.Y >= dialogBox.Y - 1, $"content Y {contentBox.Y} < dialog Y {dialogBox.Y}");
+        Assert.True(contentBox.X + contentBox.Width <= dialogBox.X + dialogBox.Width + 1, "content right edge exceeds dialog");
+        Assert.True(contentBox.Y + contentBox.Height <= dialogBox.Y + dialogBox.Height + 1, "content bottom edge exceeds dialog");
     }
 
     private async Task<AttachmentOverlayTestData> OpenAttachmentOverlayAsync(IPage page, string testPurpose)

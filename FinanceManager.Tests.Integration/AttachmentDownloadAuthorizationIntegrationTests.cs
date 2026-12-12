@@ -4,7 +4,6 @@ using FinanceManager.Application.Attachments;
 using FinanceManager.Domain.Attachments;
 using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
-using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,7 +44,7 @@ public sealed class AttachmentDownloadAuthorizationIntegrationTests : IClassFixt
 
         using var response = await http.GetAsync($"/api/attachments/{attachmentId}/download", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     /// <summary>
@@ -68,9 +67,9 @@ public sealed class AttachmentDownloadAuthorizationIntegrationTests : IClassFixt
 
         using var response = await http.GetAsync($"/api/attachments/{attachmentId}/download", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
-        body.Should().Equal(content);
+        Assert.Equal(content, body);
     }
 
     /// <summary>
@@ -87,7 +86,7 @@ public sealed class AttachmentDownloadAuthorizationIntegrationTests : IClassFixt
 
         using var response = await http.GetAsync($"/api/attachments/{attachmentId}/download", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     /// <summary>
@@ -100,7 +99,7 @@ public sealed class AttachmentDownloadAuthorizationIntegrationTests : IClassFixt
 
         using var response = await http.GetAsync($"/api/attachments/{Guid.NewGuid()}/download", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     /// <summary>
@@ -115,7 +114,7 @@ public sealed class AttachmentDownloadAuthorizationIntegrationTests : IClassFixt
 
         using var response = await http.GetAsync($"/api/attachments/{attachmentId}/download?token=legacy-value", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     /// <summary>
@@ -132,8 +131,8 @@ public sealed class AttachmentDownloadAuthorizationIntegrationTests : IClassFixt
         using var anonymousResponse = await anonymous.PostAsync($"/api/attachments/{attachmentId}/download-token", null, TestContext.Current.CancellationToken);
         using var authenticatedResponse = await authenticated.PostAsync($"/api/attachments/{attachmentId}/download-token", null, TestContext.Current.CancellationToken);
 
-        anonymousResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        authenticatedResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        Assert.Equal(HttpStatusCode.NotFound, anonymousResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, authenticatedResponse.StatusCode);
     }
 
     private HttpClient CreateAnonymousClient()
@@ -150,7 +149,7 @@ public sealed class AttachmentDownloadAuthorizationIntegrationTests : IClassFixt
         using var scope = _factory.Services.CreateScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
         var result = await userManager.CreateAsync(new User(username), "TestPw!23456");
-        result.Succeeded.Should().BeTrue(string.Join("; ", result.Errors.Select(e => e.Description)));
+        Assert.True(result.Succeeded, string.Join("; ", result.Errors.Select(e => e.Description)));
     }
 
     private async Task<HttpClient> CreateBearerClientAsync(string username)

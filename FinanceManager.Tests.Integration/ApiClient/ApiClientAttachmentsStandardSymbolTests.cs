@@ -57,6 +57,6 @@ public sealed class ApiClientAttachmentsStandardSymbolTests : IClassFixture<Test
 
         var response = await http.GetAsync($"/api/attachments/{Guid.NewGuid()}/download", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }

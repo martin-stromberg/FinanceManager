@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -41,7 +40,7 @@ public sealed class HelpEndpointAuthorizationIntegrationTests : IClassFixture<Te
 
         using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     /// <summary>
@@ -58,7 +57,7 @@ public sealed class HelpEndpointAuthorizationIntegrationTests : IClassFixture<Te
 
         using var response = await client.GetAsync("/api/help/de/f001.html", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     /// <summary>
@@ -77,7 +76,7 @@ public sealed class HelpEndpointAuthorizationIntegrationTests : IClassFixture<Te
 
         using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     /// <summary>
@@ -95,7 +94,7 @@ public sealed class HelpEndpointAuthorizationIntegrationTests : IClassFixture<Te
 
         using var response = await client.GetAsync("/api/help/de/f001.html", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     private static async Task SeedLegacyHtmlAssetAsync(TestWebApplicationFactory factory)
