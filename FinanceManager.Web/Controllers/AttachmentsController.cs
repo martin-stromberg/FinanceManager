@@ -8,7 +8,6 @@ using FinanceManager.Web.Infrastructure.ApiErrors;
 using FinanceManager.Web.Infrastructure.Attachments;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
@@ -20,7 +19,10 @@ namespace FinanceManager.Web.Controllers;
 
 /// <summary>
 /// Manages file and URL attachments plus their categories for the authenticated user.
-/// Supports upload, listing (paged), download (with optional short-lived token), update and deletion.
+/// Supports upload, listing (paged), download, update and deletion.
+/// Downloads are restricted to the authenticated owner; the only anonymous exception is the
+/// fixed <c>StandardSymbolCatalog</c> GUID set, which resolves to static, non user-specific
+/// assets under <c>wwwroot</c> (the documented global, cross-user data pool).
 /// </summary>
 [ApiController]
 [Route("api/attachments")]
@@ -37,13 +39,10 @@ public sealed class AttachmentsController : ControllerBase
     private readonly AttachmentUploadOptions _options;
     private readonly IAttachmentContentPolicy _contentPolicy;
     private readonly IStringLocalizer<AttachmentsController> _localizer;
-    private readonly IDataProtector _protector;
     private readonly IWebHostEnvironment _env;
 
     // API page size safety cap
     private const int MaxTake = 200;
-
-    private const string ProtectorPurpose = "AttachmentDownloadToken";
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AttachmentsController"/> class.
@@ -55,7 +54,6 @@ public sealed class AttachmentsController : ControllerBase
     /// <param name="options">The attachment upload options.</param>
     /// <param name="contentPolicy">The server-side attachment content policy.</param>
     /// <param name="localizer">The localizer.</param>
-    /// <param name="dp">The data protection provider.</param>
     /// <param name="env">The web host environment used to resolve standard-symbol catalog assets under <c>wwwroot</c>.</param>
     public AttachmentsController(
         IAttachmentService service,
@@ -65,7 +63,6 @@ public sealed class AttachmentsController : ControllerBase
         IOptions<AttachmentUploadOptions> options,
         IAttachmentContentPolicy contentPolicy,
         IStringLocalizer<AttachmentsController> localizer,
-        IDataProtectionProvider dp,
         IWebHostEnvironment env)
     {
         _service = service;
@@ -75,7 +72,6 @@ public sealed class AttachmentsController : ControllerBase
         _options = options.Value;
         _contentPolicy = contentPolicy;
         _localizer = localizer;
-        _protector = dp.CreateProtector(ProtectorPurpose);
         _env = env;
     }
 
@@ -237,52 +233,28 @@ public sealed class AttachmentsController : ControllerBase
     }
 
     /// <summary>
-    /// Creates a short-lived download token for an attachment owned by the current user.
+    /// Downloads an attachment. The fixed standard-symbol catalog GUIDs resolve anonymously to static
+    /// assets under <c>wwwroot</c> (the documented public exception). All other attachments require an
+    /// authenticated owner context; anonymous requests are rejected with 401 and foreign, missing or
+    /// deleted attachments are answered with 404.
     /// </summary>
     /// <param name="id">Attachment id.</param>
-    /// <param name="validSeconds">Validity in seconds (10..3600).</param>
-    /// <returns>200 OK with an <see cref="AttachmentDownloadTokenDto"/> containing the token, or 404 Not Found when the attachment is not available to the user.</returns>
-    /// <exception cref="Exception">May return 404 when token creation fails or attachment not found.</exception>
-    /// <response code="200">The HTTP 200 response.</response>
-    /// <response code="404">The HTTP 404 response.</response>
-    [HttpPost("{id:guid}/download-token")]
-    [ProducesResponseType(typeof(AttachmentDownloadTokenDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> CreateDownloadTokenAsync(Guid id, [FromQuery] int validSeconds = 60)
-    {
-        try
-        {
-            var payload = await _service.DownloadAsync(_current.UserId, id, CancellationToken.None);
-            if (payload == null) { return NotFound(); }
-            var expires = DateTime.UtcNow.AddSeconds(Math.Clamp(validSeconds, 10, 3600));
-            var plain = string.Join('|', id.ToString(), _current.UserId.ToString(), expires.Ticks.ToString());
-            var token = _protector.Protect(plain);
-            return Ok(new AttachmentDownloadTokenDto(token));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "CreateDownloadToken failed for attachment {AttachmentId}", id);
-            return NotFound();
-        }
-    }
-
-    /// <summary>
-    /// Downloads an attachment. If authenticated: direct access. If anonymous: token validation required.
-    /// </summary>
-    /// <param name="id">Attachment id.</param>
-    /// <param name="token">Download token for anonymous access.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>File stream as FileResult when successful, or 404 Not Found when the attachment or token is invalid.</returns>
+    /// <returns>File stream as FileResult when successful; 401 for anonymous non-catalog access; 404 for missing, deleted or foreign attachments.</returns>
+    /// <response code="200">The HTTP 200 response.</response>
+    /// <response code="401">The HTTP 401 response.</response>
     /// <response code="404">The HTTP 404 response.</response>
     [HttpGet("{id:guid}/download")]
-    [AllowAnonymous]
+    [AllowAnonymous] // deliberate exception: fixed StandardSymbolCatalog GUIDs are public static assets (see Docs/development.md)
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DownloadAsync(Guid id, [FromQuery] string? token, CancellationToken ct)
+    public async Task<IActionResult> DownloadAsync(Guid id, CancellationToken ct)
     {
         // Standard-symbol catalog ids resolve to static, non user-specific assets shipped under
-        // wwwroot — no attachment record exists and no authentication/token is required. The
+        // wwwroot — no attachment record exists and no authentication is required. The
         // catalog is the single documented global, cross-user data pool (see StandardSymbolCatalog
-        // and Docs/development.md). Checked BEFORE the user/token logic so every existing render
+        // and Docs/development.md). Checked BEFORE the authentication logic so every existing render
         // path (api/attachments/{id}/download) works for catalog symbols too.
         if (global::FinanceManager.Shared.StandardSymbolCatalog.TryGetEntry(id, out var catalogEntry) && catalogEntry != null)
         {
@@ -301,34 +273,14 @@ public sealed class AttachmentsController : ControllerBase
         }
 
         // Prefer authenticated current user indicator over HttpContext principal to support unit tests
-        if (_current.IsAuthenticated)
+        if (!_current.IsAuthenticated)
         {
-            var payload = await _service.DownloadAsync(_current.UserId, id, ct);
-            if (payload == null) { return NotFound(); }
-            return DownloadFile(payload.Value);
+            return Unauthorized();
         }
 
-        // Otherwise, validate token
-        if (string.IsNullOrWhiteSpace(token)) { return NotFound(); }
-        try
-        {
-            var plain = _protector.Unprotect(token);
-            var parts = plain.Split('|');
-            if (parts.Length != 3) { return NotFound(); }
-            var tokenAttachmentId = Guid.Parse(parts[0]);
-            var ownerUserId = Guid.Parse(parts[1]);
-            var ticks = long.Parse(parts[2]);
-            var expires = new DateTime(ticks, DateTimeKind.Utc);
-            if (tokenAttachmentId != id || DateTime.UtcNow > expires) { return NotFound(); }
-            var payload = await _service.DownloadAsync(ownerUserId, id, ct);
-            if (payload == null) { return NotFound(); }
-            return DownloadFile(payload.Value);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Invalid download token for attachment {AttachmentId}", id);
-            return NotFound();
-        }
+        var payload = await _service.DownloadAsync(_current.UserId, id, ct);
+        if (payload == null) { return NotFound(); }
+        return DownloadFile(payload.Value);
     }
 
     /// <summary>

@@ -33,6 +33,17 @@ public sealed class HelpControllerSecurityTests : IDisposable
     }
 
     /// <summary>
+    /// Verifies that <see cref="HelpController"/> is explicitly marked with
+    /// <see cref="Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute"/> — the public availability of
+    /// static, integrity-checked and sanitized help content is a deliberate security decision.
+    /// </summary>
+    [Fact]
+    public void Class_AllowAnonymousAttribute_IsPresent()
+    {
+        Assert.Contains(typeof(HelpController).GetCustomAttributes(inherit: true), a => a is Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute);
+    }
+
+    /// <summary>
     /// Verifies that rendering a help document strips an embedded <c>&lt;script&gt;</c> tag, a
     /// <c>javascript:</c> link, and the raw front-matter block, while still rendering the legitimate heading.
     /// </summary>

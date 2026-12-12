@@ -20,6 +20,6 @@ Anhänge können als Datei, Link oder Referenz zu Buchungen und anderen Einträg
 ## Einschränkungen
 
 - Ein Anhang benötigt Inhalt, URL oder eine Referenz auf einen anderen Anhang.
-- Zugriff ist an Entität und Benutzerkontext gebunden.
+- Zugriff ist an Entität und Benutzerkontext gebunden: Anhänge können nur im angemeldeten Zustand und ausschließlich vom Besitzer heruntergeladen werden; anonym weitergegebene Download-Links sind nicht möglich.
 - Unsichere SVG-Inhalte werden beim Upload serverseitig abgelehnt.
-- Uploads sind größenbegrenzt (`Attachments:MaxSizeBytes`, Standard 10 MB); dasselbe Limit gilt für Symbol-Uploads und den Kurs-CSV-Import bei Wertpapieren und Sparplänen.
+- Uploads sind größenbegrenzt (standardmäßig 10 MB); dasselbe Limit gilt für Symbol-Uploads und den Kurs-CSV-Import bei Wertpapieren und Sparplänen.
