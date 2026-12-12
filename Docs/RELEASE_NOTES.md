@@ -2,10 +2,11 @@
 
 ## Important Notes Before Update
 
-- There are no special notices.
+- Attachment downloads: anonymous token-based download links are removed — `POST api/attachments/{id}/download-token` no longer exists, and existing tokens or `token` query parameters no longer work; external API integrations must use authenticated owner access for downloads (issue #660).
 
 ## What's New
 
+- Security: user attachments are now downloadable only by the authenticated owner — anonymous access to non-catalog attachments returns 401, while foreign, missing or deleted attachments return 404; help content remains intentionally public, and fixed standard-symbol catalog assets remain anonymously available (issue #660).
 - Statement import: Sparkasse transaction CSV exports are now supported — the unmodified file from the account's transaction export dialog can be uploaded in all three CSV header variants ("CSV", "camt.052 v2/v8 als CSV", "MT940 als CSV"); format, bank ("Sparkasse") and account assignment are detected automatically from the quoted header and the `Auftragskonto` IBAN, only booked transactions (`Info` = "Umsatz gebucht") are imported, and files covering multiple accounts produce one statement draft per account (issue #563).
 - Statement import: MT940/SWIFT text statements from Sparkasse online banking (.TXT) are now supported — the unmodified export file is recognized by its tag structure (`:20:`/`:25:`/`:60:`), all day blocks of a file are merged into a single statement draft, a German IBAN is derived automatically from the `:25:` bank code/account number via the mod-97 procedure for account assignment, and only booked movements (`N` transaction codes, no `EC`/`ED` pending marks) are imported; the bank is reported as "Sparkasse" in mass import (issue #563).
 - Statement import: camt.052 XML-in-ZIP archives from Sparkasse online banking are now supported — the unmodified archive (one `BkToCstmrAcctRpt` XML document per booking day) can be uploaded as-is; it is detected automatically via the ZIP signature and the `camt.052.001.*` namespace (versions v2 and v8), produces one statement draft per account (`Acct/Id/IBAN`), imports only booked entries (`BOOK` status), and is protected by strict extraction limits; the bank is reported as "Sparkasse" in mass import — with this, all three Sparkasse export formats are supported (issue #563).
@@ -17,10 +18,11 @@
 
 ## Wichtige Hinweise vor dem Update
 
-- Es gibt keine besonderen Hinweise.
+- Attachment-Downloads: anonyme tokenbasierte Download-Links entfallen — `POST api/attachments/{id}/download-token` existiert nicht mehr, und bestehende Tokens oder `token`-Query-Parameter wirken nicht mehr; externe API-Integrationen müssen Downloads authentifiziert im Owner-Kontext ausführen (Issue #660).
 
 ## Neuerungen
 
+- Sicherheit: benutzerbezogene Attachments sind nur noch für den authentifizierten Owner abrufbar — anonymer Zugriff auf Nicht-Katalog-Attachments liefert 401, Fremdzugriffe sowie fehlende oder gelöschte Attachments liefern 404; Hilfeinhalte bleiben bewusst öffentlich, und feste Standardsymbol-Katalogassets bleiben anonym verfügbar (Issue #660).
 - Kontoauszugsimport: Umsatz-CSV-Exporte der Sparkasse werden jetzt unterstützt — die unveränderte Datei aus dem Umsatzexport-Dialog des Kontos kann in allen drei CSV-Header-Varianten („CSV", „camt.052 v2/v8 als CSV", „MT940 als CSV") hochgeladen werden; Format, Bank („Sparkasse") und Kontozuordnung werden automatisch über die quotierte Kopfzeile und die `Auftragskonto`-IBAN erkannt, nur gebuchte Umsätze (`Info` = „Umsatz gebucht") werden importiert, und Dateien mit mehreren Konten erzeugen je Konto einen Auszugsentwurf (Issue #563).
 - Kontoauszugsimport: MT940/SWIFT-Textexporte der Sparkasse (.TXT) werden jetzt unterstützt — die unveränderte Datei aus dem Online-Banking wird an ihrer Tag-Struktur (`:20:`/`:25:`/`:60:`) erkannt, alle Tagesblöcke einer Datei fließen in einen einzigen Auszugsentwurf, eine deutsche IBAN wird automatisch aus der `:25:`-Bankleitzahl/Kontonummer per mod-97-Verfahren für die Kontozuordnung abgeleitet, und nur gebuchte Umsätze (`N`-Transaktionscodes, keine `EC`/`ED`-Vormerkposten) werden importiert; im Massenimport erscheint die Bank als „Sparkasse" (Issue #563).
 - Kontoauszugsimport: camt.052-XML-in-ZIP-Archive aus dem Sparkasse-Online-Banking werden jetzt unterstützt — das unveränderte Archiv (ein `BkToCstmrAcctRpt`-XML-Dokument je Buchungstag) kann direkt hochgeladen werden; es wird automatisch an der ZIP-Signatur und dem `camt.052.001.*`-Namespace (Versionen v2 und v8) erkannt, erzeugt je Konto (`Acct/Id/IBAN`) einen Auszugsentwurf, importiert nur gebuchte Umsätze (`BOOK`-Status) und ist durch strikte Schutzlimits beim Entpacken abgesichert; im Massenimport erscheint die Bank als „Sparkasse" — damit werden alle drei Sparkasse-Exportformate unterstützt (Issue #563).

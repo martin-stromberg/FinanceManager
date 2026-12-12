@@ -3,7 +3,6 @@ using FinanceManager.Application.Attachments;
 using FinanceManager.Domain.Attachments;
 using FinanceManager.Web.Controllers;
 using FinanceManager.Web.Infrastructure.Attachments;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -34,7 +33,7 @@ public sealed class AttachmentsControllerTests
     {
         public Guid UserId { get; set; } = Guid.NewGuid();
         public string? PreferredLanguage => null;
-        public bool IsAuthenticated => true;
+        public bool IsAuthenticated { get; set; } = true;
         public bool IsAdmin => false;
     }
 
@@ -91,10 +90,9 @@ public sealed class AttachmentsControllerTests
                _ => L(key, key)
            });
 
-        var dp = DataProtectionProvider.Create("tests");
         var policy = new AttachmentContentPolicy(opts);
         var env = new TestWebHostEnvironment();
-        var controller = new AttachmentsController(svc.Object, cats.Object, current, NullLogger<AttachmentsController>.Instance, opts, policy, loc.Object, dp, env)
+        var controller = new AttachmentsController(svc.Object, cats.Object, current, NullLogger<AttachmentsController>.Instance, opts, policy, loc.Object, env)
         {
             ControllerContext = new ControllerContext
             {
@@ -521,7 +519,7 @@ public sealed class AttachmentsControllerTests
         service.Setup(s => s.DownloadAsync(current.UserId, id, It.IsAny<CancellationToken>()))
                .ReturnsAsync(((Stream, string, string)?)null);
 
-        var resp = await controller.DownloadAsync(id, null, CancellationToken.None);
+        var resp = await controller.DownloadAsync(id, CancellationToken.None);
         Assert.IsType<NotFoundResult>(resp);
         service.VerifyAll();
     }
@@ -540,7 +538,7 @@ public sealed class AttachmentsControllerTests
         service.Setup(s => s.DownloadAsync(current.UserId, id, It.IsAny<CancellationToken>()))
                .ReturnsAsync((content, "file.bin", "application/octet-stream"));
 
-        var resp = await controller.DownloadAsync(id, null, CancellationToken.None);
+        var resp = await controller.DownloadAsync(id, CancellationToken.None);
         var file = Assert.IsType<FileStreamResult>(resp);
         Assert.Equal("file.bin", file.FileDownloadName);
         Assert.Equal("application/octet-stream", file.ContentType);
@@ -562,7 +560,7 @@ public sealed class AttachmentsControllerTests
         service.Setup(s => s.DownloadAsync(current.UserId, id, It.IsAny<CancellationToken>()))
                .ReturnsAsync((content, "file.html", "text/html"));
 
-        var resp = await controller.DownloadAsync(id, null, CancellationToken.None);
+        var resp = await controller.DownloadAsync(id, CancellationToken.None);
 
         var file = Assert.IsType<FileStreamResult>(resp);
         Assert.Equal("file.html", file.FileDownloadName);
@@ -585,7 +583,7 @@ public sealed class AttachmentsControllerTests
         service.Setup(s => s.DownloadAsync(current.UserId, id, It.IsAny<CancellationToken>()))
                .ReturnsAsync((content, "symbol.svg", "image/svg+xml"));
 
-        var resp = await controller.DownloadAsync(id, null, CancellationToken.None);
+        var resp = await controller.DownloadAsync(id, CancellationToken.None);
 
         var file = Assert.IsType<FileStreamResult>(resp);
         Assert.Equal("symbol.svg", file.FileDownloadName);
@@ -610,7 +608,7 @@ public sealed class AttachmentsControllerTests
         await File.WriteAllTextAsync(assetPath, """<svg xmlns="http://www.w3.org/2000/svg"></svg>""", TestContext.Current.CancellationToken);
         try
         {
-            var resp = await controller.DownloadAsync(entry.Id, null, CancellationToken.None);
+            var resp = await controller.DownloadAsync(entry.Id, CancellationToken.None);
 
             var file = Assert.IsType<PhysicalFileResult>(resp);
             Assert.Equal("image/svg+xml", file.ContentType);
@@ -636,7 +634,7 @@ public sealed class AttachmentsControllerTests
         var assetPath = Path.Combine(env.WebRootPath, entry.AssetPath.Replace('/', Path.DirectorySeparatorChar));
         if (File.Exists(assetPath)) { File.Delete(assetPath); }
 
-        var resp = await controller.DownloadAsync(entry.Id, null, CancellationToken.None);
+        var resp = await controller.DownloadAsync(entry.Id, CancellationToken.None);
 
         Assert.IsType<NotFoundResult>(resp);
         service.Verify(s => s.DownloadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -820,5 +818,96 @@ public sealed class AttachmentsControllerTests
         var bad = Assert.IsType<BadRequestObjectResult>(resp);
         var err = Assert.IsType<ApiErrorDto>(bad.Value);
         Assert.Contains("name", err.message!.ToLowerInvariant());
+    }
+
+    /// <summary>
+    /// Verifies that the download endpoint deliberately keeps <see cref="Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute"/>
+    /// so the fixed standard-symbol catalog assets stay publicly resolvable.
+    /// </summary>
+    [Fact]
+    public void DownloadAsync_AllowAnonymousAttribute_RemainsForCatalogAssets()
+    {
+        var method = typeof(AttachmentsController).GetMethod(nameof(AttachmentsController.DownloadAsync))!;
+        Assert.NotNull(method);
+        Assert.Contains(method.GetCustomAttributes(inherit: true), a => a is Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute);
+    }
+
+    /// <summary>
+    /// Verifies that an anonymous request for a non-catalog attachment id is rejected with 401
+    /// without ever consulting the attachment service.
+    /// </summary>
+    [Fact]
+    public async Task DownloadAsync_ShouldReturn_Unauthorized_WhenAnonymous()
+    {
+        var (controller, service, _, current, _) = Create();
+        current.IsAuthenticated = false;
+
+        var resp = await controller.DownloadAsync(Guid.NewGuid(), CancellationToken.None);
+
+        Assert.IsType<UnauthorizedResult>(resp);
+        service.Verify(s => s.DownloadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Verifies that a legacy <c>token</c> query value left over from the removed anonymous token
+    /// download has no effect: anonymous non-catalog access still ends in 401.
+    /// </summary>
+    [Fact]
+    public async Task DownloadAsync_ShouldIgnore_LegacyTokenQuery_WhenAnonymous()
+    {
+        var (controller, service, _, current, _) = Create();
+        current.IsAuthenticated = false;
+        controller.HttpContext.Request.QueryString = new QueryString("?token=legacy-value");
+
+        var resp = await controller.DownloadAsync(Guid.NewGuid(), CancellationToken.None);
+
+        Assert.IsType<UnauthorizedResult>(resp);
+        service.Verify(s => s.DownloadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Verifies that the standard-symbol catalog short-circuit also works for anonymous callers —
+    /// the catalog is the single documented public exception of the download endpoint.
+    /// </summary>
+    [Fact]
+    public async Task DownloadAsync_ShouldServe_CatalogSymbol_WhenAnonymous()
+    {
+        var (controller, service, _, current, env) = Create();
+        current.IsAuthenticated = false;
+        var entry = global::FinanceManager.Shared.StandardSymbolCatalog.Entries[0];
+        var assetPath = Path.Combine(env.WebRootPath, entry.AssetPath.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(assetPath)!);
+        await File.WriteAllTextAsync(assetPath, """<svg xmlns="http://www.w3.org/2000/svg"></svg>""", TestContext.Current.CancellationToken);
+        try
+        {
+            var resp = await controller.DownloadAsync(entry.Id, CancellationToken.None);
+
+            var file = Assert.IsType<PhysicalFileResult>(resp);
+            Assert.Equal("image/svg+xml", file.ContentType);
+            service.Verify(s => s.DownloadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+        finally
+        {
+            if (File.Exists(assetPath)) { File.Delete(assetPath); }
+        }
+    }
+
+    /// <summary>
+    /// Verifies that a missing catalog asset file yields 404 for anonymous callers as well —
+    /// the catalog short-circuit happens before any authentication check.
+    /// </summary>
+    [Fact]
+    public async Task DownloadAsync_ShouldReturn_NotFound_WhenCatalogAssetMissingAndAnonymous()
+    {
+        var (controller, service, _, current, env) = Create();
+        current.IsAuthenticated = false;
+        var entry = global::FinanceManager.Shared.StandardSymbolCatalog.Entries[0];
+        var assetPath = Path.Combine(env.WebRootPath, entry.AssetPath.Replace('/', Path.DirectorySeparatorChar));
+        if (File.Exists(assetPath)) { File.Delete(assetPath); }
+
+        var resp = await controller.DownloadAsync(entry.Id, CancellationToken.None);
+
+        Assert.IsType<NotFoundResult>(resp);
+        service.Verify(s => s.DownloadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using FinanceManager.Web.Services.Help;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FinanceManager.Web.Controllers;
@@ -8,9 +9,12 @@ namespace FinanceManager.Web.Controllers;
 /// <summary>
 /// Controller for serving help documentation pages and content.
 /// Provides static HTML files and markdown content for help documentation.
+/// The public, anonymous accessibility is a deliberate security decision: only static,
+/// integrity-checked and sanitized help content is served (see Docs/development.md).
 /// </summary>
 [ApiController]
 [Route("api/help")]
+[AllowAnonymous]
 public partial class HelpController : ControllerBase
 {
     private readonly IWebHostEnvironment _env;

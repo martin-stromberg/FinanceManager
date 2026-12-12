@@ -428,12 +428,6 @@ public interface IApiClient
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The result.</returns>
     Task<bool> Attachments_DeleteCategoryAsync(Guid id, CancellationToken ct = default);
-    /// <summary>Creates a download token for an attachment or null if not found.</summary>
-    /// <param name="id">Identifier of the entity.</param>
-    /// <param name="validSeconds">The valid seconds.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The result.</returns>
-    Task<AttachmentDownloadTokenDto?> Attachments_CreateDownloadTokenAsync(Guid id, int validSeconds = 60, CancellationToken ct = default);
 
     // Setup - Backups
 

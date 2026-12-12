@@ -1,3 +1,10 @@
+## 2026-12-12 — Autorisierung der Hilfe- und Attachment-Endpunkte explizit festgelegt (Issue #660)
+
+- Die Hilfeinhalte (`api/help`) bleiben bewusst öffentlich anonym abrufbar; die bisher implizite Anonymität ist jetzt durch `[AllowAnonymous]` am `HelpController`, XML-Dokumentation und Zugriffstests explizit und nachprüfbar. Es werden weiterhin ausschließlich statische, integritätsgeprüfte und sanitisierte Inhalte ausgeliefert — für Anwender ändert sich nichts.
+- Der anonyme tokenbasierte Attachment-Download wurde vollständig entfernt: Der Endpunkt `POST api/attachments/{id}/download-token`, der Token-Validierungszweig in `AttachmentsController.DownloadAsync`, der `token`-Query-Parameter, das `AttachmentDownloadTokenDto` und die API-Client-Methode `Attachments_CreateDownloadTokenAsync` entfallen ersatzlos. Bereits ausgestellte Tokens verlieren ihre Wirkung; es gibt keine Übergangsoption. Benutzerbezogene Anhänge sind jetzt ausschließlich authentifiziert und nur für den Besitzer abrufbar.
+- Die Verweigerungscodes sind einheitlich festgelegt und dokumentiert: anonymer Zugriff auf Nicht-Katalog-Anhänge antwortet mit `401` (unabhängig von der Existenz), authentifizierter Fremdzugriff sowie fehlende oder gelöschte Anhänge mit `404` (kein Objekt-Orakel). Die festen `StandardSymbolCatalog`-GUIDs bleiben als einzige anonyme Ausnahme öffentlich und lösen vor jeder Benutzerprüfung auf die statischen Symboldateien unter `wwwroot` auf.
+- Die Entscheidungen inklusive Begründung und Restrisiken sind in `Docs/development.md` festgehalten; die Anwender-/API-Dokumentation unter `docs/help/anhaenge/` wurde entsprechend aktualisiert.
+
 ## 2026-12-05 — Status-Spalte der Kontoauszug-Eintragstabelle zeigt lokalisierten Text (Issue #641)
 
 - Die Spalte „Status" der Kontoauszug-Eintragstabelle zeigt in der Desktop-Normalansicht und im Schnellbearbeitungsmodus (`QuickEditTable`) jetzt den lokalisierten Statustext („Offen", „Angekündigt", „Kontiert", „Bereits gebucht") statt des rohen Enum-Namens. Die Umstellung nutzt die bereits vorhandene Hilfsmethode `BuildStatusText` bzw. `StatementDraftEntriesListViewModel.GetStatusText`.

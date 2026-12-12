@@ -7,7 +7,7 @@ namespace FinanceManager.Tests.Infrastructure;
 
 /// <summary>
 /// Covers <see cref="RequestLoggingMiddleware"/>: it redacts a "token" query parameter from request logs
-/// case-insensitively - guarding against download-link access tokens (e.g. for attachments) leaking into log
+/// case-insensitively - guarding against any token-like access credential leaking into log
 /// files - while leaving other query parameters intact and still logging the request even when the downstream
 /// pipeline throws.
 /// </summary>
@@ -32,7 +32,7 @@ public sealed class RequestLoggingMiddlewareTests
                 return Task.CompletedTask;
             },
             logger);
-        var context = CreateContext($"/api/attachments/id/download?{parameterName}=super-secret&page=1");
+        var context = CreateContext($"/api/example/resource?{parameterName}=super-secret&page=1");
 
         await middleware.InvokeAsync(context);
 
@@ -55,7 +55,7 @@ public sealed class RequestLoggingMiddlewareTests
         var middleware = new RequestLoggingMiddleware(
             _ => Task.FromException(new InvalidOperationException("boom")),
             logger);
-        var context = CreateContext("/api/attachments/id/download?token=exception-secret&foo=bar");
+        var context = CreateContext("/api/example/resource?token=exception-secret&foo=bar");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => middleware.InvokeAsync(context));
 
