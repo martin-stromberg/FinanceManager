@@ -203,7 +203,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
         var entry = draft.Entries.FirstOrDefault(e => e.Id == entryId);
         if (entry == null) { return null; }
 
-        // Contact
+        // Contact — a changed non-empty contact id counts as an explicit (manual) user choice;
+        // an unchanged id keeps its previous provenance via the entity rule.
         if (request.ContactId == null)
         {
             entry.ClearContact();
@@ -212,7 +213,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         {
             bool exists = await _db.Contacts.AsNoTracking().AnyAsync(c => c.Id == request.ContactId && c.OwnerUserId == ownerUserId, ct);
             if (!exists) { return null; }
-            entry.MarkAccounted(request.ContactId.Value);
+            entry.MarkAccounted(request.ContactId.Value, manual: entry.ContactId != request.ContactId.Value);
         }
 
         // Cost neutral
@@ -352,7 +353,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
             entry.SecurityFeeAmount,
             entry.SecurityTaxAmount,
             entry.PostingType,
-            entry.IsPostingTypeManual);
+            entry.IsPostingTypeManual,
+            entry.IsContactManual);
     }
 
     /// <summary>
@@ -1232,7 +1234,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
                     e.SecurityFeeAmount,
                     e.SecurityTaxAmount,
                     e.PostingType,
-                    e.IsPostingTypeManual)).ToList());
+                    e.IsPostingTypeManual,
+                    e.IsContactManual)).ToList());
 
             result.Add(dto);
         }
@@ -1390,6 +1393,97 @@ public sealed partial class StatementDraftService : IStatementDraftService
         if (draftEntry is null)
             return null;
         return Map(draftEntry);
+    }
+
+    /// <summary>
+    /// Read-only determination of the current ambiguity contact candidates of an owner-scoped draft entry.
+    /// Computes the same central matcher decision as the classification pipeline without mutating any data.
+    /// </summary>
+    /// <param name="draftId">The draft id.</param>
+    /// <param name="entryId">The entry id.</param>
+    /// <param name="ownerUserId">The owner user id.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The ambiguity candidates; an empty list when there is no current ambiguity or the entry was not found.</returns>
+    public async Task<IReadOnlyList<FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto>> GetEntryContactCandidatesAsync(Guid draftId, Guid entryId, Guid ownerUserId, CancellationToken ct)
+    {
+        var draft = await _db.StatementDrafts.AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == draftId && d.OwnerUserId == ownerUserId, ct);
+        if (draft is null) { return Array.Empty<FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto>(); }
+        var entry = await _db.StatementDraftEntries.AsNoTracking()
+            .FirstOrDefaultAsync(e => e.DraftId == draftId && e.Id == entryId, ct);
+        if (entry is null) { return Array.Empty<FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto>(); }
+
+        var contacts = await _db.Contacts.AsNoTracking()
+            .Where(c => c.OwnerUserId == ownerUserId)
+            .ToListAsync(ct);
+        var selfContact = contacts.FirstOrDefault(c => c.Type == ContactType.Self);
+        if (selfContact is null)
+        {
+            // Missing master data is no server fault: without a self contact the matcher cannot
+            // resolve the bank/self special rules, so no ambiguity display is required.
+            return Array.Empty<FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto>();
+        }
+        var contactIds = contacts.Select(c => c.Id).ToList();
+        var aliasNames = await _db.AliasNames.AsNoTracking()
+            .Where(a => contactIds.Contains(a.ContactId))
+            .ToListAsync(ct);
+        var aliasLookup = aliasNames
+            .GroupBy(a => a.ContactId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Pattern).ToList());
+
+        Guid? bankContactId = null;
+        if (draft.DetectedAccountId.HasValue)
+        {
+            bankContactId = await _db.Accounts.AsNoTracking()
+                .Where(a => a.Id == draft.DetectedAccountId.Value)
+                .Select(a => a.BankContactId)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        var sources = ContactMatchSource.CreateMany(contacts,
+            c => aliasLookup.TryGetValue(c.Id, out var aliases) ? aliases : null);
+
+        var decision = ContactMatcher.ResolveAssignment(sources, entry.RecipientName, entry.Subject, bankContactId, selfContact.Id);
+        if (decision.Kind is not (ContactAssignmentMatchKind.AmbiguousRecipient or ContactAssignmentMatchKind.AmbiguousPaymentIntermediarySubject))
+        {
+            return Array.Empty<FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto>();
+        }
+        var ambiguityCandidates = decision.AmbiguityCandidates
+            .Where(c => c.ContactId != Guid.Empty && !string.IsNullOrWhiteSpace(c.Name))
+            .ToList();
+        var categoryIds = contacts
+            .Where(c => ambiguityCandidates.Any(x => x.ContactId == c.Id) && c.CategoryId.HasValue)
+            .Select(c => c.CategoryId!.Value)
+            .Distinct()
+            .ToList();
+        var categoryNames = categoryIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : (await _db.ContactCategories.AsNoTracking()
+                // Owner filter is mandatory: Contact.CategoryId is a client-controllable reference,
+                // so a foreign category id can persist at an own contact and must not leak its name here.
+                .Where(cat => categoryIds.Contains(cat.Id) && cat.OwnerUserId == ownerUserId)
+                .ToListAsync(ct))
+                .ToDictionary(cat => cat.Id, cat => cat.Name);
+        return ambiguityCandidates
+            .Select(c =>
+            {
+                var contact = contacts.FirstOrDefault(x => x.Id == c.ContactId);
+                string? categoryName = null;
+                if (contact?.CategoryId is { } categoryId)
+                {
+                    categoryNames.TryGetValue(categoryId, out categoryName);
+                }
+                return new FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto(
+                    c.ContactId,
+                    c.Name,
+                    contact?.Type,
+                    categoryName,
+                    contact?.Description,
+                    c.MatchedByName,
+                    c.MatchedByAlias,
+                    c.MatchedPatterns.ToList());
+            })
+            .ToList();
     }
 
     /// <summary>
@@ -1579,7 +1673,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         {
             bool contactExists = await _db.Contacts.AsNoTracking().AnyAsync(c => c.Id == contactId && c.OwnerUserId == ownerUserId, ct);
             if (!contactExists) { return null; }
-            entry.MarkAccounted(contactId.Value);
+            entry.MarkAccounted(contactId.Value, manual: true);
         }
         await _db.SaveChangesAsync(ct);
         return await GetDraftAsync(draftId, ownerUserId, ct);
@@ -1762,7 +1856,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
             entry.SecurityFeeAmount,
             entry.SecurityTaxAmount,
             entry.PostingType,
-            entry.IsPostingTypeManual);
+            entry.IsPostingTypeManual,
+            entry.IsContactManual);
     }
 
     /// <summary>
@@ -2219,7 +2314,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
             var hasPreliminary = await _db.Postings.AsNoTracking().AnyAsync(p => p.AccountId == draft.DetectedAccountId.Value && p.Kind == PostingKind.Bank && p.IsPreliminary && !p.ReversedByPostingId.HasValue, ct);
             if (hasPreliminary)
             {
-                messages.Add(new("PRELIMINARY_POSTINGS_WILL_BE_REVERSED", "Warning", $"Validation_PRELIMINARY_POSTINGS_WILL_BE_REVERSED|/list/postings/account/{draft.DetectedAccountId.Value}", draft.Id, null, "accounts", draft.DetectedAccountId.Value));
+                messages.Add(new("PRELIMINARY_POSTINGS_WILL_BE_REVERSED", "Warning", $"Validation_PRELIMINARY_POSTINGS_WILL_BE_REVERSED|list/postings/account/{draft.DetectedAccountId.Value}", draft.Id, null, "accounts", draft.DetectedAccountId.Value));
             }
         }
         var isValid = messages.All(m => !string.Equals(m.Severity, "Error", StringComparison.OrdinalIgnoreCase));
@@ -3057,7 +3152,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
                 entry.SecurityFeeAmount,
                 entry.SecurityTaxAmount,
                 entry.PostingType,
-                entry.IsPostingTypeManual);
+                entry.IsPostingTypeManual,
+                entry.IsContactManual);
         }
 
         entry.ResetOpen();
@@ -3088,7 +3184,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
             entry.SecurityFeeAmount,
             entry.SecurityTaxAmount,
             entry.PostingType,
-            entry.IsPostingTypeManual);
+            entry.IsPostingTypeManual,
+            entry.IsContactManual);
     }
 
     /// <summary>

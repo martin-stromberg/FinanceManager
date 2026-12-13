@@ -333,7 +333,18 @@ else
                     builder.AddAttribute(seq++, "class", "lookup-item");
                     var id = item.Key; var name = item.Name;
                     builder.AddAttribute(seq++, "onpointerdown", EventCallback.Factory.Create<Microsoft.AspNetCore.Components.Web.PointerEventArgs>(this, (Microsoft.AspNetCore.Components.Web.PointerEventArgs _) => OnSelectLookupAsync(f, id, name)));
+                    builder.OpenElement(seq++, "span");
+                    builder.AddAttribute(seq++, "class", "lookup-item-name");
                     builder.AddContent(seq++, name);
+                    builder.CloseElement();
+                    if (!string.IsNullOrWhiteSpace(item.Detail))
+                    {
+                        builder.OpenElement(seq++, "div");
+                        builder.AddAttribute(seq++, "class", "lookup-item-detail");
+                        builder.AddAttribute(seq++, "title", item.Detail);
+                        builder.AddContent(seq++, item.Detail);
+                        builder.CloseElement();
+                    }
                     builder.CloseElement();
                 }
                 builder.CloseElement();

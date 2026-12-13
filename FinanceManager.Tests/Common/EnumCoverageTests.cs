@@ -301,6 +301,30 @@ public sealed class EnumCoverageTests
     /// Verifies the declared values of the enum covered by this test.
     /// </summary>
     [Fact]
+    public void ContactAssignmentMatchKind_HasExpectedMembers()
+        => AssertValues<FinanceManager.Domain.Contacts.ContactAssignmentMatchKind>(
+            nameof(FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.None),
+            nameof(FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.NameOrAlias),
+            nameof(FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.PaymentIntermediarySubject),
+            nameof(FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.PaymentIntermediaryFallback),
+            nameof(FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.ForeignBankToSelf),
+            nameof(FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.EmptyRecipientBankFallback),
+            nameof(FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.AmbiguousRecipient),
+            nameof(FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.AmbiguousPaymentIntermediarySubject));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void ContactMatchNormalizationMode_HasExpectedMembers()
+        => AssertValues<FinanceManager.Domain.Contacts.ContactMatchNormalizationMode>(
+            nameof(FinanceManager.Domain.Contacts.ContactMatchNormalizationMode.Recipient),
+            nameof(FinanceManager.Domain.Contacts.ContactMatchNormalizationMode.PaymentSubject));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
     public void StatementDraftStatus_Values()
         => AssertValues<FinanceManager.Shared.Dtos.Statements.StatementDraftStatus>(
             nameof(FinanceManager.Shared.Dtos.Statements.StatementDraftStatus.Draft),

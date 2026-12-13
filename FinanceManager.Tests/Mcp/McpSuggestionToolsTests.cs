@@ -984,4 +984,305 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
         public McpOptions Get(string? name) => _value;
         public IDisposable? OnChange(Action<McpOptions, string?> listener) => null;
     }
+
+    private sealed class AnalyzeAmbiguityFixture
+    {
+        public static (FmStatementDraftAnalyzeHandler Handler, Mock<IStatementDraftService> Drafts, Guid Owner, Guid DraftId) Create(
+            string recipientName,
+            ContactDto[] contacts,
+            McpRecordScopeFilter filter,
+            IKnownContactCatalog? catalog = null,
+            Guid? entryContactId = null,
+            bool isContactManual = false)
+        {
+            var owner = Guid.NewGuid();
+            var draftId = Guid.NewGuid();
+            var accountId = Guid.NewGuid();
+            var entry = new StatementDraftEntryDto(Guid.NewGuid(), 1, DateTime.UtcNow, null, -19.99m, "EUR",
+                "KARTENZAHLUNG", recipientName, "POS", false, false,
+                StatementDraftEntryStatus.Open, entryContactId, null, false, null, null, null, null, null, null,
+                IsContactManual: isContactManual);
+            var drafts = new Mock<IStatementDraftService>();
+            drafts.Setup(d => d.GetDraftHeaderAsync(draftId, owner, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Header(draftId, accountId));
+            drafts.Setup(d => d.GetDraftEntriesAsync(draftId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new[] { entry });
+            var contactsMock = new Mock<IContactService>();
+            contactsMock.Setup(c => c.ListAsync(owner, 0, 200, null, null, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(contacts);
+            foreach (var c in contacts)
+            {
+                contactsMock.Setup(x => x.ListAliases(c.Id, owner, It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(Array.Empty<AliasNameDto>());
+            }
+            var accounts = new Mock<IAccountService>();
+            accounts.Setup(a => a.ListAsync(owner, 0, 200, null, null, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new[]
+                {
+                    new AccountDto(accountId, "Giro", AccountType.Giro, "DE00", 0m, Guid.NewGuid(), null,
+                        SavingsPlanExpectation.None, false)
+                });
+            var savings = new Mock<Application.Savings.ISavingsPlanService>();
+            savings.Setup(x => x.ListAsync(owner, true, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Array.Empty<Shared.Dtos.SavingsPlans.SavingsPlanDto>());
+            var securities = new Mock<Application.Securities.ISecurityService>();
+            securities.Setup(x => x.ListAsync(owner, true, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Array.Empty<Shared.Dtos.Securities.SecurityDto>());
+            var evaluator = new Mock<IMcpScopeEvaluator>();
+            evaluator.Setup(e => e.IsAllowedAsync(It.IsAny<McpAccess>(), It.IsAny<McpDataType>(),
+                    It.IsAny<McpRightKind>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(false);
+            var handler = new FmStatementDraftAnalyzeHandler(
+                drafts.Object, contactsMock.Object, savings.Object, securities.Object, accounts.Object,
+                Mock.Of<IPostingsQueryService>(), Mock.Of<IStatementImportQueryService>(),
+                catalog ?? Mock.Of<IKnownContactCatalog>(), evaluator.Object, filter);
+            return (handler, drafts, owner, draftId);
+        }
+    }
+
+    /// <summary>
+    /// Ambiguous contact matches produce one low-confidence, ambiguous-flagged candidate suggestion per
+    /// candidate — no high-confidence single suggestion — and persist nothing.
+    /// </summary>
+    [Fact]
+    public async Task DraftAnalyze_AmbiguousContactMatch_EmitsLowConfidenceCandidates_WithoutPersisting()
+    {
+        var self = new ContactDto(Guid.NewGuid(), "Self", ContactType.Self, null, null, false, null);
+        var otto = new ContactDto(Guid.NewGuid(), "Otto", ContactType.Organization, null, null, false, null);
+        var westlotto = new ContactDto(Guid.NewGuid(), "Westlotto", ContactType.Organization, null, null, false, null);
+        var (handler, drafts, owner, draftId) = AnalyzeAmbiguityFixture.Create(
+            "otto westlotto zahlung", new[] { self, otto, westlotto }, NewFilter());
+
+        using var doc = Serialize(await handler.InvokeAsync(
+            Args($"{{\"draftId\":\"{draftId}\"}}"),
+            NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
+
+        var analyzed = doc.RootElement.GetProperty("analysis").GetProperty("entries")[0];
+        var suggestions = analyzed.GetProperty("suggestions").EnumerateArray().ToList();
+        var contactSuggestions = suggestions.Where(x => x.GetProperty("kind").GetString() == "contact").ToList();
+        Assert.Equal(2, contactSuggestions.Count);
+        Assert.All(contactSuggestions, x =>
+        {
+            Assert.Equal("low", x.GetProperty("confidence").GetString());
+            Assert.True(x.GetProperty("ambiguous").GetBoolean());
+        });
+        Assert.DoesNotContain(contactSuggestions, x => x.GetProperty("confidence").GetString() == "high");
+        Assert.Contains(contactSuggestions, x => x.GetProperty("proposedContactId").GetString() == otto.Id.ToString());
+        Assert.Contains(contactSuggestions, x => x.GetProperty("proposedContactId").GetString() == westlotto.Id.ToString());
+        drafts.Verify(d => d.ClassifyAsync(It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<Guid>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+        drafts.Verify(d => d.SetEntryContactAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid?>(),
+            It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Negative contract of the analyzer: in the ambiguity case no new_contact/known-contact suggestion is
+    /// emitted either — the manual disambiguation cannot be circumvented through an MCP suggestion.
+    /// </summary>
+    [Fact]
+    public async Task DraftAnalyze_AmbiguousContactMatch_EmitsNoNewContactSuggestion()
+    {
+        var self = new ContactDto(Guid.NewGuid(), "Self", ContactType.Self, null, null, false, null);
+        var otto = new ContactDto(Guid.NewGuid(), "Otto", ContactType.Organization, null, null, false, null);
+        var westlotto = new ContactDto(Guid.NewGuid(), "Westlotto", ContactType.Organization, null, null, false, null);
+        var catalog = new Mock<IKnownContactCatalog>();
+        catalog.Setup(k => k.FindMatchAsync(It.IsAny<IEnumerable<string?>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new KnownContactMatch("Amazon", ContactType.Organization, new[] { "amazon*" }));
+        var (handler, _, owner, draftId) = AnalyzeAmbiguityFixture.Create(
+            "otto westlotto zahlung", new[] { self, otto, westlotto }, NewFilter(), catalog.Object);
+
+        using var doc = Serialize(await handler.InvokeAsync(
+            Args($"{{\"draftId\":\"{draftId}\"}}"),
+            NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
+
+        var analyzed = doc.RootElement.GetProperty("analysis").GetProperty("entries")[0];
+        var kinds = analyzed.GetProperty("suggestions").EnumerateArray()
+            .Select(x => x.GetProperty("kind").GetString()).ToList();
+        Assert.DoesNotContain("new_contact", kinds);
+        Assert.DoesNotContain(analyzed.GetProperty("suggestions").EnumerateArray(),
+            x => x.GetProperty("kind").GetString() == "contact" && x.GetProperty("confidence").GetString() == "high");
+    }
+
+    /// <summary>
+    /// Resolution mode with several distinct matching contacts emits all candidates low-confidence and
+    /// ambiguous-flagged — no add_alias and no known-contact new-contact suggestion.
+    /// </summary>
+    [Fact]
+    public async Task ContactsSuggest_ResolutionMode_AmbiguousMatch_EmitsCandidates()
+    {
+        var owner = Guid.NewGuid();
+        var otto = new ContactDto(Guid.NewGuid(), "Otto", ContactType.Organization, null, null, false, null);
+        var westlotto = new ContactDto(Guid.NewGuid(), "Westlotto", ContactType.Organization, null, null, false, null);
+        var contacts = new Mock<IContactService>();
+        contacts.Setup(c => c.ListAsync(owner, 0, 200, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { otto, westlotto });
+        contacts.Setup(c => c.ListAliases(otto.Id, owner, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<AliasNameDto>());
+        contacts.Setup(c => c.ListAliases(westlotto.Id, owner, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<AliasNameDto>());
+        var catalog = new Mock<IKnownContactCatalog>();
+        catalog.Setup(k => k.FindMatchAsync(It.IsAny<IEnumerable<string?>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new KnownContactMatch("Amazon", ContactType.Organization, new[] { "amazon*" }));
+        var handler = new FmContactsSuggestHandler(
+            contacts.Object, Mock.Of<IContactCategoryService>(), catalog.Object, NewFilter());
+
+        using var doc = Serialize(await handler.InvokeAsync(
+            Args("{\"referenceText\":\"otto westlotto zahlung\"}"),
+            NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
+
+        var suggestions = doc.RootElement.GetProperty("suggestions").EnumerateArray().ToList();
+        Assert.Equal(2, suggestions.Count);
+        Assert.All(suggestions, x =>
+        {
+            Assert.Equal("resolve_contact", x.GetProperty("kind").GetString());
+            Assert.Equal("low", x.GetProperty("confidence").GetString());
+            Assert.True(x.GetProperty("ambiguous").GetBoolean());
+        });
+        Assert.Contains(suggestions, x => x.GetProperty("proposedContactId").GetString() == otto.Id.ToString());
+        Assert.Contains(suggestions, x => x.GetProperty("proposedContactId").GetString() == westlotto.Id.ToString());
+        Assert.DoesNotContain(suggestions, x => x.GetProperty("kind").GetString() == "add_alias");
+        Assert.DoesNotContain(suggestions, x => x.GetProperty("kind").GetString() == "new_contact");
+    }
+
+    /// <summary>
+    /// Pipeline parity of the manual protection: an entry whose contact was chosen manually keeps that
+    /// assignment authoritative — the analyzer emits no automatic contact suggestion even when the
+    /// recipient text is ambiguous.
+    /// </summary>
+    [Fact]
+    public async Task DraftAnalyze_ManualContactProtected_NoContactSuggestionsOnAmbiguity()
+    {
+        var self = new ContactDto(Guid.NewGuid(), "Self", ContactType.Self, null, null, false, null);
+        var otto = new ContactDto(Guid.NewGuid(), "Otto", ContactType.Organization, null, null, false, null);
+        var westlotto = new ContactDto(Guid.NewGuid(), "Westlotto", ContactType.Organization, null, null, false, null);
+        var (handler, _, owner, draftId) = AnalyzeAmbiguityFixture.Create(
+            "otto westlotto zahlung", new[] { self, otto, westlotto }, NewFilter(),
+            entryContactId: otto.Id, isContactManual: true);
+
+        using var doc = Serialize(await handler.InvokeAsync(
+            Args($"{{\"draftId\":\"{draftId}\"}}"),
+            NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
+
+        var analyzed = doc.RootElement.GetProperty("analysis").GetProperty("entries")[0];
+        var contactSuggestions = analyzed.GetProperty("suggestions").EnumerateArray()
+            .Where(x => x.GetProperty("kind").GetString() is "contact" or "new_contact").ToList();
+        Assert.Empty(contactSuggestions);
+        // the manual contact stays the effective assignment — no contact is reported missing
+        var missing = analyzed.GetProperty("missingAssignments").EnumerateArray().Select(x => x.GetString()).ToList();
+        Assert.DoesNotContain("contact", missing);
+    }
+
+    /// <summary>
+    /// Pipeline parity of the ambiguity removal: an entry with a non-manual existing assignment that the
+    /// matcher now finds ambiguous would lose that assignment in the pipeline — the analyzer reports the
+    /// removal hint in the low-confidence candidate suggestions instead of suggesting standstill.
+    /// </summary>
+    [Fact]
+    public async Task DraftAnalyze_NonManualContact_AmbiguityEmitsRemovalHint()
+    {
+        var self = new ContactDto(Guid.NewGuid(), "Self", ContactType.Self, null, null, false, null);
+        var otto = new ContactDto(Guid.NewGuid(), "Otto", ContactType.Organization, null, null, false, null);
+        var westlotto = new ContactDto(Guid.NewGuid(), "Westlotto", ContactType.Organization, null, null, false, null);
+        var (handler, _, owner, draftId) = AnalyzeAmbiguityFixture.Create(
+            "otto westlotto zahlung", new[] { self, otto, westlotto }, NewFilter(),
+            entryContactId: otto.Id, isContactManual: false);
+
+        using var doc = Serialize(await handler.InvokeAsync(
+            Args($"{{\"draftId\":\"{draftId}\"}}"),
+            NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
+
+        var analyzed = doc.RootElement.GetProperty("analysis").GetProperty("entries")[0];
+        var contactSuggestions = analyzed.GetProperty("suggestions").EnumerateArray()
+            .Where(x => x.GetProperty("kind").GetString() == "contact").ToList();
+        Assert.Equal(2, contactSuggestions.Count);
+        Assert.All(contactSuggestions, x =>
+        {
+            Assert.Equal("low", x.GetProperty("confidence").GetString());
+            Assert.True(x.GetProperty("ambiguous").GetBoolean());
+            Assert.Contains("remove the existing non-manual contact assignment", x.GetProperty("reason").GetString());
+        });
+        Assert.DoesNotContain(analyzed.GetProperty("suggestions").EnumerateArray(),
+            x => x.GetProperty("kind").GetString() == "contact" && x.GetProperty("confidence").GetString() == "high");
+    }
+
+    /// <summary>
+    /// Pipeline parity of reclassification: a non-manual existing assignment does not freeze the entry —
+    /// when the matcher uniquely resolves a contact, the analyzer predicts that assignment with high
+    /// confidence exactly as for an unassigned entry.
+    /// </summary>
+    [Fact]
+    public async Task DraftAnalyze_NonManualContact_UniqueReclassificationPredicted()
+    {
+        var self = new ContactDto(Guid.NewGuid(), "Self", ContactType.Self, null, null, false, null);
+        var otto = new ContactDto(Guid.NewGuid(), "Otto", ContactType.Organization, null, null, false, null);
+        var stale = new ContactDto(Guid.NewGuid(), "Unbeteiligter", ContactType.Organization, null, null, false, null);
+        var (handler, _, owner, draftId) = AnalyzeAmbiguityFixture.Create(
+            "otto zahlung", new[] { self, otto, stale }, NewFilter(),
+            entryContactId: stale.Id, isContactManual: false);
+
+        using var doc = Serialize(await handler.InvokeAsync(
+            Args($"{{\"draftId\":\"{draftId}\"}}"),
+            NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
+
+        var analyzed = doc.RootElement.GetProperty("analysis").GetProperty("entries")[0];
+        var suggestion = Assert.Single(analyzed.GetProperty("suggestions").EnumerateArray()
+            .Where(x => x.GetProperty("kind").GetString() == "contact"));
+        Assert.Equal("high", suggestion.GetProperty("confidence").GetString());
+        Assert.Equal(otto.Id.ToString(), suggestion.GetProperty("proposedContactId").GetString());
+    }
+
+    /// <summary>
+    /// Guard against pathological master data: without a self contact the foreign-bank redirect has no
+    /// valid target — the analyzer must never emit a high-confidence suggestion with an empty GUID.
+    /// </summary>
+    [Fact]
+    public async Task DraftAnalyze_MissingSelfContact_NoEmptyGuidContactSuggestion()
+    {
+        var foreignBank = new ContactDto(Guid.NewGuid(), "Fremdbank", ContactType.Bank, null, null, false, null);
+        var (handler, _, owner, draftId) = AnalyzeAmbiguityFixture.Create(
+            "fremdbank ueberweisung", new[] { foreignBank }, NewFilter());
+
+        using var doc = Serialize(await handler.InvokeAsync(
+            Args($"{{\"draftId\":\"{draftId}\"}}"),
+            NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
+
+        var analyzed = doc.RootElement.GetProperty("analysis").GetProperty("entries")[0];
+        Assert.DoesNotContain(analyzed.GetProperty("suggestions").EnumerateArray(),
+            x => x.GetProperty("kind").GetString() == "contact" && x.GetProperty("confidence").GetString() == "high");
+        Assert.DoesNotContain(analyzed.GetProperty("suggestions").EnumerateArray(),
+            x => x.TryGetProperty("proposedContactId", out var p)
+                 && p.ValueKind == JsonValueKind.String
+                 && p.GetString() == Guid.Empty.ToString());
+    }
+
+    /// <summary>
+    /// The resolution mode keeps its historical Recipient normalization: a reference text with umlauts/ß
+    /// resolves the same contact as its ASCII transcription equivalent.
+    /// </summary>
+
+    [Fact]
+    public async Task ContactsSuggest_ResolutionMode_UmlautReference_ResolvesLikeBefore()
+    {
+        var owner = Guid.NewGuid();
+        var mueller = new ContactDto(Guid.NewGuid(), "Mueller", ContactType.Person, null, null, false, null);
+        var contacts = new Mock<IContactService>();
+        contacts.Setup(c => c.ListAsync(owner, 0, 200, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { mueller });
+        contacts.Setup(c => c.ListAliases(mueller.Id, owner, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<AliasNameDto>());
+        var handler = new FmContactsSuggestHandler(
+            contacts.Object, Mock.Of<IContactCategoryService>(), Mock.Of<IKnownContactCatalog>(), NewFilter());
+
+        foreach (var reference in new[] { "müller rechnung", "mueller rechnung" })
+        {
+            using var doc = Serialize(await handler.InvokeAsync(
+                Args($"{{\"referenceText\":\"{reference}\"}}"),
+                NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
+
+            var suggestion = doc.RootElement.GetProperty("suggestions")[0];
+            Assert.Equal("resolve_contact", suggestion.GetProperty("kind").GetString());
+            Assert.Equal(mueller.Id.ToString(), suggestion.GetProperty("proposedContactId").GetString());
+            Assert.Equal("high", suggestion.GetProperty("confidence").GetString());
+        }
+    }
 }

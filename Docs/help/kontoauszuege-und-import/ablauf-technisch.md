@@ -48,6 +48,58 @@ Beteiligte Komponenten:
 - `StatementDraftService.AssignSavingsPlanAsync`
 - `StatementDraftService.SetEntrySecurityAsync`
 
+#### Kontaktzuordnung mit Eindeutigkeitsprüfung
+
+Die Kontaktzuordnung nutzt den zentralen, zustandslosen `ContactMatcher`. Pipeline, Detail-API und MCP-Werkzeuge rufen dieselbe Implementierung auf; es existiert keine abweichende Matching-Replik mehr.
+
+1. `StatementDraftService.ClassifyInternalAsync` lädt Kontakte und `AliasName`-Muster strikt owner-gefiltert. Für jede nicht bereits gebuchte Entwurfszeile wird zunächst `StatementDraftEntry.ResetOpen()` ausgeführt; Duplikate werden wie bisher über `MarkAlreadyBooked()` ausgenommen. Vorgemerkte Zeilen (`IsAnnounced`) werden vor jeder Kontaktverarbeitung übersprungen und behalten Kontakt sowie Provenienz unverändert.
+2. `ContactMatcher.FindCandidates` normalisiert den jeweiligen Suchtext nach `ContactMatchNormalizationMode`: `Recipient` = `ToLowerInvariant().TrimEnd()` plus Umlautumschreibung, `PaymentSubject` = nur `ToLowerInvariant().TrimEnd()` (bewusst beibehaltene historische Asymmetrie). Ein leerer oder whitespace-only Suchtext erzeugt keine Kandidaten.
+3. Im ersten Matching-Durchlauf werden Namenstreffer (`Contains` des umlaut-normalisierten Kontaktnamens, `OrdinalIgnoreCase`) und vollverankerte Alias-Wildcard-Treffer (`*` → `.*`, `?` → `.`, `RegexOptions.IgnoreCase`) gemeinsam gesammelt und je Kontakt dedupliziert. Nur wenn dieser Durchlauf keinen einzigen Kandidaten ergibt, folgt ein zweiter Alias-Durchlauf gegen die whitespace-freie Variante des Suchtexts. Dadurch konkurriert ein rein whitespace-freier Treffer nicht mit einem verbatim Treffer eines anderen Kontakts. Leere Namen und leere Muster werden ignoriert; die Ergebnisliste ist alphabetisch nach Name und stabil nach Id sortiert.
+4. `ContactMatcher.ResolveAssignment` bildet daraus eine reine `ContactAssignmentDecision`. Mehrere distinkte Recipient-Kandidaten ergeben `AmbiguousRecipient`; bei einem eindeutig erkannten Zahlungsvermittler werden Subject-Kandidaten geprüft, und mehrere distinkte Subject-Kandidaten ergeben `AmbiguousPaymentIntermediarySubject`. Mehrdeutigkeit liefert niemals eine automatische `ContactId`. Die Sonderregeln bleiben erhalten: leerer Empfänger mit Bankkontakt → `EmptyRecipientBankFallback`, eindeutige Fremdbank → kostenneutrale Umlenkung auf den Self-Kontakt, eindeutiger Zahlungsvermittler ohne Subject-Treffer → Zuordnung ohne Kontierung (`AssignWithoutAccounting`), eindeutiger Subject-Endkontakt → Kontierung beziehungsweise bei erneutem Intermediary Zuordnung ohne Kontierung.
+5. `TryAutoAssignContact` mutiert erst nach dieser Entscheidung. Bei `AmbiguousRecipient` oder `AmbiguousPaymentIntermediarySubject` entfernt `ClearContact()` eine vorhandene nicht manuelle Zuordnung, sodass alte First-Match-Ergebnisse nicht weiterbestehen; der Status folgt dem vorherigen Reset und bleibt `Open`. Bei `None` bleibt eine vorhandene nicht manuelle Zuordnung unverändert erhalten. Bei eindeutiger Entscheidung ruft die Pipeline `MarkAccounted(contactId, manual: false)` oder `AssignContactWithoutAccounting(contactId, manual: false)` und setzt `IsCostNeutral` entsprechend der Entscheidung.
+6. Erkannte Mehrdeutigkeit unterdrückt `TryAutoCreateKnownContactAsync`; die automatische Known-Contact-Erzeugung darf die manuelle Eindeutigkeitsentscheidung nicht erneut automatisieren.
+7. Ein manuell geschützter Kontakt (`IsContactManual && ContactId.HasValue`) umgeht die automatische Suche vollständig. Die Pipeline markiert die Zeile mit dem vorhandenen Kontakt erneut als kontiert, wendet keine Fremdbank-/Self-Umlenkung an und stellt `IsCostNeutral` nach dem vorherigen `ResetOpen()` nur dann wieder her, wenn der manuell gewählte Kontakt der Self-Kontakt des Besitzers ist.
+
+```mermaid
+flowchart TD
+    A[Entwurfszeile klassifizieren] --> B{Bereits gebucht oder vorgemerkt?}
+    B -- Ja --> Z[Keine Kontaktmutation]
+    B -- Nein --> C{Manueller Kontakt geschuetzt?}
+    C -- Ja --> D[Bestehenden Kontakt erneut kontieren]
+    C -- Nein --> E[ContactMatcher.ResolveAssignment]
+    E --> F{Entscheidung}
+    F -- Eindeutig --> G[Kontakt zuordnen bzw. kontieren]
+    F -- Mehrdeutig --> H[Nicht manuelle Zuordnung entfernen; Entry offen]
+    F -- Kein Treffer --> I[Bestehende automatische Zuordnung belassen]
+    H --> J[Kein Known-Contact-Auto-Create]
+```
+
+Beteiligte Komponenten:
+- `ContactMatcher` (`FindCandidates`, `NormalizeSearchText`, `ResolveAssignment`)
+- `ContactMatchSource`, `ContactMatchCandidate`, `ContactAssignmentDecision`, `ContactAssignmentMatchKind`, `ContactMatchNormalizationMode`
+- `StatementDraftService.Classification` (`ClassifyInternalAsync`, `TryAutoAssignContact`, `TryAutoCreateKnownContactAsync`)
+- `StatementDraftEntry` (`MarkAccounted`, `AssignContactWithoutAccounting`, `ClearContact`, `ResetOpen`, `IsContactManual`)
+
+#### Provenienz manueller Kontaktzuordnungen
+
+`StatementDraftEntry.IsContactManual` speichert, ob die aktuelle Kontaktzuordnung explizit durch einen Benutzerauftrag entstanden ist. Die Entitätsmethoden `MarkAccounted(contactId, manual)` und `AssignContactWithoutAccounting(contactId, manual)` folgen einer gemeinsamen Regel: Explizites `manual: true` setzt das Flag immer; bei geänderter Kontakt-Id wird der übergebene Wert übernommen; bei unveränderter Kontakt-Id und `manual: false` bleibt die bisherige Provenienz erhalten. `ClearContact()` löscht Kontakt und Provenienz.
+
+Die verbindlichen Produktivpfade sind:
+
+- `SetEntryContactAsync`: Jede nicht-leere explizite Kontaktsetzung gilt als manuell (`manual: true`), auch bei unveränderter Id; Leeren löscht die Provenienz.
+- `SaveEntryAllAsync`: Eine geänderte nicht-leere Kontakt-Id gilt als manuell; eine unveränderte Id behält ihre bisherige Provenienz, weil der atomare Speicherpfad nicht erkennen kann, ob derselbe Wert bewusst bestätigt oder nur mitgesendet wurde. Der MCP-Schreibpfad `fm_statement_draft_complete` nutzt dieselbe Methode; eine dort gefüllte Kontaktlücke wird daher reklassifikationsfest.
+- `ParentAssignmentService.AssignContactToStatementDraftEntryAsync` (create-and-assign aus dem Lookup): Die neue Zuordnung gilt als manuell; der idempotente No-op bei bereits gleicher Id verändert nichts.
+- `ContactService.MergeAsync`: Der Merge überträgt die Kontakt-Id auf den Zielkontakt, liest `IsContactManual` vorher und erhält damit die ursprüngliche Provenienz.
+- Automatische Pipeline, Known-Contact-Auto-Create, Storno-Vorbelegungen und Demo-/Initialisierungsdaten gelten als automatisch (`manual: false`).
+- Batch-Statussetzung und Split-Parent-Ausgleich verwenden unveränderte Kontakt-Ids und erhalten die Provenienz über die Entitätsregel.
+- `SetupImportService` übernimmt `IsContactManual` aus dem Backup; alte Backups ohne das Feld erhalten den Default `false`.
+
+#### Kandidatentransport und Lookup-Anzeige
+
+`GET api/statement-drafts/{draftId}/entries/{entryId}` ruft zusätzlich `IStatementDraftService.GetEntryContactCandidatesAsync` auf. Diese read-only Methode lädt Draft, Entry, owner-gefilterte Kontakte, Alias-Muster, Bankkontakt und Self-Kontakt, berechnet erneut `ContactMatcher.ResolveAssignment` und liefert nur bei den beiden Mehrdeutigkeitsarten Kandidaten. Die Kandidaten werden um Kontakttyp, owner-gefilterten Kategorienamen, Beschreibung und interne Trefferinformationen (`MatchedByName`, `MatchedByAlias`, `MatchedPatterns`) angereichert und alphabetisch sortiert als `ContactCandidateDto` ausgegeben. Der Controller setzt sie in der init-only Property `ContactCandidates` des `StatementDraftEntryDetailDto`; ohne Mehrdeutigkeit ist das Array leer. Es wird keine Persistenz der Kandidaten und keine Mutation vorgenommen — Änderungen an Kontakt-Stammdaten oder Alias-Mustern wirken daher beim nächsten Laden sofort.
+
+`StatementDraftEntryCardViewModel.QueryLookupAsync` überschreibt das generische Lookup-Verhalten nur für den Lookup-Typ `Contact` bei leerem/whitespace-only Query und vorhandenen `ContactCandidates`. Dann werden ausschließlich die eintragsspezifischen Kandidaten als `LookupItem` zurückgegeben — bewusst vollständig und nicht auf die generische Paging-Größe begrenzt; das scrollbare Overlay übernimmt lange Listen. Die Detailzeile entsteht in `BuildContactCandidateDetail` aus lokalisiertem Kontakttyp, den Ressourcen `Lookup_ContactCandidate_MatchName`/`Lookup_ContactCandidate_MatchAlias`, Kategorie und Beschreibung. Getippte Queries und Entries ohne Kandidaten delegieren unverändert an `BaseViewModel.QueryLookupAsync`; die Kontakt-Neuanlage aus dem Lookup bleibt verfügbar.
+
 #### Postenart-Ermittlung
 
 `ClassifyInternalAsync` lädt neben dem erkannten Konto (`draft.DetectedAccountId`) dessen `AccountPostingRule`-Einträge (sortiert nach `OrderIndex`). Für jede Entwurfszeile mit `IsPostingTypeManual == false` ruft `ApplyAutomaticPostingType` die zentrale Domänenlogik `PostingTypeEvaluator.Evaluate(rules, entry.Subject, entry.BookingDescription, entry.Amount)` auf: Die Regeln werden in `OrderIndex`-Reihenfolge (Tiebreak `Id`) geprüft; das konfigurierte Textfeld und das `Pattern` werden identisch normalisiert (`NormalizeForRuleMatch`: Umlaut-Ersetzung, `ToLowerInvariant`, Whitespace-Entfernung) und per Teilstring-Abgleich verglichen — der erste Treffer liefert die `PostingType` der Regel. Ohne Treffer greift `EvaluateByAmountSign` (`Amount < 0` → `Outflow`, sonst `Inflow`). Die zuvor private `NormalizeUmlauts`-Implementierung wurde in `PostingTypeEvaluator` verlagert; die bestehenden Klassifikationsaufrufe delegieren dorthin.
