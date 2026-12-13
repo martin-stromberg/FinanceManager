@@ -6,6 +6,7 @@
 
 ## What's New
 
+- Bugfix: the hint link to preliminary postings in the statement import works again behind a reverse proxy with a path base (e.g. `/finance`) — the link is now built relative to the application path instead of the domain root, while root-hosted deployments are unaffected; no posting or reversal logic changed (issue #702).
 - Statement import: contact assignment is now ambiguity-safe — multiple distinct contact candidates from name/alias matching no longer produce a first-match assignment; in that case the entry remains open, a non-manual existing assignment is removed during reclassification, and known-contact auto-creation is suppressed (issue #682).
 - Statement import UI: focusing the Contact lookup with an empty search input on an entry card shows the current contact candidates with type, name/alias match details, category and description; typed search is unchanged, and choosing a candidate marks the entry as accounted (issue #682).
 - Statement import: manual contact selections are protected from later reclassification across the UI and MCP completion paths; their provenance is included in backups/restores, while existing rows and old backups default to automatic provenance because pre-update manual assignments cannot be distinguished (issue #682).
@@ -39,6 +40,7 @@
 
 ## Neuerungen
 
+- Bugfix: der Hinweislink auf vorläufige Buchungen im Kontoauszugsimport funktioniert jetzt auch hinter einem Reverse-Proxy mit Unterpfad (z. B. `/finance`) — der Link wird anwendungsrelativ statt gegen die Domain-Wurzel erzeugt, bei Root-Hosting bleibt alles unverändert; die Buchungs-/Stornierungslogik ist unverändert (Issue #702).
 - Kontoauszugsimport: die Kontaktzuordnung arbeitet jetzt eindeutigkeitsbasiert — mehrere distinkte Kontaktkandidaten aus dem Namen-/Alias-Matching erzeugen keine First-Match-Zuordnung mehr; in diesem Fall bleibt die Zeile offen, eine nicht manuelle Bestandszuordnung wird bei der Reklassifizierung entfernt, und die automatische Anlage bekannter Kontakte wird unterdrückt (Issue #682).
 - Kontoauszugs-UI: das Fokussieren des Kontakt-Lookups mit leerer Sucheingabe auf einer Eintragskarte zeigt die aktuellen Kontaktkandidaten mit Typ, Namen-/Alias-Trefferdetails, Kategorie und Beschreibung; die getippte Suche bleibt unverändert, und die Auswahl eines Kandidaten kontiert die Zeile (Issue #682).
 - Kontoauszugsimport: manuell gewählte Kontakte sind über die UI- und MCP-Completion-Pfade gegen spätere Reklassifizierung geschützt; ihre Provenienz ist in Sicherungen/Wiederherstellungen enthalten, während Bestandszeilen und alte Sicherungen als automatische Provenienz gelten, weil manuelle Zuordnungen vor dem Update nicht unterscheidbar sind (Issue #682).

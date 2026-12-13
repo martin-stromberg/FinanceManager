@@ -62,7 +62,7 @@ public sealed class AccountsApiSeedHelper
             SavingsPlanExpectation: SavingsPlanExpectation.Optional,
             SecurityProcessingEnabled: true);
 
-        return await BrowserApiHelper.PostJsonAsync<AccountCreateRequest, AccountDto>(_page, "/api/accounts", request);
+        return await BrowserApiHelper.PostJsonAsync<AccountCreateRequest, AccountDto>(_page, "api/accounts", request);
     }
 
     /// <summary>

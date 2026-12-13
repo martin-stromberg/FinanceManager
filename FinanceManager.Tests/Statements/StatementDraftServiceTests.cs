@@ -999,4 +999,73 @@ public sealed class StatementDraftServiceTests
         Assert.NotNull(candidates);
         Assert.Empty(candidates);
     }
+
+    /// <summary>
+    /// The preliminary-reversal warning must carry the posting-list target as an application-relative
+    /// pipe segment (<c>list/postings/account/{id}</c>, no leading slash) so the browser resolves it
+    /// against the dynamic <c>&lt;base href&gt;</c> instead of the domain root (issue #702). The pipe
+    /// contract itself (key in segment one, exactly two segments, unchanged RelatedRecord metadata)
+    /// must stay stable.
+    /// </summary>
+    [Fact]
+    public async Task ValidateAsync_ShouldEmitApplicationRelativePostingListTarget_WhenUnreversedPreliminaryPostingExists()
+    {
+        var (sut, db, owner) = Create();
+        var account = new Account(owner, AccountType.Giro, "Testkonto", "DE01", Guid.NewGuid());
+        db.Accounts.Add(account);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var preliminaryPosting = new FinanceManager.Domain.Postings.Posting(Guid.NewGuid(), FinanceManager.Shared.Dtos.Postings.PostingKind.Bank, account.Id, null, null, null, DateTime.Today, 100m);
+        preliminaryPosting.SetIsPreliminary(true);
+        db.Postings.Add(preliminaryPosting);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var draft = new FinanceManager.Domain.Statements.StatementDraft(owner, "file.csv", null, null);
+        draft.SetDetectedAccount(account.Id);
+        draft.AddEntry(DateTime.Today, 50m, "Real", "Shop", DateTime.Today, null, null, false, false);
+        db.StatementDrafts.Add(draft);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await sut.ValidateAsync(draft.Id, null, owner, CancellationToken.None);
+
+        var message = Assert.Single(result.Messages, m => m.Code == "PRELIMINARY_POSTINGS_WILL_BE_REVERSED");
+        Assert.Equal($"Validation_PRELIMINARY_POSTINGS_WILL_BE_REVERSED|list/postings/account/{account.Id}", message.Message);
+        var segments = message.Message.Split('|');
+        Assert.Equal(2, segments.Length);
+        Assert.DoesNotMatch("^/", segments[1]);
+        Assert.Equal("accounts", message.RelatedRecordKind);
+        Assert.Equal(account.Id, message.RelatedRecordId);
+        Assert.Null(message.EntryId);
+    }
+
+    /// <summary>
+    /// A preliminary posting that has already been reversed must not trigger the warning; the
+    /// underlying validation condition stays unchanged.
+    /// </summary>
+    [Fact]
+    public async Task ValidateAsync_ShouldNotEmitPreliminaryWarning_WhenPreliminaryPostingAlreadyReversed()
+    {
+        var (sut, db, owner) = Create();
+        var account = new Account(owner, AccountType.Giro, "Testkonto", "DE01", Guid.NewGuid());
+        db.Accounts.Add(account);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var preliminaryPosting = new FinanceManager.Domain.Postings.Posting(Guid.NewGuid(), FinanceManager.Shared.Dtos.Postings.PostingKind.Bank, account.Id, null, null, null, DateTime.Today, 100m);
+        preliminaryPosting.SetIsPreliminary(true);
+        var reversalPosting = new FinanceManager.Domain.Postings.Posting(Guid.NewGuid(), FinanceManager.Shared.Dtos.Postings.PostingKind.Bank, account.Id, null, null, null, DateTime.Today, -100m);
+        db.Postings.AddRange(preliminaryPosting, reversalPosting);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        preliminaryPosting.SetReversedBy(reversalPosting, owner);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var draft = new FinanceManager.Domain.Statements.StatementDraft(owner, "file.csv", null, null);
+        draft.SetDetectedAccount(account.Id);
+        draft.AddEntry(DateTime.Today, 50m, "Real", "Shop", DateTime.Today, null, null, false, false);
+        db.StatementDrafts.Add(draft);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await sut.ValidateAsync(draft.Id, null, owner, CancellationToken.None);
+
+        Assert.DoesNotContain(result.Messages, m => m.Code == "PRELIMINARY_POSTINGS_WILL_BE_REVERSED");
+    }
 }

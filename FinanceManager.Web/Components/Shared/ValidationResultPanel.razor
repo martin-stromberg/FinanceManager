@@ -80,13 +80,19 @@ else
         var currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
 
         // The preliminary-reversal warning carries the target posting list URL as the second segment.
-        if (message.Message.StartsWith("Validation_PRELIMINARY_POSTINGS_WILL_BE_REVERSED", StringComparison.Ordinal) && message.Message.Contains('|'))
+        // The target must resolve application-relatively (never root-absolute) so the dynamic
+        // <base href> keeps it inside a configured PathBase prefix; external or malformed payloads
+        // deliberately render no link at all instead of falling back to a different target.
+        // The key is matched by exact equality of the first pipe segment (never StartsWith on the
+        // whole message) so a malformed payload without pipe - or a future longer key sharing the
+        // prefix - can neither be misinterpreted nor fall through to the generic related-record
+        // card link below.
+        var messageSegments = message.Message.Split('|');
+        if (messageSegments[0] == "Validation_PRELIMINARY_POSTINGS_WILL_BE_REVERSED")
         {
-            var parts = message.Message.Split('|');
-            if (parts.Length > 1 && !string.IsNullOrWhiteSpace(parts[1]) && parts[1].StartsWith("/"))
-            {
-                return $"{parts[1].Trim()}?back={Uri.EscapeDataString(currentUrl)}";
-            }
+            return messageSegments.Length > 1
+                ? BuildPostingListUrl(messageSegments[1], currentUrl)
+                : null;
         }
 
         if (string.IsNullOrWhiteSpace(message.RelatedRecordKind) || message.RelatedRecordId is null || message.RelatedRecordId == Guid.Empty)
@@ -101,6 +107,64 @@ else
         }
 
         return $"card/{kind}/{message.RelatedRecordId}?back={Uri.EscapeDataString(currentUrl)}";
+    }
+
+    // Normalizes the posting-list pipe target of the preliminary-reversal warning into a safe,
+    // application-relative URL: the new relative form passes through unchanged, the legacy
+    // root-absolute form is normalized by stripping exactly its leading slash, and everything else
+    // (empty values, absolute/protocol-relative URLs, paths outside the internal posting-list route)
+    // is rejected so no link is rendered. Existing query parameters and fragments are preserved;
+    // the back parameter is inserted before any fragment with the correct ?/& separator.
+    private static string? BuildPostingListUrl(string rawTarget, string currentUrl)
+    {
+        if (string.IsNullOrWhiteSpace(rawTarget))
+        {
+            return null;
+        }
+
+        var target = rawTarget.Trim();
+        if (target.StartsWith("//", StringComparison.Ordinal) || Uri.TryCreate(target, UriKind.Absolute, out _))
+        {
+            return null;
+        }
+
+        if (target.StartsWith("/list/postings/account/", StringComparison.Ordinal))
+        {
+            target = target[1..];
+        }
+        else if (target.StartsWith("/", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var fragment = string.Empty;
+        var fragmentIndex = target.IndexOf('#');
+        if (fragmentIndex >= 0)
+        {
+            fragment = target[fragmentIndex..];
+            target = target[..fragmentIndex];
+        }
+
+        var queryIndex = target.IndexOf('?');
+        var path = queryIndex >= 0 ? target[..queryIndex] : target;
+        if (!IsPostingListAccountPath(path))
+        {
+            return null;
+        }
+
+        var separator = queryIndex >= 0 ? "&" : "?";
+        return $"{target}{separator}back={Uri.EscapeDataString(currentUrl)}{fragment}";
+    }
+
+    private static bool IsPostingListAccountPath(string path)
+    {
+        const string prefix = "list/postings/account/";
+        if (!path.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return Guid.TryParse(path[prefix.Length..], out _);
     }
 
     private string GetLocalizedMessage(DraftValidationMessageDto message)
