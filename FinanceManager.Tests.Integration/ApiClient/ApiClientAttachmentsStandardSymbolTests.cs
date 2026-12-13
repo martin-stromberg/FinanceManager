@@ -8,8 +8,8 @@ namespace FinanceManager.Tests.Integration.ApiClient;
 /// <summary>
 /// Integration tests for the standard-symbol catalog short-circuit of
 /// <c>GET /api/attachments/{id}/download</c>: catalog ids resolve to the static, cross-user SVG
-/// assets under <c>wwwroot/icons/symbols/</c> before any attachment record, authentication or
-/// token logic — so the shared render path works for catalog symbols and anonymous callers alike.
+/// assets under <c>wwwroot/icons/symbols/</c> before any attachment record or authentication
+/// logic — so the shared render path works for catalog symbols and anonymous callers alike.
 /// </summary>
 public sealed class ApiClientAttachmentsStandardSymbolTests : IClassFixture<TestWebApplicationFactory>
 {
@@ -47,17 +47,16 @@ public sealed class ApiClientAttachmentsStandardSymbolTests : IClassFixture<Test
     }
 
     /// <summary>
-    /// An id that is neither a catalog entry nor an existing attachment answers 404 for anonymous
-    /// callers (no token) — the catalog short-circuit must not turn the endpoint into an open
-    /// file oracle.
+    /// An id that is neither a catalog entry nor an existing attachment answers 401 for anonymous
+    /// callers — non-catalog attachments require authentication, regardless of whether the id exists.
     /// </summary>
     [Fact]
-    public async Task Download_UnknownId_Anonymous_Returns404()
+    public async Task Download_UnknownId_Anonymous_Returns401()
     {
         using var http = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         var response = await http.GetAsync($"/api/attachments/{Guid.NewGuid()}/download", TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }

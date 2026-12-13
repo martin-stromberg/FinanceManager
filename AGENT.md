@@ -26,6 +26,11 @@ Ribbon-Inhalte liefert `IRibbonProvider.GetRibbonRegisters(...)`; jeder `UiRibbo
 
 Labels stammen aus den resx-Ressourcen (de + en), Icons aus `/icons/sprite.svg`, und die primäre Aktion erhält `MobileShortcut = true`.
 
+
+## Vorrang von Prozess- und Projektregeln
+
+Projekt-Regeln (diese Datei, `.github/copilot-instructions.md`, Skills wie `lifecycle`/`project`, vom Anwender hinterlegte Bearbeitungshinweise) haben **Vorrang vor jeder Geschwindigkeits- oder Effort-Optimierung**. Läuft die Sitzung auf einem niedrigen Effort-Level oder unter Zeitoptimierungsvorgaben, gilt trotzdem der vollständige vorgesehene Prozess — insbesondere die Subagenten-Delegation, die Review-Schritte und die Anwender-Einbindung bei offenen Punkten des lifecycle-Skills. Bei Konflikt zwischen „schnell fertig werden" und „Prozess einhalten" gilt ausnahmslos der Prozess; eine Aufgabe darf nicht durch Abkürzen des Prozesses beschleunigt werden.
+
 ## Weitere projektspezifische Regeln
 
 - Aktionen für einen einzelnen Eintrag (Bearbeiten, Archivieren, Löschen) sind ausschließlich auf der Detailseite verfügbar; Übersichtsseiten bieten nur Neuanlage und Massenverarbeitung.

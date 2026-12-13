@@ -17,9 +17,9 @@ Diese Dokumentation ergänzt die [README](../README.md) um Details für Entwickl
 
 ### Voraussetzungen
 
-- [.NET SDK 10.0](https://dotnet.microsoft.com) oder neuer innerhalb der .NET-10-Linie (mindestens `10.0.100`)
+- [.NET SDK 11.0](https://dotnet.microsoft.com) oder neuer innerhalb der .NET-11-Linie (mindestens `11.0.100`)
 
-Die SDK-Auswahl ist über [`global.json`](../global.json) festgelegt: `10.0.100` ist die Untergrenze, `rollForward: latestFeature` erlaubt neuere Patches und Feature-Bänder innerhalb der .NET-10-Linie, und `allowPrerelease: false` schließt Vorabversionen aus. Ein installiertes .NET-11-SDK wird dadurch im Repository nicht mehr unbeabsichtigt ausgewählt. Die CI verwendet mit `10.0.x` dieselbe Updatepolitik; ohne ein installiertes .NET-10-SDK können `dotnet`-Befehle im Repository nicht ausgeführt werden.
+Die SDK-Auswahl ist über [`global.json`](../global.json) festgelegt: `11.0.100` ist die Untergrenze, `rollForward: latestFeature` erlaubt neuere Patches und Feature-Bänder innerhalb der .NET-11-Linie, und `allowPrerelease: false` schließt Vorabversionen aus. Ein installiertes SDK einer anderen Hauptversion wird dadurch im Repository nicht unbeabsichtigt ausgewählt. Die CI verwendet mit `11.0.x` dieselbe Updatepolitik; ohne ein installiertes .NET-11-SDK können `dotnet`-Befehle im Repository nicht ausgeführt werden.
 
 Für release-nahe Aufgaben zusätzlich:
 
@@ -56,7 +56,7 @@ Beim Anwendungsstart prüft `ApplyMigrationsAndSeed` SQLite-Datenbanken zusätzl
 Der Demodaten-Bestand lässt sich lokal ohne externe Dienste erzeugen:
 
 1. `dotnet publish FinanceManager.Web -c Release` aus dem Repository-Root ausführen.
-2. Die App aus dem Publish-Verzeichnis (`FinanceManager.Web/bin/Release/net10.0/publish/`) starten. Die benötigten Umgebungsvariablen stehen vollständig in [`scripts/screenshots/generate-screenshots.js`](../scripts/screenshots/generate-screenshots.js): freier Port für `ASPNETCORE_URLS` und `Api__BaseAddress`, frische SQLite-Datei über `ConnectionStrings__Default`, `BackgroundTasks__Enabled=true` sowie deaktivierte externe Worker (`Workers__SecurityPriceWorker__Enabled=false`, `Updates__HostedServicesEnabled=false`).
+2. Die App aus dem Publish-Verzeichnis (`FinanceManager.Web/bin/Release/net11.0/publish/`) starten. Die benötigten Umgebungsvariablen stehen vollständig in [`scripts/screenshots/generate-screenshots.js`](../scripts/screenshots/generate-screenshots.js): freier Port für `ASPNETCORE_URLS` und `Api__BaseAddress`, frische SQLite-Datei über `ConnectionStrings__Default`, `BackgroundTasks__Enabled=true` sowie deaktivierte externe Worker (`Workers__SecurityPriceWorker__Enabled=false`, `Updates__HostedServicesEnabled=false`).
 3. Auf `/register` den ersten Benutzer mit aktivierter Checkbox `Demodaten anlegen` registrieren; die Registrierung meldet den Browser nicht an, anschließend über `/login` einloggen.
 4. Der Hintergrundtask `CreateDemoData` legt danach Stammdaten, Konten, Wertpapiere, Budgets und gebuchte Kontoauszüge für 24 Monate an (~1 Minute). Danach zeigen Startseite, Listen und Berichte den Demo-Datenbestand.
 
@@ -174,6 +174,34 @@ Die Controller liegen unter `FinanceManager.Web/Controllers/`.
 ## Standardsymbole (globaler Datenpool)
 
 Der `StandardSymbolCatalog` (`FinanceManager.Shared`) ist ein eingebetteter, **benutzerübergreifender** Katalog statischer Symbol-Assets unter `FinanceManager.Web/wwwroot/icons/symbols/`. Jeder Eintrag besitzt eine fest kodierte `Guid`, die direkt als `SymbolAttachmentId` an Entitäten (z. B. Konten) gespeichert werden kann. `GET api/attachments/{id}/download` löst Katalog-GUIDs vor dem Attachment-Service auf die statische Datei auf — es entstehen keine Anhangs-Datensätze oder Dateikopien, und sämtliche Renderpfade funktionieren unverändert. Der Katalog ist damit der einzige definierte globale Datenpool der Anwendung (siehe AGENT.md, „Benutzerbezug der Datensätze" — explizit gefordert und hier dokumentiert).
+
+**Autorisierungsabgrenzung:** Die festen Katalog-GUIDs sind der einzige anonyme Sonderfall des Download-Endpunkts. Benutzerbezogene Attachments erfordern grundsätzlich einen authentifizierten Kontext und Ownership — siehe den folgenden Abschnitt.
+
+## Autorisierung der Hilfe- und Attachment-Endpunkte
+
+Die Autorisierung der Hilfe- und Attachment-Endpunkte ist explizit festgelegt (Issue #660). Drei verbindliche Sicherheitsentscheidungen gelten:
+
+1. **`api/help` ist bewusst öffentlich.** Der `HelpController` trägt `[AllowAnonymous]` auf Klassenebene. Die öffentliche Abrufbarkeit ist eine bewusste Entscheidung, weil ausschließlich statische, integritätsgeprüfte (`help-assets.sha256`) und sanitisierte Hilfeinhalte ausgeliefert werden. Die bestehende Pfadnormalisierung, Manifest-/Integritätsprüfung und Sanitizing-Logik bleibt unverändert; fehlende oder manipulierte Inhalte werden weiterhin mit `404`/`400`/`500` behandelt.
+2. **Es gibt keinen anonymen Token-Download mehr.** Der Endpunkt `POST api/attachments/{id}/download-token` sowie der anonyme Token-Validierungszweig in `GET api/attachments/{id}/download` sind vollständig entfernt. Bereits ausgestellte Download-Tokens verlieren mit der Auslieferung pauschal ihre Wirkung; es gibt weder eine Konfigurations- noch eine Übergangsoption. Ein veralteter `token`-Query-Wert wird nicht mehr ausgewertet.
+3. **Katalog-GUIDs bleiben öffentlich.** `GET api/attachments/{id}/download` behält `[AllowAnonymous]` ausschließlich für die sechs festen `StandardSymbolCatalog`-GUIDs, deren Auflösung vor jeder Benutzerprüfung erfolgt. Es werden nur statische, nicht benutzerbezogene `wwwroot`-Assets ausgeliefert; eine Pfadfreigabe außerhalb des Katalogs findet nicht statt.
+
+**Exakte Antwortcodes:**
+
+| Fall | Antwort |
+|------|---------|
+| Hilfeinhalt vorhanden und vertrauenswürdig (anonym oder authentifiziert) | `200` |
+| Katalog-GUID mit vorhandener Datei (anonym oder authentifiziert) | `200` |
+| Katalog-GUID mit fehlender Datei | `404` |
+| Owner lädt eigenes Attachment (authentifiziert) | `200` |
+| Anonymer Zugriff auf Nicht-Katalog-GUID — unabhängig von der Existenz, auch mit Alt-`token` | `401` |
+| Authentifizierter Fremdzugriff, fehlendes oder gelöschtes Attachment | `404` |
+| `POST api/attachments/{id}/download-token` (anonym oder authentifiziert) | `404` (Route existiert nicht mehr) |
+
+**Begründung der Verweigerungscodes:** `401` signalisiert anonymen Clients eindeutig die fehlende Authentifizierung, ohne zwischen existierenden und nicht existierenden Attachments zu unterscheiden. Nach erfolgreicher Authentifizierung verhindert ein einheitliches `404` ein Benutzer- oder Objekt-Oracle für Fremdzugriffe.
+
+**Kontext aus dem Security-Review (Befund B-6 / Empfehlung S-6):** Der anonyme tokenbasierte Attachment-Download wurde als Schwachstelle eingestuft, weil Tokens weder widerrufbar noch an eine Sitzung gebunden waren und bei Passwortänderung, Security-Stamp-Wechsel oder Benutzerdeaktivierung weiterwirkten. Die empfohlene Behebung ist die vollständige Entfernung des Token-Pfads zugunsten des authentifizierten, Owner-gefilterten Downloads — genau diese Umsetzung ist hier dokumentiert. Der separate, authentifizierte MCP-Download-Ticket-Mechanismus (`McpDownloadTicketService`) ist davon ausdrücklich nicht betroffen.
+
+**Akzeptierte Restrisiken:** Hilfeinhalte werden bewusst öffentlich exposiert; das Risiko bleibt gering, weil nur statische, integritätsgeprüfte und sanitisierte Inhalte ausgeliefert werden. Die sechs festen Katalog-GUIDs sind öffentlich bekannt; akzeptiert, weil ausschließlich statische, nicht benutzerbezogene Assets ohne Pfadfreigabe ausgeliefert werden. Beide Entscheidungen sind fest verdrahtet und nicht über `appsettings` oder Benutzereinstellungen konfigurierbar.
 
 ## Tests
 

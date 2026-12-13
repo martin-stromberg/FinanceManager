@@ -177,20 +177,5 @@ public partial class ApiClient
         return true;
     }
 
-    /// <summary>
-    /// Creates a short-lived download token for an attachment.
-    /// </summary>
-    /// <param name="id">Attachment id.</param>
-    /// <param name="validSeconds">Token validity in seconds.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>Download token DTO or null when not found.</returns>
-    public async Task<AttachmentDownloadTokenDto?> Attachments_CreateDownloadTokenAsync(Guid id, int validSeconds = 60, CancellationToken ct = default)
-    {
-        var resp = await _http.PostAsync($"api/attachments/{id}/download-token?validSeconds={validSeconds}", content: null, ct);
-        if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
-        await EnsureSuccessOrSetErrorAsync(resp);
-        return await resp.Content.ReadFromJsonAsync<AttachmentDownloadTokenDto>(cancellationToken: ct);
-    }
-
     #endregion Attachments
 }

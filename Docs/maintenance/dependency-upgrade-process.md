@@ -8,7 +8,7 @@ Die Einbindung erfolgt als lokales NuGet-Paket: Jedes `external/<Bibliothek>/`-V
 
 1. Das `.nupkg` des neuen Releases von der GitHub-Releases-Seite der Quell-Bibliothek herunterladen, z. B. per `gh release download <tag> --repo <owner>/<repo> --pattern "<paket>.<version>.nupkg"`.
 2. Die SHA-256-Prüfsumme der Datei gegen den im Release veröffentlichten Digest verifizieren (`Get-FileHash`, `sha256sum` oder `certutil -hashfile`).
-3. Die `.nupkg`-Datei unter `external/<Bibliothek>/` ablegen (z. B. `external/msTools.Updater/msTools.Updater.0.11.0-rc.8.nupkg`). Da die Quelle flach ist, ist keine weitere NuGet-Konfiguration nötig.
+3. Die `.nupkg`-Datei unter `external/<Bibliothek>/` ablegen (z. B. `external/msTools.Updater/msTools.Updater.1.0.0-rc.1.nupkg`). Bei bereits registrierten Quellen ist keine weitere NuGet-Konfiguration nötig; für ein neues `external/<Bibliothek>/`-Verzeichnis muss zuvor eine flache Paketquelle in `NuGet.config` registriert werden.
 4. `Version` in allen `PackageReference`-Einträgen synchron anheben, die das Paket referenzieren (aktuell `FinanceManager.Web.csproj`, `FinanceManager.Tests.csproj`, `FinanceManager.Tests.Integration.csproj` — stets dieselbe Version).
 5. `dotnet restore` ausführen, die Anwendung bauen und die relevanten Tests ausführen, um sicherzustellen, dass die neue Version kompatibel ist.
 6. Änderung im `CHANGELOG.md` unter `Changed` dokumentieren.

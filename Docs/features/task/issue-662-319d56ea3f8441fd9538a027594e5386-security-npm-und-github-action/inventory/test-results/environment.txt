@@ -1,0 +1,91 @@
+date=2026-12-11 06:12:05 +0100
+branch=task/issue-662-319d56ea3f8441fd9538a027594e5386-security-npm-und-github-action
+commit=527aaaf781d61a88420700bb7c82b80b93d5a912
+node=v24.15.0
+npm=11.10.0
+git=git version 2.53.0.windows.2
+gh=gh version 2.92.0 (2026-04-28)
+pwsh=7.6.11
+python=Python 3.13.14
+pyyaml=6.0.3
+actionlint=/usr/bin/bash: line 1: actionlint: command not found
+docker=/usr/bin/bash: line 1: docker: command not found
+go=/usr/bin/bash: line 1: go: command not found
+
+.NET SDK:
+ Version:           11.0.101
+ Commit:            d203efbcc9
+ Workload version:  11.0.100.1
+ MSBuild version:   18.12.4-1.26569.104+d203efbcc
+
+Runtime Environment:
+ OS Name:     Windows
+ OS Version:  10.0.26300
+ OS Platform: Windows
+ RID:         win-x64
+ Base Path:   C:\Program Files\dotnet\sdk\11.0.101
+
+.NET workloads installed:
+ [android]
+   Installationsquelle: SDK 11.0.100, VS 18.12.12430.321
+   Manifestversion:    37.2.31/11.0.100
+   Manifestpfad:       C:\Program Files\dotnet\sdk-manifests\11.0.100\microsoft.net.sdk.android\37.2.31\WorkloadManifest.json
+   Installationstyp:              Msi
+
+ [ios]
+   Installationsquelle: SDK 11.0.100, VS 18.12.12430.321
+   Manifestversion:    27.2.11039/11.0.100
+   Manifestpfad:       C:\Program Files\dotnet\sdk-manifests\11.0.100\microsoft.net.sdk.ios\27.2.11039\WorkloadManifest.json
+   Installationstyp:              Msi
+
+ [maccatalyst]
+   Installationsquelle: SDK 11.0.100, VS 18.12.12430.321
+   Manifestversion:    27.2.11039/11.0.100
+   Manifestpfad:       C:\Program Files\dotnet\sdk-manifests\11.0.100\microsoft.net.sdk.maccatalyst\27.2.11039\WorkloadManifest.json
+   Installationstyp:              Msi
+
+ [maui-windows]
+   Installationsquelle: SDK 11.0.100, VS 18.12.12430.321
+   Manifestversion:    11.0.0/11.0.100
+   Manifestpfad:       C:\Program Files\dotnet\sdk-manifests\11.0.100\microsoft.net.sdk.maui\11.0.0\WorkloadManifest.json
+   Installationstyp:              Msi
+
+Für die Verwendung von workload sets bei der Installation neuer Manifeste konfiguriert.
+
+Host:
+  Version:      11.0.1
+  Architecture: x64
+  Commit:       d203efbcc9
+
+.NET SDKs installed:
+  11.0.101 [C:\Program Files\dotnet\sdk]
+
+.NET runtimes installed:
+  Microsoft.AspNetCore.App 8.0.34 [C:\Program Files\dotnet\shared\Microsoft.AspNetCore.App]
+  Microsoft.AspNetCore.App 9.0.23 [C:\Program Files\dotnet\shared\Microsoft.AspNetCore.App]
+  Microsoft.AspNetCore.App 10.0.16 [C:\Program Files\dotnet\shared\Microsoft.AspNetCore.App]
+  Microsoft.AspNetCore.App 11.0.1 [C:\Program Files\dotnet\shared\Microsoft.AspNetCore.App]
+  Microsoft.NETCore.App 8.0.34 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]
+  Microsoft.NETCore.App 9.0.23 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]
+  Microsoft.NETCore.App 10.0.16 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]
+  Microsoft.NETCore.App 11.0.1 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]
+  Microsoft.WindowsDesktop.App 8.0.34 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]
+  Microsoft.WindowsDesktop.App 9.0.23 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]
+  Microsoft.WindowsDesktop.App 10.0.16 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]
+  Microsoft.WindowsDesktop.App 11.0.1 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]
+
+Other architectures found:
+  x86   [C:\Program Files (x86)\dotnet]
+    registered at [HKLM\SOFTWARE\dotnet\Setup\InstalledVersions\x86\InstallLocation]
+
+Environment variables:
+  Not set
+
+global.json file:
+  D:\Repositories\softwareschmiede\319d56ea-3f84-41fd-9538-a027594e5386\global.json
+
+Learn more:
+  https://aka.ms/dotnet/info
+
+Download .NET:
+  https://aka.ms/dotnet/download

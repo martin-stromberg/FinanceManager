@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using System.Text.Json;
 
@@ -74,15 +75,18 @@ public sealed class KpiLocalStorageCache : IKpiLocalStorageCache
     };
 
     private readonly IJSRuntime _js;
+    private readonly ILogger<KpiLocalStorageCache>? _logger;
     private KpiLocalStorageContext _context = new(false, null);
 
     /// <summary>
     /// Initializes a new instance of <see cref="KpiLocalStorageCache"/>.
     /// </summary>
     /// <param name="js">The JS runtime used to access the browser's local storage.</param>
-    public KpiLocalStorageCache(IJSRuntime js)
+    /// <param name="logger">Optional logger used to diagnose local storage failures without surfacing them in the UI.</param>
+    public KpiLocalStorageCache(IJSRuntime js, ILogger<KpiLocalStorageCache>? logger = null)
     {
         _js = js;
+        _logger = logger;
     }
 
     /// <inheritdoc />
@@ -112,8 +116,9 @@ public sealed class KpiLocalStorageCache : IKpiLocalStorageCache
 
             return JsonSerializer.Deserialize<T>(json, JsonOptions);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "Failed to read KPI cache entry {CacheKey}.", FullKey(key));
             return default;
         }
     }
@@ -131,9 +136,10 @@ public sealed class KpiLocalStorageCache : IKpiLocalStorageCache
             var json = JsonSerializer.Serialize(value, JsonOptions);
             await _js.InvokeVoidAsync("localStorage.setItem", ct, FullKey(key), json);
         }
-        catch
+        catch (Exception ex)
         {
             // Intentionally ignored: local storage failures should not break the UI.
+            _logger?.LogDebug(ex, "Failed to write KPI cache entry {CacheKey}.", FullKey(key));
         }
     }
 
@@ -144,25 +150,27 @@ public sealed class KpiLocalStorageCache : IKpiLocalStorageCache
         {
             await _js.InvokeVoidAsync("localStorage.removeItem", ct, FullKey(key));
         }
-        catch
+        catch (Exception ex)
         {
             // Intentionally ignored.
+            _logger?.LogDebug(ex, "Failed to remove KPI cache entry {CacheKey}.", FullKey(key));
         }
     }
 
     /// <inheritdoc />
     public async ValueTask RemoveAllAsync(CancellationToken ct = default)
     {
+        var prefixToClear = _context.UserId is { } uid ? $"{KeyPrefix}{uid}." : KeyPrefix;
         try
         {
-            var prefixToClear = _context.UserId is { } uid ? $"{KeyPrefix}{uid}." : KeyPrefix;
             // The removal runs inside a named script function: JS eval is blocked by the
             // Content-Security-Policy (no 'unsafe-eval'), so dynamic scripts cannot be used here.
             await _js.InvokeVoidAsync("financeManager.localStorage.removeByPrefix", ct, prefixToClear);
         }
-        catch
+        catch (Exception ex)
         {
             // Intentionally ignored.
+            _logger?.LogDebug(ex, "Failed to remove KPI cache entries with prefix {CacheKeyPrefix}.", prefixToClear);
         }
     }
 
