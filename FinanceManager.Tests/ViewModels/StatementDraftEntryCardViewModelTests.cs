@@ -90,7 +90,8 @@ public sealed class StatementDraftEntryCardViewModelTests
                 null,
                 null,
                 null,
-                bankContactId) { ContactCandidates = contactCandidates ?? Array.Empty<ContactCandidateDto>() });
+                bankContactId)
+            { ContactCandidates = contactCandidates ?? Array.Empty<ContactCandidateDto>() });
         configureApi?.Invoke(apiMock);
         services.AddSingleton(apiMock.Object);
 
