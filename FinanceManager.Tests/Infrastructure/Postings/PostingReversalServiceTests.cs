@@ -768,6 +768,39 @@ public sealed class PostingReversalServiceTests
     }
 
     /// <summary>
+    /// The contact derived from booked contact postings is system-generated provenance, not a user choice:
+    /// the reversal draft entry must therefore remain non-manual and reclassifiable.
+    /// </summary>
+    [Fact]
+    public async Task PostingReversal_DerivedContact_IsAutomatic()
+    {
+        await using var context = CreateContext();
+        var account = CreateAccount(OwnerId);
+        context.Accounts.Add(account);
+
+        var groupId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
+        var bankPosting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
+            new DateTime(2025, 3, 1), 200m, "Payment", null, null, null);
+        bankPosting.SetGroup(groupId);
+        var contactPosting = new Posting(Guid.NewGuid(), PostingKind.Contact, account.Id, contactId, null, null,
+            new DateTime(2025, 3, 1), -200m, "Payment", null, null, null);
+        contactPosting.SetGroup(groupId);
+        context.Postings.AddRange(bankPosting, contactPosting);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var service = CreateService(context);
+
+        var result = await service.ReversePostingAsync(bankPosting.Id, OwnerId, TestContext.Current.CancellationToken);
+
+        var draft = await context.StatementDrafts
+            .Include(d => d.Entries)
+            .FirstAsync(d => d.Id == result.StatementDraftId, cancellationToken: TestContext.Current.CancellationToken);
+        var entry = draft.Entries.Single();
+        Assert.Equal(contactId, entry.ContactId);
+        Assert.False(entry.IsContactManual);
+    }
+
+    /// <summary>
     /// L23 – When a bank posting is reversed together with a savings plan posting in the same group,
     /// the created StatementDraftEntry is assigned to the savings plan.
     /// </summary>

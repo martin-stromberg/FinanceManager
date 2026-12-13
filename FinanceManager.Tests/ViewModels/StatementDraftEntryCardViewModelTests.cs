@@ -21,8 +21,15 @@ public sealed class StatementDraftEntryCardViewModelTests
 {
     private sealed class DummyGenericLocalizer<T> : IStringLocalizer<T>
     {
-        public LocalizedString this[string name] => new(name, name);
-        public LocalizedString this[string name, params object[] arguments] => new(name, name);
+        // fixed values for keys whose real resource text carries format placeholders — echoing the
+        // key would swallow the formatted arguments and weaken the detail-line assertions.
+        private static readonly IReadOnlyDictionary<string, string> FixedValues = new Dictionary<string, string>
+        {
+            ["Lookup_ContactCandidate_MatchAlias"] = "alias match: {0}"
+        };
+
+        public LocalizedString this[string name] => new(name, FixedValues.TryGetValue(name, out var v) ? v : name);
+        public LocalizedString this[string name, params object[] arguments] => new(name, string.Format(this[name].Value, arguments));
         public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => Array.Empty<LocalizedString>();
         public IStringLocalizer WithCulture(System.Globalization.CultureInfo culture) => this;
     }
@@ -66,7 +73,8 @@ public sealed class StatementDraftEntryCardViewModelTests
     private static async Task<StatementDraftEntryCardViewModel> CreateLoadedEntryCardAsync(
         StatementDraftEntryDto entry,
         Guid? bankContactId = null,
-        Action<Mock<IApiClient>>? configureApi = null)
+        Action<Mock<IApiClient>>? configureApi = null,
+        IReadOnlyList<ContactCandidateDto>? contactCandidates = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton(typeof(IStringLocalizer<>), typeof(DummyGenericLocalizer<>));
@@ -82,7 +90,8 @@ public sealed class StatementDraftEntryCardViewModelTests
                 null,
                 null,
                 null,
-                bankContactId));
+                bankContactId)
+            { ContactCandidates = contactCandidates ?? Array.Empty<ContactCandidateDto>() });
         configureApi?.Invoke(apiMock);
         services.AddSingleton(apiMock.Object);
 
@@ -290,5 +299,174 @@ public sealed class StatementDraftEntryCardViewModelTests
         Assert.False(FindLinkedAction(vm, "OpenContact").Disabled);
         Assert.False(FindLinkedAction(vm, "OpenSavingsPlan").Disabled);
         Assert.False(FindLinkedAction(vm, "OpenSecurity").Disabled);
+    }
+
+    /// <summary>
+    /// An empty query on the contact lookup of an entry with candidates returns exactly those candidates
+    /// instead of the generic contact list.
+    /// </summary>
+    [Fact]
+    public async Task QueryLookupAsync_EmptyQuery_ReturnsEntryCandidates()
+    {
+        var candidates = new[]
+        {
+            new ContactCandidateDto(Guid.NewGuid(), "Otto"),
+            new ContactCandidateDto(Guid.NewGuid(), "Westlotto")
+        };
+        var vm = await CreateLoadedEntryCardAsync(Entry(Guid.NewGuid()), contactCandidates: candidates);
+
+        var field = CardFieldOf(vm, "Card_Caption_StatementDrafts_Contact");
+        var items = await vm.QueryLookupAsync(field, string.Empty, 0, 10);
+
+        Assert.Equal(2, items.Count);
+        Assert.Equal(candidates[0].ContactId, items[0].Key);
+        Assert.Equal("Otto", items[0].Name);
+        Assert.Equal(candidates[1].ContactId, items[1].Key);
+    }
+
+    /// <summary>
+    /// A typed query delegates to the generic contact search even when candidates exist.
+    /// </summary>
+    [Fact]
+    public async Task QueryLookupAsync_TypedQuery_UsesGenericContactSearch()
+    {
+        var candidates = new[]
+        {
+            new ContactCandidateDto(Guid.NewGuid(), "Otto"),
+            new ContactCandidateDto(Guid.NewGuid(), "Westlotto")
+        };
+        var generic = new ContactDto(Guid.NewGuid(), "Generisch", ContactType.Person, null, null, false, null);
+        var vm = await CreateLoadedEntryCardAsync(
+            Entry(Guid.NewGuid()),
+            configureApi: api => api
+                .Setup(x => x.Contacts_ListAsync(0, 10, null, false, "ott", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new[] { generic }),
+            contactCandidates: candidates);
+
+        var field = CardFieldOf(vm, "Card_Caption_StatementDrafts_Contact");
+        var items = await vm.QueryLookupAsync(field, "ott", 0, 10);
+
+        Assert.Single(items);
+        Assert.Equal(generic.Id, items[0].Key);
+    }
+
+    /// <summary>
+    /// Without candidates the empty query falls back to the generic contact list.
+    /// </summary>
+    [Fact]
+    public async Task QueryLookupAsync_NoCandidates_FallsBackToGenericContacts()
+    {
+        var generic = new ContactDto(Guid.NewGuid(), "Generisch", ContactType.Person, null, null, false, null);
+        var vm = await CreateLoadedEntryCardAsync(
+            Entry(Guid.NewGuid()),
+            configureApi: api => api
+                .Setup(x => x.Contacts_ListAsync(0, 10, null, false, string.Empty, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new[] { generic }));
+
+        var field = CardFieldOf(vm, "Card_Caption_StatementDrafts_Contact");
+        var items = await vm.QueryLookupAsync(field, string.Empty, 0, 10);
+
+        Assert.Single(items);
+        Assert.Equal(generic.Id, items[0].Key);
+    }
+
+    /// <summary>
+    /// The empty-query candidate list is not silently cut off at the generic paging size: even with
+    /// more candidates than the requested <c>take</c> every candidate is returned, because the
+    /// scrollable overlay can display the complete list.
+    /// </summary>
+    [Fact]
+    public async Task QueryLookupAsync_EmptyQuery_ReturnsAllCandidatesBeyondPagingSize()
+    {
+        var candidates = Enumerable.Range(1, 15)
+            .Select(i => new ContactCandidateDto(Guid.NewGuid(), $"Kandidat {i:D2}", ContactType.Person))
+            .ToArray();
+        var vm = await CreateLoadedEntryCardAsync(Entry(Guid.NewGuid()), contactCandidates: candidates);
+
+        var field = CardFieldOf(vm, "Card_Caption_StatementDrafts_Contact");
+        var items = await vm.QueryLookupAsync(field, string.Empty, 0, 10);
+
+        Assert.Equal(15, items.Count);
+        Assert.Equal(candidates.Select(c => c.ContactId), items.Select(i => i.Key));
+    }
+
+    /// <summary>
+    /// Two candidates with the identical display name stay distinguishable through the secondary
+    /// detail line: differing contact types and descriptions produce differing detail texts.
+    /// </summary>
+    [Fact]
+    public async Task QueryLookupAsync_SameNameCandidates_AreDistinguishableByDetail()
+    {
+        var candidates = new[]
+        {
+            new ContactCandidateDto(Guid.NewGuid(), "Otto", ContactType.Person, null, "Privat", true),
+            new ContactCandidateDto(Guid.NewGuid(), "Otto", ContactType.Organization, null, "Verein", true)
+        };
+        var vm = await CreateLoadedEntryCardAsync(Entry(Guid.NewGuid()), contactCandidates: candidates);
+
+        var field = CardFieldOf(vm, "Card_Caption_StatementDrafts_Contact");
+        var items = await vm.QueryLookupAsync(field, string.Empty, 0, 10);
+
+        Assert.Equal(2, items.Count);
+        Assert.Equal(items[0].Name, items[1].Name);
+        Assert.NotNull(items[0].Detail);
+        Assert.NotNull(items[1].Detail);
+        Assert.NotEqual(items[0].Detail, items[1].Detail);
+        Assert.Contains("EnumType_ContactType_Person", items[0].Detail);
+        Assert.Contains("Privat", items[0].Detail);
+        Assert.Contains("EnumType_ContactType_Organization", items[1].Detail);
+        Assert.Contains("Verein", items[1].Detail);
+    }
+
+    /// <summary>
+    /// The detail line carries the localized match kind: the name-match label appears for name hits
+    /// and the formatted alias label including the matched pattern for alias hits.
+    /// </summary>
+    [Fact]
+    public async Task QueryLookupAsync_DetailContainsMatchKindAndPattern()
+    {
+        var candidates = new[]
+        {
+            new ContactCandidateDto(
+                Guid.NewGuid(),
+                "Westlotto",
+                ContactType.Organization,
+                "Spiele",
+                null,
+                MatchedByName: true,
+                MatchedByAlias: true,
+                MatchedPatterns: new[] { "westlotto*" })
+        };
+        var vm = await CreateLoadedEntryCardAsync(Entry(Guid.NewGuid()), contactCandidates: candidates);
+
+        var field = CardFieldOf(vm, "Card_Caption_StatementDrafts_Contact");
+        var items = await vm.QueryLookupAsync(field, string.Empty, 0, 10);
+
+        var detail = Assert.Single(items).Detail;
+        Assert.NotNull(detail);
+        Assert.Contains("Lookup_ContactCandidate_MatchName", detail);
+        Assert.Contains("westlotto*", detail);
+        Assert.Contains("alias match:", detail);
+        Assert.Contains("Spiele", detail);
+    }
+
+    /// <summary>
+    /// A candidate without any distinguishing metadata produces no detail line — the lookup item
+    /// renders exactly like a plain single-line entry.
+    /// </summary>
+    [Fact]
+    public async Task QueryLookupAsync_CandidateWithoutMetadata_HasNoDetail()
+    {
+        var candidates = new[]
+        {
+            new ContactCandidateDto(Guid.NewGuid(), "Otto"),
+            new ContactCandidateDto(Guid.NewGuid(), "Westlotto")
+        };
+        var vm = await CreateLoadedEntryCardAsync(Entry(Guid.NewGuid()), contactCandidates: candidates);
+
+        var field = CardFieldOf(vm, "Card_Caption_StatementDrafts_Contact");
+        var items = await vm.QueryLookupAsync(field, string.Empty, 0, 10);
+
+        Assert.All(items, i => Assert.Null(i.Detail));
     }
 }

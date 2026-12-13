@@ -359,7 +359,7 @@ public sealed class ContactService : IContactService
 
         // Reassign draft entries (domain method exists)
         var draftEntries = await _db.StatementDraftEntries.Where(e => e.ContactId == source.Id).ToListAsync(ct);
-        foreach (var e in draftEntries) { e.AssignContactWithoutAccounting(target.Id); }
+        foreach (var e in draftEntries) { var manual = e.IsContactManual; e.AssignContactWithoutAccounting(target.Id, manual); }
 
         // Statement entries: use provider capabilities
         if (_db.Database.IsRelational())

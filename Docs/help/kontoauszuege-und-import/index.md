@@ -1,6 +1,6 @@
 # Kontoauszüge und Import
 
-Dieser Bereich verarbeitet Kontoauszüge von der Datei bis zur verbuchten Buchung. Dabei bestimmt die Klassifizierung auch die Postenart jeder Entwurfszeile — regelbasiert über die am Bankkonto hinterlegten Kontierungsregeln oder über das Betragsvorzeichen.
+Dieser Bereich verarbeitet Kontoauszüge von der Datei bis zur verbuchten Buchung. Die Klassifizierung bestimmt dabei auch die Postenart jeder Entwurfszeile — regelbasiert über die am Bankkonto hinterlegten Kontierungsregeln oder über das Betragsvorzeichen — und ordnet Kontakte nur bei eindeutigem Treffer automatisch zu; mehrdeutige Kontakttreffer bleiben offen und werden auf der Zeilenkarte manuell aufgelöst.
 
 ## Inhalt
 
@@ -9,5 +9,6 @@ Dieser Bereich verarbeitet Kontoauszüge von der Datei bis zur verbuchten Buchun
 - [Ablauf für Anwender](ablauf-anwender.md)
 - [API](api.md)
 - [Datenmodell](datenmodell.md)
+- [Architektur](architektur.md)
 - [Business Rules](business-rules.md)
 - [Fehlerbehebung](troubleshooting.md)

@@ -187,6 +187,13 @@ td.fm-row-hint,
     cursor: pointer;
 }
 
+.lookup-item-detail {
+    font-size: .8em;
+    opacity: .7;
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
 /* --- Generic list page --------------------------------------------- */
 
 /* Text alignment modifiers for column header and data cells. */

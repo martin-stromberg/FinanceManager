@@ -18,6 +18,10 @@ Bei der Klassifizierung erhält jede Entwurfszeile außerdem eine Postenart: Ein
 
 Der Verarbeitungsstatus einer Entwurfszeile steht in der Spalte „Status" der Eintragsliste und wird in der Normalansicht sowie im Schnellbearbeitungsmodus als lesbarer Text angezeigt: „Offen", „Angekündigt", „Kontiert" oder „Bereits gebucht".
 
+Die automatische Kontaktzuordnung erfolgt nur bei einem eindeutigen Treffer. Passen bei einer auszuwertenden Entwurfszeile mehrere Kontakte oder Alias-Muster gleichermaßen zum Empfänger oder — bei Zahlungsvermittlern — zum Verwendungszweck, übernimmt die Klassifizierung keinen Kontakt; die Zeile bleibt „Offen". Vorgemerkte Zeilen werden erst ausgewertet, wenn der Umsatz endgültig vorliegt. Auf der Karte der Entwurfszeile zeigt das Auswahlfeld „Kontakt" beim Fokussieren ohne eigene Sucheingabe genau diese zutreffenden Kontakte an. Zur besseren Unterscheidung können Kontakttyp, „Namens-Treffer", „Alias-Treffer" mit dem gefundenen Muster sowie Kategorie und Beschreibung in der Trefferzeile stehen. Sobald Sie Text eingeben, erscheint wieder die normale Kontaktsuche; bei langen Trefferlisten können Sie in der Auswahl scrollen.
+
+Wählen Sie einen der angebotenen Kontakte aus und speichern die Zeile, wird sie kontiert. Diese bewusst gewählte Kontaktzuordnung ist anschließend geschützt: Sie bleibt auch erhalten, wenn der Entwurf später über die Ribbon-Aktion „Neu klassifizieren" erneut ausgewertet wird. Automatisch zugeordnete Kontakte dürfen dagegen bei einer späteren erneuten Klassifizierung weiterhin angepasst oder bei neuer Mehrdeutigkeit wieder entfernt werden.
+
 Im Massenänderungsmodus können editierbare Entwurfszeilen gemeinsam bearbeitet, zum Löschen vorgemerkt oder über die letzte leere Tabellenzeile neu ergänzt werden. Diese Änderungen bleiben zunächst lokal und werden erst beim Speichern des Massenänderungsmodus gemeinsam übernommen.
 
 Im Schnellbearbeitungsmodus einer Kontoauszugdetailansicht können Werte aus der darüberliegenden Zeile übernommen werden, um aufeinanderfolgende, ähnliche Buchungen schneller zu erfassen: Die Taste `F8` im aktuellen Eingabefeld übernimmt den Wert dieses Feldes aus der Zeile darüber. Die Tastenkombination `Strg+F8` übernimmt alle editierbaren Werte der darüberliegenden Zeile in die aktuelle Zeile und überschreibt dabei vorhandene Werte.
@@ -45,6 +49,7 @@ Die Ribbon-Gruppe „Verknüpfte Informationen" bietet auf den Detailkarten dire
 - Ein unbekannter Händler wird anhand der bekannten Kontakte automatisch als Benutzerkontakt angelegt.
 - Ein Sammelauszug erzeugt mehrere Entwürfe, die später einzeln zugeordnet werden können.
 - Einzelne Entwurfszeilen werden vor der Verbuchung manuell korrigiert.
+- Ein Empfänger wie „otto westlotto zahlung" passt zu zwei Kontakten; die Zeile bleibt zunächst offen, und die Karte bietet beide Kontakte im leeren Feld „Kontakt" zur Auswahl an.
 - Die Kreditkartenabrechnung wird der Abbuchungszeile des Girokontos als Aufteilung zugeordnet und dadurch indirekt gebucht.
 - Eine Zeile mit Verwendungszweck „Zinsgutschrift" wird per Kontierungsregel als Postenart „Zinsen" vorbelegt; der Anwender stellt sie auf der Zeilenkarte auf „Steuer" um, und die manuelle Wahl bleibt bei erneuter Klassifizierung erhalten.
 - Mehrere Entwurfszeilen werden in einer Massenänderung bearbeitet, einzelne Zeilen zum Löschen vorgemerkt und neue Zeilen ergänzt.
@@ -55,9 +60,12 @@ Die Ribbon-Gruppe „Verknüpfte Informationen" bietet auf den Detailkarten dire
 ## Einschränkungen
 
 - Verbuchung ist an den Benutzer- und Kontokontext gebunden.
-- Entwürfe eines Kreditkartenkontos (`CreditCard`) können nicht eigenständig gebucht werden, sondern nur indirekt als Split einer Eltern-Auszugszeile; die Split-Zuordnung setzt einen als Zahlungsvermittler gekennzeichneten Kontakt auf der Eltern-Zeile voraus.
-- Der Massenimport ist größenbegrenzt (Konfiguration `MassImport`): maximal 50 Dateien pro Batch, maximal 10 MB pro Datei und maximal 100 MB Gesamtinhalt; der Request-Body ist auf ca. 143 MB begrenzt.
+- Entwürfe eines Kreditkartenkontos können nicht eigenständig gebucht werden, sondern nur indirekt als Split einer Eltern-Auszugszeile; die Split-Zuordnung setzt einen als Zahlungsvermittler gekennzeichneten Kontakt auf der Eltern-Zeile voraus.
+- Der Massenimport ist größenbegrenzt: maximal 50 Dateien je Vorgang, maximal 10 MB pro Datei und maximal 100 MB Gesamtinhalt. Sehr große Upload-Anfragen können zusätzlich insgesamt abgelehnt werden.
 - Mehrdeutige Treffer in der bekannten-Kontakte-Liste erzeugen keine automatische Kontaktanlage.
+- Bei mehreren passenden Kontakten gibt es keine zusätzliche Kennzeichnung in der Eintragsliste oder im Menüband; sichtbar ist der Status „Offen" sowie die Kandidatenauswahl auf der Karte der Entwurfszeile.
+- Die angebotenen Kontaktkandidaten werden jeweils aktuell aus den vorhandenen Kontakten und Alias-Mustern bestimmt. Änderungen an Kontakt-Stammdaten oder Alias-Mustern können die angebotene Auswahl daher verändern.
+- Vorgemerkte Entwurfszeilen werden bei der erneuten Klassifizierung nicht in ihrer Kontaktzuordnung verändert; die Auswertung erfolgt, sobald der Umsatz endgültig vorliegt.
 - Validierungswarnungen können das Buchen blockieren, wenn nicht explizit freigegeben.
 - Die Postenart ist in der Schnellbearbeitung und im Massenänderungsmodus nur lesend sichtbar; die manuelle Korrektur erfolgt ausschließlich über die Karte der Entwurfszeile. Bereits gebuchte Zeilen lassen sich dort nicht mehr ändern.
 - Aus den Sparkasse-CSV-Exporten werden ausschließlich gebuchte Umsätze übernommen; vorgemerkte Umsätze bleiben unberücksichtigt. Enthält eine solche Datei keinen einzigen gebuchten Umsatz, entsteht kein Entwurf.
@@ -66,5 +74,5 @@ Die Ribbon-Gruppe „Verknüpfte Informationen" bietet auf den Detailkarten dire
 - camt.052-Archive unterliegen beim Entpacken Schutzlimits (Archivgröße, Anzahl und Größe der Einträge, Kompressionsverhältnis); ein Archiv, das eine Grenze verletzt oder beschädigt ist, gilt als nicht erkannt.
 - Andere Sparkasse-Exportformate — lose XML-Dateien und andere ZIP-Archive — werden derzeit nicht erkannt; für den Import sind die CSV-Umsatzexporte, die MT940-Textdatei oder das camt.052-ZIP-Archiv zu verwenden.
 - In Sparkasse-CSV- und MT940-Exporten stehen die Jahreszahlen zweistellig in der Datei; Buchungstage ab dem Jahr 2050 würden der festen Interpretationsregel folgend ins 20. Jahrhundert gelegt.
-- Die Anzahl exportierbarer Entwurfszeilen ist serverseitig begrenzt (Konfigurationsschlüssel `Exports:MaxRows`, Standard 50.000 Zeilen); bei Überschreitung wird der Export abgelehnt.
+- Die Anzahl exportierbarer Entwurfszeilen ist begrenzt (standardmäßig 50.000 Zeilen); bei Überschreitung wird der Export abgelehnt.
 - Im CSV-Export werden Zellwerte, die Tabellenprogramme als Formel interpretieren würden (z. B. führendes `=`, `+`, `-`, `@`), mit einem führenden Apostroph entschärft; der Text bleibt lesbar.

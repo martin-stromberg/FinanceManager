@@ -465,7 +465,8 @@ public sealed class StatementDraftsController : ControllerBase
             var account = await accountService.GetAsync(draft.DetectedAccountId.Value, _current.UserId, ct);
             bankContactId = account?.BankContactId;
         }
-        var dto = new StatementDraftEntryDetailDto(draft.DraftId, draft.OriginalFileName, entry, prev, next, nextOpen, splitSum, diff, bankContactId);
+        var contactCandidates = await _drafts.GetEntryContactCandidatesAsync(draft.DraftId, entryId, _current.UserId, ct);
+        var dto = new StatementDraftEntryDetailDto(draft.DraftId, draft.OriginalFileName, entry, prev, next, nextOpen, splitSum, diff, bankContactId) { ContactCandidates = contactCandidates };
         return Ok(dto);
     }
 

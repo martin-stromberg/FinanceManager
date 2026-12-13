@@ -3565,4 +3565,10 @@
   <data name="Mcp_SaveConflict_ApprovalMode" xml:space="preserve"><value>Der ausgewählte Genehmigungsmodus ist nicht „Granular (Expertenmodus)“. Offene Entwürfe der Vorab-Freigaben können daher nicht gespeichert werden. Stellen Sie den Modus wieder auf „Granular (Expertenmodus)“ oder verwenden Sie „Zurücksetzen“, um diese Entwürfe zu verwerfen.</value></data>
   <data name="Mcp_Grants_ModeConflictHint" xml:space="preserve"><value>Vorab-Freigaben wirken nur im Genehmigungsmodus „Granular (Expertenmodus)“. Die offenen Entwürfe passen nicht zum ausgewählten Modus. Stellen Sie den Modus wieder auf „Granular (Expertenmodus)“ oder verwenden Sie „Zurücksetzen“, um die Entwürfe zu verwerfen.</value></data>
   <data name="Mcp_Filters_RemovedWithSave" xml:space="preserve"><value>Diese Zeile wird beim Speichern entfernt; ihre Filtereingaben sind deaktiviert.</value></data>
+  <data name="Lookup_ContactCandidate_MatchName" xml:space="preserve">
+    <value>Namens-Treffer</value>
+  </data>
+  <data name="Lookup_ContactCandidate_MatchAlias" xml:space="preserve">
+    <value>Alias-Treffer: {0}</value>
+  </data>
 </root>

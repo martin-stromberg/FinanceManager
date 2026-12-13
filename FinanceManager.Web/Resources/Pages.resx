@@ -3565,4 +3565,10 @@
   <data name="Mcp_SaveConflict_ApprovalMode" xml:space="preserve"><value>The selected approval mode is not "Granular (expert mode)". Open approval-grant drafts therefore cannot be saved. Change the mode back to "Granular (expert mode)" or use "Reset" to discard those drafts.</value></data>
   <data name="Mcp_Grants_ModeConflictHint" xml:space="preserve"><value>Approval grants only take effect in the "Granular (expert mode)" approval mode. The open drafts do not match the selected mode. Change the mode back to "Granular (expert mode)" or use "Reset" to discard the drafts.</value></data>
   <data name="Mcp_Filters_RemovedWithSave" xml:space="preserve"><value>This row will be removed when saved; its filter inputs are disabled.</value></data>
+  <data name="Lookup_ContactCandidate_MatchName" xml:space="preserve">
+    <value>name match</value>
+  </data>
+  <data name="Lookup_ContactCandidate_MatchAlias" xml:space="preserve">
+    <value>alias match: {0}</value>
+  </data>
 </root>
