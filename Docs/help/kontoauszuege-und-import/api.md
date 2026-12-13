@@ -35,6 +35,36 @@ Die Schnittstelle wird über `StatementDraftsController` und `StatementDraftEntr
 || 400 | Gesamtgröße überschritten (`Err_MassImport_BatchTooLarge`) |
 || 413 | Request-Body überschreitet `MassImport:MaxRequestBytes` |
 
+### `GET /api/statement-drafts/{draftId}/entries/{entryId}`
+
+**Beschreibung:** Liefert die Detailansicht einer Entwurfszeile (`StatementDraftEntryDetailDto`) einschließlich Navigation, Split-Abgleich und Bankkontakt. Seit der eindeutigkeitsbasierten Kontakterkennung enthält die Antwort zusätzlich die init-only Property `contactCandidates`.
+
+**Rückgabe (Auszug):**
+
+| Feld | Typ | Beschreibung |
+|------|-----|--------------|
+| `entry` | `StatementDraftEntryDto` | Die Entwurfszeile; `entry.isContactManual` kennzeichnet eine explizit geschützte Kontaktzuordnung |
+| `contactCandidates` | `ContactCandidateDto[]` | Aktuell mehrdeutige Kontaktkandidaten, alphabetisch sortiert; immer ein Array, ohne Mehrdeutigkeit leer. Die Liste wird bei jedem Aufruf read-only gegen die aktuellen Kontakt- und Alias-Stammdaten neu berechnet und ist nicht persistiert. |
+| `contactCandidates[].contactId` | `Guid` | Kontakt-Id des Kandidaten |
+| `contactCandidates[].name` | `string` | Anzeigename |
+| `contactCandidates[].type` | `ContactType?` | Kontakttyp, wenn bekannt |
+| `contactCandidates[].categoryName` | `string?` | Owner-gefiltert aufgelöster Kategoriename |
+| `contactCandidates[].description` | `string?` | Kontaktbeschreibung |
+| `contactCandidates[].matchedByName` / `matchedByAlias` | `bool` | Treffer über Kontaktname bzw. Alias-Muster |
+| `contactCandidates[].matchedPatterns` | `string[]?` | Gematchte Alias-Muster; beim service-seitigen Ergebnis leer statt `null`, das optionale DTO-Feld bleibt aus Kompatibilitätsgründen optional |
+
+`contactCandidates` ist nur bei den Entscheidungsarten `AmbiguousRecipient` und `AmbiguousPaymentIntermediarySubject` gefüllt. Bei einem eindeutigen Treffer, keinem Treffer, fehlendem Entwurf, einer fehlenden Zeile oder fehlendem Self-Kontakt liefert die Service-Methode eine leere Liste; der Controller beantwortet eine fehlende oder fremde Zeile selbst weiterhin mit `404`.
+
+### `POST /api/statement-drafts/{draftId}/entries/{entryId}/contact`
+
+**Beschreibung:** Setzt oder löscht den Kontakt einer Entwurfszeile explizit (`StatementDraftSetContactRequest` mit `contactId`). Eine nicht-leere Setzung kontiert die Zeile und gilt immer als manuelle Provenienz (`isContactManual = true`) — auch bei unveränderter Kontakt-Id. `contactId = null` löscht Kontakt und Provenienz; bei nicht bereits gebuchten Zeilen geht der Status je nach Vormerkung auf `Open` oder `Announced` zurück, bei bereits gebuchten Zeilen bleibt er `AlreadyBooked`.
+
+**Fehler:**
+
+| Code | Ursache |
+|------|---------|
+| 404 | Entwurf, Zeile oder Kontakt existiert nicht beziehungsweise gehört nicht zum Benutzer |
+
 ### `POST /api/statement-drafts/{draftId}/classify`
 
 **Beschreibung:** Startet Klassifikation für einen Entwurf.
@@ -53,7 +83,7 @@ Die Schnittstelle wird über `StatementDraftsController` und `StatementDraftEntr
 
 ### `POST /api/statement-drafts/{draftId}/entries/{entryId}/save-all`
 
-**Beschreibung:** Speichert die Felder einer Entwurfszeile atomar (`StatementDraftSaveEntryAllRequest`). Der optionale Parameter `postingType` (`BankPostingType`) setzt die Postenart manuell; `null` lässt den bisherigen Wert unverändert. Ein manuell gesetzter Wert markiert die Zeile (`isPostingTypeManual = true`) und wird bei späteren Klassifizierungen nicht überschrieben.
+**Beschreibung:** Speichert die Felder einer Entwurfszeile atomar (`StatementDraftSaveEntryAllRequest`). `contactId` trägt den effektiven Kontaktwert: `null` löscht Kontakt und Provenienz; eine geänderte nicht-leere Kontakt-Id kontiert die Zeile und markiert die Zuordnung als manuell (`isContactManual = true`); eine unveränderte Kontakt-Id behält ihre bisherige Provenienz und stuft eine automatische Zuordnung nicht allein durch das Mitspeichern anderer Felder hoch. Der optionale Parameter `postingType` (`BankPostingType`) setzt die Postenart manuell; `null` lässt den bisherigen Wert unverändert. Ein manuell gesetzter Wert markiert die Zeile (`isPostingTypeManual = true`) und wird bei späteren Klassifizierungen nicht überschrieben.
 
 **Fehler:**
 

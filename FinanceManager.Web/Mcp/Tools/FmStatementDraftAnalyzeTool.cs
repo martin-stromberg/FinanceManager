@@ -89,6 +89,16 @@ public sealed class FmStatementDraftAnalyzeHandler : IMcpToolHandler
     private readonly McpRecordScopeFilter _recordFilter;
 
     /// <summary>Creates the handler.</summary>
+    /// <param name="drafts">The statement draft service used to read the draft.</param>
+    /// <param name="contacts">The contact service used for the matching catalog.</param>
+    /// <param name="savingsPlans">The savings-plan service used for prediction targets.</param>
+    /// <param name="securities">The security service used for prediction targets.</param>
+    /// <param name="accounts">The account service used to resolve the detected account.</param>
+    /// <param name="postings">The postings query service used for duplicate heuristics when authorized.</param>
+    /// <param name="imports">The statement import query service used for duplicate heuristics when authorized.</param>
+    /// <param name="knownContacts">The known-contact catalog used for new-contact fallback proposals.</param>
+    /// <param name="scopeEvaluator">The evaluator for optional additional MCP scopes.</param>
+    /// <param name="recordFilter">The MCP record-level scope filter.</param>
     public FmStatementDraftAnalyzeHandler(
         IStatementDraftService drafts,
         IContactService contacts,
@@ -157,7 +167,6 @@ public sealed class FmStatementDraftAnalyzeHandler : IMcpToolHandler
         var account = accounts.FirstOrDefault(a => a.Id == header.DetectedAccountId);
         var selfContact = contacts.FirstOrDefault(c => c.Type == ContactType.Self);
         var bankContactId = account?.BankContactId;
-        var contactTuples = contacts.Select(c => (c.Id, c.Name)).ToList();
 
         var allEntries = (await _drafts.GetDraftEntriesAsync(draftId, ct)).ToList();
         var scopedEntries = allEntries
@@ -194,7 +203,7 @@ public sealed class FmStatementDraftAnalyzeHandler : IMcpToolHandler
 
         var needsAliases = scopedEntries.Any(e => e.Status is not StatementDraftEntryStatus.AlreadyBooked
                                                    and not StatementDraftEntryStatus.Announced
-                                                   && e.ContactId is null);
+                                                   && !(e.IsContactManual && e.ContactId is not null));
         var aliasLookup = needsAliases
             ? await LoadAliasesAsync(contacts, owner, ct)
             : new Dictionary<Guid, IReadOnlyList<string>>();
@@ -255,63 +264,84 @@ public sealed class FmStatementDraftAnalyzeHandler : IMcpToolHandler
 
             if (skipped is null)
             {
-                // --- Contact prediction (replica of TryAutoAssignContact, non-mutating) ---
+                // --- Contact prediction via the central pure matcher (pipeline parity, non-mutating) ---
                 Guid? effectiveContactId = e.ContactId;
                 var predictedCostNeutral = false;
-                if (effectiveContactId is null)
+                // Pipeline parity: manually chosen contacts are authoritative — the classification
+                // skips the automatic search and keeps the manual assignment untouched.
+                var manualProtected = e.IsContactManual && e.ContactId.HasValue;
+                if (!manualProtected)
                 {
-                    var recipientText = McpSuggestionMatching.NormalizeSearchText(e.RecipientName);
-                    var match = McpSuggestionMatching.MatchContactId(contactTuples, aliasLookup, recipientText);
-                    var matchBasis = match.HasValue ? "nameOrAlias" : (string?)null;
-                    var matchedContact = match.HasValue ? contacts.FirstOrDefault(c => c.Id == match.Value) : null;
+                    var sources = FinanceManager.Domain.Contacts.ContactMatchSource.CreateMany(contacts,
+                        c => aliasLookup.TryGetValue(c.Id, out var cAliases) ? cAliases : null);
+                    var decision = FinanceManager.Domain.Contacts.ContactMatcher.ResolveAssignment(
+                        sources,
+                        e.RecipientName,
+                        e.Subject,
+                        bankContactId is { } bc && bc != Guid.Empty ? bc : (Guid?)null,
+                        selfContact?.Id ?? Guid.Empty);
 
-                    if (matchedContact is { IsPaymentIntermediary: true })
+                    if (decision.Kind is FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.AmbiguousRecipient
+                        or FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.AmbiguousPaymentIntermediarySubject)
                     {
-                        var subjectText = McpSuggestionMatching.NormalizeSearchText(e.Subject);
-                        var subjectMatch = McpSuggestionMatching.MatchContactId(contactTuples, aliasLookup, subjectText);
-                        effectiveContactId = subjectMatch ?? matchedContact.Id;
-                        matchBasis = "paymentIntermediarySubject";
-                    }
-                    else if (matchedContact is { Type: ContactType.Bank }
-                             && bankContactId.HasValue && bankContactId.Value != Guid.Empty
-                             && matchedContact.Id != bankContactId.Value && selfContact is not null)
-                    {
-                        effectiveContactId = selfContact.Id;
-                        matchBasis = "foreignBankToSelf";
-                        predictedCostNeutral = true;
-                    }
-                    else if (matchedContact is not null)
-                    {
-                        effectiveContactId = matchedContact.Id;
-                        if (selfContact is not null && matchedContact.Id == selfContact.Id)
+                        // Ambiguity: no high-confidence single suggestion and no known-contact
+                        // new_contact suggestion — the pipeline would not auto-assign either; it
+                        // would even remove a non-manual existing assignment.
+                        var wouldRemoveExisting = e.ContactId is not null;
+                        if (wouldRemoveExisting)
                         {
-                            predictedCostNeutral = true;
+                            effectiveContactId = null;
+                        }
+                        foreach (var candidate in decision.AmbiguityCandidates)
+                        {
+                            suggestions.Add(new
+                            {
+                                kind = "contact",
+                                entryId = e.Id,
+                                field = "ContactId",
+                                proposedContactId = candidate.ContactId,
+                                matchBasis = decision.Kind == FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.AmbiguousRecipient
+                                    ? "ambiguousRecipient"
+                                    : "ambiguousPaymentIntermediarySubject",
+                                proposedCostNeutral = (bool?)null,
+                                confidence = "low",
+                                ambiguous = (bool?)true,
+                                reason = wouldRemoveExisting
+                                    ? "Multiple distinct contacts match; the pipeline classification would remove the existing non-manual contact assignment — a manual choice is required."
+                                    : "Multiple distinct contacts match; the pipeline classification would not assign any contact automatically — a manual choice is required.",
+                                untrusted_data = new { contactName = candidate.Name }
+                            });
                         }
                     }
-                    else if (string.IsNullOrWhiteSpace(e.RecipientName)
-                             && bankContactId.HasValue && bankContactId.Value != Guid.Empty)
+                    else if (decision.Kind != FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.None
+                             && decision.ContactId is { } decidedContactId && decidedContactId != Guid.Empty)
                     {
-                        effectiveContactId = bankContactId.Value;
-                        matchBasis = "emptyRecipientBankFallback";
-                    }
-
-                    if (effectiveContactId.HasValue && matchBasis is not null)
-                    {
-                        var target = contacts.FirstOrDefault(c => c.Id == effectiveContactId.Value);
+                        effectiveContactId = decidedContactId;
+                        predictedCostNeutral = decision.IsCostNeutral;
+                        var uniqueMatchBasis = decision.Kind switch
+                        {
+                            FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.NameOrAlias => "nameOrAlias",
+                            FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.PaymentIntermediarySubject => "paymentIntermediarySubject",
+                            FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.PaymentIntermediaryFallback => "paymentIntermediaryFallback",
+                            FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.ForeignBankToSelf => "foreignBankToSelf",
+                            FinanceManager.Domain.Contacts.ContactAssignmentMatchKind.EmptyRecipientBankFallback => "emptyRecipientBankFallback",
+                            _ => "nameOrAlias"
+                        };
+                        var target = contacts.FirstOrDefault(c => c.Id == decidedContactId);
                         suggestions.Add(new
                         {
                             kind = "contact",
                             entryId = e.Id,
                             field = "ContactId",
-                            proposedContactId = effectiveContactId.Value,
-                            matchBasis,
+                            proposedContactId = decidedContactId,
+                            matchBasis = uniqueMatchBasis,
                             proposedCostNeutral = predictedCostNeutral ? true : (bool?)null,
                             confidence = "high",
                             reason = "Pipeline classification heuristic (name/alias match) would assign this contact.",
                             untrusted_data = new { contactName = target?.Name }
                         });
                     }
-                    else if (_knownContacts is not null)
+                    else if (e.ContactId is null && _knownContacts is not null)
                     {
                         var known = await _knownContacts.FindMatchAsync(
                             new[] { e.RecipientName, e.Subject, e.BookingDescription }, ct);

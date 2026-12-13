@@ -887,7 +887,7 @@ public sealed class SetupImportService : ISetupImportService
                     dto.IsAnnounced,
                     dto.IsCostNeutral,
                     dto.Status);
-                if (dto.ContactId.HasValue && contactMap.TryGetValue(dto.ContactId.Value, out var mappedC)) entry.AssignContactWithoutAccounting(mappedC);
+                if (dto.ContactId.HasValue && contactMap.TryGetValue(dto.ContactId.Value, out var mappedC)) entry.AssignContactWithoutAccounting(mappedC, manual: dto.IsContactManual);
                 if (dto.SavingsPlanId.HasValue && savingsMap.TryGetValue(dto.SavingsPlanId.Value, out var mappedS)) entry.AssignSavingsPlan(mappedS);
                 if (dto.ArchiveSavingsPlanOnBooking) entry.SetArchiveSavingsPlanOnBooking(true);
                 if (dto.SplitDraftId.HasValue && draftMap.TryGetValue(dto.SplitDraftId.Value, out var mappedSplit)) entry.AssignSplitDraft(mappedSplit);

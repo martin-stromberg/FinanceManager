@@ -67,6 +67,17 @@ public interface IStatementDraftService
     Task<StatementDraftEntryDto?> GetDraftEntryAsync(Guid draftId, Guid entryId, CancellationToken ct);
 
     /// <summary>
+    /// Read-only determination of the current ambiguity contact candidates of an owner-scoped draft entry.
+    /// Uses the same central matcher decision as the classification pipeline, without mutating any data.
+    /// </summary>
+    /// <param name="draftId">Identifier of the draft containing the entry.</param>
+    /// <param name="entryId">Identifier of the entry.</param>
+    /// <param name="ownerUserId">Owner user identifier used to scope all lookups.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The ambiguity candidates, or an empty list when there is no current ambiguity or the entry was not found.</returns>
+    Task<IReadOnlyList<FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto>> GetEntryContactCandidatesAsync(Guid draftId, Guid entryId, Guid ownerUserId, CancellationToken ct);
+
+    /// <summary>
     /// Returns a list of open drafts for the owner.
     /// </summary>
     /// <param name="ownerUserId">Owner user identifier.</param>

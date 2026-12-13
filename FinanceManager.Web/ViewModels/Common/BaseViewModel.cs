@@ -271,8 +271,10 @@ namespace FinanceManager.Web.ViewModels.Common
         /// <param name="RawValue">Optional culture-invariant raw value (e.g. the raw enum member
         /// name for enum lookups) that markup can expose as a stable <c>data-value</c> while the
         /// display text stays localized.</param>
+        /// <param name="Detail">Optional secondary detail line rendered below the display name.
+        /// Items without a detail render exactly as before.</param>
         /// <returns>The result.</returns>
-        public sealed record LookupItem(System.Guid Key, string Name, string? RawValue = null);
+        public sealed record LookupItem(System.Guid Key, string Name, string? RawValue = null, string? Detail = null);
 
         /// <summary>
         /// Raises <see cref="StateChanged"/> so consumers update the UI state.

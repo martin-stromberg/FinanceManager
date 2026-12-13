@@ -550,4 +550,329 @@ public sealed class StatementDraftClassificationTests
         Assert.Equal(BankPostingType.Outflow, draft.Entries.First().PostingType);
         conn.Dispose();
     }
+
+    /// <summary>
+    /// Two distinct contacts whose names both occur in the recipient text (Otto/Westlotto pattern) must not
+    /// produce an automatic assignment: the entry stays open and contactless for manual resolution.
+    /// </summary>
+    [Fact]
+    public async Task Entry_MultipleContactNameMatches_NotAssigned()
+    {
+        var (sut, db, conn, owner) = Create();
+        var account = await AddBankAccountAsync(db);
+        await AddContact(db, owner, "Otto", ContactType.Organization);
+        await AddContact(db, owner, "Westlotto", ContactType.Organization);
+        var draft = await CreateStatementDraftAsync(db, account, (draft) =>
+        {
+            draft.AddEntry(DateTime.Today, 100, "Test", "otto westlotto zahlung", DateTime.Today, "EUR", "Buchung", false);
+        });
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+
+        var entry = draft.Entries.First();
+        Assert.Null(entry.ContactId);
+        Assert.NotEqual(StatementDraftEntryStatus.Accounted, entry.Status);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// A name hit of one contact competing with an alias hit of a different contact is ambiguous as well:
+    /// no automatic assignment may happen.
+    /// </summary>
+    [Fact]
+    public async Task Entry_NameAndAliasOfDifferentContacts_NotAssigned()
+    {
+        var (sut, db, conn, owner) = Create();
+        var account = await AddBankAccountAsync(db);
+        await AddContact(db, owner, "Mustershop", ContactType.Organization);
+        await AddContact(db, owner, "Anderer", ContactType.Organization, null, null, false, "mustershop*");
+        var draft = await CreateStatementDraftAsync(db, account, (draft) =>
+        {
+            draft.AddEntry(DateTime.Today, 100, "Test", "mustershop zahlung", DateTime.Today, "EUR", "Buchung", false);
+        });
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+
+        var entry = draft.Entries.First();
+        Assert.Null(entry.ContactId);
+        Assert.NotEqual(StatementDraftEntryStatus.Accounted, entry.Status);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// When the same contact matches via its name and one of its own aliases, it counts only once:
+    /// the automatic assignment is preserved.
+    /// </summary>
+    [Fact]
+    public async Task Entry_SameContactNameAndAlias_IsAssigned()
+    {
+        var (sut, db, conn, owner) = Create();
+        var account = await AddBankAccountAsync(db);
+        var contact = await AddContact(db, owner, "Mustershop", ContactType.Organization, null, null, false, "mustershop*");
+        var draft = await CreateStatementDraftAsync(db, account, (draft) =>
+        {
+            draft.AddEntry(DateTime.Today, 100, "Test", "mustershop zahlung", DateTime.Today, "EUR", "Buchung", false);
+        });
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+
+        var entry = draft.Entries.First();
+        Assert.Equal(contact.Id, entry.ContactId);
+        Assert.Equal(StatementDraftEntryStatus.Accounted, entry.Status);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// A unique payment intermediary in the recipient combined with several distinct subject hits must produce
+    /// neither the first end contact nor the intermediary: the entry remains open and unassigned.
+    /// </summary>
+    [Fact]
+    public async Task Entry_PaymentIntermediary_AmbiguousSubject_NotAssigned()
+    {
+        var (sut, db, conn, owner) = Create();
+        var account = await AddBankAccountAsync(db);
+        var intermediary = await AddContact(db, owner, "PayPal", ContactType.Organization, null, null, true);
+        await AddContact(db, owner, "Endkunde A", ContactType.Person);
+        await AddContact(db, owner, "Endkunde B", ContactType.Person);
+        var draft = await CreateStatementDraftAsync(db, account, (draft) =>
+        {
+            draft.AddEntry(DateTime.Today, 100, "endkunde a endkunde b", "PayPal", DateTime.Today, "EUR", "Buchung", false);
+        });
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+
+        var entry = draft.Entries.First();
+        Assert.Null(entry.ContactId);
+        Assert.NotEqual(StatementDraftEntryStatus.Accounted, entry.Status);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// An ambiguous automatic match must suppress the known-contact auto-creation entirely, so the catalog
+    /// cannot re-automate the required manual disambiguation.
+    /// </summary>
+    [Fact]
+    public async Task Entry_AmbiguousMatch_DoesNotAutoCreateKnownContact()
+    {
+        var knownContact = new FinanceManager.Application.Contacts.KnownContactMatch("Amazon", ContactType.Organization, new[] { "AMAZON*" });
+        var (sut, db, conn, owner) = Create(new StubKnownContactCatalog(knownContact));
+        var account = await AddBankAccountAsync(db);
+        await AddContact(db, owner, "Otto", ContactType.Organization);
+        await AddContact(db, owner, "Westlotto", ContactType.Organization);
+        var draft = await CreateStatementDraftAsync(db, account, (draft) =>
+        {
+            draft.AddEntry(DateTime.Today, 100, "Test", "otto westlotto zahlung", DateTime.Today, "EUR", "Buchung", false);
+        });
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+
+        Assert.Null(draft.Entries.First().ContactId);
+        Assert.DoesNotContain(db.Contacts, c => c.OwnerUserId == owner && c.Name == "Amazon");
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// An older automatic first-match assignment must be removed when a later reclassification detects a second
+    /// matching contact: the entry becomes open and unassigned instead of keeping the stale guess.
+    /// </summary>
+    [Fact]
+    public async Task Reclassify_AutomaticFirstMatch_RemovedWhenLaterAmbiguous()
+    {
+        var (sut, db, conn, owner) = Create();
+        var account = await AddBankAccountAsync(db);
+        var first = await AddContact(db, owner, "Westlotto", ContactType.Organization);
+        var draft = await CreateStatementDraftAsync(db, account, (draft) =>
+        {
+            draft.AddEntry(DateTime.Today, 100, "Test", "otto westlotto zahlung", DateTime.Today, "EUR", "Buchung", false);
+        });
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+        Assert.Equal(first.Id, draft.Entries.First().ContactId);
+
+        await AddContact(db, owner, "Otto", ContactType.Organization);
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+
+        var entry = draft.Entries.First();
+        Assert.Null(entry.ContactId);
+        Assert.NotEqual(StatementDraftEntryStatus.Accounted, entry.Status);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// When a reclassification no longer finds any match (the matching master data was renamed/removed), the
+    /// existing automatic contact relation is kept, the status falls back to Open and no known-contact
+    /// auto-creation fires because a contact is set.
+    /// </summary>
+    [Fact]
+    public async Task Reclassify_NoMatch_KeepsAutomaticContact_ResetsStatus_NoAutoCreate()
+    {
+        var knownContact = new FinanceManager.Application.Contacts.KnownContactMatch("Amazon", ContactType.Organization, new[] { "AMAZON*" });
+        var (sut, db, conn, owner) = Create(new StubKnownContactCatalog(knownContact));
+        var account = await AddBankAccountAsync(db);
+        var contact = await AddContact(db, owner, "Mustershop", ContactType.Organization, null, null, false, "mshop*");
+        var draft = await CreateStatementDraftAsync(db, account, (draft) =>
+        {
+            draft.AddEntry(DateTime.Today, 100, "Test", "mshop zahlung", DateTime.Today, "EUR", "Buchung", false);
+        });
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+        Assert.Equal(contact.Id, draft.Entries.First().ContactId);
+        Assert.Equal(StatementDraftEntryStatus.Accounted, draft.Entries.First().Status);
+
+        // remove the only matching evidence (the alias); the name does not occur in the recipient text
+        foreach (var alias in db.AliasNames.Where(a => a.ContactId == contact.Id).ToList())
+        {
+            db.AliasNames.Remove(alias);
+        }
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+
+        var entry = draft.Entries.First();
+        Assert.Equal(contact.Id, entry.ContactId);
+        Assert.Equal(StatementDraftEntryStatus.Open, entry.Status);
+        Assert.DoesNotContain(db.Contacts, c => c.OwnerUserId == owner && c.Name == "Amazon");
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// A manually assigned contact survives reclassification unchanged: neither the contact nor the accounted
+    /// status may be altered by the automatic matching.
+    /// </summary>
+    [Fact]
+    public async Task Reclassify_ManualContact_IsPreservedAndAccounted()
+    {
+        var (sut, db, conn, owner) = Create();
+        var account = await AddBankAccountAsync(db);
+        var manual = await AddContact(db, owner, "Manueller Kontakt", ContactType.Person);
+        var other = await AddContact(db, owner, "Mustershop", ContactType.Organization);
+        var draft = await CreateStatementDraftAsync(db, account, (draft) =>
+        {
+            draft.AddEntry(DateTime.Today, 100, "Test", "mustershop zahlung", DateTime.Today, "EUR", "Buchung", false);
+        });
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+        var entryId = draft.Entries.First().Id;
+        Assert.Equal(other.Id, draft.Entries.First().ContactId);
+
+        await sut.SetEntryContactAsync(draft.Id, entryId, manual.Id, owner, CancellationToken.None);
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+
+        var entry = await db.StatementDraftEntries.FirstAsync(e => e.Id == entryId, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(manual.Id, entry.ContactId);
+        Assert.Equal(StatementDraftEntryStatus.Accounted, entry.Status);
+        Assert.True(entry.IsContactManual);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// A manually chosen self contact keeps its cost-neutrality after reclassification: contact and accounted
+    /// status are preserved and IsCostNeutral is restored to true.
+    /// </summary>
+    [Fact]
+    public async Task Reclassify_ManualSelfContact_RestoresCostNeutral()
+    {
+        var (sut, db, conn, owner) = Create();
+        var account = await AddBankAccountAsync(db);
+        var selfContact = db.Contacts.First(c => c.Type == ContactType.Self);
+        var draft = await CreateStatementDraftAsync(db, account, (draft) =>
+        {
+            draft.AddEntry(DateTime.Today, 100, "Test", "unbekannter empfaenger", DateTime.Today, "EUR", "Buchung", false);
+        });
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+        var entryId = draft.Entries.First().Id;
+        await sut.SetEntryContactAsync(draft.Id, entryId, selfContact.Id, owner, CancellationToken.None);
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+
+        var entry = await db.StatementDraftEntries.FirstAsync(e => e.Id == entryId, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(selfContact.Id, entry.ContactId);
+        Assert.Equal(StatementDraftEntryStatus.Accounted, entry.Status);
+        Assert.True(entry.IsCostNeutral);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// A manually chosen ordinary contact keeps contact and accounted status after reclassification, but the
+    /// cost-neutral flag stays false.
+    /// </summary>
+    [Fact]
+    public async Task Reclassify_ManualNonSelfContact_LeavesCostNeutralFalse()
+    {
+        var (sut, db, conn, owner) = Create();
+        var account = await AddBankAccountAsync(db);
+        var manual = await AddContact(db, owner, "Manueller Kontakt", ContactType.Person);
+        var draft = await CreateStatementDraftAsync(db, account, (draft) =>
+        {
+            draft.AddEntry(DateTime.Today, 100, "Test", "unbekannter empfaenger", DateTime.Today, "EUR", "Buchung", false);
+        });
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+        var entryId = draft.Entries.First().Id;
+        await sut.SetEntryContactAsync(draft.Id, entryId, manual.Id, owner, CancellationToken.None);
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+
+        var entry = await db.StatementDraftEntries.FirstAsync(e => e.Id == entryId, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(manual.Id, entry.ContactId);
+        Assert.Equal(StatementDraftEntryStatus.Accounted, entry.Status);
+        Assert.False(entry.IsCostNeutral);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// A manually chosen foreign bank contact is not redirected to the self contact during reclassification:
+    /// the entry stays accounted on the manually chosen bank contact and is not cost-neutral.
+    /// </summary>
+    [Fact]
+    public async Task Reclassify_ManualBankContact_IsNotRedirectedAndNotCostNeutral()
+    {
+        var (sut, db, conn, owner) = Create();
+        var account = await AddBankAccountAsync(db);
+        var foreignBank = await AddContact(db, owner, "Fremdbank", ContactType.Bank);
+        var draft = await CreateStatementDraftAsync(db, account, (draft) =>
+        {
+            draft.AddEntry(DateTime.Today, 100, "Test", "unbekannter empfaenger", DateTime.Today, "EUR", "Buchung", false);
+        });
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+        var entryId = draft.Entries.First().Id;
+        await sut.SetEntryContactAsync(draft.Id, entryId, foreignBank.Id, owner, CancellationToken.None);
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+
+        var entry = await db.StatementDraftEntries.FirstAsync(e => e.Id == entryId, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(foreignBank.Id, entry.ContactId);
+        Assert.Equal(StatementDraftEntryStatus.Accounted, entry.Status);
+        Assert.False(entry.IsCostNeutral);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// An announced (pre-booked) entry with a manually assigned contact is never touched by the contact logic:
+    /// reclassification preserves the contact and the status returns to Announced instead of Accounted.
+    /// </summary>
+    [Fact]
+    public async Task Reclassify_AnnouncedEntry_PreservesContactAndAnnouncedStatus()
+    {
+        var (sut, db, conn, owner) = Create();
+        var account = await AddBankAccountAsync(db);
+        var manual = await AddContact(db, owner, "Manueller Kontakt", ContactType.Person);
+        var draft = await CreateStatementDraftAsync(db, account, (draft) =>
+        {
+            draft.AddEntry(DateTime.Today, 100, "Test", "unbekannter empfaenger", DateTime.Today, "EUR", "Buchung", true);
+        });
+
+        var entryId = draft.Entries.First().Id;
+        await sut.SetEntryContactAsync(draft.Id, entryId, manual.Id, owner, CancellationToken.None);
+
+        await sut.ClassifyAsync(draft.Id, null, owner, CancellationToken.None);
+
+        var entry = await db.StatementDraftEntries.FirstAsync(e => e.Id == entryId, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(manual.Id, entry.ContactId);
+        Assert.True(entry.IsContactManual);
+        Assert.Equal(StatementDraftEntryStatus.Announced, entry.Status);
+        conn.Dispose();
+    }
 }

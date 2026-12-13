@@ -23,4 +23,11 @@ public sealed record StatementDraftEntryDetailDto(
     decimal? SplitSum,
     decimal? Difference,
     Guid? BankContactId
-);
+)
+{
+    /// <summary>
+    /// Contact candidates of a currently ambiguous contact resolution. Always an array;
+    /// empty means no current ambiguity / no candidates to display. Sorted alphabetically.
+    /// </summary>
+    public IReadOnlyList<FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto> ContactCandidates { get; init; } = [];
+}

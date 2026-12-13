@@ -25,6 +25,23 @@
 
 **Verhalten:**
 - Zuordnungen werden auf den Zielkontakt übertragen.
+- Bei Kontoauszugs-Entwurfszeilen bleibt die Provenienz der Kontaktzuordnung erhalten: Eine vorher manuell geschützte Zuordnung ist auch nach der Übertragung auf den Zielkontakt reklassifikationsgeschützt; eine automatische Zuordnung bleibt automatisch.
 - Quellkontakt wird aus aktiver Verwendung entfernt.
 
-**Umsetzung:** `ContactsController` (`/merge`) mit Service-Logik zur Konsolidierung.
+**Umsetzung:** `ContactsController` (`/merge`) mit Service-Logik zur Konsolidierung; Entwurfszeilen werden über `AssignContactWithoutAccounting(target.Id, manual)` mit der vorher gelesenen `IsContactManual`-Provenienz umgeschrieben.
+
+## Mehrere passende Kontakte erzeugen keine Importautomatik
+
+**Beschreibung:** Namen und Alias-Muster steuern zwar die automatische Kontakterkennung von Kontoauszügen, dürfen aber keine unbewusste Auswahl unter mehreren gleichermaßen passenden Kontakten erzeugen.
+
+**Bedingungen:**
+- Empfänger oder — bei einem eindeutig erkannten Zahlungsvermittler — Verwendungszweck einer Kontoauszugszeile passt zu mehreren distinkten Kontakten oder deren Alias-Mustern.
+- Die Zeile trägt keine manuell geschützte Kontaktzuordnung.
+
+**Verhalten:**
+- Die Kontoauszugsklassifikation ordnet keinen Kontakt automatisch zu; eine vorhandene nicht manuelle Zuordnung wird entfernt.
+- Die automatische Anlage eines bekannten Kontakts wird unterdrückt.
+- Die zutreffenden Kontakte werden auf der Karte der Entwurfszeile im leeren Kontakt-Auswahlfeld zur manuellen Auflösung angeboten.
+- Derselbe Kontakt zählt auch bei mehreren Trefferquellen nur einmal und erzeugt allein keine Mehrdeutigkeit.
+
+**Umsetzung:** Zentrale Matching-Regeln im Bereich [Kontoauszüge und Import](../kontoauszuege-und-import/business-rules.md) über `ContactMatcher`; die Kontaktverwaltung liefert Namen und Alias-Muster.

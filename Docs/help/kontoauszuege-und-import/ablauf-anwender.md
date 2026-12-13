@@ -32,6 +32,15 @@ Prüfen Sie außerdem die automatisch ermittelte Postenart in der gleichnamigen 
 >
 > Eine manuell gewählte Postenart ist geschützt: Sie bleibt auch dann erhalten, wenn die Zeile später erneut klassifiziert wird.
 
+Bleibt eine Entwurfszeile wegen mehrerer passender Kontakte ohne Kontakt und „Offen", lösen Sie die Zuordnung manuell auf:
+
+1. Öffnen Sie die Karte der Entwurfszeile.
+2. Fokussieren Sie das leere Auswahlfeld „Kontakt". Die Auswahl zeigt die erkannten Kontaktkandidaten statt der allgemeinen Kontaktliste; bei Bedarf können Sie in einer langen Liste scrollen.
+3. Nutzen Sie die Zusatzangaben der Trefferzeile — etwa Kontakttyp, „Namens-Treffer", „Alias-Treffer", Kategorie oder Beschreibung — und wählen Sie den zutreffenden Kontakt.
+4. Speichern Sie die Entwurfszeile. Danach ist sie „Kontiert".
+
+> **Hinweis:** Sobald Sie im Feld „Kontakt" Text eingeben, wird wieder die normale Kontaktsuche verwendet. Die manuell gewählte Kontaktzuordnung bleibt bei einer späteren Ausführung von „Neu klassifizieren" erhalten.
+
 ### 3. Aufteilung (Split) zuordnen
 
 Sofern die Zeile einen als Zahlungsvermittler gekennzeichneten Kontakt trägt, können Sie ihr einen anderen Entwurf als Aufteilung (Split) zuordnen — typischerweise die Kreditkartenabrechnung der Abbuchungszeile des Girokontos.
