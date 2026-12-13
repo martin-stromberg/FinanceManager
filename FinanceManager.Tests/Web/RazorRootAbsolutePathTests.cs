@@ -24,6 +24,12 @@ namespace FinanceManager.Tests.Web;
 /// line-spanning literals/calls. Rationale: the guard covers the historically real
 /// reintroduction vectors; widening it to these leftovers would buy marginal coverage at a
 /// disproportionate false-positive rate.
+/// Additionally covered since issue #702: root-absolute internal routes embedded in
+/// <c>Validation_…|…</c> pipe payloads across all five productive projects (data-driven href
+/// reintroduction vector). Deliberately still not scanned generically: other data payloads that
+/// transport internal paths outside the <c>Validation_…|</c> shape - no such vector is currently
+/// known, and a generic "any root-absolute string literal" scan would false-positive on legitimate
+/// server-side paths, external API paths and route declarations.
 /// </remarks>
 public sealed class RazorRootAbsolutePathTests
 {
@@ -80,7 +86,28 @@ public sealed class RazorRootAbsolutePathTests
         "url\\(\\s*[\"']?/(?!/)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    // Validation pipe payloads with root-absolute internal routes, e.g.
+    // $"Validation_PRELIMINARY_POSTINGS_WILL_BE_REVERSED|/list/postings/account/{id}" — these travel
+    // as data (not markup literals) through the API into dynamic hrefs, which is exactly the
+    // reintroduction vector of issue #702. The (?:\|[^|"'\n]*)* middle part also catches payloads
+    // whose root-absolute route sits in a later pipe segment (e.g. Validation_X|{name}|/list/…),
+    // not just the first one. Deliberately restricted to the Validation_…| form and the
+    // known internal route prefixes so external API paths (Nager.Date /api/v3/…), server-side
+    // Request.PathBase concatenations and plain fachliche Pipe-Parameter (names, dates) stay unflagged.
+    private static readonly Regex RootAbsoluteValidationPayload = new(
+        "Validation_[A-Za-z0-9_]+(?:\\|[^|\"'\\n]*)*\\|\\s*/(list|card|reports|api)(/|\\b)",
+        RegexOptions.Compiled);
+
     private const string WebProjectName = "FinanceManager.Web";
+
+    private static readonly string[] ValidationPayloadProjects =
+    {
+        "FinanceManager.Domain",
+        "FinanceManager.Application",
+        "FinanceManager.Infrastructure",
+        "FinanceManager.Shared",
+        "FinanceManager.Web"
+    };
 
     /// <summary>
     /// Verifies that no <c>*.razor</c>, <c>*.razor.js</c> or <c>*.razor.css</c> file under
@@ -133,6 +160,33 @@ public sealed class RazorRootAbsolutePathTests
             EnumerateSourceFiles(webProjectRoot, "*.cs"),
             RootAbsoluteCsMarkup,
             RootAbsoluteNavigateTo);
+
+        AssertNoViolations(violations);
+    }
+
+    /// <summary>
+    /// Verifies that no <c>Validation_…|…</c> pipe payload in any of the productive projects
+    /// (<c>FinanceManager.Domain</c>, <c>FinanceManager.Application</c>, <c>FinanceManager.Infrastructure</c>,
+    /// <c>FinanceManager.Shared</c>, <c>FinanceManager.Web</c>) embeds a root-absolute internal route
+    /// (<c>/list/…</c>, <c>/card/…</c>, <c>/reports/…</c>, <c>/api/…</c>). These payloads travel as
+    /// data through the API into dynamically rendered hrefs, so the same PathBase-ignoring failure
+    /// class applies even though they never appear as markup literals (issue #702). Both
+    /// <c>*.cs</c> and <c>*.razor</c> files are scanned because razor markup and <c>@code</c>
+    /// blocks can carry the same payload literals (e.g. <c>ValidationResultPanel.razor</c>).
+    /// </summary>
+    [Fact]
+    public void ValidationPayloads_ShouldNotContainRootAbsoluteInternalRoutes()
+    {
+        var repoRoot = GetRepoRoot();
+        var violations = new List<string>();
+        foreach (var project in ValidationPayloadProjects)
+        {
+            var projectRoot = Path.Combine(repoRoot, project);
+            violations.AddRange(ScanFiles(
+                repoRoot,
+                EnumerateSourceFiles(projectRoot, "*.cs", "*.razor"),
+                RootAbsoluteValidationPayload));
+        }
 
         AssertNoViolations(violations);
     }
@@ -292,6 +346,55 @@ public sealed class RazorRootAbsolutePathTests
             Assert.False(
                 codeScanPatterns.Any(pattern => pattern.IsMatch(line)),
                 $"A *.cs guard pattern matched an allowed construct: {line}");
+        }
+    }
+
+    /// <summary>
+    /// Self-test for the validation-payload guard pattern: root-absolute internal routes inside
+    /// <c>Validation_…|…</c> payloads must be matched, while the corrected relative form, plain
+    /// fachliche pipe parameters (names, dates) and external API paths must produce no match.
+    /// </summary>
+    [Fact]
+    public void ValidationPayloadGuardPattern_ShouldMatchViolationVectors_AndRejectAllowedConstructs()
+    {
+        var violations = new[]
+        {
+            "messages.Add(new(\"X\", \"Warning\", $\"Validation_PRELIMINARY_POSTINGS_WILL_BE_REVERSED|/list/postings/account/{id}\", …));",
+            "var msg = \"Validation_SOME_KEY|/card/accounts/1234\"",
+            "var msg = \"Validation_X|/reports/postings\"",
+            "var msg = \"Validation_X| /list/postings/account/1234\"",
+            // Root-absolute internal route in a later pipe segment, not the first one.
+            "var msg = $\"Validation_X|{name}|/list/postings/account/{id}\"",
+            "var msg = $\"Validation_X|{name}|{date:d}|/card/accounts/{id}\"",
+            // Same shape as it appears inside a razor @code block or markup attribute.
+            "<a href=\"@BuildLink(\"Validation_X|{name}|/list/postings\")\">"
+        };
+
+        foreach (var violation in violations)
+        {
+            Assert.True(
+                RootAbsoluteValidationPayload.IsMatch(violation),
+                $"The validation-payload guard pattern did not match the violation vector: {violation}");
+        }
+
+        var allowed = new[]
+        {
+            // Corrected application-relative payload (the fix of issue #702).
+            "messages.Add(new(\"X\", \"Warning\", $\"Validation_PRELIMINARY_POSTINGS_WILL_BE_REVERSED|list/postings/account/{id}\", …));",
+            // Plain fachliche pipe parameters: names, dates, amounts.
+            "var msg = $\"Validation_SAVINGSPLAN_DUE|{plan.Name}|{effectiveDue:d}\"",
+            "var msg = \"Validation_ENTRY_NO_CONTACT\"",
+            // External API paths of external services are not validation payloads.
+            "var url = $\"/api/v3/PublicHolidays/{year}/{countryCode}\"",
+            // Payloads whose parameter merely contains the word list/card without a leading slash.
+            "var msg = \"Validation_X|card summary missing\""
+        };
+
+        foreach (var line in allowed)
+        {
+            Assert.False(
+                RootAbsoluteValidationPayload.IsMatch(line),
+                $"The validation-payload guard pattern matched an allowed construct: {line}");
         }
     }
 
