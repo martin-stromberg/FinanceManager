@@ -1,0 +1,110 @@
+Umgebungsaufnahme für die Inventory-Testläufe
+
+Die Versionen wurden erstmals bei Teststart (2026-12-16T19:01:43+01:00) erfasst und nach Abschluss des E2E-Laufs erneut ausgegeben. Zwischen Build/Teststart und dieser Datei wurden keine SDK-/Node-Installationen geändert.
+Zeitpunkt dieser Datei: 2026-12-16T19:43:52+01:00
+
+## git branch --show-current
+task/issue-584-cb11120c5d0e47a9b656333674719cde-fix-storno-von-wertpapier-post
+Exit-Code: 0
+
+## git rev-parse HEAD
+4889d33c06d9d3c2005e645ef8ca971c8fa8a41d
+Exit-Code: 0
+
+## git log -1 --format=%H%n%s%n%cI
+4889d33c06d9d3c2005e645ef8ca971c8fa8a41d
+fix: Storno kontoloser Buchungsposten absichern
+2026-12-16T08:11:16+01:00
+Exit-Code: 0
+
+## git status --short
+?? Docs/features/task-issue-584-cb11120c5d0e47a9b656333674719cde-fix-storno-von-wertpapier-post/
+Exit-Code: 0
+
+## dotnet --info
+.NET SDK:
+ Version:           11.0.101
+ Commit:            d203efbcc9
+ Workload version:  11.0.100.1
+ MSBuild version:   18.12.4-1.26569.104+d203efbcc
+
+Runtime Environment:
+ OS Name:     Windows
+ OS Version:  10.0.26300
+ OS Platform: Windows
+ RID:         win-x64
+ Base Path:   C:\Program Files\dotnet\sdk\11.0.101
+
+.NET workloads installed:
+ [android]
+   Installationsquelle: SDK 11.0.100, VS 18.13.12511.8
+   Manifestversion:    37.2.31/11.0.100
+   Manifestpfad:       C:\Program Files\dotnet\sdk-manifests\11.0.100\microsoft.net.sdk.android\37.2.31\WorkloadManifest.json
+   Installationstyp:              Msi
+
+ [ios]
+   Installationsquelle: SDK 11.0.100, VS 18.13.12511.8
+   Manifestversion:    27.2.11039/11.0.100
+   Manifestpfad:       C:\Program Files\dotnet\sdk-manifests\11.0.100\microsoft.net.sdk.ios\27.2.11039\WorkloadManifest.json
+   Installationstyp:              Msi
+
+ [maccatalyst]
+   Installationsquelle: SDK 11.0.100, VS 18.13.12511.8
+   Manifestversion:    27.2.11039/11.0.100
+   Manifestpfad:       C:\Program Files\dotnet\sdk-manifests\11.0.100\microsoft.net.sdk.maccatalyst\27.2.11039\WorkloadManifest.json
+   Installationstyp:              Msi
+
+ [maui-windows]
+   Installationsquelle: SDK 11.0.100, VS 18.13.12511.8
+   Manifestversion:    11.0.0/11.0.100
+   Manifestpfad:       C:\Program Files\dotnet\sdk-manifests\11.0.100\microsoft.net.sdk.maui\11.0.0\WorkloadManifest.json
+   Installationstyp:              Msi
+
+Für die Verwendung von workload sets bei der Installation neuer Manifeste konfiguriert.
+
+Host:
+  Version:      11.0.1
+  Architecture: x64
+  Commit:       d203efbcc9
+
+.NET SDKs installed:
+  11.0.101 [C:\Program Files\dotnet\sdk]
+
+.NET runtimes installed:
+  Microsoft.AspNetCore.App 8.0.34 [C:\Program Files\dotnet\shared\Microsoft.AspNetCore.App]
+  Microsoft.AspNetCore.App 9.0.23 [C:\Program Files\dotnet\shared\Microsoft.AspNetCore.App]
+  Microsoft.AspNetCore.App 10.0.16 [C:\Program Files\dotnet\shared\Microsoft.AspNetCore.App]
+  Microsoft.AspNetCore.App 11.0.1 [C:\Program Files\dotnet\shared\Microsoft.AspNetCore.App]
+  Microsoft.NETCore.App 8.0.34 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]
+  Microsoft.NETCore.App 9.0.23 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]
+  Microsoft.NETCore.App 10.0.16 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]
+  Microsoft.NETCore.App 11.0.1 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]
+  Microsoft.WindowsDesktop.App 8.0.34 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]
+  Microsoft.WindowsDesktop.App 9.0.23 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]
+  Microsoft.WindowsDesktop.App 10.0.16 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]
+  Microsoft.WindowsDesktop.App 11.0.1 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]
+
+Other architectures found:
+  x86   [C:\Program Files (x86)\dotnet]
+    registered at [HKLM\SOFTWARE\dotnet\Setup\InstalledVersions\x86\InstallLocation]
+
+Environment variables:
+  Not set
+
+global.json file:
+  D:\Repositories\softwareschmiede\cb11120c-5d0e-47a9-b656-333674719cde\global.json
+
+Learn more:
+  https://aka.ms/dotnet/info
+
+Download .NET:
+  https://aka.ms/dotnet/download
+Exit-Code: 0
+
+## node --version
+v24.15.0
+Exit-Code: 0
+
+## npm.cmd --version
+11.10.0
+Exit-Code: 0
