@@ -1,10 +1,12 @@
 ← [Zurück zur Übersicht](index.md)
 
-# Konten und Buchungen — Technischer Ablauf: Bankkonto-Detailansicht
+# Konten und Buchungen — Technischer Ablauf
 
 ## Übersicht
 
 Die Bankkonto-Karte (`card/accounts/{id}`, `BankAccountCardViewModel`) nutzt die erweiterte generische Karteninfrastruktur: `CardRecord.Rows` strukturiert das Stammdatenpanel (Feld-Icons als Leading-Icons innerhalb der Eingabefeld-Box), `BaseCardViewModel.InfoBoxes` trägt die typisierten Info-Boxen — die titellose Kennzahl-Box (`KeyValueInfoBox` mit `TitleResourceKey = string.Empty`) und „Symbol" (`SymbolInfoBox`, zentriert) —, und der `AggregateBarChartViewModel` läuft im `ChartDataKind.SingleSeriesFromSplit`-Modus gegen den Split-Aggregat-Endpunkt (zwölf-Monats-Jahresfenster mit Netto-Balken, Panel-Darstellung, Summen-Kacheln, mobile Balkenausdünnung ohne Scrollbalken). Hinzu kommt der änderbare `AccountType` mit UI-Sicherheitsabfrage und serverseitigem Guard. Alle Erweiterungen sind opt-in — die übrigen Karten-ViewModels bleiben auf dem `SingleSeries`-/Flachlayout-Vertrag; `MultiSeries` bleibt im Vertrag, wird derzeit aber nicht verwendet.
+
+Unabhängig davon zentralisiert `PostingReversalService` die Stornierung vollständiger Buchungsgruppen für UI, REST-API und MCP. Er löst den Besitzer über alle vorhandenen Referenzen der Gruppe auf, validiert die Bankbuchung als Grundlage des Abstimmungsentwurfs und sichert die endgültige Zustandsänderung atomar gegen gleichzeitige Doppelstornos ab.
 
 ## Ablauf
 
@@ -67,6 +69,53 @@ flowchart TD
 
 `FmAccountsManageHandler.UpdateAsync` liest `accountType` (optional, Default = gespeicherter Typ) und `confirmAccountTypeChange` (Default `false`). Ändert sich der Typ, wird zusätzlich das Schreibrecht des **Ziel**-Scopes geprüft (`RequireRecordWritableAsync` mit `McpRecordContext.AccountTypeValue = neuer Typ`). Der Handler reicht Typ und Flag an `IAccountService.UpdateAsync`; die Änderung landet als `AccountType`-Eintrag in der `McpAuditFieldChange`-Liste. Eine abgelehnte Regeländerung (`InvalidOperationException`) wird als `Err_Mcp_InvalidArguments` beantwortet.
 
+### 6. Stornierung einer vollständigen Buchungsgruppe
+
+Der Storno-Pfad wird über die Ribbon-Aktion `Reverse`/`Stornieren` in `PostingsCardViewModel`, über `POST /api/postings/{id}/reverse` oder über das genehmigungspflichtige MCP-Werkzeug `fm_posting_reverse` ausgelöst. Alle drei Einstiege benutzen denselben `IPostingReversalService`; die eigentliche Fachlogik liegt ausschließlich in `PostingReversalService`.
+
+#### 6.1 Validierung und Besitzerauflösung
+
+1. `CanReverseAsync` lädt den angefragten `Posting`-Datensatz. Fehlt er, liefert die Methode `ReversalValidationDto(false, …)` mit `ReversalValidationErrorKind.NotFound` statt einer Ausnahme.
+2. `GetRelatedPostingsAsync` ergänzt alle Datensätze mit derselben nicht-leeren `GroupId`. Ein Datensatz mit `GroupId == Guid.Empty` bleibt eine einelementige Gruppe.
+3. `ResolveGroupOwnersAsync` sammelt die `OwnerUserId` aller `Account`-, `Security`-, `Contact`- und `SavingsPlan`-Entitäten, die vom angefragten Posten oder einem Gruppenmitglied referenziert werden — fail-closed: Jede nicht-leere Referenz muss auf eine existierende Zielentität auflösbar sein; eine nicht mehr vorhandene Zielentität setzt `HasUnresolvableReferences`, statt still übersprungen zu werden. Vorhandene archivierte/inaktive Entitäten liefern weiterhin ihren Besitzer.
+4. Nicht vollständig auflösbare Referenzen oder gar kein auflösbarer Besitzer erzeugen `OwnerNotResolvable`; mehrere distinkte auflösbare Besitzer erzeugen `InconsistentOwners`; ein eindeutiger fremder Besitzer erzeugt `NotAuthorized`. Dadurch können kontolose Security-, Contact- und SavingsPlan-Postings validiert werden, ohne dass ihr fehlender `AccountId`-Wert eine Ausnahme auslöst, und eine nicht vollständig prüfbare Gruppe kann niemals die Mutation aller ihrer Mitglieder autorisieren.
+5. Danach prüft `CanReverseAsync` den Storno-Zustand (`AlreadyReversed`, `IsReversal`, `PartiallyReversedGroup`). `ResolveReversalStatementDraftSource` muss abschließend ein `PostingKind.Bank` mit `AccountId` in der Originalgruppe finden; sonst lautet die Fehlerart `NoBankDraftSource`.
+6. Jede negative Rückgabe enthält aktuell genau eine menschenlesbare Meldung und die indexgleiche Art in `ErrorKinds`. `PostingsController.ValidateReversal` gibt das DTO als HTTP `200` zurück, sodass fachliche Fälle nicht als Serverfehler erscheinen — normalisiert dabei aber die existenz- und besitzklassifizierten Ergebnisse (`NotFound`/`NotAuthorized`/`OwnerNotResolvable`/`InconsistentOwners`) zu einer einheitlichen negativen Antwort mit generischem Text und `ErrorKinds = [NotFound]`, damit keine Existenz-, Besitz- oder Integritätsdetails erprobbar sind; nur fachliche Validierungsfehler eines verifizierbar eigenen Postens behalten ihr Detail.
+
+#### 6.2 Ausführung und atomare Beanspruchung
+
+1. `ReversePostingAsync` lädt zunächst den Posten und dessen Gruppe zur Berechtigungsvorprüfung. Genau ein auflösbarer, aber abweichender Besitzer führt unmittelbar zu `PostingReversalTargetNotVerifiableException`; gemischte Besitzer werden absichtlich der Validierung überlassen und dort fail-closed mit derselben Ausnahme abgelehnt — Existenz und Besitz teilen bewusst eine ununterscheidbare Fehlerrepräsentation.
+2. Anschließend läuft dieselbe `CanReverseAsync`-Prüfung. `AlreadyReversed` wird als typsichere `PostingAlreadyReversedException` weitergegeben, alle übrigen Validierungsfehler als `InvalidOperationException`.
+3. Erst nach erfolgreicher Validierung beginnt eine Transaktion mit `IsolationLevel.ReadCommitted`. Die dort erneut abgefragten Entitäten kommen wegen der EF-Core-Identity-Map aus demselben Tracking-Kontext; ihre Zustandsprüfungen sind defensive Assertions und keine frische Concurrency-Kontrolle.
+4. Für jedes Original erzeugt `CreateReversalPosting` eine Gegenbuchung mit negiertem `Amount`, negierter `Quantity`, denselben Referenzen und `REVERSAL:`-Betreff. Alle Gegenbuchungen teilen eine neue `GroupId` und werden über `SetReversalFor` mit ihrem Original verbunden.
+5. `ClaimOriginalPostingForReversalAsync` markiert die Originalposten in deterministischer ID-Reihenfolge. Bei relationalen Providern führt es zusätzlich ein guardiertes `ExecuteUpdateAsync` mit `ReversedByPostingId == null` aus. Nur die Transaktion, die die Zeile zuerst von „nicht storniert“ auf „storniert“ ändert, erhält eine aktualisierte Zeile; der Verlierer eines gleichzeitigen Rennens löst `PostingAlreadyReversedException` aus und wird vollständig zurückgerollt.
+6. `ResolveReversalStatementDraftSource` wählt danach die Bankbuchung der Originalgruppe. `CreateReversalStatementDraftAsync` spiegelt deren Konto, Betrag, Datum, Betreff, Empfänger und Beschreibung und übernimmt gruppenbasiert Contact-, SavingsPlan- und Security-Zuordnungen inklusive absoluter Fee-/Tax-Summen.
+7. Die Aggregate jeder Gegenbuchung werden über `IPostingAggregateService.UpsertForPostingAsync` aktualisiert. Bei mindestens einem Security-Posting invalidiert der Service anschließend den Portfolio-Analyse-Cache des Ausführers über `IPortfolioAnalysisReportCacheService.InvalidateCacheAsync` **vor** dem Commit innerhalb derselben Transaktion — ein Cache-Fehler oder Abbruch rollt damit die gesamte Storno-Transaktion zurück, statt ein dauerhaftes Storno mit Fehlerstatus zu hinterlassen. Der Commit ist bewusst die letzte Operation des Transaktionsblocks.
+
+```mermaid
+flowchart TD
+    A[Reverse angefragt] --> B[Berechtigungsvorprüfung]
+    B --> C{Besitzerlage}
+    C -- Eindeutig fremd --> X[PostingReversalTargetNotVerifiableException]
+    C -- Sonst --> D[CanReverseAsync]
+    D --> E{Fachlich zulässig?}
+    E -- Nein --> F[ReversalValidationDto mit ErrorKinds]
+    E -- Ja --> G[Transaktion beginnen]
+    G --> H[Gegenbuchungen erzeugen]
+    H --> I[Guardierte Original-Claims]
+    I --> J{Alle Claims erfolgreich?}
+    J -- Nein --> K[Rollback als AlreadyReversed]
+    J -- Ja --> L[Draft und Aggregate schreiben]
+    L --> M[Cache invalidieren, dann Commit — beides in derselben Transaktion]
+```
+
+#### 6.3 REST- und MCP-Abbildung
+
+- `PostingsController.ReversePosting` bildet `PostingReversalTargetNotVerifiableException` auf HTTP `404` (Existenznormalisierung: fehlende, fremde und nicht vollständig verifizierbare Posten sind ununterscheidbar), `PostingAlreadyReversedException` auf HTTP `409` und übrige `InvalidOperationException` auf HTTP `400` ab. Die Erkennung erfolgt typsicher über den Ausnahmetyp — nicht über Textbestandteile der frei umformulierbaren Meldung —, sodass Umformulierungen oder Lokalisierung der Meldung die Statusabbildung nicht verändern können. `ValidateReversal` dampft die existenz- und besitzklassifizierten Ergebnisse (`NotFound`/`NotAuthorized`/`OwnerNotResolvable`/`InconsistentOwners`) auf eine einheitliche negative Antwort mit `errorKinds: [NotFound]` ein.
+- `PostingsCardViewModel.ReverseAsync` ruft `IApiClient.Postings_ReverseAsync`. Bei Erfolg navigiert die Karte zum ersten Eintrag von `CreatedReversalIds`; bei einem Fehler bleibt sie auf dem ursprünglichen Posten und zeigt den API-Fehlertext.
+- `FmPostingReverseHandler` führt `CanReverseAsync` sowohl beim Einreihen der Genehmigung (`ValidateRequestAsync`) als auch erneut bei der Ausführung aus. Die Klassifikation der Validierung nutzt ausschließlich `ErrorKinds`: `NotFound`/`NotAuthorized`/`OwnerNotResolvable`/`InconsistentOwners` → `Err_TargetGone`, `AlreadyReversed` → `Err_AlreadyReversed`; nur fachliche Validierungsfehler eines verifizierbar eigenen Postens (z. B. `NoBankDraftSource`) → `Err_ValidationFailed`.
+- Während einer genehmigten MCP-Ausführung werden gestufte Audit-Daten bei jeder Fehlerausnahme verworfen. Eine nachträglich auftretende `PostingReversalTargetNotVerifiableException` wird als `Err_TargetGone` klassifiziert; eine `PostingAlreadyReversedException` als `Err_AlreadyReversed`, unabhängig davon, ob der Zustand bereits bei der Vorprüfung oder erst durch ein Concurrency-Rennen erkannt wird.
+
 ## Fehlerbehandlung
 
 | Fehlerfall | Behandlung |
@@ -78,3 +127,9 @@ flowchart TD
 | Vormonat ohne Daten oder Summe 0 | `PreviousMonth*` = `null` → kein Vergleichstext; Vormonatsbetrag 0 → Differenz ohne Prozentangabe (keine Division durch 0) |
 | Symbol-Upload scheitert (Größe, Content-Policy, Netzwerk) | `OnUploadFailedAsync` bzw. Fehler aus `ValidateSymbolAsync` → `SetError("Err_Symbol_UploadFailed", …)` auf der Karten-Fehlerzeile; `AssignNewSymbolAsync`-Fehler → `Err_Symbol_AssignFailed` |
 | Bestätigungsdialoge in den Einstellungen deaktiviert | `ConfirmAsync` liefert sofort `true`; das Flag wird trotzdem gesetzt — die serverseitige Regel bleibt erfüllt |
+| Storno: kein/uneindeutiger Besitzer | `CanReverseAsync` liefert `IsValid=false` mit `OwnerNotResolvable`/`InconsistentOwners`; die Ausführung bricht vor der Transaktion ohne Datenänderung ab. REST bildet diese Existenz-/Besitzklassen wie fehlende oder fremde Postings einheitlich auf HTTP 404 ab (Existenznormalisierung), MCP auf `Err_TargetGone` |
+| Storno: fehlende Bankbuchung | `CanReverseAsync` liefert `IsValid=false` mit `NoBankDraftSource`; die Ausführung bricht vor der Transaktion ohne Datenänderung ab und wird als HTTP 400 gemappt (fachliche Validierungsablehnung eines verifizierbar eigenen Postens) |
+| Storno durch eindeutig fremden Besitzer | Berechtigungsvorprüfung wirft `PostingReversalTargetNotVerifiableException` → HTTP 404 beim REST-Aufruf (Existenznormalisierung); im MCP-Ausführungspfad werden gestufte Audit-Daten verworfen und `Err_TargetGone` gemeldet |
+| Storno eines bereits stornierten Postens | Validierung meldet `AlreadyReversed`; Ausführung wirft `PostingAlreadyReversedException`. REST bildet den bereits-stornierten Zustand auf HTTP 409 ab, MCP auf `Err_AlreadyReversed` |
+| Gleichzeitige Stornos desselben Postens | Das guardierte `ExecuteUpdateAsync` kann die Zeile nur einmal beanspruchen; der Verlierer erhält `PostingAlreadyReversedException`, seine Transaktion wird vollständig zurückgerollt |
+| Bankbuchung verschwindet oder Gruppe ändert sich nach der Validierung | `CreateReversalStatementDraftAsync` behält eine defensive `InvalidOperationException`; die Ausführung wird zurückgerollt und erzeugt keinen Teilstorno |

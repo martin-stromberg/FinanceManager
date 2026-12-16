@@ -74,16 +74,16 @@
             var username = _model.Username.Trim();
             var password = _model.Password;
             var result = await JS.InvokeAsync<AuthJsResult>("fmAuthLogin", username, password);
-            if (!result.ok)
+            if (!result.Ok)
             {
-                var isRateLimited = result.status == StatusCodes.Status429TooManyRequests
-                    || string.Equals(result.code, LoginRateLimitedErrorCode, StringComparison.Ordinal)
-                    || string.Equals(result.error, LoginRateLimitedErrorCode, StringComparison.Ordinal);
+                var isRateLimited = result.Status == StatusCodes.Status429TooManyRequests
+                    || string.Equals(result.Code, LoginRateLimitedErrorCode, StringComparison.Ordinal)
+                    || string.Equals(result.Error, LoginRateLimitedErrorCode, StringComparison.Ordinal);
                 _error = isRateLimited
                     ? Localizer["Error_LoginRateLimited"]
-                    : string.IsNullOrWhiteSpace(result.error)
+                    : string.IsNullOrWhiteSpace(result.Error)
                         ? Localizer["Error_LoginFailed"]
-                        : result.error;
+                        : result.Error;
             }
             else
             {
@@ -108,13 +108,5 @@
 
         [Required, MinLength(6)]
         public string Password { get; set; } = string.Empty;
-    }
-
-    private sealed class AuthJsResult
-    {
-        public bool ok { get; set; }
-        public int status { get; set; }
-        public string? code { get; set; }
-        public string? error { get; set; }
     }
 }

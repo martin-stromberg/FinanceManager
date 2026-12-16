@@ -8,4 +8,12 @@ namespace FinanceManager.Shared.Dtos.Postings;
 /// <returns>The result.</returns>
 public sealed record ReversalValidationDto(
     bool IsValid,
-    IReadOnlyList<string> Errors);
+    IReadOnlyList<string> Errors)
+{
+    /// <summary>
+    /// Machine-readable error kinds, index-aligned with <see cref="Errors"/>. Additive contract
+    /// member: older payloads without this property deserialize to an empty list, and consumers
+    /// must treat a missing/empty list as "unclassified" rather than as a specific kind.
+    /// </summary>
+    public IReadOnlyList<ReversalValidationErrorKind> ErrorKinds { get; init; } = [];
+}

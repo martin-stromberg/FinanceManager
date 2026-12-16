@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 
 namespace FinanceManager.Tests.E2E;
 
@@ -42,9 +43,10 @@ public sealed class SessionExpiryProbe(SessionExpiryWebAppFixture fixture, IPage
     public async Task<ApiObservation> ExpectApiAsync(string path, long afterSequence, Guid userId, int status = 200)
     {
         var deadline = DateTimeOffset.UtcNow.AddSeconds(15);
+        var expectedPath = ToDiagnosticPath(path);
         while (DateTimeOffset.UtcNow < deadline)
         {
-            var entry = fixture.ReadObservations().Where(e => e.Sequence > afterSequence && e.Path == path)
+            var entry = fixture.ReadObservations().Where(e => e.Sequence > afterSequence && e.Path == expectedPath)
                 .OrderBy(e => e.Sequence).FirstOrDefault();
             if (entry is not null)
             {
@@ -56,6 +58,31 @@ public sealed class SessionExpiryProbe(SessionExpiryWebAppFixture fixture, IPage
             await Task.Delay(200);
         }
         throw new TimeoutException($"No server API request for {path} after sequence {afterSequence}. URL: {page.Url}. Log: {fixture.ObservationPath}");
+    }
+
+    // RequestLoggingMiddleware deliberately redacts identifier segments before writing diagnostics.
+    // Apply the same non-sensitive path-class normalization here; comparing concrete GUIDs can never
+    // match the server's privacy-preserving observations.
+    private static string ToDiagnosticPath(string path)
+    {
+        var segments = path.Split('/');
+        for (var index = 0; index < segments.Length; index++)
+        {
+            if (Guid.TryParse(segments[index], out _))
+            {
+                segments[index] = "{guid}";
+            }
+            else if (segments[index].Length > 0 && segments[index].All(char.IsDigit))
+            {
+                segments[index] = "{id}";
+            }
+            else if ((index > 0 && segments[index - 1].Equals("linked-ibans", StringComparison.OrdinalIgnoreCase))
+                || Regex.IsMatch(segments[index], @"^[a-z]{2}[0-9]{2}[a-z0-9]{11,30}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            {
+                segments[index] = "{iban}";
+            }
+        }
+        return string.Join('/', segments);
     }
 
     /// <summary>Reads the current browser JWT expiration and fingerprint, never mutating cookies.</summary>

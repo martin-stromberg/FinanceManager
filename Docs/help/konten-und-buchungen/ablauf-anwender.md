@@ -38,9 +38,18 @@ Der Anwender ist angemeldet und besitzt ein bestehendes Bankkonto. Für die Verg
 
 > **Hinweis:** Ohne Vergleichsdaten aus dem Vormonat steht in der Box „Keine Vergleichsdaten"; einzelne Monatswerte ohne Buchungen erscheinen als „–". Monate ohne Buchungen zeigen im Diagramm einen Balken mit dem Wert null; auf schmalen Bildschirmen werden weniger Monatsbalken eingeblendet, damit kein Scrollbalken entsteht. Positive und negative Werte sind farblich gekennzeichnet.
 
+### 4. Eine Buchung stornieren
+
+1. Die Karte der gewünschten Buchung öffnen — zum Beispiel aus der Postenliste eines Kontos, Kontakts, Sparplans oder Wertpapiers.
+2. Im Menüband in der Gruppe „Aktionen“ die Aktion „Stornieren“ wählen.
+3. Bei Erfolg öffnet die Anwendung die Karte der erzeugten Gegenbuchung. Die ursprüngliche Buchung und alle weiteren Posten derselben Buchungsgruppe sind storniert; zu jedem Posten existiert eine Gegenbuchung mit umgekehrtem Vorzeichen.
+4. Ist die Stornierung nicht möglich, bleibt die bisherige Karte geöffnet und eine Fehlermeldung erklärt den Grund. Es entsteht dann keine Gegenbuchung und kein Teilstorno.
+
+> **Hinweis:** Bei bereits stornierten Buchungen und bei Gegenbuchungen ist „Stornieren“ deaktiviert. Wertpapier-, Kontakt- und Sparplanposten ohne eigenes Bankkonto können storniert werden, wenn ihre Buchungsgruppe eine Bankbuchung enthält. Eine einzeln stehende Istmeldung eines Sparplans ohne Kontobewegung erfüllt diese Voraussetzung nicht und wird daher abgelehnt.
+
 ## Ergebnis
 
-Der Anwender sieht die Kontokarte mit Stammdatenpanel, der titellosen Kennzahl-Box und der Box „Symbol" sowie dem Diagramm „Ergebnisse" mit den Jahressummen-Kacheln; Typwechsel und Bildzuordnung sind gespeichert und wirken überall, wo das Konto auftaucht.
+Der Anwender sieht die Kontokarte mit Stammdatenpanel, der titellosen Kennzahl-Box und der Box „Symbol" sowie dem Diagramm „Ergebnisse" mit den Jahressummen-Kacheln; Typwechsel und Bildzuordnung sind gespeichert und wirken überall, wo das Konto auftaucht. Nach einer erfolgreichen Stornierung sind Original- und Gegenbuchungen nachvollziehbar miteinander verknüpft.
 
 ## Barrierefreiheit
 
