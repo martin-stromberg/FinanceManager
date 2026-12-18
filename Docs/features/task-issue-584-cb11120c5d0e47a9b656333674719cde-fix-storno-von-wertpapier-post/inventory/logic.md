@@ -10,7 +10,7 @@ Datei: `FinanceManager.Web/ViewModels/Postings/Common/PostingsCardViewModel.cs`
 | `BuildCardRecordsAsync(PostingServiceDto p)` | `private` | Erzeugt die sichtbaren Kartenfelder inklusive Enum-Übersetzungen und Markierungen (Zeilen 83–115). |
 | `GetRibbonRegisterDefinition(IStringLocalizer localizer)` | `protected override` | Erzeugt die Ribbon-Gruppen `Navigation`, `Actions` und `Linked` in dieser Reihenfolge (Zeilen 117–155). |
 | `ReloadAsync()` | `public override` | Lädt die aktuelle Buchung erneut (Zeilen 188–193). |
-| `ReverseAsync()` | `private` | Ruft derzeit direkt `IApiClient.Postings_ReverseAsync(Id)` auf, ohne `IConfirmationService` oder Browser-Dialog. Bei Erfolg navigiert das ViewModel über `RaiseUiActionRequested("NavigateToPosting", reversalId)` zur ersten erzeugten Storno-Buchung; ohne erzeugte ID wird neu geladen. Fehler landen in `SetError` (Zeilen 195–230). |
+| `ReverseAsync()` | `private` | **Stand nach Implementierung (uncommitted):** Setzt zunächst eine `Interlocked.CompareExchange`-Reentrancy-Sperre (`_reverseInProgress`), ruft dann `ConfirmationService.ConfirmAsync` mit `ConfirmationRequest` (`Confirmation_ReversePosting_Title`/`_Message`, `ContextId` `ReversePosting:{Id}`, `Severity.Warning`) auf. Bei `false` endet die Methode ohne API-Aufruf und ohne Zustandsänderung. Erst nach Bestätigung werden `Loading` gesetzt und `IApiClient.Postings_ReverseAsync(Id)` aufgerufen. Bei Erfolg navigiert das ViewModel über `RaiseUiActionRequested("NavigateToPosting", reversalId)` zur ersten erzeugten Storno-Buchung; ohne erzeugte ID wird neu geladen. **`ReversalResultDto.StatementDraftId` wird im Ist-Stand nicht ausgewertet.** Fehler landen in `SetError` (Zeilen 199–244). |
 
 Ribbon-Befund:
 
@@ -88,7 +88,7 @@ Datei: `FinanceManager.Web/Components/Shared/ConfirmationDialogHost.razor`
 | `OnConfirmationChanged(...)` | Fordert über `InvokeAsync(StateHasChanged)` ein Re-Rendering an (Zeilen 16–19). |
 | `Dispose()` | Entfernt das Event-Abonnement (Zeilen 21–24). |
 
-Der Host ist auf `CardPage.razor` innerhalb des Seitenmarkups, aber außerhalb des eigentlichen Karteninhalts eingebunden (Zeile 41). Weitere Host-Einbindungen existieren in `ListPage.razor` (Zeile 57), `Home.razor` (Zeile 90) und `ReportDashboard.razor` (Zeile 31).
+Der Host war ursprünglich auf `CardPage.razor` innerhalb von `.card-page-content` eingebunden (Zeile 41). **Stand nach Implementierung (uncommitted):** Er wurde an das Ende des äußeren Containers verlegt — außerhalb von `.card-page-content` —, weil das dortige `backdrop-filter` einen Containing-Block für `position:fixed`-Nachfahren errichtet und der viewport-weite Abdunkelungs-Layer sonst auf die Panel-Grenzen beschnitten würde, sodass Klicks außerhalb des Panels das Overlay nicht mehr schließen würden (`CardPage.razor`:88–92 mit erläuterndem Kommentar). Weitere Host-Einbindungen existieren in `ListPage.razor` (Zeile 57), `Home.razor` (Zeile 90) und `ReportDashboard.razor` (Zeile 31).
 
 ## `ConfirmDialog.razor`
 Datei: `FinanceManager.Web/Components/Shared/ConfirmDialog.razor`
@@ -137,3 +137,32 @@ Datei: `FinanceManager.Web/ViewModels/Setup/SetupProfileViewModel.cs`
 | Mapping beim Speichern | intern | Überträgt `Model.ShowConfirmations` in `UserProfileSettingsUpdateRequest` (Zeilen 129–132). |
 | Cache-Invalidierung | intern | Ruft nach erfolgreichem Speichern `ConfirmationService.InvalidateCacheAsync()`, wenn sich `ShowConfirmations` geändert hat (Zeilen 137–143). |
 | Dirty-Erkennung | intern | Berücksichtigt `ShowConfirmations` als Teil der Profiländerungen (Zeilen 232–235). |
+
+## `CardPage.razor` — Navigations- und Neulade-Verhalten (ergänzt in der Aktualisierung 2026-12-18)
+Datei: `FinanceManager.Web/Components/Pages/CardPage.razor`
+
+| Methode / Stelle | Sichtbarkeit | Kurzbeschreibung |
+|------------------|-------------|------------------|
+| `[Parameter] Kind/SubKind/Id` plus `[SupplyParameterFromQuery] Back/Prefill` | `public` | Die Seite liest bereits zwei Query-Parameter (`back`, `prefill`) — etabliertes Muster für die Übergabe von Zusatzinformationen über die Navigations-URL (Zeilen 98–103). |
+| `OnParametersSetAsync()` | `protected override` | Läuft bei jeder Parameteränderung erneut — auch bei Navigation innerhalb derselben Route (z. B. `card/postings/{alt}` nach `card/postings/{neu}`). Sie löst den ViewModel-Typ über `CardViewModelResolver`, erzeugt mit `ActivatorUtilities.CreateInstance` eine **vollständig neue ViewModel-Instanz** und initialisiert sie mit `InitializeAsync(Id)` (Zeilen 438–458). In-Memory-Zustände des vorherigen ViewModels (z. B. das Storno-Ergebnis) gehen dabei verloren. |
+| `OnUiActionRequested` — Fall `"NavigateToPosting"` | `private` | Navigiert zu `card/postings/{payload}` — anwendungsrelativ (Zeilen 253–258). |
+| `OnUiActionRequested` — Fall `"OpenStatementDraft"` | `private` | Übergibt das Payload direkt und ungeprüft an `NavigationManager.NavigateTo` (Zeilen 234–236). Bereits produktiv genutzt von `BankAccountCardViewModel` (vorläufige Buchungen). |
+| `OnUiActionRequested` — Fall `"Back"` | `private` | Validiert Payloads gegen `IsSameOriginUri` und eine geschlossene Präfix-Whitelist (`card/`, `list/`, `reports/`); Sonderfall: GUID-Payload auf Statement-Draft-Karten navigiert zur Parent-Entwurfskarte (Zeilen 148–230). |
+| `BuildCardPath(kind, subKind, id, back)` | `private` | Baut anwendungsrelative Kartenpfade inklusive `?back=`-Query (Zeilen 115–121). |
+
+## Kontoauszug-Navigationsmuster im Projekt (ergänzt in der Aktualisierung 2026-12-18)
+
+| Stelle | Muster |
+|--------|--------|
+| `FinanceManager.Web/Components/Pages/Home.razor`:52 | Inhaltlicher Link `<a href>` mit `card/statement-drafts/{FirstDraftId}` und Klasse `alert-link` — anwendungsrelativ, kein führender Slash. |
+| `FinanceManager.Web/ViewModels/Accounts/BankAccountCardViewModel.cs`:616–617 | ViewModel baut `card/statement-drafts/{draftId}?quickEdit=true` und löst `RaiseUiActionRequested("OpenStatementDraft", url)` aus — Query-Parameter als Informationsübergabe über die URL. |
+| `FinanceManager.Web/ViewModels/StatementDrafts/StatementDraftsListViewModel.cs`:61 | `GetNavigateUrl()` liefert `card/statement-drafts/{Id}`. |
+| `FinanceManager.Web/ViewModels/StatementDrafts/StatementDraftEntryItem.cs`:31 | `GetNavigateUrl()` liefert `card/statement-drafts/entries/{Id}?draftId={DraftId}`. |
+| `FinanceManager.Web/Extensions/NavigationManagerExtensions.cs`:78 | `NavigateTo` nach `card/statement-drafts/entries/{gid}`. |
+| `FinanceManager.Web/ViewModels/StatementDrafts/StatementDraftEntryCardViewModel.cs`:529/545/1046 | Rück-/Fallback-Navigation zu `card/statement-drafts/{DraftId}`. |
+| Merge `f3b477e5` (Issue #702, PR #703) | Präzedenzfall „Kontoauszug-Hinweislink anwendungsrelativ auflösen": Normalisierung/Validierung des Linkziels; externe oder malformed Ziele rendern keinen Link; Regressionstests für PathBase- und Root-Hosting. |
+
+## `StatementDraftEntry` — fehlende Posting-Rückreferenz (ergänzt in der Aktualisierung 2026-12-18)
+Datei: `FinanceManager.Domain/Statements/StatementDraft.cs` (ab Zeile 266)
+
+Die Entität besitzt fachliche Zuordnungen (`ContactId`, `SavingsPlanId`, `SecurityId`, `SplitDraftId`) und Buchungsdaten, aber **keine Referenz auf `Posting`**. Der Storno-Entwurf trägt den Hinweis auf die Ausgangsbuchung ausschließlich implizit über `StatementDraft.OriginalFileName` im Format `REVERSAL_{draftSource.Id}` (`PostingReversalService.cs`:503–505), wobei `draftSource` die ursprüngliche **Bankbuchung** der Gruppe ist — nicht die angezeigte Storno-Buchung. Eine serverseitige Ableitung „welcher Entwurf gehört zu dieser Storno-Buchung" ist über den bestehenden API-Vertrag nicht möglich.

@@ -1,4 +1,6 @@
-# Querschnitt: zentrale Bestätigungsinfrastruktur
+# Querschnitt: zentrale Bestätigungsinfrastruktur und Kontoauszug-Link-Konventionen
+
+> Aktualisiert 2026-12-18: Die ursprünglichen Ist-Beschreibungen sind als solche erhalten; jeweils ergänzte „Stand nach Implementierung"-Vermerke dokumentieren den aktuellen uncommitteten Arbeitsstand. Ein neuer Abschnitt am Ende erfasst die projektweiten Konventionen für Kontoauszug-Links/Navigation (Korrekturanforderung).
 
 Die Anforderung betrifft eine projektweite Konvention für destruktive bzw. hochwirksame UI-Aktionen. Diese Datei listet den vorhandenen zentralen Mechanismus, alle gefundenen produktiven `ConfirmAsync`-Verwendungen in `FinanceManager.Web` sowie die Stellen, an denen die Konvention aktuell nicht bzw. noch nicht ausdrücklich vorhanden ist.
 
@@ -6,13 +8,17 @@ Die Anforderung betrifft eine projektweite Konvention für destruktive bzw. hoch
 
 ### `AGENT.md`:34–42
 
-Aktuelle Umsetzung: Der Abschnitt „Weitere projektspezifische Regeln“ enthält Regeln zu Detailseitenaktionen, `@rendermode`, resx-Pflicht, EF-Migrationen, Enum-Tests und relativen Pfaden. Es ist **keine** allgemeine Regel vorhanden, die `IConfirmationService` für Lösch-, Storno-, Archivierungs-, Massenverarbeitungs- oder andere irreversible/hochwirksame UI-Aktionen verbindlich macht.
+Aktuelle Umsetzung (Erstinventur): Der Abschnitt „Weitere projektspezifische Regeln“ enthielt Regeln zu Detailseitenaktionen, `@rendermode`, resx-Pflicht, EF-Migrationen, Enum-Tests und relativen Pfaden. Es war **keine** allgemeine Regel vorhanden.
+
+Stand nach Implementierung (uncommitted): Die Regel ist inzwischen als erster Punkt der „Weiteren projektspezifischen Regeln" vorhanden — verbindliche zentrale Bestätigung über `IConfirmationService.ConfirmAsync` für Lösch-, Storno-, Archivierungs-, Massenverarbeitungs- und sonstige irreversible/hochwirksame Aktionen; Verbot direkter API-Aufrufe ohne Prüfung und nativer Browser-`confirm()`-Dialoge; Verbot des Umgangs der `ShowConfirmations`-Option durch Aufrufer; explizite Ausnahme für dokumentierte Nicht-UI-Freigabemechanismen (MCP-Approvals).
 
 Zugehörige Funktion: projektweite Konvention.
 
 ### `FinanceManager.Web/ViewModels/Postings/Common/PostingsCardViewModel.cs`:198–230
 
-Aktuelle Umsetzung: `ReverseAsync()` prüft nur `Posting == null`, setzt `Loading` und ruft danach direkt `api.Postings_ReverseAsync(Id)` auf. Es erfolgt kein Aufruf von `ConfirmationService.ConfirmAsync`; ein Browser-`confirm()` wird ebenfalls nicht verwendet. Bei Abbruch gibt es derzeit keinen Pfad, weil keine Abfrage existiert.
+Aktuelle Umsetzung (Erstinventur): `ReverseAsync()` prüfte nur `Posting == null`, setzte `Loading` und rief direkt `api.Postings_ReverseAsync(Id)` auf.
+
+Stand nach Implementierung (uncommitted): Die Methode ist migriert — `ConfirmAsync` (`Confirmation_ReversePosting_Title`/`_Message`, `Severity.Warning`) vor dem API-Aufruf, Abbruch ohne Zustandsänderung, `Interlocked`-Reentrancy-Sperre. Es ist der einzige produktive `Postings_ReverseAsync`-Aufruf in `FinanceManager.Web`; ein Browser-`confirm()` existiert weiterhin nicht (Kontrolle im Code-Review bestätigt).
 
 Zugehörige Funktion: Storno aus der Posting-Detailkarte.
 
@@ -399,3 +405,44 @@ Zugehörige Funktion: API-Endpunkt; laut Anforderung ausdrücklich außerhalb de
 Aktuelle Umsetzung: `fm_posting_reverse` ist ein approval-pflichtiges MCP-Tool und läuft nicht synchron über die UI; es nutzt den persistenten Approval-Queue-Mechanismus.
 
 Zugehörige Funktion: MCP-Storno; laut Anforderung ausdrücklich außerhalb des UI-Bestätigungsumfangs.
+
+## Konventionen für Kontoauszug-Links und Navigation (ergänzt 2026-12-18)
+
+Die Korrekturanforderung (Link vom Stornobuchungsdatensatz zum Kontoauszug) betrifft projektweite Konventionen für entitätsbezogene Links. Fundstellen:
+
+### `FinanceManager.Web/Components/Pages/Home.razor`:52
+
+Aktuelle Umsetzung: Inhaltlicher Link `<a href="@($"card/statement-drafts/{_vm.FirstDraftId}")" class="alert-link">` auf den ersten offenen Kontoauszug nach einem Import — anwendungsrelativ, ohne führenden Slash, mit resx-lokalisiertem Text `Import_ShowDetails`.
+
+Zugehörige Funktion: Import-Hinweis auf der Startseite.
+
+### `FinanceManager.Web/ViewModels/Accounts/BankAccountCardViewModel.cs`:616–617
+
+Aktuelle Umsetzung: Nach dem Erzeugen eines Entwurfs für vorläufige Buchungen baut das ViewModel `card/statement-drafts/{draftId}?quickEdit=true` und löst `RaiseUiActionRequested("OpenStatementDraft", url)` aus. Der Handler in `CardPage.razor`:234–236 navigiert das Payload direkt. Query-Parameter (`quickEdit`, `back`, `prefill`, `draftId`) sind das etablierte Mittel, Zusatzinformationen über eine Navigation zu transportieren.
+
+Zugehörige Funktion: Ribbon-Aktion „Vorläufige Buchungen erfassen" (`Ribbon_CreatePreliminaryDraft`).
+
+### `FinanceManager.Web/ViewModels/Postings/Common/PostingsCardViewModel.cs` (Linked-Tab)
+
+Aktuelle Umsetzung: Verknüpfte Entitäten werden als Ribbon-Aktionen in der Gruppe `Ribbon_Group_Linked` angeboten (`OpenAccount`, `OpenContact`, `OpenSavingsPlan`, `OpenSecurity`, `OpenAttachments`) über `RequestOpenLinkedCard` bzw. `RequestOpenAttachments`; deaktiviert, wenn die Referenz fehlt (`Posting?.AccountId == null` usw.). Es existiert keine Ribbon-Aktion und kein Karten-Link zu einem Kontoauszug — das Posting-DTO enthält keinen entsprechenden Bezug.
+
+Zugehörige Funktion: Posting-Detailkarte.
+
+### `FinanceManager.Web/Components/Pages/CardPage.razor`:102–103
+
+Aktuelle Umsetzung: `[SupplyParameterFromQuery]`-Parameter `back` und `prefill` werden seitenweit gelesen; `back` wird gegen `IsSameOriginUri` validiert, bevor er als Rücksprungziel angeboten wird.
+
+Zugehörige Funktion: generische Kartenseite.
+
+### Guard und Präzedenzfall für anwendungsrelative Pfade
+
+Aktuelle Umsetzung: `RazorRootAbsolutePathTests` lehnt root-absolute `href`/`src`-Literale in `*.razor` ab; die Projektregel in `AGENT.md` verbietet root-absolute interne Ziele (`href="/…"`, `NavigateTo("/…")`, `fetch("/…")` u. a.), weil sie `<base href>`/`UsePathBase()` hinter einem Reverse-Proxy ignorieren. Merge-Commit `f3b477e5` (Issue #702, PR #703) ist der direkte Präzedenzfall eines Kontoauszug-Hinweislinks: anwendungsrelative Auflösung, Normalisierung/Validierung des Linkziels, kein Link bei externem oder malformed Ziel, Regressionstests für PathBase- und Root-Hosting.
+
+Zugehörige Funktion: projektweite Link-Konvention.
+
+### Datenfluss `StatementDraftId` (Korrekturanforderung)
+
+- Erzeugung: `PostingReversalService.ReversePostingAsync` erzeugt genau einen `StatementDraft` je Storno-Vorgang und gibt dessen Id in `ReversalResultDto.StatementDraftId` zurück (`FinanceManager.Infrastructure/Postings/PostingReversalService.cs`:162–183; DTO `FinanceManager.Shared/Dtos/Postings/ReversalResultDto.cs`:13).
+- Client-Empfang: `ApiClient.Postings_ReverseAsync` deserialisiert das DTO vollständig (`FinanceManager.Shared/ApiClient.Postings.cs`:134–146); `FmPostingReverseTool` gibt die Id bereits als `statementDraftId` im MCP-Ergebnis aus (`FinanceManager.Web/Mcp/Tools/FmPostingReverseTool.cs`:178) — der Wert ist also bereits produktiv in Verwendung.
+- UI-Verlust: `PostingsCardViewModel.ReverseAsync` wertet nur `CreatedReversalIds` aus; nach der Navigation zu `card/postings/{reversalId}` erzeugt `CardPage.OnParametersSetAsync` ein neues ViewModel, das die Buchung über `Postings_GetByIdAsync` lädt — `PostingServiceDto` enthält keinen Kontoauszug-Bezug.
+- Fehlende Umkehrauflösung: `StatementDraftEntry` hat keine Posting-Referenz; der Entwurf verweist nur implizit über `OriginalFileName` (`REVERSAL_{bankPostingId}`) auf die Bankbuchung der Originalgruppe.

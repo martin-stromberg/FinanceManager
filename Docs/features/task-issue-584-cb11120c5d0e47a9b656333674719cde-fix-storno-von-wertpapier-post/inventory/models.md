@@ -66,7 +66,7 @@ Datei: `FinanceManager.Shared/Dtos/Postings/ReversalResultDto.cs`
 |-------------|-----|----------------------|
 | `ReversedPostingIds` | `IReadOnlyList<Guid>` | IDs der stornierten Originalbuchungen. |
 | `CreatedReversalIds` | `IReadOnlyList<Guid>` | IDs der neu erzeugten Storno-Buchungen; das ViewModel navigiert zur ersten ID. |
-| `StatementDraftId` | `Guid` | ID des zur Abstimmung erzeugten Auszugsentwurfs. |
+| `StatementDraftId` | `Guid` | ID des zur Abstimmung erzeugten Auszugsentwurfs; **nicht-nullable** und bei erfolgreicher Stornierung garantiert gesetzt, weil `CanReverseAsync` Gruppen ohne Bankbuchung mit Konto mit `NoBankDraftSource` ablehnt. Wird vom bisherigen UI-Pfad (`PostingsCardViewModel.ReverseAsync`) nicht ausgewertet. |
 
 ## `ReversalValidationDto`
 Datei: `FinanceManager.Shared/Dtos/Postings/ReversalValidationDto.cs`
@@ -92,3 +92,9 @@ Dateien: `FinanceManager.Shared/Dtos/Users/UserProfileSettingsDto.cs`, `FinanceM
 | Eigenschaft | Typ | Beschreibung / Zweck |
 |-------------|-----|----------------------|
 | `ShowConfirmations` | `bool` | DTO- bzw. Update-Feld der bestehenden Benutzeroption; jeweils mit Default `true` (Dto Zeile 21, Request Zeile 23). |
+
+## Hinweis zur Korrekturanforderung (ergänzt 2026-12-18)
+
+- `PostingServiceDto` enthält keinen Kontoauszug-Bezug; der einzige im bestehenden API-Vertrag verfügbare Transport der `StatementDraftId` ist `ReversalResultDto` (Antwort von `POST api/postings/{id}/reverse`).
+- `StatementDraftEntry` (in `FinanceManager.Domain/Statements/StatementDraft.cs` ab Zeile 266) besitzt keine Posting-Referenz; der Entwurf referenziert die Ausgangsbuchung nur implizit über `OriginalFileName` im Format `REVERSAL_{postingId}` der Bankbuchung.
+- Die Korrekturanforderung erzeugt keine neuen persistierten Felder — der Backup-/Restore-Bestandsschutz bleibt unverändert relevant, erfordert aber keine Erweiterung.

@@ -1,6 +1,22 @@
 # Tests
 
-## Test-Ausgangszustand vor der Umsetzung
+## Aktualisierung 2026-12-18: Zwischenstand mit uncommitteter Implementierung
+
+Für die Aktualisierung dieser Bestandsaufnahme wurde die vollständige Baseline **nicht erneut ausgeführt** (freigegebene Vereinfachung; die Inventur ändert keinen Code). Der dokumentierte Ausgangslauf unten bleibt der verbindliche Preexisting-Nachweis. Den Zwischenstand der uncommitteten Implementierung belegen separate Läufe aus dem Lifecycle-Testschritt und dem Code-Review (Nachweise in `../test-results.md` und `../review-code.md`, nicht in `test-results/` dieser Inventur abgelegt):
+
+| Lauf | Zeitpunkt/Stand | Erfolgreich | Fehlgeschlagen | Übersprungen | Nachweis |
+|------|-----------------|-------------|----------------|--------------|----------|
+| `dotnet test FinanceManager.Tests` Filter `PostingsCardViewModelReversalTests`/`PostingReversalConfirmationResourceTests`/`ConfirmDialogTests` | uncommitted, im Code-Review | 17 | 0 | 0 | `../review-code.md` |
+| `dotnet test FinanceManager.Tests.E2E` Filter `PostingReversalPlaywrightTests` | uncommitted, im Code-Review | 4 | 0 | 0 | `../review-code.md` |
+| `FinanceManager.Tests` Gesamt (mit Coverage) | uncommitted, Lifecycle-Testschritt 2026-12-17, vierter Lauf | 3505 | 0 | 0 | `../test-results.md` |
+| `FinanceManager.Tests.Integration` Gesamt (mit Coverage) | uncommitted, Lifecycle-Testschritt 2026-12-17 | 249 | 0 | 0 | `../test-results.md` |
+| `FinanceManager.Tests.E2E` Gesamtsuite | uncommitted, Lifecycle-Testschritt 2026-12-17, 33 min 46 s | 312 | 0 | 0 | `../test-results.md` |
+| Node-Skripttests (`npm run test:release-version`) | uncommitted, Lifecycle-Testschritt 2026-12-17 | 78 | 0 | 0 | `../test-results.md` |
+| Acceptance-Harness (reale Abnahme, 6 Szenarien, realer Server/Browser/SQLite, außerhalb des Repos) | 2026-12-17 | 6/6 Szenarien | 0 | – | `../test-results.md` inkl. Sichtprüfung von 7 Screenshots |
+
+Getesteter Stand dieser Läufe: Planungscommit `60e093e2` plus uncommittete Implementierung. Diese Läufe decken den Stand **vor** der Korrekturanforderung ab; der Kontoauszug-Hinweis im Dialogtext und der Kontoauszug-Link sind darin noch nicht enthalten. Sie ersetzen nicht die Ausgangsbaseline, sondern ergänzen sie; Umgebungsabweichung: gleiche lokale Maschine wie die Ausgangsbaseline.
+
+## Test-Ausgangszustand vor der Umsetzung (Erstinventur, unverändert)
 
 - Zeitpunkt der Umgebungsaufnahme: 2026-12-16T19:01:43+01:00.
 - Branch: `task/issue-584-cb11120c5d0e47a9b656333674719cde-fix-storno-von-wertpapier-post`.
@@ -51,7 +67,19 @@ Datei: `FinanceManager.Tests/ViewModels/PostingsCardViewModelReversalTests.cs`
 - `ReverseAsync_ShouldSetLastError_WhenApiFails` — `null`-Ergebnis des API-Clients setzt `LastError` und löst keine Navigation aus.
 - `GetRibbonRegisters_GroupOrder_PlacesLinkedLast` — Gruppenreihenfolge Navigation → Actions → Linked.
 
-Wichtiger bestehender Testaufbau: `CreateVm` registriert keinen `IConfirmationService`; das ViewModel verwendet daher den No-op-Fallback, der immer `true` liefert. Es existiert kein Test, der für die Storno-Aktion ein Bestätigen/Abbrechen über `IConfirmationService` prüft.
+Wichtiger bestehender Testaufbau (Erstinventur): `CreateVm` registrierte keinen `IConfirmationService`; das ViewModel verwendete den No-op-Fallback.
+
+Stand nach Implementierung (uncommitted): Die Testklasse wurde erweitert — `CreateVm` akzeptiert optional einen `IConfirmationService`-Mock; `CreateVmWithRealConfirmationService` baut den echten `ConfirmationService` gegen den ApiClient-Mock. Neue/umgebaute Tests:
+
+- `ReverseAsync_CancelledConfirmation_DoesNotCallReverseApi` — Abbruch führt zu keinem API-Aufruf.
+- `ReverseAsync_ConfirmedConfirmation_CallsReverseApiAndNavigates` — Bestätigung führt zu API-Aufruf und Navigation.
+- `ReverseAsync_ConfirmationsDisabled_ExecutesImmediatelyWithoutPendingRequest` — deaktivierte Option führt sofort aus.
+- `ReverseAsync_WhenPostingIsNotLoaded_DoesNotRequestConfirmation` — ohne geladene Buchung keine Bestätigung.
+- `ReverseAsync_ShouldSetLastError_WhenApiFails` — `null`-Ergebnis setzt `LastError` (mit bestätigtem Dialog-Mock).
+- `ReverseAsync_OverlappingRibbonCallbacks_WithConfirmation_CreatesSingleConfirmationAndBothComplete` (`PostingsCardViewModelReversalTests.cs`:365) — Reentrancy im Bestätigungspfad.
+- `ReverseAsync_OverlappingRibbonCallbacks_WhenConfirmationsDisabled_CallsReverseApiOnceAndBothComplete` (`PostingsCardViewModelReversalTests.cs`:434) — Reentrancy mit deaktivierten Dialogen.
+
+Hinweis zur Korrekturanforderung: Ein Test für die Auflösung/Anzeige eines Kontoauszug-Links existiert noch nicht; die Storno-Tests werten `ReversalResultDto.StatementDraftId` nicht aus.
 
 ### `PostingsCardViewModelLinkedTests`
 Datei: `FinanceManager.Tests/ViewModels/PostingsCardViewModelLinkedTests.cs`
@@ -225,3 +253,31 @@ Datei: `FinanceManager.Tests/ViewModels/SavingsPlanCardLinkTests.cs`
 - `PlaywrightWebAppFixture` — startet einmal pro Collection die echte Webanwendung mit temporärer SQLite-Datenbank und Playwright-Browser.
 - `PlaywrightTestOptions` — steuert Browserchannel (`msedge` als Default), Headless-Modus, Timeouts, Traces und Artefakte über Umgebungsvariablen.
 - `AuthGateway` und `TestUserSeeder` — Browser-Login bzw. direkte Testbenutzer-Erzeugung in der SQLite-Datenbank.
+
+## Ergänzte Testklassen (Aktualisierung 2026-12-18)
+
+### `PostingReversalConfirmationResourceTests`
+Datei: `FinanceManager.Tests/ViewModels/PostingReversalConfirmationResourceTests.cs` (neu, uncommitted)
+
+- `ReversePostingConfirmationResources_Exist_DeAndEn` — assertiert Vorhandensein der resx-Keys `Confirmation_ReversePosting_Title`/`_Message` in den deutschen und englischen Ressourcen. Der Test prüft die Key-Existenz, nicht den Textinhalt — der noch fehlende Kontoauszug-Hinweis wird durch diesen Test nicht erfasst.
+
+### `ConfirmDialogTests` (erweitert, uncommitted)
+Datei: `FinanceManager.Tests/Components/ConfirmDialogTests.cs`
+
+- `ConfirmDialog_RendersReversePostingRequest_WithWarningSeverity` — bUnit-Darstellung der Storno-Anfrage mit `Warning`-Severity.
+
+### `PostingReversalPlaywrightTests` (E2E, erweitert, uncommitted)
+Datei: `FinanceManager.Tests.E2E/Tests/Postings/PostingReversalPlaywrightTests.cs`
+
+- `ReverseSecurityPosting_WithoutAccountViaCardRibbon_ReversesGroupAndNavigates` — Bestätigen-Happy-Path inkl. Dialoggeometrie (BoundingBox), viewportweiter Modalität und DB-Gegenprobe.
+- `ReverseUngroupedSavingsPlanActualReport_ShowsValidationErrorWithoutPartialReversal` — serverseitige Ablehnung nach Bestätigung ohne Teilstornierung.
+- `ReverseSecurityPosting_ConfirmationCancel_KeepsGroupUnchanged` — Abbrechen-Pfad zustandsneutral.
+- `ReverseSecurityPosting_ConfirmationsDisabled_ExecutesWithoutDialog` — deaktivierte Option ohne Dialog.
+
+Hilfsmethode `WaitForPostingCardLoadedAsync` (`PostingReversalPlaywrightTests.cs`:477–503): lokale JS-Stabilitätswarte mit 400-ms-Quiet-Intervall und `window.__e2eStableCard`-Zustand. **Offener Review-Befund:** nahezu identisch dupliziert zu `ListPageGateway.WaitForStableInteractiveListAsync` (`ListPageGateway.cs`:236–251, `__e2eStableWrap`); die freigegebene Nacharbeitsiteration soll diese Logik zentral in `BlazorServerSync` auslagern — im Ist-Stand existiert dort keine solche Hilfe.
+
+## Testlücken bezogen auf die Korrekturanforderung (Stand 2026-12-18)
+
+- Kein Unit-/Komponenten-/E2E-Test prüft den Kontoauszug-Hinweis im Dialogtext.
+- Kein Test prüft einen Kontoauszug-Link auf der Stornobuchungs-Detailkarte (weder Vorhandensein noch Entfallen noch anwendungsrelative Auflösung/PathBase-Verhalten).
+- Kein Test wertet `ReversalResultDto.StatementDraftId` im ViewModel aus.
