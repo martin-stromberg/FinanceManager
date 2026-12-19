@@ -351,7 +351,7 @@ oder aus der Profil-API lesen koennen.
 
 ## Benutzer-Backup deckt alle persistierten Benutzerdaten ab
 
-**Beschreibung:** Jedes persistierte Feld muss im Benutzer-Backup enthalten sein, und jede von `ClearUserDataAsync` gelöschte Tabelle muss beim Restore wiederhergestellt werden — andernfalls würde ein Restore Daten vernichten. Die Vollständigkeit gilt als projektweite Invariante (siehe `AGENT.md`).
+**Beschreibung:** Jedes persistierte Feld muss im Benutzer-Backup enthalten sein, und jede von `ClearUserDataAsync` gelöschte Tabelle muss beim Restore wiederhergestellt werden — andernfalls würde ein Restore Daten vernichten. Die Vollständigkeit gilt als projektweite Invariante (siehe `AGENTS.md`).
 
 **Bedingungen:**
 - `BackupService.BuildBackupDataAsync` exportiert alle benutzerbezogenen Sektionen.
