@@ -46,6 +46,8 @@ Zusätzlich wird die lokale Paketquelle `external/msTools.Updater` für das Upda
 
 ## Projektstruktur
 
+Verbindliche Ablage- und Benennungsregeln einschließlich Bestandsausnahmen stehen ausschließlich in [AGENTS.md](AGENTS.md#projektstruktur-und-ablagekonventionen). Diese Übersicht beschreibt die Zuständigkeiten der Projekte.
+
 Die Solution `FinanceManager.sln` enthält aktuell diese Projekte:
 
 ```text
