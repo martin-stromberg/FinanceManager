@@ -12,6 +12,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using FinanceManager.Tests.TestHelpers;
+using Moq;
 
 namespace FinanceManager.Tests.Statements;
 
@@ -500,6 +501,73 @@ public sealed class StatementDraftSplitLinkTests
 
         Assert.False(result.Success);
         Assert.Empty(await db.Postings.ToListAsync(cancellationToken: TestContext.Current.CancellationToken));
+
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// When a parent/split-draft group is booked, a security assigned to a booked child-draft entry is part of
+    /// the same booking operation: its return-analysis cache must be invalidated exactly once for the owner,
+    /// and the user-wide reset must never be used (issue #708).
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_SplitChildSecurityBooking_InvalidatesChildSecurityReturnCache()
+    {
+        var (_, db, conn, owner) = Create();
+
+        var bank = new Contact(owner, "Bank", ContactType.Bank, null, null);
+        var intermediary = new Contact(owner, "CardProvider", ContactType.Organization, null, null, isPaymentIntermediary: true);
+        db.Contacts.AddRange(bank, intermediary);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var account = new Account(owner, AccountType.Giro, "Giro", "DE12500105170648489890", bank.Id);
+        db.Accounts.Add(account);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var security = new FinanceManager.Domain.Securities.Security(owner, "Child ETF", "DE000CH", null, null, "EUR", null);
+        db.Securities.Add(security);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var childDraft = new StatementDraft(owner, "child.pdf", null, null);
+        childDraft.SetUploadGroup(Guid.NewGuid());
+        var parentDraft = new StatementDraft(owner, "parent.pdf", null, null);
+        parentDraft.SetUploadGroup(Guid.NewGuid());
+        parentDraft.SetDetectedAccount(account.Id);
+        db.StatementDrafts.AddRange(childDraft, parentDraft);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var childEntry = childDraft.AddEntry(new DateTime(2026, 1, 10), -100m, "Child security buy", bank.Name, new DateTime(2026, 1, 10), "EUR", null, false);
+        childEntry.MarkAccounted(bank.Id);
+        childEntry.SetSecurity(security.Id, FinanceManager.Shared.Dtos.Securities.SecurityTransactionType.Buy, 1m, null, null);
+        db.Entry(childEntry).State = EntityState.Added;
+
+        var parentEntry = parentDraft.AddEntry(new DateTime(2026, 2, 5), -100m, "Card Statement", intermediary.Name, new DateTime(2026, 2, 5), "EUR", null, false);
+        parentEntry.MarkAccounted(intermediary.Id);
+        db.Entry(parentEntry).State = EntityState.Added;
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var returnAnalysis = new Mock<FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService>();
+        var sut = new StatementDraftService(
+            db,
+            new PostingAggregateService(db),
+            new StubAccountService(),
+            new StubStatementFileFactory(),
+            null,
+            NullLogger<StatementDraftService>.Instance,
+            null,
+            null,
+            null,
+            null,
+            null,
+            returnAnalysis.Object);
+
+        await sut.SetEntrySplitDraftAsync(parentDraft.Id, parentEntry.Id, childDraft.Id, owner, CancellationToken.None);
+
+        var result = await sut.BookAsync(parentDraft.Id, null, owner, forceWarnings: true, CancellationToken.None);
+
+        Assert.True(result.Success);
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(security.Id, owner), Times.Once);
+        returnAnalysis.Verify(r => r.InvalidateAllUserCachesAsync(It.IsAny<Guid>()), Times.Never);
 
         conn.Dispose();
     }
