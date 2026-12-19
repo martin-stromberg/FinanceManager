@@ -58,8 +58,11 @@ public sealed partial class StatementDraftService
     /// </summary>
     /// <param name="accountId">Identifier of the bank account whose preliminary postings should be reversed.</param>
     /// <param name="ownerUserId">Owner user identifier.</param>
+    /// <param name="securityIdsToInvalidate">Operation-local collection that receives the security ids of reversed
+    /// preliminary security postings, so their return-analysis caches can be invalidated after the booking commit -
+    /// even when the final booking does not contain the same security again.</param>
     /// <param name="ct">Cancellation token.</param>
-    private async Task ReversePreliminaryPostingsAsync(Guid accountId, Guid ownerUserId, CancellationToken ct)
+    private async Task ReversePreliminaryPostingsAsync(Guid accountId, Guid ownerUserId, HashSet<Guid> securityIdsToInvalidate, CancellationToken ct)
     {
         var preliminaryBankPostings = await _db.Postings
             .Where(p => p.AccountId == accountId && p.Kind == PostingKind.Bank && p.IsPreliminary && !p.ReversedByPostingId.HasValue)
@@ -74,6 +77,11 @@ public sealed partial class StatementDraftService
         var allGroupPostings = await _db.Postings
             .Where(p => groupIds.Contains(p.GroupId) && !p.ReversedByPostingId.HasValue)
             .ToListAsync(ct);
+
+        foreach (var preliminarySecurityPosting in allGroupPostings.Where(p => p.Kind == PostingKind.Security && p.SecurityId.HasValue))
+        {
+            securityIdsToInvalidate.Add(preliminarySecurityPosting.SecurityId!.Value);
+        }
 
         foreach (var original in allGroupPostings)
         {

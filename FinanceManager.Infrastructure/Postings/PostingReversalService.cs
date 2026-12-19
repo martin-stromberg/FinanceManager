@@ -1,6 +1,7 @@
 using FinanceManager.Application.Aggregates;
 using FinanceManager.Application.Portfolio;
 using FinanceManager.Application.Postings;
+using FinanceManager.Application.Securities.ReturnAnalysis;
 using FinanceManager.Domain.Postings;
 using FinanceManager.Domain.Statements;
 using FinanceManager.Shared.Dtos.Postings;
@@ -21,6 +22,7 @@ public sealed class PostingReversalService : IPostingReversalService
     private readonly IPostingAggregateService _aggregateService;
     private readonly ILogger<PostingReversalService> _logger;
     private readonly IPortfolioAnalysisReportCacheService? _portfolioCache;
+    private readonly IReturnAnalysisService? _returnAnalysisService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PostingReversalService"/> class.
@@ -32,16 +34,19 @@ public sealed class PostingReversalService : IPostingReversalService
     /// Optional portfolio analysis report cache service. When supplied and the reversal affects a security
     /// posting, the portfolio report cache for the owner is invalidated so the next report request recomputes fresh data.
     /// </param>
+    /// <param name="returnAnalysisService">Optional return analysis service used to invalidate security-specific statistic caches after a successful reversal.</param>
     public PostingReversalService(
         AppDbContext context,
         IPostingAggregateService aggregateService,
         ILogger<PostingReversalService> logger,
-        IPortfolioAnalysisReportCacheService? portfolioCache = null)
+        IPortfolioAnalysisReportCacheService? portfolioCache = null,
+        IReturnAnalysisService? returnAnalysisService = null)
     {
         _context = context;
         _aggregateService = aggregateService;
         _logger = logger;
         _portfolioCache = portfolioCache;
+        _returnAnalysisService = returnAnalysisService;
     }
 
     /// <inheritdoc />
@@ -60,6 +65,9 @@ public sealed class PostingReversalService : IPostingReversalService
 
         // Begin transaction with ReadCommitted isolation level
         using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        List<Posting> allPostings;
+        List<Posting> reversals;
+        StatementDraft statementDraft;
         try
         {
             // Load original posting with lock (within transaction)
@@ -75,7 +83,7 @@ public sealed class PostingReversalService : IPostingReversalService
             var relatedPostings = await GetRelatedPostingsAsync(postingId, ct);
 
             // Check for partially reversed group
-            var allPostings = relatedPostings.Prepend(original).ToList();
+            allPostings = relatedPostings.Prepend(original).ToList();
             var anyAlreadyReversed = allPostings.Any(p => p.ReversedByPostingId.HasValue);
             if (anyAlreadyReversed)
             {
@@ -83,7 +91,7 @@ public sealed class PostingReversalService : IPostingReversalService
             }
 
             // Create reversal postings
-            var reversals = new List<Posting>();
+            reversals = new List<Posting>();
             var newGroupId = Guid.NewGuid(); // All reversals share new GroupId
 
             foreach (var posting in allPostings)
@@ -99,7 +107,7 @@ public sealed class PostingReversalService : IPostingReversalService
             await _context.SaveChangesAsync(ct);
 
             // Create StatementDraft with the original posting for reconciliation
-            var statementDraft = await CreateReversalStatementDraftAsync(original, allPostings, userId, ct);
+            statementDraft = await CreateReversalStatementDraftAsync(original, allPostings, userId, ct);
 
             // Update aggregates (only for reversal postings)
             foreach (var reversal in reversals)
@@ -111,22 +119,6 @@ public sealed class PostingReversalService : IPostingReversalService
 
             // Commit transaction
             await transaction.CommitAsync(ct);
-
-            if (_portfolioCache != null && allPostings.Any(p => p.Kind == PostingKind.Security))
-            {
-                await _portfolioCache.InvalidateCacheAsync(userId, ct);
-            }
-
-            _logger.LogInformation(
-                "Reversal completed: {ReversedCount} postings reversed, {CreatedCount} reversals created by user {UserId}",
-                allPostings.Count,
-                reversals.Count,
-                userId);
-
-            return new ReversalResultDto(
-                allPostings.Select(p => p.Id).ToList(),
-                reversals.Select(r => r.Id).ToList(),
-                statementDraft.Id);
         }
         catch (Exception ex)
         {
@@ -134,6 +126,37 @@ public sealed class PostingReversalService : IPostingReversalService
             await transaction.RollbackAsync(ct);
             throw;
         }
+
+        // Post-commit cache invalidation: deliberately outside the transaction try/catch, so a failing
+        // cache backend can neither run a rollback against the already committed transaction nor mask
+        // the original error. The reversal itself is persistent at this point.
+        if (_portfolioCache != null && allPostings.Any(p => p.Kind == PostingKind.Security))
+        {
+            await _portfolioCache.InvalidateCacheAsync(userId, ct);
+        }
+
+        if (_returnAnalysisService != null)
+        {
+            var securityIds = allPostings
+                .Where(p => p.Kind == PostingKind.Security && p.SecurityId.HasValue)
+                .Select(p => p.SecurityId!.Value)
+                .Distinct();
+            foreach (var securityId in securityIds)
+            {
+                await _returnAnalysisService.InvalidateCacheAsync(securityId, userId);
+            }
+        }
+
+        _logger.LogInformation(
+            "Reversal completed: {ReversedCount} postings reversed, {CreatedCount} reversals created by user {UserId}",
+            allPostings.Count,
+            reversals.Count,
+            userId);
+
+        return new ReversalResultDto(
+            allPostings.Select(p => p.Id).ToList(),
+            reversals.Select(r => r.Id).ToList(),
+            statementDraft.Id);
     }
 
     /// <inheritdoc />

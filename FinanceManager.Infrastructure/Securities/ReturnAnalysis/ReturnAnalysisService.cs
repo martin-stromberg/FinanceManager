@@ -1283,7 +1283,9 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
             .Where(x =>
                 x.p.SecurityId == securityId
                 && x.s.OwnerUserId == ownerUserId
-                && x.p.SecuritySubType != null)
+                && x.p.SecuritySubType != null
+                && x.p.ReversedByPostingId == null
+                && x.p.ReversalForPostingId == null)
             .OrderBy(x => x.p.BookingDate)
             .ThenBy(x => x.p.Id)
             .Select(x => new SecurityTransaction(

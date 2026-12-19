@@ -1772,4 +1772,359 @@ public sealed class StatementDraftBookingTests
         Assert.Equal(BankPostingType.Outflow, bankPosting.PostingType);
         conn.Dispose();
     }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Issue #708: selective return-analysis cache invalidation on booking
+    // ─────────────────────────────────────────────────────────────────────────
+
+    private static StatementDraftService CreateSutWithReturnAnalysis(
+        AppDbContext db,
+        FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService returnAnalysisService)
+    {
+        return new StatementDraftService(
+            db,
+            new PostingAggregateService(db),
+            new StubAccountService(),
+            new StubStatementFileFactory(),
+            null,
+            NullLogger<StatementDraftService>.Instance,
+            null,
+            null,
+            null,
+            null,
+            null,
+            returnAnalysisService);
+    }
+
+    private static async Task<(StatementDraft draft, StatementDraftEntry entry)> AddSecurityEntryAsync(
+        AppDbContext db, StatementDraft draft, Guid bankContactId, string subject, decimal amount,
+        Security security, decimal quantity)
+    {
+        var entry = draft.AddEntry(DateTime.Today, amount, subject, "Bank", DateTime.Today, "EUR", null, false);
+        db.Entry(entry).State = EntityState.Added;
+        entry.MarkAccounted(bankContactId);
+        entry.SetSecurity(security.Id, SecurityTransactionType.Buy, quantity, null, null);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return (draft, entry);
+    }
+
+    /// <summary>
+    /// A fully booked draft with a security-assigned entry must invalidate the return-analysis cache of exactly
+    /// that security for exactly the booking owner exactly once; the user-wide cache reset must never be used
+    /// as part of normal booking (issue #708).
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_FullSecurityBooking_InvalidatesReturnCacheForSecurityAndOwner()
+    {
+        var (_, db, conn, owner) = Create();
+        var (acc, bank) = await AddAccountAsync(db, owner);
+        var draft = await CreateDraftAsync(db, owner, acc.Id);
+
+        var sec = new Security(owner, "ETF X", "DE000A0", null, null, "EUR", null);
+        db.Securities.Add(sec);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var account = await db.Accounts.FirstAsync(a => a.Id == acc.Id, cancellationToken: TestContext.Current.CancellationToken);
+        await AddSecurityEntryAsync(db, draft, account.BankContactId, "Buy", -1000m, sec, 2m);
+
+        var returnAnalysis = new Mock<FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService>();
+        var sut = CreateSutWithReturnAnalysis(db, returnAnalysis.Object);
+
+        var res = await sut.BookAsync(draft.Id, null, owner, false, CancellationToken.None);
+
+        Assert.True(res.Success);
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(sec.Id, owner), Times.Once);
+        returnAnalysis.Verify(r => r.InvalidateAllUserCachesAsync(It.IsAny<Guid>()), Times.Never);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// Several entries of the same security in one draft must still result in exactly one invalidation for that
+    /// security (deduplication); a second contained security is invalidated exactly once as well, an uninvolved
+    /// third security never, and the user-wide reset never (issue #708).
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_FullBookingWithRepeatedSecurity_DeduplicatesReturnCacheInvalidation()
+    {
+        var (_, db, conn, owner) = Create();
+        var (acc, bank) = await AddAccountAsync(db, owner);
+        var draft = await CreateDraftAsync(db, owner, acc.Id);
+
+        var sec1 = new Security(owner, "ETF A", "DE000AA", null, null, "EUR", null);
+        var sec2 = new Security(owner, "ETF B", "DE000BB", null, null, "EUR", null);
+        var sec3 = new Security(owner, "ETF C", "DE000CC", null, null, "EUR", null);
+        db.Securities.AddRange(sec1, sec2, sec3);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var account = await db.Accounts.FirstAsync(a => a.Id == acc.Id, cancellationToken: TestContext.Current.CancellationToken);
+        await AddSecurityEntryAsync(db, draft, account.BankContactId, "Buy A1", -100m, sec1, 1m);
+        await AddSecurityEntryAsync(db, draft, account.BankContactId, "Buy A2", -200m, sec1, 2m);
+        await AddSecurityEntryAsync(db, draft, account.BankContactId, "Buy B1", -300m, sec2, 3m);
+
+        var returnAnalysis = new Mock<FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService>();
+        var sut = CreateSutWithReturnAnalysis(db, returnAnalysis.Object);
+
+        var res = await sut.BookAsync(draft.Id, null, owner, false, CancellationToken.None);
+
+        Assert.True(res.Success);
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(sec1.Id, owner), Times.Once);
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(sec2.Id, owner), Times.Once);
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(sec3.Id, It.IsAny<Guid>()), Times.Never);
+        returnAnalysis.Verify(r => r.InvalidateAllUserCachesAsync(It.IsAny<Guid>()), Times.Never);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// Partially booking a single entry invalidates only the security of the booked entry; the security of the
+    /// unbooked sibling entry must stay untouched (issue #708).
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_PartialSecurityBooking_InvalidatesOnlyBookedEntrySecurity()
+    {
+        var (_, db, conn, owner) = Create();
+        var (acc, bank) = await AddAccountAsync(db, owner);
+        var draft = await CreateDraftAsync(db, owner, acc.Id);
+
+        var sec1 = new Security(owner, "ETF A", "DE000AA", null, null, "EUR", null);
+        var sec2 = new Security(owner, "ETF B", "DE000BB", null, null, "EUR", null);
+        db.Securities.AddRange(sec1, sec2);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var account = await db.Accounts.FirstAsync(a => a.Id == acc.Id, cancellationToken: TestContext.Current.CancellationToken);
+        var (_, entry1) = await AddSecurityEntryAsync(db, draft, account.BankContactId, "Buy A", -100m, sec1, 1m);
+        await AddSecurityEntryAsync(db, draft, account.BankContactId, "Buy B", -200m, sec2, 2m);
+
+        var returnAnalysis = new Mock<FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService>();
+        var sut = CreateSutWithReturnAnalysis(db, returnAnalysis.Object);
+
+        var res = await sut.BookAsync(draft.Id, entry1.Id, owner, false, CancellationToken.None);
+
+        Assert.True(res.Success);
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(sec1.Id, owner), Times.Once);
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(sec2.Id, It.IsAny<Guid>()), Times.Never);
+        returnAnalysis.Verify(r => r.InvalidateAllUserCachesAsync(It.IsAny<Guid>()), Times.Never);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// A booking without any security reference must not invalidate any security return cache — neither
+    /// selectively nor via the user-wide reset (issue #708 negative case).
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_BookingWithoutSecurity_DoesNotInvalidateReturnCache()
+    {
+        var (_, db, conn, owner) = Create();
+        var (acc, _) = await AddAccountAsync(db, owner);
+        var draft = await CreateDraftAsync(db, owner, acc.Id);
+
+        var shop = new Contact(owner, "Shop GmbH", ContactType.Organization, null, null, false);
+        db.Contacts.Add(shop);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var entry = draft.AddEntry(DateTime.Today, -25m, "Kartenzahlung", shop.Name, DateTime.Today, "EUR", null, false);
+        db.Entry(entry).State = EntityState.Added;
+        entry.MarkAccounted(shop.Id);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var returnAnalysis = new Mock<FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService>();
+        var sut = CreateSutWithReturnAnalysis(db, returnAnalysis.Object);
+
+        var res = await sut.BookAsync(draft.Id, null, owner, false, CancellationToken.None);
+
+        Assert.True(res.Success);
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(It.IsAny<Guid>(), It.IsAny<Guid>()), Times.Never);
+        returnAnalysis.Verify(r => r.InvalidateAllUserCachesAsync(It.IsAny<Guid>()), Times.Never);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// Creates an active preliminary booking group (bank + security posting) on the given account, as the
+    /// preliminary-booking subsystem would have produced it, so that the final booking path really reverses it.
+    /// </summary>
+    /// <param name="db">DbContext used to persist the preliminary postings.</param>
+    /// <param name="accountId">Identifier of the account owning the preliminary bank posting.</param>
+    /// <param name="security">Security referenced by the preliminary security posting.</param>
+    private static async Task AddPreliminarySecurityGroupAsync(AppDbContext db, Guid accountId, Security security)
+    {
+        var groupId = Guid.NewGuid();
+        var bankPosting = new Domain.Postings.Posting(
+            Guid.NewGuid(), PostingKind.Bank, accountId, null, null, null,
+            DateTime.Today, DateTime.Today, -500m, "Preliminary buy", null, null, null)
+            .SetGroup(groupId)
+            .SetIsPreliminary(true);
+        var securityPosting = new Domain.Postings.Posting(
+            Guid.NewGuid(), PostingKind.Security, null, null, null, security.Id,
+            DateTime.Today, DateTime.Today, -500m, "Preliminary buy", null, null, SecurityPostingSubType.Buy, 5m)
+            .SetGroup(groupId)
+            .SetIsPreliminary(true);
+        db.Postings.AddRange(bankPosting, securityPosting);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// When a final (non-preliminary) booking replaces an active preliminary security position of security A on
+    /// the same account, the return cache of security A must be invalidated exactly once even though the final
+    /// booking itself does not contain security A — the preliminary position factually disappears (issue #708).
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_FinalBookingReplacingPreliminarySecurity_InvalidatesReplacedSecurityReturnCache()
+    {
+        var (_, db, conn, owner) = Create();
+        var (acc, _) = await AddAccountAsync(db, owner);
+
+        var secA = new Security(owner, "ETF Preliminary", "DE000PA", null, null, "EUR", null);
+        db.Securities.Add(secA);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await AddPreliminarySecurityGroupAsync(db, acc.Id, secA);
+
+        // final booking without any security reference
+        var draft = await CreateDraftAsync(db, owner, acc.Id);
+        var shop = new Contact(owner, "Shop GmbH", ContactType.Organization, null, null, false);
+        db.Contacts.Add(shop);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var entry = draft.AddEntry(DateTime.Today, -25m, "Final booking", shop.Name, DateTime.Today, "EUR", null, false);
+        db.Entry(entry).State = EntityState.Added;
+        entry.MarkAccounted(shop.Id);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var returnAnalysis = new Mock<FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService>();
+        var sut = CreateSutWithReturnAnalysis(db, returnAnalysis.Object);
+
+        var res = await sut.BookAsync(draft.Id, null, owner, true, CancellationToken.None);
+
+        Assert.True(res.Success);
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(secA.Id, owner), Times.Once);
+        returnAnalysis.Verify(r => r.InvalidateAllUserCachesAsync(It.IsAny<Guid>()), Times.Never);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// When the final booking both replaces a preliminary position of security A and itself contains a new
+    /// booking of the same security A, the deduplicating collection must still yield exactly one invalidation
+    /// (issue #708).
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_FinalBookingReplacingPreliminarySecurity_DeduplicatesWhenFinalBookingContainsSameSecurity()
+    {
+        var (_, db, conn, owner) = Create();
+        var (acc, bank) = await AddAccountAsync(db, owner);
+
+        var secA = new Security(owner, "ETF Preliminary", "DE000PA", null, null, "EUR", null);
+        db.Securities.Add(secA);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await AddPreliminarySecurityGroupAsync(db, acc.Id, secA);
+
+        var draft = await CreateDraftAsync(db, owner, acc.Id);
+        var account = await db.Accounts.FirstAsync(a => a.Id == acc.Id, cancellationToken: TestContext.Current.CancellationToken);
+        await AddSecurityEntryAsync(db, draft, account.BankContactId, "Final buy", -1000m, secA, 2m);
+
+        var returnAnalysis = new Mock<FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService>();
+        var sut = CreateSutWithReturnAnalysis(db, returnAnalysis.Object);
+
+        var res = await sut.BookAsync(draft.Id, null, owner, true, CancellationToken.None);
+
+        Assert.True(res.Success);
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(secA.Id, owner), Times.Once);
+        returnAnalysis.Verify(r => r.InvalidateAllUserCachesAsync(It.IsAny<Guid>()), Times.Never);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// Review-Nacharbeit Befund 1: Wird ein bereits gebuchter Entry erneut gebucht (No-op-Fehler
+    /// BOOKING_ALREADY_PROCESSED), darf der Lauf keine fachliche Änderung hinterlassen — aktive vorläufige
+    /// Buchungen müssen unverändert aktiv bleiben, denn es wurde nichts gebucht. Vor der Korrektur wurden die
+    /// Preliminary-Postings dennoch reversed (und committet), ohne dass die Cache-Invalidierung lief — genau der
+    /// stale-Cache-Zustand, den Issue #708 beseitigen soll.
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_RebookingAlreadyBookedEntry_LeavesPreliminarySecurityPostingsUntouched()
+    {
+        var (_, db, conn, owner) = Create();
+        var (acc, _) = await AddAccountAsync(db, owner);
+        var draft = await CreateDraftAsync(db, owner, acc.Id);
+
+        var shop = new Contact(owner, "Shop GmbH", ContactType.Organization, null, null, false);
+        db.Contacts.Add(shop);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var firstEntry = draft.AddEntry(DateTime.Today, 12m, "First Entry", shop.Name, DateTime.Today, "EUR", null, false);
+        var secondEntry = draft.AddEntry(DateTime.Today, 18m, "Second Entry", shop.Name, DateTime.Today, "EUR", null, false);
+        db.Entry(firstEntry).State = EntityState.Added;
+        db.Entry(secondEntry).State = EntityState.Added;
+        firstEntry.MarkAccounted(shop.Id);
+        secondEntry.MarkAccounted(shop.Id);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var returnAnalysis = new Mock<FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService>();
+        var sut = CreateSutWithReturnAnalysis(db, returnAnalysis.Object);
+
+        var firstResult = await sut.BookAsync(draft.Id, firstEntry.Id, owner, false, CancellationToken.None);
+        Assert.True(firstResult.Success);
+
+        // Preliminary security position appears only after the first partial booking, so it is still active
+        // when the already-booked entry is booked again.
+        var secA = new Security(owner, "ETF Preliminary", "DE000PA", null, null, "EUR", null);
+        db.Securities.Add(secA);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await AddPreliminarySecurityGroupAsync(db, acc.Id, secA);
+        returnAnalysis.Invocations.Clear();
+
+        // forceWarnings: active preliminary postings produce the PRELIMINARY_POSTINGS_WILL_BE_REVERSED warning,
+        // which must not mask the actual scenario (the user explicitly confirmed the warnings).
+        var secondResult = await sut.BookAsync(draft.Id, firstEntry.Id, owner, true, CancellationToken.None);
+
+        Assert.False(secondResult.Success);
+        Assert.Equal("BOOKING_ALREADY_PROCESSED", secondResult.ErrorCode);
+
+        // Nothing was booked, so nothing may change: the preliminary postings must stay active and untouched …
+        var preliminaryPostings = await db.Postings
+            .Where(p => p.IsPreliminary && p.Subject == "Preliminary buy")
+            .ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotEmpty(preliminaryPostings);
+        Assert.All(preliminaryPostings, p =>
+        {
+            Assert.False(p.IsReversed);
+            Assert.NotEqual(0m, p.Amount);
+        });
+
+        // … and no cache invalidation may run, because no security position was modified at all.
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(It.IsAny<Guid>(), It.IsAny<Guid>()), Times.Never);
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// Review-Nacharbeit Befund 2: Wirft die Cache-Invalidierung nach erfolgreichem Commit, muss die Buchung
+    /// dennoch persistent bleiben und die ursprüngliche Cache-Ausnahme den Aufrufer erreichen — kein Rollback
+    /// auf eine bereits committete Transaktion und keine verfälschte Fehlerursache.
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_CommittedBookingSurvivesCacheInvalidationFailure()
+    {
+        var (_, db, conn, owner) = Create();
+        var (acc, _) = await AddAccountAsync(db, owner);
+        var draft = await CreateDraftAsync(db, owner, acc.Id);
+
+        var sec = new Security(owner, "ETF X", "DE000A0", null, null, "EUR", null);
+        db.Securities.Add(sec);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var account = await db.Accounts.FirstAsync(a => a.Id == acc.Id, cancellationToken: TestContext.Current.CancellationToken);
+        var (_, entry) = await AddSecurityEntryAsync(db, draft, account.BankContactId, "Buy", -1000m, sec, 2m);
+
+        var returnAnalysis = new Mock<FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService>();
+        returnAnalysis
+            .Setup(r => r.InvalidateCacheAsync(It.IsAny<Guid>(), It.IsAny<Guid>()))
+            .ThrowsAsync(new InvalidOperationException("cache backend down"));
+        var sut = CreateSutWithReturnAnalysis(db, returnAnalysis.Object);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.BookAsync(draft.Id, null, owner, false, CancellationToken.None));
+        Assert.Equal("cache backend down", ex.Message);
+
+        // The booking itself was committed before the invalidation ran and must survive the cache failure.
+        var persistedPostings = await db.Postings.CountAsync(p => p.SourceId == entry.Id, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(persistedPostings > 0);
+        conn.Dispose();
+    }
 }
