@@ -459,3 +459,7 @@ issue.md
 
 # Scratchpad with real bank data - must never be committed
 _scraptchpad/
+
+# Local build and test transcripts (issue #706)
+/build_output.txt
+/test_results.txt
