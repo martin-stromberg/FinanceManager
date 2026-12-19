@@ -1,6 +1,7 @@
 using FinanceManager.Application.Aggregates;
 using FinanceManager.Application.Portfolio;
 using FinanceManager.Application.Postings;
+using FinanceManager.Application.Securities.ReturnAnalysis;
 using FinanceManager.Domain.Postings;
 using FinanceManager.Domain.Statements;
 using FinanceManager.Shared.Dtos.Postings;
@@ -21,6 +22,7 @@ public sealed class PostingReversalService : IPostingReversalService
     private readonly IPostingAggregateService _aggregateService;
     private readonly ILogger<PostingReversalService> _logger;
     private readonly IPortfolioAnalysisReportCacheService? _portfolioCache;
+    private readonly IReturnAnalysisService? _returnAnalysisService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PostingReversalService"/> class.
@@ -32,16 +34,19 @@ public sealed class PostingReversalService : IPostingReversalService
     /// Optional portfolio analysis report cache service. When supplied and the reversal affects a security
     /// posting, the portfolio report cache for the owner is invalidated so the next report request recomputes fresh data.
     /// </param>
+    /// <param name="returnAnalysisService">Optional return analysis service used to invalidate security-specific statistic caches after a successful reversal.</param>
     public PostingReversalService(
         AppDbContext context,
         IPostingAggregateService aggregateService,
         ILogger<PostingReversalService> logger,
-        IPortfolioAnalysisReportCacheService? portfolioCache = null)
+        IPortfolioAnalysisReportCacheService? portfolioCache = null,
+        IReturnAnalysisService? returnAnalysisService = null)
     {
         _context = context;
         _aggregateService = aggregateService;
         _logger = logger;
         _portfolioCache = portfolioCache;
+        _returnAnalysisService = returnAnalysisService;
     }
 
     /// <inheritdoc />
@@ -107,6 +112,7 @@ public sealed class PostingReversalService : IPostingReversalService
         // try block: once it completes successfully, no post-commit work may enter the rollback/reset
         // catch and misclassify the durable reversal as a transaction failure.
         ReversalResultDto result = null!;
+        IReadOnlyCollection<Guid> affectedSecurityIds = Array.Empty<Guid>();
         using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         try
         {
@@ -133,6 +139,11 @@ public sealed class PostingReversalService : IPostingReversalService
             // changed within this context — concurrent claims are detected solely by the atomic
             // guarded update in ClaimOriginalPostingForReversalAsync.
             var allPostings = relatedPostings.Prepend(original).ToList();
+            affectedSecurityIds = allPostings
+                .Where(p => p.Kind == PostingKind.Security && p.SecurityId.HasValue)
+                .Select(p => p.SecurityId!.Value)
+                .Distinct()
+                .ToArray();
             var anyAlreadyReversed = allPostings.Any(p => p.ReversedByPostingId.HasValue);
             if (anyAlreadyReversed)
             {
@@ -215,6 +226,16 @@ public sealed class PostingReversalService : IPostingReversalService
                 ResetUnitOfWorkAfterRollback(preOperationSnapshots);
             }
             throw;
+        }
+
+        // The return-analysis cache is memory-backed rather than part of the database unit of work.
+        // It is therefore invalidated only after the reversal commit has durably succeeded.
+        if (_returnAnalysisService != null)
+        {
+            foreach (var securityId in affectedSecurityIds)
+            {
+                await _returnAnalysisService.InvalidateCacheAsync(securityId, userId);
+            }
         }
 
         _logger.LogInformation(

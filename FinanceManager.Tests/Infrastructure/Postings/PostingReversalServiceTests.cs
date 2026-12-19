@@ -36,10 +36,11 @@ public sealed class PostingReversalServiceTests
     private static PostingReversalService CreateService(
         AppDbContext context,
         IPostingAggregateService? aggregateService = null,
-        IPortfolioAnalysisReportCacheService? portfolioCache = null)
+        IPortfolioAnalysisReportCacheService? portfolioCache = null,
+        FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService? returnAnalysisService = null)
     {
         var aggService = aggregateService ?? Mock.Of<IPostingAggregateService>();
-        return new PostingReversalService(context, aggService, NullLogger<PostingReversalService>.Instance, portfolioCache);
+        return new PostingReversalService(context, aggService, NullLogger<PostingReversalService>.Instance, portfolioCache, returnAnalysisService);
     }
 
     private static Account CreateAccount(Guid ownerId)
@@ -1015,5 +1016,136 @@ public sealed class PostingReversalServiceTests
 
         // Assert
         await TestAssert.DoesNotThrowAsync(act);
+    }
+
+    /// <summary>
+    /// Issue #708: reversing a group whose trade/fee/tax postings all reference the same security must
+    /// invalidate the return-analysis cache of exactly that security exactly once for the owner; no
+    /// user-wide reset and no uninvolved security may be touched. Security postings are created without
+    /// an account reference, matching the production booking shape.
+    /// </summary>
+    [Fact]
+    public async Task ReversePostingAsync_SecurityReversal_InvalidatesReturnCacheOnceForSecurityAndOwner()
+    {
+        // Arrange
+        await using var context = CreateContext();
+        var account = CreateAccount(OwnerId);
+        context.Accounts.Add(account);
+
+        var groupId = Guid.NewGuid();
+        var security = new FinanceManager.Domain.Securities.Security(OwnerId, "Test ETF", "DE000TEST708", null, null, "EUR", null);
+        context.Securities.Add(security);
+        var securityId = security.Id;
+        var uninvolvedSecurityId = Guid.NewGuid();
+
+        var bankPosting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
+            new DateTime(2025, 6, 1), -1050m, "ETF Kauf", null, null, null);
+        bankPosting.SetGroup(groupId);
+
+        var tradePosting = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, securityId,
+            new DateTime(2025, 6, 1), -1000m, "ETF Kauf", null, null, SecurityPostingSubType.Buy, 5m);
+        tradePosting.SetGroup(groupId);
+
+        var feePosting = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, securityId,
+            new DateTime(2025, 6, 1), -30m, "Ordergebühr", null, null, SecurityPostingSubType.Fee);
+        feePosting.SetGroup(groupId);
+
+        var taxPosting = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, securityId,
+            new DateTime(2025, 6, 1), -20m, "Kapitalertragsteuer", null, null, SecurityPostingSubType.Tax);
+        taxPosting.SetGroup(groupId);
+
+        context.Postings.AddRange(bankPosting, tradePosting, feePosting, taxPosting);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var returnAnalysis = new Mock<FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService>();
+        var service = CreateService(context, returnAnalysisService: returnAnalysis.Object);
+
+        // Act
+        await service.ReversePostingAsync(bankPosting.Id, OwnerId, TestContext.Current.CancellationToken);
+
+        // Assert
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(securityId, OwnerId), Times.Once);
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(uninvolvedSecurityId, It.IsAny<Guid>()), Times.Never);
+        returnAnalysis.Verify(r => r.InvalidateAllUserCachesAsync(It.IsAny<Guid>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Issue #708 negative case: reversing a group without any security posting must not invalidate any
+    /// security return-analysis cache — neither selectively nor via the user-wide reset.
+    /// </summary>
+    [Fact]
+    public async Task ReversePostingAsync_ReversalWithoutSecurity_DoesNotInvalidateReturnCache()
+    {
+        // Arrange
+        await using var context = CreateContext();
+        var account = CreateAccount(OwnerId);
+        context.Accounts.Add(account);
+        var posting = CreatePosting(account.Id, 100m, "NoSecurity");
+        context.Postings.Add(posting);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var returnAnalysis = new Mock<FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService>();
+        var service = CreateService(context, returnAnalysisService: returnAnalysis.Object);
+
+        // Act
+        await service.ReversePostingAsync(posting.Id, OwnerId, TestContext.Current.CancellationToken);
+
+        // Assert
+        returnAnalysis.Verify(r => r.InvalidateCacheAsync(It.IsAny<Guid>(), It.IsAny<Guid>()), Times.Never);
+        returnAnalysis.Verify(r => r.InvalidateAllUserCachesAsync(It.IsAny<Guid>()), Times.Never);
+    }
+    /// <summary>
+    /// Review-Nacharbeit Befund 2 (issue #708): wirft die Return-Cache-Invalidierung nach erfolgreichem
+    /// Commit, muss das Storno dennoch persistent bleiben und die urspruengliche Cache-Ausnahme den Aufrufer
+    /// erreichen - kein Rollback auf eine bereits committete Transaktion. Echte SQLite-Transaktionen, damit
+    /// Commit/Rollback realistisch wirken.
+    /// </summary>
+    [Fact]
+    public async Task ReversePostingAsync_CommittedReversalSurvivesCacheInvalidationFailure()
+    {
+        // Arrange
+        await using var connection = new Microsoft.Data.Sqlite.SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using var context = new AppDbContext(options);
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+
+        var account = CreateAccount(OwnerId);
+        context.Accounts.Add(account);
+
+        var groupId = Guid.NewGuid();
+        var security = new FinanceManager.Domain.Securities.Security(OwnerId, "Test ETF", "DE000TEST709", null, null, "EUR", null);
+        context.Securities.Add(security);
+        var securityId = security.Id;
+
+        var bankPosting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
+            new DateTime(2025, 6, 1), -500m, "ETF Kauf", null, null, null);
+        bankPosting.SetGroup(groupId);
+
+        var securityPosting = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, securityId,
+            new DateTime(2025, 6, 1), -500m, "ETF Kauf", null, null, SecurityPostingSubType.Buy, 5m);
+        securityPosting.SetGroup(groupId);
+
+        context.Postings.AddRange(bankPosting, securityPosting);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var returnAnalysis = new Mock<FinanceManager.Application.Securities.ReturnAnalysis.IReturnAnalysisService>();
+        returnAnalysis
+            .Setup(r => r.InvalidateCacheAsync(It.IsAny<Guid>(), It.IsAny<Guid>()))
+            .ThrowsAsync(new InvalidOperationException("cache backend down"));
+        var service = CreateService(context, returnAnalysisService: returnAnalysis.Object);
+
+        // Act
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.ReversePostingAsync(bankPosting.Id, OwnerId, TestContext.Current.CancellationToken));
+
+        // Assert: the original cache exception reaches the caller unmasked, and the committed reversal survives.
+        Assert.Equal("cache backend down", ex.Message);
+        var reversalCount = await context.Postings.CountAsync(p => p.ReversalForPostingId.HasValue, TestContext.Current.CancellationToken);
+        Assert.Equal(2, reversalCount);
+        var updatedBank = await context.Postings.FindAsync(new object?[] { bankPosting.Id }, TestContext.Current.CancellationToken);
+        Assert.True(updatedBank!.IsReversed);
     }
 }

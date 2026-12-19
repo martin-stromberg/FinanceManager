@@ -4,6 +4,7 @@ using FinanceManager.Application.Attachments; // added
 using FinanceManager.Application.Budget;
 using FinanceManager.Application.Contacts;
 using FinanceManager.Application.Portfolio;
+using FinanceManager.Application.Securities.ReturnAnalysis;
 using FinanceManager.Application.Statements;
 using FinanceManager.Domain.Accounts; // added for Account type
 using FinanceManager.Domain.Attachments; // added
@@ -39,6 +40,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
     private readonly IAttachmentService? _attachments; // optional to keep compatibility with tests
     private readonly IReportCacheService? _reportCacheService;
     private readonly IPortfolioAnalysisReportCacheService? _portfolioAnalysisReportCacheService;
+    private readonly IReturnAnalysisService? _returnAnalysisService;
     private readonly IBudgetImpactEvaluationService? _budgetImpactEvaluationService;
     private readonly IKnownContactCatalog? _knownContactCatalog;
     // no-op
@@ -106,6 +108,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
     /// <param name="budgetImpactEvaluationService">Optional service used to evaluate how committed postings affect budget purposes.</param>
     /// <param name="knownContactCatalog">Optional catalog used to suggest known contacts during classification.</param>
     /// <param name="portfolioAnalysisReportCacheService">Optional portfolio analysis report cache invalidated when postings affecting a security are created.</param>
+    /// <param name="returnAnalysisService">Optional return analysis service used to invalidate security-specific statistic caches after successful booking.</param>
     public StatementDraftService(
         AppDbContext db,
         IPostingAggregateService aggregateService,
@@ -117,7 +120,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
         IReportCacheService? reportCacheService = null,
         IBudgetImpactEvaluationService? budgetImpactEvaluationService = null,
         IKnownContactCatalog? knownContactCatalog = null,
-        IPortfolioAnalysisReportCacheService? portfolioAnalysisReportCacheService = null)
+        IPortfolioAnalysisReportCacheService? portfolioAnalysisReportCacheService = null,
+        IReturnAnalysisService? returnAnalysisService = null)
     {
         _db = db;
         _aggregateService = aggregateService;
@@ -127,6 +131,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         _attachments = attachments;
         _reportCacheService = reportCacheService;
         _portfolioAnalysisReportCacheService = portfolioAnalysisReportCacheService;
+        _returnAnalysisService = returnAnalysisService;
         _budgetImpactEvaluationService = budgetImpactEvaluationService;
         _knownContactCatalog = knownContactCatalog;
         // localization not required in constructor
@@ -156,6 +161,25 @@ public sealed partial class StatementDraftService : IStatementDraftService
         var periodTo = bookingDate >= valutaDate ? bookingDate : valutaDate;
 
         await _reportCacheService.MarkBudgetReportCacheEntriesForUpdateAsync(periodFrom, periodTo, ct);
+    }
+
+    /// <summary>
+    /// Invalidates the per-security return-analysis cache for each collected security of a successful booking
+    /// operation, selectively per security and owner. No-op when the optional dependency is not registered or
+    /// no security postings were affected; the user-wide reset is deliberately not used here.
+    /// </summary>
+    /// <param name="ownerUserId">Owner user identifier from the server-side booking call.</param>
+    /// <param name="securityIds">Deduplicated security identifiers affected by the booking operation.</param>
+    private async Task InvalidateReturnAnalysisCachesAfterBookingAsync(Guid ownerUserId, IEnumerable<Guid> securityIds)
+    {
+        if (_returnAnalysisService == null)
+        {
+            return;
+        }
+        foreach (var securityId in securityIds)
+        {
+            await _returnAnalysisService.InvalidateCacheAsync(securityId, ownerUserId);
+        }
     }
 
     private async Task InvalidatePortfolioAnalysisReportCacheAfterBookingAsync(
@@ -2351,19 +2375,25 @@ public sealed partial class StatementDraftService : IStatementDraftService
                 retryable: true);
         }
 
+        var securityIdsToInvalidate = new HashSet<Guid>();
         try
         {
             if (string.Equals(_db.Database.ProviderName, "Microsoft.EntityFrameworkCore.InMemory", StringComparison.Ordinal))
             {
-                return await BookCoreAsync(draftId, entryId, ownerUserId, forceWarnings, ct);
+                var inMemoryResult = await BookCoreAsync(draftId, entryId, ownerUserId, forceWarnings, securityIdsToInvalidate, ct);
+                if (inMemoryResult.Success)
+                {
+                    await InvalidateReturnAnalysisCachesAfterBookingAsync(ownerUserId, securityIdsToInvalidate);
+                }
+                return inMemoryResult;
             }
 
             await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+            BookingResult result;
             try
             {
-                var result = await BookCoreAsync(draftId, entryId, ownerUserId, forceWarnings, ct);
+                result = await BookCoreAsync(draftId, entryId, ownerUserId, forceWarnings, securityIdsToInvalidate, ct);
                 await transaction.CommitAsync(ct);
-                return result;
             }
             catch (Exception ex)
             {
@@ -2371,6 +2401,15 @@ public sealed partial class StatementDraftService : IStatementDraftService
                 _logger.LogError(ex, "Statement booking failed and was rolled back for draft {DraftId}, entry {EntryId}", draftId, entryId);
                 throw;
             }
+
+            // Post-commit cache invalidation: deliberately outside the transaction try/catch, so a failing
+            // cache backend can neither run a rollback against the already committed transaction nor mask
+            // the original error. The booking itself is persistent at this point.
+            if (result.Success)
+            {
+                await InvalidateReturnAnalysisCachesAfterBookingAsync(ownerUserId, securityIdsToInvalidate);
+            }
+            return result;
         }
         finally
         {
@@ -2446,7 +2485,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         await _db.SaveChangesAsync(ct);
     }
 
-    private async Task<BookingResult> BookCoreAsync(Guid draftId, Guid? entryId, Guid ownerUserId, bool forceWarnings, CancellationToken ct)
+    private async Task<BookingResult> BookCoreAsync(Guid draftId, Guid? entryId, Guid ownerUserId, bool forceWarnings, HashSet<Guid> securityIdsToInvalidate, CancellationToken ct)
     {
         var validation = await ValidateCoreAsync(draftId, entryId, ownerUserId, includeBudgetImpact: false, ct);
         var hasErrors = validation.Messages.Any(m => m.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase));
@@ -2484,10 +2523,11 @@ public sealed partial class StatementDraftService : IStatementDraftService
 
         var account = await _db.Accounts.FirstAsync(a => a.Id == draft.DetectedAccountId, ct);
         var self = await _db.Contacts.FirstAsync(c => c.OwnerUserId == ownerUserId && c.Type == ContactType.Self, ct);
-        if (!draft.IsPreliminary)
-        {
-            await ReversePreliminaryPostingsAsync(account.Id, ownerUserId, ct);
-        }
+
+        // The already-booked early-return must run before the preliminary replacement: neither the entries
+        // query nor the SourceId lookup depends on the reversal (reversal postings always carry new random
+        // source ids), and a no-op rebooking must not leave the committed preliminary reversal behind without
+        // its cache invalidation.
         var allEntriesScope = await _db.StatementDraftEntries.Where(e => e.DraftId == draft.Id && (entryId == null || e.Id == entryId)).ToListAsync(ct);
         if (entryId.HasValue && allEntriesScope.Count == 0)
         {
@@ -2501,6 +2541,11 @@ public sealed partial class StatementDraftService : IStatementDraftService
                     "The statement draft entry has already been booked.",
                     retryable: false);
             }
+        }
+
+        if (!draft.IsPreliminary)
+        {
+            await ReversePreliminaryPostingsAsync(account.Id, ownerUserId, securityIdsToInvalidate, ct);
         }
 
         // ignore entries already booked
@@ -2564,6 +2609,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         async Task CreateSecurityPostingsAsync(StatementDraftEntry e, Guid gid, CancellationToken token)
         {
             if (e.SecurityId == null) { return; }
+            securityIdsToInvalidate.Add(e.SecurityId.Value);
             createdPortfolioSecurityPostings = true;
             var fee = Math.Abs(e.SecurityFeeAmount ?? 0m); var tax = Math.Abs(e.SecurityTaxAmount ?? 0m);
             if (e.Amount < 0) { fee = -fee; tax = -tax; }
@@ -2613,7 +2659,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
 
                 // pass valuta date of parent entry as override so child postings get parent's valuta
                 var overrideBookingDate = e.BookingDate;
-                await BookSplitDraftGroupAsync(e.SplitDraftId.Value, ownerUserId, draft.Id, self, account, ct, new HashSet<Guid>(), overrideBookingDate, parentBankId, parentContactId);
+                await BookSplitDraftGroupAsync(e.SplitDraftId.Value, ownerUserId, draft.Id, self, account, ct, new HashSet<Guid>(), overrideBookingDate, parentBankId, parentContactId, securityIdsToInvalidate);
             }
             else
             {
@@ -2848,7 +2894,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         return removed;
     }
 
-    private async Task BookSplitDraftGroupAsync(Guid representativeSplitDraftId, Guid ownerUserId, Guid parentDraftId, Contact self, Account account, CancellationToken ct, HashSet<Guid> visited, DateTime? overrideBookingDate = null, Guid? parentBankPostingId = null, Guid? parentContactPostingId = null)
+    private async Task BookSplitDraftGroupAsync(Guid representativeSplitDraftId, Guid ownerUserId, Guid parentDraftId, Contact self, Account account, CancellationToken ct, HashSet<Guid> visited, DateTime? overrideBookingDate = null, Guid? parentBankPostingId = null, Guid? parentContactPostingId = null, HashSet<Guid>? securityIdsToInvalidate = null)
     {
         if (!visited.Add(representativeSplitDraftId)) { return; }
         var rep = await _db.StatementDrafts.Include(d => d.Entries)
@@ -2908,6 +2954,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
                 async Task CreateSecurityAsync(StatementDraftEntry e, Guid gid, DateTime bookingDate, DateTime valutaDate)
                 {
                     if (e.SecurityId == null) { return; }
+                    securityIdsToInvalidate?.Add(e.SecurityId.Value);
                     var fee = Math.Abs(e.SecurityFeeAmount ?? 0m); var tax = Math.Abs(e.SecurityTaxAmount ?? 0m);
                     if (e.Amount < 0) { fee = -fee; tax = -tax; }
                     var factor = e.SecurityTransactionType switch { SecurityTransactionType.Buy => 1, SecurityTransactionType.Sell => -1, SecurityTransactionType.Dividend => -1, _ => -1 };
@@ -2947,7 +2994,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
                         }
                     }
 
-                    await BookSplitDraftGroupAsync(ce.SplitDraftId.Value, ownerUserId, childDraft.Id, self, account, ct, visited, overrideBookingDate, bankId, contactId);
+                    await BookSplitDraftGroupAsync(ce.SplitDraftId.Value, ownerUserId, childDraft.Id, self, account, ct, visited, overrideBookingDate, bankId, contactId, securityIdsToInvalidate);
                     await MarkReportCacheForEntryAsync(ce, ct);
                 }
                 else
