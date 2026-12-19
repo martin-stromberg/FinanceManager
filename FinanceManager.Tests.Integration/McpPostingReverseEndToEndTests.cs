@@ -85,7 +85,7 @@ public sealed class McpPostingReverseEndToEndTests : McpIntegrationTestBase
         var username = $"mcp_rev_{Guid.NewGuid():N}";
         using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var api = CreateApiClient();
-        await api.Auth_RegisterAsync(new RegisterRequest(username, "Secret123", PreferredLanguage: null, TimeZoneId: null));
+        await api.Auth_RegisterAsync(new RegisterRequest(username, "Secret123", PreferredLanguage: null, TimeZoneId: null), TestContext.Current.CancellationToken);
         var (securityPostingId, bankPostingId, groupId, accountId) = await SeedSecurityReversalGroupAsync(username);
 
         // PAT with PerAction approval mode at the highest standard level (Buchhalter = 3, PerAction = 0)
