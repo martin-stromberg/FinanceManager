@@ -1,3 +1,4 @@
+using FinanceManager.Application.Postings;
 using FinanceManager.Application.Aggregates;
 using FinanceManager.Application.Portfolio;
 using FinanceManager.Domain.Accounts;
@@ -154,9 +155,11 @@ public sealed class PostingReversalServiceTests
 
     /// <summary>
     /// Unauthorized user: a user who does not own the posting's account must not be able to reverse it.
+    /// The ownership conflict surfaces as the normalized <see cref="PostingReversalTargetNotVerifiableException"/> —
+    /// indistinguishable from a missing or unverifiable posting (existence normalization).
     /// </summary>
     [Fact]
-    public async Task ReversePostingAsync_ShouldThrow_WhenUserIsNotOwner()
+    public async Task ReversePostingAsync_UserIsNotOwner_ThrowsTargetNotVerifiableException()
     {
         await using var context = CreateContext();
         var account = CreateAccount(OwnerId);
@@ -168,8 +171,21 @@ public sealed class PostingReversalServiceTests
         var service = CreateService(context);
 
         var act = async () => await service.ReversePostingAsync(posting.Id, OtherId);
-        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(act);
-        Assert.Contains($"{OtherId}", exception.Message, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<PostingReversalTargetNotVerifiableException>(act);
+    }
+
+    /// <summary>
+    /// Missing posting: reversing a non-existent posting surfaces the same normalized exception
+    /// type as a foreign posting — the two cases must stay indistinguishable for the caller.
+    /// </summary>
+    [Fact]
+    public async Task ReversePostingAsync_PostingMissing_ThrowsTargetNotVerifiableException()
+    {
+        await using var context = CreateContext();
+        var service = CreateService(context);
+
+        var act = async () => await service.ReversePostingAsync(Guid.NewGuid(), OwnerId);
+        await Assert.ThrowsAsync<PostingReversalTargetNotVerifiableException>(act);
     }
 
     /// <summary>
@@ -571,15 +587,16 @@ public sealed class PostingReversalServiceTests
     }
 
     /// <summary>
-    /// L17 – When the posting has no AccountId, ownership cannot be determined and
-    /// CanReverseAsync throws InvalidOperationException with a message referencing the missing account.
+    /// L17 – When no owner can be resolved through any reference of the posting (no account, the referenced
+    /// contact does not exist and the group contains no bank posting), CanReverseAsync must not throw but
+    /// return an invalid validation result with an understandable owner error message.
     /// </summary>
     [Fact]
-    public async Task CanReverseAsync_ShouldThrow_WhenPostingHasNoAccount()
+    public async Task CanReverseAsync_PostingWithoutResolvableOwner_ReturnsInvalidInsteadOfThrowing()
     {
         // Arrange
         await using var context = CreateContext();
-        // Posting without accountId – contact reference keeps the required target-reference invariant
+        // Posting without accountId – the contact reference targets a non-existent contact and there is no group
         var posting = new Posting(
             sourceId: Guid.NewGuid(),
             kind: PostingKind.Bank,
@@ -598,11 +615,11 @@ public sealed class PostingReversalServiceTests
         var service = CreateService(context);
 
         // Act
-        var act = async () => await service.CanReverseAsync(posting.Id, OwnerId);
+        var result = await service.CanReverseAsync(posting.Id, OwnerId, TestContext.Current.CancellationToken);
 
-        // Assert – ownership determination throws when AccountId is null
-        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(act);
-        Assert.Contains("account", exception.Message, StringComparison.Ordinal);
+        // Assert – no exception, but a regular invalid validation result
+        Assert.False(result.IsValid);
+        TestAssert.ContainsWildcardMatch(result.Errors, "*Cannot determine owner*");
     }
 
     /// <summary>
@@ -723,10 +740,9 @@ public sealed class PostingReversalServiceTests
         // Act
         var related = await service.GetRelatedPostingsAsync(posting.Id, TestContext.Current.CancellationToken);
 
-        // Assert – currently fails because the query returns `unrelated`
+        // Assert – regression guard: the GroupId == Guid.Empty query must not match other ungrouped postings
         TestAssert.WithContext("a posting with no GroupId should have no related postings", () =>
-        // Assert – currently fails because the query returns `unrelated`
-        Assert.Empty(related));
+            Assert.Empty(related));
     }
 
     /// <summary>
@@ -742,13 +758,15 @@ public sealed class PostingReversalServiceTests
         context.Accounts.Add(account);
 
         var groupId = Guid.NewGuid();
-        var contactId = Guid.NewGuid();
+        var contact = new FinanceManager.Domain.Contacts.Contact(OwnerId, "Test Contact", FinanceManager.Shared.Dtos.Contacts.ContactType.Self, null);
+        context.Contacts.Add(contact);
+        var contactId = contact.Id;
 
         var bankPosting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
             new DateTime(2025, 3, 1), 200m, "Payment", null, null, null);
         bankPosting.SetGroup(groupId);
 
-        var contactPosting = new Posting(Guid.NewGuid(), PostingKind.Contact, account.Id, contactId, null, null,
+        var contactPosting = new Posting(Guid.NewGuid(), PostingKind.Contact, null, contactId, null, null,
             new DateTime(2025, 3, 1), -200m, "Payment", null, null, null);
         contactPosting.SetGroup(groupId);
 
@@ -780,11 +798,13 @@ public sealed class PostingReversalServiceTests
         context.Accounts.Add(account);
 
         var groupId = Guid.NewGuid();
-        var contactId = Guid.NewGuid();
+        var contact = new FinanceManager.Domain.Contacts.Contact(OwnerId, "Test Contact", FinanceManager.Shared.Dtos.Contacts.ContactType.Self, null);
+        context.Contacts.Add(contact);
+        var contactId = contact.Id;
         var bankPosting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
             new DateTime(2025, 3, 1), 200m, "Payment", null, null, null);
         bankPosting.SetGroup(groupId);
-        var contactPosting = new Posting(Guid.NewGuid(), PostingKind.Contact, account.Id, contactId, null, null,
+        var contactPosting = new Posting(Guid.NewGuid(), PostingKind.Contact, null, contactId, null, null,
             new DateTime(2025, 3, 1), -200m, "Payment", null, null, null);
         contactPosting.SetGroup(groupId);
         context.Postings.AddRange(bankPosting, contactPosting);
@@ -814,13 +834,15 @@ public sealed class PostingReversalServiceTests
         context.Accounts.Add(account);
 
         var groupId = Guid.NewGuid();
-        var savingsPlanId = Guid.NewGuid();
+        var savingsPlan = new FinanceManager.Domain.Savings.SavingsPlan(OwnerId, "Test Plan", FinanceManager.Shared.Dtos.SavingsPlans.SavingsPlanType.Recurring, null, null, FinanceManager.Shared.Dtos.SavingsPlans.SavingsPlanInterval.Monthly);
+        context.SavingsPlans.Add(savingsPlan);
+        var savingsPlanId = savingsPlan.Id;
 
         var bankPosting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
             new DateTime(2025, 4, 1), 150m, "Sparrate", null, null, null);
         bankPosting.SetGroup(groupId);
 
-        var spPosting = new Posting(Guid.NewGuid(), PostingKind.SavingsPlan, account.Id, null, savingsPlanId, null,
+        var spPosting = new Posting(Guid.NewGuid(), PostingKind.SavingsPlan, null, null, savingsPlanId, null,
             new DateTime(2025, 4, 1), -150m, "Sparrate", null, null, null);
         spPosting.SetGroup(groupId);
 
@@ -853,21 +875,24 @@ public sealed class PostingReversalServiceTests
         context.Accounts.Add(account);
 
         var groupId = Guid.NewGuid();
-        var securityId = Guid.NewGuid();
+        var security = new FinanceManager.Domain.Securities.Security(OwnerId, "Test ETF", "DE000TEST001", null, null, "EUR", null);
+        context.Securities.Add(security);
+        var securityId = security.Id;
 
         var bankPosting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
             new DateTime(2025, 5, 1), -1050m, "ETF Kauf", null, null, null);
         bankPosting.SetGroup(groupId);
 
-        var securityPosting = new Posting(Guid.NewGuid(), PostingKind.Security, account.Id, null, null, securityId,
+        // Production shape: security/fee/tax postings carry no account reference
+        var securityPosting = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, securityId,
             new DateTime(2025, 5, 1), -1000m, "ETF Kauf", null, null, SecurityPostingSubType.Buy, 10m);
         securityPosting.SetGroup(groupId);
 
-        var feePosting = new Posting(Guid.NewGuid(), PostingKind.Security, account.Id, null, null, securityId,
+        var feePosting = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, securityId,
             new DateTime(2025, 5, 1), -30m, "Ordergebühr", null, null, SecurityPostingSubType.Fee);
         feePosting.SetGroup(groupId);
 
-        var taxPosting = new Posting(Guid.NewGuid(), PostingKind.Security, account.Id, null, null, securityId,
+        var taxPosting = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, securityId,
             new DateTime(2025, 5, 1), -20m, "Kapitalertragsteuer", null, null, SecurityPostingSubType.Tax);
         taxPosting.SetGroup(groupId);
 
@@ -875,8 +900,8 @@ public sealed class PostingReversalServiceTests
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         var service = CreateService(context);
 
-        // Act
-        var result = await service.ReversePostingAsync(bankPosting.Id, OwnerId, TestContext.Current.CancellationToken);
+        // Act – reversal is requested directly on the account-less security posting
+        var result = await service.ReversePostingAsync(securityPosting.Id, OwnerId, TestContext.Current.CancellationToken);
 
         // Assert
         var draft = await context.StatementDrafts
@@ -904,13 +929,16 @@ public sealed class PostingReversalServiceTests
         context.Accounts.Add(account);
 
         var groupId = Guid.NewGuid();
-        var securityId = Guid.NewGuid();
+        var security = new FinanceManager.Domain.Securities.Security(OwnerId, "Test ETF", "DE000TEST002", null, null, "EUR", null);
+        context.Securities.Add(security);
+        var securityId = security.Id;
 
         var bankPosting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
             new DateTime(2025, 6, 1), -500m, "ETF Kauf", null, null, null);
         bankPosting.SetGroup(groupId);
 
-        var securityPosting = new Posting(Guid.NewGuid(), PostingKind.Security, account.Id, null, null, securityId,
+        // Production shape: the security posting carries no account reference
+        var securityPosting = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, securityId,
             new DateTime(2025, 6, 1), -500m, "ETF Kauf", null, null, SecurityPostingSubType.Buy, 5m);
         securityPosting.SetGroup(groupId);
 
@@ -920,8 +948,8 @@ public sealed class PostingReversalServiceTests
         var portfolioCache = new Mock<IPortfolioAnalysisReportCacheService>();
         var service = CreateService(context, portfolioCache: portfolioCache.Object);
 
-        // Act
-        await service.ReversePostingAsync(bankPosting.Id, OwnerId, TestContext.Current.CancellationToken);
+        // Act – reversal is requested directly on the account-less security posting
+        await service.ReversePostingAsync(securityPosting.Id, OwnerId, TestContext.Current.CancellationToken);
 
         // Assert
         portfolioCache.Verify(c => c.InvalidateCacheAsync(OwnerId, It.IsAny<CancellationToken>()), Times.Once);
@@ -965,13 +993,16 @@ public sealed class PostingReversalServiceTests
         context.Accounts.Add(account);
 
         var groupId = Guid.NewGuid();
-        var securityId = Guid.NewGuid();
+        var security = new FinanceManager.Domain.Securities.Security(OwnerId, "Test ETF", "DE000TEST003", null, null, "EUR", null);
+        context.Securities.Add(security);
+        var securityId = security.Id;
 
         var bankPosting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
             new DateTime(2025, 6, 1), -500m, "ETF Kauf", null, null, null);
         bankPosting.SetGroup(groupId);
 
-        var securityPosting = new Posting(Guid.NewGuid(), PostingKind.Security, account.Id, null, null, securityId,
+        // Production shape: the security posting carries no account reference
+        var securityPosting = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, securityId,
             new DateTime(2025, 6, 1), -500m, "ETF Kauf", null, null, SecurityPostingSubType.Buy, 5m);
         securityPosting.SetGroup(groupId);
 
@@ -981,7 +1012,7 @@ public sealed class PostingReversalServiceTests
         var service = CreateService(context);
 
         // Act
-        var act = async () => await service.ReversePostingAsync(bankPosting.Id, OwnerId);
+        var act = async () => await service.ReversePostingAsync(securityPosting.Id, OwnerId);
 
         // Assert
         await TestAssert.DoesNotThrowAsync(act);
@@ -1002,7 +1033,9 @@ public sealed class PostingReversalServiceTests
         context.Accounts.Add(account);
 
         var groupId = Guid.NewGuid();
-        var securityId = Guid.NewGuid();
+        var security = new FinanceManager.Domain.Securities.Security(OwnerId, "Test ETF", "DE000TEST708", null, null, "EUR", null);
+        context.Securities.Add(security);
+        var securityId = security.Id;
         var uninvolvedSecurityId = Guid.NewGuid();
 
         var bankPosting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
@@ -1083,7 +1116,9 @@ public sealed class PostingReversalServiceTests
         context.Accounts.Add(account);
 
         var groupId = Guid.NewGuid();
-        var securityId = Guid.NewGuid();
+        var security = new FinanceManager.Domain.Securities.Security(OwnerId, "Test ETF", "DE000TEST709", null, null, "EUR", null);
+        context.Securities.Add(security);
+        var securityId = security.Id;
 
         var bankPosting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
             new DateTime(2025, 6, 1), -500m, "ETF Kauf", null, null, null);

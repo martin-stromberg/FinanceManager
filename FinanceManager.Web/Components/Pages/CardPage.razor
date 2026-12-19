@@ -38,8 +38,6 @@ else
 
         <BackgroundTaskStatusPanel AllowedTypes="@((_vm as BaseViewModel)?.VisibleBackgroundTaskTypes)" />
 
-        <ConfirmationDialogHost />
-
         <EmbeddedPanelHost TKeyValue="(string,string)" Provider="_vm" Position="EmbeddedPanelPosition.AfterRibbon" />
 
         <div class="card-layout">
@@ -86,6 +84,12 @@ else
         @* Overlay host: delegates rendering of overlay components requested by ViewModels *@
         <OverlayHost TKeyValue="(string,string)" Provider="_vm" Localizer="Localizer" />
     </div>
+
+    @* Overlay/dialog hosts render outside .card-page-content: the panel applies
+       backdrop-filter, which establishes a containing block for position:fixed descendants
+       and would confine the viewport-wide dimmer to the panel bounds (clicks outside the
+       panel would no longer close the overlay). *@
+    <ConfirmationDialogHost />
 }
 
 @code {
@@ -97,6 +101,7 @@ else
 
     [Parameter, SupplyParameterFromQuery(Name = "back")] public string? Back { get; set; }
     [Parameter, SupplyParameterFromQuery(Name = "prefill")] public string? Prefill { get; set; }
+    [Parameter, SupplyParameterFromQuery(Name = "statementDraft")] public string? StatementDraft { get; set; }
 
 
     private BaseCardViewModel<(string Key, string Value)>? _vm;
@@ -446,6 +451,14 @@ else
                 // Sanitize the back target: only same-origin URIs may be offered as back navigation.
                 init.SetBackNavigation(NavigationManager.IsSameOriginUri(Back) ? Back : null);
                 init.SetInitValue(Prefill);
+                // Carry the reversal statement-draft reference to the posting card; only a valid,
+                // non-empty GUID is accepted — malformed, missing or empty values hide the linked action.
+                if (instance is PostingsCardViewModel postingsVm
+                    && Guid.TryParse(StatementDraft, out var statementDraftId)
+                    && statementDraftId != Guid.Empty)
+                {
+                    postingsVm.ReversalStatementDraftId = statementDraftId;
+                }
                 await SetViewModel((BaseCardViewModel<(string Key, string Value)>)instance);
                 await init.InitializeAsync(Id);
                 return;

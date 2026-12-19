@@ -297,6 +297,7 @@ html, body { margin: 0; padding: 0; }
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    padding-left:10px;
 }
 
 /* -----------------------------------------------------

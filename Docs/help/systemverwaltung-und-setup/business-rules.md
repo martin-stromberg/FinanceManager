@@ -617,7 +617,7 @@ zurueckgeblieben ist.
 - Benutzer nicht gefunden: `404` beziehungsweise `Err_UserNotFound`.
 - Erfolg: `UserManager.ChangePasswordAsync` rotiert den Security Stamp; der Controller stellt über `ReissueAuthCookieAsync` ein neues JWT aus und ersetzt das Cookie `FinanceManager.Auth`, damit die aktuelle Sitzung weiterläuft. JWTs anderer Geräte/Browser werden durch die Stamp-Rotation ungültig.
 
-**Umsetzung:** `UserSettingsController.ChangePasswordAsync`, `UserAuthService.ChangePasswordAsync`, `UserSettingsController.ReissueAuthCookieAsync`, `ChangePassword.razor`.
+**Umsetzung:** `UserSettingsController.ChangePasswordAsync`, `UserAuthService.ChangePasswordAsync`, `UserSettingsController.ReissueAuthCookieAsync`, `ChangePassword.razor`, `fmAuthChangePassword` in `auth.js` (Browser-fetch, damit das ersetzte Auth-Cookie im Browser ankommt).
 
 ## Admin-Passwort-Reset bleibt vom Self-Service unverändert
 

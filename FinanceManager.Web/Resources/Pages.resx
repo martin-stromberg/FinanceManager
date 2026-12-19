@@ -1290,6 +1290,9 @@
   <data name="Ribbon_OpenSecurity" xml:space="preserve">
     <value>Security</value>
   </data>
+  <data name="Ribbon_OpenStatementDraft" xml:space="preserve">
+    <value>Statement draft</value>
+  </data>
   <data name="Title" xml:space="preserve">
     <value>Prices</value>
   </data>
@@ -2247,6 +2250,27 @@
   <data name="Ribbon_Reverse" xml:space="preserve">
     <value>Reverse</value>
   </data>
+  <data name="Ribbon_Reverse_Tooltip_Loading" xml:space="preserve">
+    <value>The posting is still loading.</value>
+  </data>
+  <data name="Ribbon_Reverse_Tooltip_InProgress" xml:space="preserve">
+    <value>The reversal is already in progress.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_AlreadyReversed" xml:space="preserve">
+    <value>Diese Buchung wurde bereits storniert und kann nicht erneut storniert werden.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_IsReversal" xml:space="preserve">
+    <value>Diese Buchung ist eine Stornobuchung und kann nicht storniert werden.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_PartiallyReversedGroup" xml:space="preserve">
+    <value>Diese Buchung kann nicht storniert werden, weil ein Teil der zusammengehörenden Buchungen bereits storniert wurde.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_NoBankDraftSource" xml:space="preserve">
+    <value>Diese Buchung kann nicht storniert werden, weil ihr kein Bankkonto zugeordnet ist, über das die Stornierung abgewickelt werden könnte.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_Generic" xml:space="preserve">
+    <value>Diese Buchung kann derzeit nicht storniert werden.</value>
+  </data>
   <data name="List_Th_Postings_IsReversal" xml:space="preserve">
     <value>Reversal</value>
   </data>
@@ -3066,6 +3090,8 @@
   <data name="Confirmation_Book_Message" xml:space="preserve"><value>Die Buchungen werden finalisiert.</value></data>
   <data name="Confirmation_RemoveAccountLink_Title" xml:space="preserve"><value>Verknüpfung lösen</value></data>
   <data name="Confirmation_RemoveAccountLink_Message" xml:space="preserve"><value>Die Kontoverknüpfung wird entfernt. Der Saldo des Sparplans folgt danach wieder den Sparplanposten.</value></data>
+  <data name="Confirmation_ReversePosting_Title" xml:space="preserve"><value>Stornierung bestätigen</value></data>
+  <data name="Confirmation_ReversePosting_Message" xml:space="preserve"><value>Die Buchung und alle dazugehörigen Buchungen werden storniert. Die Stornierung kann nicht rückgängig gemacht werden. Die ursprüngliche Buchung geht aber nicht verloren: Es wird ein offener Kontoauszug für sie erstellt. Dort können Sie sie verwerfen oder neu zuordnen und erneut buchen. Nach der Stornierung gelangen Sie über die Schaltfläche „Kontoauszug“ zu diesem Kontoauszug. Fortfahren?</value></data>
   <data name="Err_InvalidCurrentPassword" xml:space="preserve">
     <value>The current password is not correct.</value>
   </data>

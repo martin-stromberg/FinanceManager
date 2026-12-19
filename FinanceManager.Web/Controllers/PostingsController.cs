@@ -166,14 +166,14 @@ public sealed class PostingsController : ControllerBase
     /// <param name="id">Posting id to reverse.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">Returns the reversal result.</response>
-    /// <response code="400">Posting not found or cannot be reversed.</response>
-    /// <response code="403">User is not authorized to reverse this posting.</response>
+    /// <response code="400">Posting cannot be reversed.</response>
+    /// <response code="404">Posting not found or not verifiable for the caller (existence normalization — foreign postings are indistinguishable from missing ones).</response>
     /// <response code="409">Posting is already reversed.</response>
     /// <returns>The result.</returns>
     [HttpPost("{id:guid}/reverse")]
     [ProducesResponseType(typeof(ReversalResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ReversalResultDto>> ReversePosting(Guid id, CancellationToken ct)
     {
@@ -182,11 +182,14 @@ public sealed class PostingsController : ControllerBase
             var result = await _reversalService.ReversePostingAsync(id, _current.UserId, ct);
             return Ok(result);
         }
-        catch (UnauthorizedAccessException)
+        catch (Application.Postings.PostingReversalTargetNotVerifiableException)
         {
-            return Problem(title: "Forbidden", detail: "You are not authorized to reverse this posting.", statusCode: StatusCodes.Status403Forbidden);
+            // Existence normalization: a missing, foreign or not completely verifiable posting is
+            // indistinguishable from a non-existent one — never confirm existence through a
+            // distinguishable status code.
+            return Problem(title: "Not Found", detail: "The posting was not found.", statusCode: StatusCodes.Status404NotFound);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("already been reversed") || ex.Message.Contains("already reversed"))
+        catch (Application.Postings.PostingAlreadyReversedException ex)
         {
             return Problem(title: "Conflict", detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
         }
@@ -208,6 +211,22 @@ public sealed class PostingsController : ControllerBase
     public async Task<ActionResult<ReversalValidationDto>> ValidateReversal(Guid id, CancellationToken ct)
     {
         var result = await _reversalService.CanReverseAsync(id, _current.UserId, ct);
+        // Existence normalization: existence- and ownership-classified outcomes (missing posting,
+        // foreign owner, unresolvable or inconsistent group ownership) collapse to one uniform
+        // negative answer. Distinguishable errors or error kinds would reveal whether the posting
+        // exists, is foreign or integrity-broken. Fachliche validation failures of a verifiably
+        // own posting keep their detail.
+        if (!result.IsValid && result.ErrorKinds.Count > 0 && result.ErrorKinds.All(kind =>
+            kind is ReversalValidationErrorKind.NotFound
+                or ReversalValidationErrorKind.NotAuthorized
+                or ReversalValidationErrorKind.OwnerNotResolvable
+                or ReversalValidationErrorKind.InconsistentOwners))
+        {
+            result = new ReversalValidationDto(false, new[] { "The posting cannot be validated." })
+            {
+                ErrorKinds = new[] { ReversalValidationErrorKind.NotFound }
+            };
+        }
         return Ok(result);
     }
 

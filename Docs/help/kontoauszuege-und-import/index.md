@@ -1,6 +1,6 @@
 # Kontoauszüge und Import
 
-Dieser Bereich verarbeitet Kontoauszüge von der Datei bis zur verbuchten Buchung. Die Klassifizierung bestimmt dabei auch die Postenart jeder Entwurfszeile — regelbasiert über die am Bankkonto hinterlegten Kontierungsregeln oder über das Betragsvorzeichen — und ordnet Kontakte nur bei eindeutigem Treffer automatisch zu; mehrdeutige Kontakttreffer bleiben offen und werden auf der Zeilenkarte manuell aufgelöst.
+Dieser Bereich verarbeitet Kontoauszüge von der Datei oder aus der Stornierungsnachbearbeitung bis zur verbuchten Buchung. Die Klassifizierung bestimmt dabei auch die Postenart jeder Entwurfszeile — regelbasiert über die am Bankkonto hinterlegten Kontierungsregeln oder über das Betragsvorzeichen — und ordnet Kontakte nur bei eindeutigem Treffer automatisch zu; mehrdeutige Kontakttreffer bleiben offen und werden auf der Zeilenkarte manuell aufgelöst.
 
 ## Inhalt
 

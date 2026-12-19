@@ -33,6 +33,8 @@ Projekt-Regeln (diese Datei, Skills wie `lifecycle`/`project`, vom Anwender hint
 
 ## Weitere projektspezifische Regeln
 
+- Aktionen mit Lösch-, Storno-, Archivierungs-, Massenverarbeitungs- oder sonstigem irreversiblem/hochwirksamem Charakter dürfen aus der UI erst nach zentraler Bestätigung über `IConfirmationService.ConfirmAsync` ausgeführt werden. Direkte API-Aufrufe solcher Aktionen aus Razor- oder ViewModel-Code ohne diese Prüfung sowie native Browser-`confirm()`-Dialoge sind unzulässig. Die globale Benutzeroption `ShowConfirmations` darf nicht durch Aufrufer umgangen werden; explizit dokumentierte Nicht-UI-Freigabemechanismen (z. B. MCP-Approvals) bleiben zulässig.
+
 - Aktionen für einen einzelnen Eintrag (Bearbeiten, Archivieren, Löschen) sind ausschließlich auf der Detailseite verfügbar; Übersichtsseiten bieten nur Neuanlage und Massenverarbeitung.
 - `@rendermode InteractiveServer` ist auf jeder Blazor-Seite explizit anzugeben.
 - Neue UI-Texte werden immer in `Resources/*.resx` für de und en gepflegt — keine hartkodierten Strings.

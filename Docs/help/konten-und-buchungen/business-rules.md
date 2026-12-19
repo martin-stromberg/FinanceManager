@@ -2,20 +2,98 @@
 
 # Konten und Buchungen — Business Rules
 
-## Stornierung nur bei gültigem Zustand
+## UI-Storno prüft beim Klick und bestätigt nur stornierbare Buchungen
 
-**Beschreibung:** Eine Buchung darf nur storniert werden, wenn sie fachlich reversibel ist.
+**Beschreibung:** Die Ribbon-Aktion „Stornieren“ bleibt in allen fachlichen Dauerzuständen aktiv und sichtbar. Die Stornierbarkeit wird nicht beim Laden der Karte vorweggenommen und nicht über eine dauerhaft deaktivierte Aktion erklärt, sondern erst im Klick-Handler serverseitig geprüft. Nur eine erfolgreich als stornierbar validierte Buchung erreicht die zentrale Sicherheitsabfrage.
 
 **Bedingungen:**
-- Die Buchung existiert.
-- Die Buchung gehört zum Benutzerkontext.
-- Es bestehen keine fachlichen Sperrgründe.
+- Eine Buchung ist geladen. Solange noch keine Buchung geladen ist oder bereits eine Validierung beziehungsweise Stornierung läuft, ist die Aktion nur vorübergehend deaktiviert.
+- Die Stornierbarkeit wird über den bestehenden Validierungsendpunkt geprüft; fachliche Dauerzustände wie „bereits storniert“, „selbst eine Gegenbuchung“ oder „keine Bankbuchung als Abwicklungsgrundlage“ deaktivieren die Aktion nicht vorab.
+- Ob die Sicherheitsabfrage angezeigt wird, steuert die persönliche Einstellung „Bestätigungsdialoge anzeigen“ über den zentralen Bestätigungsdienst.
 
 **Verhalten:**
-- Wenn alle Bedingungen erfüllt sind: Gegenbuchung wird erzeugt und verknüpft.
-- Sonst: Es wird ein Validierungsfehler zurückgegeben.
+- Nicht stornierbar oder technisch nicht eindeutig validierbar: Die Karte zeigt sofort eine verständliche, lokalisierte Rückmeldung; es erscheint kein Bestätigungsdialog, es erfolgt kein Storno-Aufruf und es gibt keine Zustandsänderung.
+- Stornierbar und Bestätigungsdialoge aktiviert: Der Dialog „Stornierung bestätigen“ erklärt die Unwiderruflichkeit und den offenen Kontoauszug, in dem die Originalbuchung verworfen oder neu zugeordnet und erneut gebucht werden kann. Erst „Bestätigen“ führt die Stornierung aus; jeder Abbruchpfad lässt den Bestand unverändert.
+- Stornierbar und Bestätigungsdialoge deaktiviert: Die Stornierung wird ohne Zwischenabfrage ausgeführt.
+- Nach erfolgreicher Ausführung öffnet die Karte der ersten Gegenbuchung. Der dortige Kontoauszug-Link ist bewusst transient: Er steht nur in der durch die Storno-Navigation erzeugten gültigen Kartenadresse beziehungsweise beim erneuten Laden derselben Adresse zur Verfügung und wird ohne gültigen Bezug vollständig ausgeblendet.
 
-**Umsetzung:** `PostingReversalService.CanReverseAsync` und `PostingReversalService.ReversePostingAsync`.
+**Umsetzung:** `PostingsCardViewModel.ReverseAsync` (Reentrancy-Sperre und Orchestrierung), `ValidateReversalForUiAsync`/`MapReversalValidationErrorKey` (klickzeitbasierte Validierung und lokalisierte Rückmeldung), `IConfirmationService.ConfirmAsync` (zentrale Abfrage), `ExecuteConfirmedReverseAsync` (eigentlicher Reverse-Aufruf und Navigation mit `statementDraft`) sowie `CardPage` (validiert den transienten Query-Parameter und steuert `OpenStatementDraft`).
+
+## Stornierung wirkt auf die gesamte Buchungsgruppe
+
+**Beschreibung:** Eine Stornierung bezieht sich zwar auf den angefragten Posten, kehrt aber immer die vollständige fachliche Buchungsgruppe um. Ein Posten mit leerer `GroupId` (`Guid.Empty`) bildet dabei eine einelementige Gruppe; leere Gruppen-IDs werden nicht zu einer Sammelgruppe zusammengefasst.
+
+**Bedingungen:**
+- Die angefragte Buchung existiert, ist noch nicht storniert und ist selbst keine Gegenbuchung.
+- Kein Mitglied derselben Buchungsgruppe ist bereits storniert (All-or-nothing-Regel).
+
+**Verhalten:**
+- Für jedes Original der Gruppe erzeugt die Stornierung genau eine Gegenbuchung mit negiertem `Amount`, negierter `Quantity`, denselben fachlichen Referenzen und dem Präfix `REVERSAL:` im Betreff.
+- Alle Gegenbuchungen erhalten eine gemeinsame neue `GroupId`; die Originale werden über `SetReversedBy` mit ihrer Gegenbuchung verknüpft.
+- Entweder werden alle Originalposten markiert und alle Gegenbuchungen einschließlich Abstimmungsentwurf und Aggregaten gespeichert oder — bei einem Fehler — keine Änderung.
+
+**Umsetzung:** `PostingReversalService.ReversePostingAsync`, `GetRelatedPostingsAsync` und `CreateReversalPosting`.
+
+## Besitzer der Stornierung wird gruppenweit und konsistent geprüft
+
+**Beschreibung:** Ein `Posting` trägt selbst kein `OwnerUserId`. Für die Stornierung wird der Besitzer daher aus den owner-tragenden Zielentitäten der gesamten Buchungsgruppe aufgelöst — nicht nur aus der Kontoreferenz des angefragten Postens. Dadurch sind auch produktionsübliche Wertpapier-, Kontakt- und Sparplanposten ohne `AccountId` direkt stornierbar.
+
+**Bedingungen:**
+- Die vollständige Gruppe wird vor der Validierung geladen. Ausgewertet werden die `OwnerUserId` aller referenzierten `Account`-, `Security`-, `Contact`- und `SavingsPlan`-Entitäten aller Gruppenmitglieder.
+- Die Auflösung ist fail-closed: Jede nicht-leere Referenz jedes Gruppenmitglieds muss auf eine existierende Zielentität auflösbar sein. Verweist eine Referenz auf eine nicht mehr vorhandene Entität, ist die Gruppe nicht vollständig prüfbar und wird mit `OwnerNotResolvable` abgelehnt — nicht mehr auflösbare Referenzen werden niemals still übersprungen. Archivierte oder inaktive, aber vorhandene Entitäten liefern weiterhin ihren historischen Besitzer.
+- Genau ein auflösbarer Besitzer ist erforderlich. Keine oder nicht vollständig auflösbare Referenzen sind `OwnerNotResolvable`, mehrere unterschiedliche auflösbare Besitzer sind `InconsistentOwners`, ein abweichender Besitzer ist `NotAuthorized`.
+
+**Verhalten:**
+- Ein Wertpapier-, Kontakt- oder Sparplanposten ohne `AccountId` kann storniert werden, wenn alle Referenzen der Gruppe auflösbar sind und denselben eindeutigen Besitzer liefern — die Bankbuchung der Gruppe trägt dabei wie jedes andere Gruppenmitglied ihre Besitzerquelle bei.
+- Gruppen mit widersprüchlichen auflösbaren Besitzern oder mit nicht mehr auflösbaren Referenzen werden fail-closed abgelehnt; kein Teilbesitzer kann eine solche Gruppe stornieren, und es entsteht keinerlei Datenänderung. Das schließt insbesondere aus, dass über importierte, benutzerübergreifend gleiche `GroupId`s fremde Postings mitstorniert werden.
+- Beim Backup-/Setup-Import werden `GroupId`-Werte wie alle Entitäts-Ids pro Importlauf neu vergeben, damit identische Backups verschiedener Benutzer (oder erneute Importe desselben Benutzers) keine importübergreifenden Buchungsgruppen bilden.
+
+**Umsetzung:** `PostingReversalService.ResolveGroupOwnersAsync` in `CanReverseAsync` und als Vorprüfung in `ReversePostingAsync`; `SetupImportService` (GroupId-Remapping der importierten Postings).
+
+## Reversal-Abstimmung benötigt eine Bankbuchung mit Konto
+
+**Beschreibung:** Der Reversal-`StatementDraft` bildet die Kontobewegung zur Abstimmung ab. Er kann deshalb nur aus einer Bankbuchung mit `AccountId` der Originalgruppe erzeugt werden.
+
+**Bedingungen:**
+- Ist der angefragte Posten selbst ein Bankposting mit `AccountId`, wird er bevorzugt verwendet.
+- Andernfalls wird das erste `PostingKind.Bank` mit `AccountId` innerhalb derselben Originalgruppe verwendet.
+
+**Verhalten:**
+- Der Entwurf übernimmt Konto, Betrag, Buchungsdatum, Valutadatum, Betreff, Empfänger und Beschreibung dieser Bankbuchung.
+- Kontakt-, Sparplan- und Wertpapierzuordnungen werden weiterhin aus allen Originalposten der Gruppe abgeleitet; bei Wertpapieren werden die absoluten Gebühren- und Steuersummen der `Fee`-/`Tax`-Posten übernommen.
+- Enthält die Gruppe keine Bankbuchung mit Konto — typischerweise eine ungroupierte Sparplan-Istmeldung — ist die Stornierung nicht zulässig (`NoBankDraftSource`) und es entsteht kein Teilstorno.
+
+**Umsetzung:** `PostingReversalService.ResolveReversalStatementDraftSource` und `CreateReversalStatementDraftAsync`.
+
+## Validierungsfehler des Stornos sind maschinell klassifiziert
+
+**Beschreibung:** `ReversalValidationDto` enthält neben den menschenlesbaren Meldungen die additive Eigenschaft `ErrorKinds`. Sie ist indexgleich zu `Errors` und macht die Fehlerart stabil auswertbar, ohne Textvergleiche.
+
+**Bedingungen:**
+- Die Werte stammen aus `ReversalValidationErrorKind`: `NotFound`, `OwnerNotResolvable`, `InconsistentOwners`, `NotAuthorized`, `AlreadyReversed`, `IsReversal`, `PartiallyReversedGroup` und `NoBankDraftSource`.
+- Ältere Nutzlasten ohne `ErrorKinds` deserialisieren mit einer leeren Liste; eine leere Liste bedeutet „nicht klassifiziert“, nicht einen bestimmten Fehlerfall.
+
+**Verhalten:**
+- `CanReverseAsync` meldet fachliche Fehler als `IsValid = false` im DTO und nicht als Ausnahme.
+- Bei der Ausführung wird `AlreadyReversed` in die typsichere `PostingAlreadyReversedException` übersetzt; andere Validierungsfehler bleiben `InvalidOperationException`.
+- Bei der Ausführung führt ein erkannter, eindeutig fremder Besitzer bereits vor der Validierung zu `PostingReversalTargetNotVerifiableException`. Fehlende, fremde und nicht vollständig verifizierbare Posten teilen bewusst eine ununterscheidbare Fehlerrepräsentation (Existenznormalisierung): REST bildet sie einheitlich auf HTTP `404` ab — nicht auf `403` oder `400` —, damit die Existenz fremder Buchungen nicht erprobt werden kann.
+
+**Umsetzung:** `ReversalValidationDto.ErrorKinds`, `PostingReversalService.CanReverseAsync` und `ReversePostingAsync`.
+
+## Gleichzeitige Stornos werden atomar entschieden
+
+**Beschreibung:** Die Vorvalidierung allein ist nicht transaktional. Damit zwei gleichzeitig gestartete Stornos nicht beide erfolgreich sind, wird jeder Originalposten bei relationalen Datenbanken atomar beansprucht.
+
+**Bedingungen:**
+- Die Ausführung läuft in einer Transaktion mit `IsolationLevel.ReadCommitted`.
+- Die in derselben EF-Core-Instanz erneut gelesenen Entitäten sind wegen der Identity Map keine frische Nebeneinanderprüfung; ihre Prüfungen sind defensive Assertions. Die eigentliche Concurrency-Entscheidung ist ausschließlich das guardierte Update.
+
+**Verhalten:**
+- Für jedes Original wird in deterministischer ID-Reihenfolge `ExecuteUpdateAsync` mit der Bedingung `ReversedByPostingId == null` ausgeführt. Nur die Transaktion, die genau eine noch nicht stornierte Zeile aktualisiert, darf fortfahren.
+- Liefert das Update keine Zeile, wirft `ClaimOriginalPostingForReversalAsync` eine `PostingAlreadyReversedException`; die gesamte Transaktion wird zurückgerollt.
+- Vor dem Commit werden die Aggregate der Gegenbuchungen aktualisiert; bei betroffenen Wertpapierposten wird der Portfolio-Analyse-Cache des Ausführers ebenfalls **vor** dem Commit als Teil derselben Transaktion invalidiert — ein Cache-Fehler rollt damit die gesamte Stornierung zurück, statt ein dauerhaftes Storno mit Fehlerstatus zu hinterlassen.
+
+**Umsetzung:** `PostingReversalService.ClaimOriginalPostingForReversalAsync` sowie die Transaktionsklammer in `ReversePostingAsync`.
 
 ## Kontozugriff ist eigentümergebunden
 

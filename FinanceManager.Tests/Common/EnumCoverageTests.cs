@@ -207,6 +207,21 @@ public sealed class EnumCoverageTests
     /// Verifies the declared values of the enum covered by this test.
     /// </summary>
     [Fact]
+    public void ReversalValidationErrorKind_Values()
+        => AssertValues<FinanceManager.Shared.Dtos.Postings.ReversalValidationErrorKind>(
+            nameof(FinanceManager.Shared.Dtos.Postings.ReversalValidationErrorKind.NotFound),
+            nameof(FinanceManager.Shared.Dtos.Postings.ReversalValidationErrorKind.OwnerNotResolvable),
+            nameof(FinanceManager.Shared.Dtos.Postings.ReversalValidationErrorKind.InconsistentOwners),
+            nameof(FinanceManager.Shared.Dtos.Postings.ReversalValidationErrorKind.NotAuthorized),
+            nameof(FinanceManager.Shared.Dtos.Postings.ReversalValidationErrorKind.AlreadyReversed),
+            nameof(FinanceManager.Shared.Dtos.Postings.ReversalValidationErrorKind.IsReversal),
+            nameof(FinanceManager.Shared.Dtos.Postings.ReversalValidationErrorKind.PartiallyReversedGroup),
+            nameof(FinanceManager.Shared.Dtos.Postings.ReversalValidationErrorKind.NoBankDraftSource));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
     public void PostingRuleField_Values()
         => AssertValues<FinanceManager.Shared.Dtos.Accounts.PostingRuleField>(
             nameof(FinanceManager.Shared.Dtos.Accounts.PostingRuleField.Subject),

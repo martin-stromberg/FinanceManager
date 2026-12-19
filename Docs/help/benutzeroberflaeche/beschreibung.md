@@ -36,10 +36,10 @@ Bei Navigationen, bei Formularen und bei länger laufenden Aktionen, die Inhalte
 
 ### Bestätigungsdialoge
 
-Vor kritischen Aktionen — etwa dem Löschen eines Eintrags — erscheint ein Bestätigungsdialog (z. B. „Löschen bestätigen"). Der Dialog liegt immer oberhalb bereits geöffneter Bereiche, zum Beispiel der geöffneten Anhangsliste, und ist dadurch sichtbar und bedienbar.
+Vor kritischen Aktionen — etwa dem Löschen eines Eintrags oder dem Stornieren einer Buchung — erscheint ein Bestätigungsdialog (z. B. „Löschen bestätigen" oder „Stornierung bestätigen"). Der Dialog liegt immer oberhalb bereits geöffneter Bereiche, zum Beispiel der geöffneten Anhangsliste, und ist dadurch sichtbar und bedienbar.
 Über „Bestätigen" wird die Aktion ausgeführt; „Abbrechen", das Schließen-Symbol oder ein Klick auf die abgedunkelte Fläche neben dem Dialog verwirft sie. Der darunterliegende geöffnete Bereich bleibt dabei erhalten und wird nicht versehentlich geschlossen.
 
-Ob solche Nachfragen erscheinen, steuert die Einstellung „Bestätigungsdialoge anzeigen" im Menü „Einrichtung" im Bereich „Profil". Ist sie deaktiviert, werden die Aktionen ohne Nachfrage sofort ausgeführt.
+Ob solche Nachfragen erscheinen, steuert die Einstellung „Bestätigungsdialoge anzeigen" im Menü „Einrichtung" im Bereich „Profil". Ist sie deaktiviert, werden grundsätzlich ausführbare Aktionen ohne Nachfrage sofort ausgeführt.
 
 ## Beispiele
 
