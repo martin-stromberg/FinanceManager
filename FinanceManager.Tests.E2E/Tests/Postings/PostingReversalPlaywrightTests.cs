@@ -113,7 +113,7 @@ public sealed class PostingReversalPlaywrightTests
         // While the dialog waits, nothing may have been reversed yet
         await using (var pendingDb = CreateDbContext())
         {
-            var pendingOriginals = await pendingDb.Postings.Where(p => p.GroupId == groupId).ToListAsync();
+            var pendingOriginals = await pendingDb.Postings.Where(p => p.GroupId == groupId).ToListAsync(TestContext.Current.CancellationToken);
             TestAssert.WithContext("no reversal may start before the dialog is confirmed", () =>
                 Assert.All(pendingOriginals, p => Assert.False(p.IsReversed)));
         }
@@ -200,7 +200,7 @@ public sealed class PostingReversalPlaywrightTests
 
         // Database cross-check: the displayed draft is the one the server-side reversal created
         await using var db = CreateDbContext();
-        var draft = await db.StatementDrafts.SingleOrDefaultAsync(d => d.Id == draftId);
+        var draft = await db.StatementDrafts.SingleOrDefaultAsync(d => d.Id == draftId, TestContext.Current.CancellationToken);
         TestAssert.WithContext("the linked draft exists and is the reversal-created one", () =>
         {
             Assert.NotNull(draft);
@@ -283,7 +283,7 @@ public sealed class PostingReversalPlaywrightTests
             posting.SetSavingsPlanSubType(SavingsPlanPostingSubType.ActualReport);
             // intentionally ungrouped: no bank posting exists anywhere
             seedDb.Postings.Add(posting);
-            await seedDb.SaveChangesAsync();
+            await seedDb.SaveChangesAsync(TestContext.Current.CancellationToken);
             postingId = posting.Id;
         }
 
@@ -319,9 +319,9 @@ public sealed class PostingReversalPlaywrightTests
 
         // No partial reversal persisted: the original is unchanged and no reversal posting exists
         await using var db = CreateDbContext();
-        var original = await db.Postings.SingleAsync(p => p.Id == postingId);
+        var original = await db.Postings.SingleAsync(p => p.Id == postingId, TestContext.Current.CancellationToken);
         Assert.False(original.IsReversed);
-        Assert.Empty(await db.Postings.Where(p => p.ReversalForPostingId == postingId).ToListAsync());
+        Assert.Empty(await db.Postings.Where(p => p.ReversalForPostingId == postingId).ToListAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
