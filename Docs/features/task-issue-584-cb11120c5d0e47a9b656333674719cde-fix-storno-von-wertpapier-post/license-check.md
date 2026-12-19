@@ -9,9 +9,9 @@
 - Projektlizenz: MIT (Quelle: `LICENSE`, Zeile 1; zusätzlich verlinkt in `README.md`, Zeilen 5 und 104)
 - Vertriebsmodell: Open-Source-Release mit Binärauslieferung über GitHub-Releases; die Anwendung ist eine Blazor-Server-Webanwendung und kann als Netzwerkdienst betrieben werden. Quellen: `README.md`, Zeilen 4, 9 und 38; `.github/actions/build-and-package/action.yml`, Zeilen 3–8 und 42–54 (self-contained Publish von `FinanceManager.Web` für `win-x64` und `linux-x64`, anschließend ZIP-Pakete).
 
-## Prüfumfang seit Planungscommit `60e093e2`
+## Prüfumfang seit aktualisiertem Planungscommit `4b45a09b`
 
-Der Prüfumfang wurde mit `git diff 60e093e2` betrachtet. In diesem Diff ist keine Manifestdatei (`*.csproj`, `package.json`, `package-lock.json`, `Directory.Packages.props`, `packages.config` oder Manifeste anderer Paketökosysteme) neu oder geändert. Folglich gibt es **keine neuen oder geänderten Drittanbieter-Abhängigkeiten in diesem Lifecycle-Abschnitt**; sämtliche Zeilen der Tabellen sind daher mit „Nein“ markiert. Die Änderungen betreffen fachlichen UI-Code, Ressourcen, Tests und Dokumentation.
+Der Prüfumfang umfasst die aktuelle uncommitted Umsetzung des aktualisierten Plans (`git diff HEAD` bzw. `git status`) sowie den vollständigen Branch-Diff gegen den Basisbranch (`git merge-base HEAD main` = `5ab911b3`, `git diff --name-only --diff-filter=AM`). Weder in den uncommitted Änderungen noch im gesamten Branch-Diff ist eine Manifestdatei (`*.csproj`, `package.json`, `package-lock.json`, `Directory.Packages.props`, `packages.config` oder Manifeste anderer Paketökosysteme) neu oder geändert. Folglich gibt es **keine neuen oder geänderten Drittanbieter-Abhängigkeiten in diesem Branch**; sämtliche Zeilen der Tabellen sind daher mit „Nein“ markiert. Die Änderungen betreffen fachlichen UI-Code, ViewModels, Ressourcen (resx), Tests und Dokumentation.
 
 Ermittelte Ökosysteme anhand vorhandener Manifeste: NuGet (`*.csproj`, `NuGet.config`) und npm (`package.json`/`package-lock.json` im Repo-Root sowie in `scripts/screenshots` und `scripts/stitch`). Es wurden keine Python-, Go-, Rust- oder Java-Manifeste gefunden.
 
@@ -82,4 +82,4 @@ Keine.
 
 ## Einschränkungen der Prüfung
 
-Keine. Direkte Abhängigkeiten wurden vollständig geprüft; transitive NuGet- und npm-Abhängigkeiten konnten mit den Assets- bzw. Lockdateien ebenfalls ausgewertet werden. Die Prüfung bewertet ausschließlich Software-Lizenzkompatibilität und ersetzt keine juristische Prüfung in strittigen Einzelfällen.
+Keine. Direkte Abhängigkeiten wurden vollständig geprüft; transitive NuGet- und npm-Abhängigkeiten konnten mit den Assets- bzw. Lockdateien ebenfalls ausgewertet werden. Da in diesem Branch keine Manifestdatei geändert wurde, gilt die aus der vorherigen Prüfrunde übernommene transitive Analyse unverändert. Die Prüfung bewertet ausschließlich Software-Lizenzkompatibilität und ersetzt keine juristische Prüfung in strittigen Einzelfällen.
