@@ -10,12 +10,12 @@
 
 ## Prozesse
 
-- [Kontoauszüge und Import](kontoauszuege-und-import/index.md) — Dieser Bereich verarbeitet Kontoauszüge von der Datei bis zur verbuchten Buchung.
+- [Kontoauszüge und Import](kontoauszuege-und-import/index.md) — Dieser Bereich verarbeitet Kontoauszüge von der Datei oder aus der Stornierungsnachbearbeitung bis zur verbuchten Buchung.
 
 ## Stammdaten
 
 - [Kontakte](kontakte/index.md) — Dieser Bereich verwaltet Kontakte, Kategorien, Aliase und deren Zuordnung zu Buchungen.
-- [Konten und Buchungen](konten-und-buchungen/index.md) — Dieser Bereich bildet Kontoführung, Buchungsanzeige, Export, die Stornierung ganzer Buchungsgruppen und die Kontierungsregeln für die Postenart von Bankpostings ab.
+- [Konten und Buchungen](konten-und-buchungen/index.md) — Dieser Bereich bildet Kontoführung, Buchungsanzeige, Export, die abgesicherte Stornierung ganzer Buchungsgruppen mit direktem Kontoauszugsübergang und die Kontierungsregeln für die Postenart von Bankpostings ab.
 - [Sparpläne](sparplaene/index.md) — Dieser Bereich verwaltet Sparpläne, Kategorien und deren Buchungsbezüge.
 - [Wertpapiermanagement](wertpapiermanagement/index.md) — Dieser Bereich verwaltet Wertpapiere, Kurse und Renditeauswertungen.
 

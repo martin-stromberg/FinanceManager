@@ -1,6 +1,6 @@
 # Konten und Buchungen
 
-Dieser Bereich bildet die Kernbuchhaltung der Anwendung ab: Konten, Sammelkonten, Buchungslisten, Exporte und Stornierungen ganzer Buchungsgruppen — einschließlich der Kontierungsregeln, mit denen Bankpostings automatisch eine Postenart (Eingang, Ausgang, Zinsen, Steuer) erhalten.
+Dieser Bereich bildet die Kernbuchhaltung der Anwendung ab: Konten, Sammelkonten, Buchungslisten, Exporte und abgesicherte Stornierungen ganzer Buchungsgruppen mit klickzeitbasierter Prüfung und direktem Übergang zum offenen Kontoauszug — einschließlich der Kontierungsregeln, mit denen Bankpostings automatisch eine Postenart (Eingang, Ausgang, Zinsen, Steuer) erhalten.
 
 ## Inhalt
 

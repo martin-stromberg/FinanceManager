@@ -2,6 +2,23 @@
 
 # Konten und Buchungen — Business Rules
 
+## UI-Storno prüft beim Klick und bestätigt nur stornierbare Buchungen
+
+**Beschreibung:** Die Ribbon-Aktion „Stornieren“ bleibt in allen fachlichen Dauerzuständen aktiv und sichtbar. Die Stornierbarkeit wird nicht beim Laden der Karte vorweggenommen und nicht über eine dauerhaft deaktivierte Aktion erklärt, sondern erst im Klick-Handler serverseitig geprüft. Nur eine erfolgreich als stornierbar validierte Buchung erreicht die zentrale Sicherheitsabfrage.
+
+**Bedingungen:**
+- Eine Buchung ist geladen. Solange noch keine Buchung geladen ist oder bereits eine Validierung beziehungsweise Stornierung läuft, ist die Aktion nur vorübergehend deaktiviert.
+- Die Stornierbarkeit wird über den bestehenden Validierungsendpunkt geprüft; fachliche Dauerzustände wie „bereits storniert“, „selbst eine Gegenbuchung“ oder „keine Bankbuchung als Abwicklungsgrundlage“ deaktivieren die Aktion nicht vorab.
+- Ob die Sicherheitsabfrage angezeigt wird, steuert die persönliche Einstellung „Bestätigungsdialoge anzeigen“ über den zentralen Bestätigungsdienst.
+
+**Verhalten:**
+- Nicht stornierbar oder technisch nicht eindeutig validierbar: Die Karte zeigt sofort eine verständliche, lokalisierte Rückmeldung; es erscheint kein Bestätigungsdialog, es erfolgt kein Storno-Aufruf und es gibt keine Zustandsänderung.
+- Stornierbar und Bestätigungsdialoge aktiviert: Der Dialog „Stornierung bestätigen“ erklärt die Unwiderruflichkeit und den offenen Kontoauszug, in dem die Originalbuchung verworfen oder neu zugeordnet und erneut gebucht werden kann. Erst „Bestätigen“ führt die Stornierung aus; jeder Abbruchpfad lässt den Bestand unverändert.
+- Stornierbar und Bestätigungsdialoge deaktiviert: Die Stornierung wird ohne Zwischenabfrage ausgeführt.
+- Nach erfolgreicher Ausführung öffnet die Karte der ersten Gegenbuchung. Der dortige Kontoauszug-Link ist bewusst transient: Er steht nur in der durch die Storno-Navigation erzeugten gültigen Kartenadresse beziehungsweise beim erneuten Laden derselben Adresse zur Verfügung und wird ohne gültigen Bezug vollständig ausgeblendet.
+
+**Umsetzung:** `PostingsCardViewModel.ReverseAsync` (Reentrancy-Sperre und Orchestrierung), `ValidateReversalForUiAsync`/`MapReversalValidationErrorKey` (klickzeitbasierte Validierung und lokalisierte Rückmeldung), `IConfirmationService.ConfirmAsync` (zentrale Abfrage), `ExecuteConfirmedReverseAsync` (eigentlicher Reverse-Aufruf und Navigation mit `statementDraft`) sowie `CardPage` (validiert den transienten Query-Parameter und steuert `OpenStatementDraft`).
+
 ## Stornierung wirkt auf die gesamte Buchungsgruppe
 
 **Beschreibung:** Eine Stornierung bezieht sich zwar auf den angefragten Posten, kehrt aber immer die vollständige fachliche Buchungsgruppe um. Ein Posten mit leerer `GroupId` (`Guid.Empty`) bildet dabei eine einelementige Gruppe; leere Gruppen-IDs werden nicht zu einer Sammelgruppe zusammengefasst.

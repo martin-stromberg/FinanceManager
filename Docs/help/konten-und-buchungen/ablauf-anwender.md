@@ -41,15 +41,22 @@ Der Anwender ist angemeldet und besitzt ein bestehendes Bankkonto. Für die Verg
 ### 4. Eine Buchung stornieren
 
 1. Die Karte der gewünschten Buchung öffnen — zum Beispiel aus der Postenliste eines Kontos, Kontakts, Sparplans oder Wertpapiers.
-2. Im Menüband in der Gruppe „Aktionen“ die Aktion „Stornieren“ wählen.
-3. Bei Erfolg öffnet die Anwendung die Karte der erzeugten Gegenbuchung. Die ursprüngliche Buchung und alle weiteren Posten derselben Buchungsgruppe sind storniert; zu jedem Posten existiert eine Gegenbuchung mit umgekehrtem Vorzeichen.
-4. Ist die Stornierung nicht möglich, bleibt die bisherige Karte geöffnet und eine Fehlermeldung erklärt den Grund. Es entsteht dann keine Gegenbuchung und kein Teilstorno.
+2. Im Menüband in der Gruppe „Aktionen“ die Aktion „Stornieren“ wählen. Die Anwendung prüft nun zuerst, ob diese Buchung storniert werden kann.
+3. Kann sie nicht storniert werden, bleibt die Karte geöffnet und eine verständliche Meldung nennt den Grund — etwa dass die Buchung bereits storniert wurde, selbst eine Stornobuchung ist, ein Teil der zusammengehörenden Buchungen bereits storniert wurde oder kein Bankkonto für die Abwicklung vorhanden ist. Es erscheint keine Bestätigungsabfrage, und es entsteht weder eine Gegenbuchung noch ein Teilstorno.
+4. Kann die Buchung storniert werden, erscheint bei eingeschalteten Bestätigungsdialogen die Abfrage „Stornierung bestätigen“. Sie erklärt die unwiderrufliche Stornierung und den neu entstehenden offenen Kontoauszug.
+5. „Bestätigen“ führt die Stornierung aus. „Abbrechen“, das Schließen-Symbol oder ein Klick neben den Dialog verwirft den Vorgang; die Buchung bleibt dann vollständig unverändert. Ist die persönliche Einstellung „Bestätigungsdialoge anzeigen“ ausgeschaltet, entfällt diese Zwischenabfrage und eine stornierbare Buchung wird sofort storniert.
+6. Bei Erfolg öffnet die Anwendung die Karte der erzeugten Gegenbuchung. Die ursprüngliche Buchung und alle weiteren Posten derselben Buchungsgruppe sind storniert; zu jedem Posten existiert eine Gegenbuchung mit umgekehrtem Vorzeichen.
+7. Auf dieser Gegenbuchung über „Kontoauszug“ in der Gruppe „Verknüpfte Informationen“ den neu entstandenen offenen Kontoauszug öffnen. Dort kann die ursprüngliche Buchung verworfen oder neu zugeordnet und erneut gebucht werden.
 
-> **Hinweis:** Bei bereits stornierten Buchungen und bei Gegenbuchungen ist „Stornieren“ deaktiviert. Wertpapier-, Kontakt- und Sparplanposten ohne eigenes Bankkonto können storniert werden, wenn ihre Buchungsgruppe eine Bankbuchung enthält. Eine einzeln stehende Istmeldung eines Sparplans ohne Kontobewegung erfüllt diese Voraussetzung nicht und wird daher abgelehnt.
+Der vollständige Dialogtext lautet:
+
+> Die Buchung und alle dazugehörigen Buchungen werden storniert. Die Stornierung kann nicht rückgängig gemacht werden. Die ursprüngliche Buchung geht aber nicht verloren: Es wird ein offener Kontoauszug für sie erstellt. Dort können Sie sie verwerfen oder neu zuordnen und erneut buchen. Nach der Stornierung gelangen Sie über die Schaltfläche „Kontoauszug“ zu diesem Kontoauszug. Fortfahren?
+
+**Hinweis:** „Stornieren“ bleibt auch bei bereits stornierten Buchungen und bei Gegenbuchungen sichtbar und aktiv; der Klick liefert in diesen Fällen die verständliche Ablehnung. Nur solange noch keine Buchung geladen ist oder bereits eine Prüfung beziehungsweise Stornierung läuft, ist die Aktion vorübergehend gesperrt. Die Schaltfläche „Kontoauszug“ erscheint nur unmittelbar nach der erfolgreichen Stornierung beziehungsweise beim erneuten Laden derselben gültigen Adresse; beim späteren direkten Öffnen der Gegenbuchung ohne diese Angabe ist sie nicht vorhanden. Wertpapier-, Kontakt- und Sparplanposten ohne eigenes Bankkonto können storniert werden, wenn ihre Buchungsgruppe eine Bankbuchung enthält. Eine einzeln stehende Istmeldung eines Sparplans ohne Kontobewegung erfüllt diese Voraussetzung nicht und wird daher abgelehnt.
 
 ## Ergebnis
 
-Der Anwender sieht die Kontokarte mit Stammdatenpanel, der titellosen Kennzahl-Box und der Box „Symbol" sowie dem Diagramm „Ergebnisse" mit den Jahressummen-Kacheln; Typwechsel und Bildzuordnung sind gespeichert und wirken überall, wo das Konto auftaucht. Nach einer erfolgreichen Stornierung sind Original- und Gegenbuchungen nachvollziehbar miteinander verknüpft.
+Der Anwender sieht die Kontokarte mit Stammdatenpanel, der titellosen Kennzahl-Box und der Box „Symbol" sowie dem Diagramm „Ergebnisse" mit den Jahressummen-Kacheln; Typwechsel und Bildzuordnung sind gespeichert und wirken überall, wo das Konto auftaucht. Nach einer erfolgreichen Stornierung sind Original- und Gegenbuchungen nachvollziehbar miteinander verknüpft, und die geöffnete Gegenbuchung bietet im unmittelbaren Storno-Übergang die Schaltfläche „Kontoauszug“ zur Nachbearbeitung des offenen Kontoauszugs.
 
 ## Barrierefreiheit
 

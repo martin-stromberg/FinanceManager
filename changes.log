@@ -1,3 +1,9 @@
+## 2026-12-19 — UI-geschützte Buchungsstornierung mit Klickzeit-Validierung und Kontoauszug-Link (Issue #584)
+
+- Die Ribbon-Aktion „Stornieren“ in der Buchungskarte bleibt in allen fachlichen Dauerzuständen sichtbar und aktiv. `PostingsCardViewModel` prüft die Stornierbarkeit erst beim Klick über `Postings_ValidateReversalAsync`; nicht stornierbare oder nicht eindeutig validierbare Buchungen erhalten sofort eine verständliche, lokalisierte Kartenrückmeldung ohne Bestätigungsdialog, ohne Reverse-Aufruf und ohne Zustandsänderung.
+- Nur erfolgreich als stornierbar validierte Buchungen durchlaufen die zentrale `IConfirmationService`-Abfrage „Stornierung bestätigen“. Der Dialog erklärt die Unwiderruflichkeit und den neu entstehenden offenen Kontoauszug; Abbrechen lässt den Buchungsbestand unverändert, deaktivierte Bestätigungsdialoge führen weiterhin zur sofortigen Ausführung.
+- Nach erfolgreicher Stornierung navigiert die Oberfläche zur ersten Gegenbuchung und trägt die erzeugte Kontoauszugs-ID transient als `statementDraft`-Parameter. Die Aktion „Kontoauszug“ in der Gruppe „Verknüpfte Informationen“ öffnet den offenen Kontoauszug direkt, wird aber ohne syntaktisch gültigen transienten Bezug vollständig ausgeblendet.
+
 ## 2026-12-15 — Stornierung kontoloser Buchungsposten und maschinenlesbare Storno-Validierung (Issue #584)
 
 - Wertpapier-, Kontakt- und Sparplanposten ohne eigene Kontoreferenz können jetzt direkt storniert werden, wenn ihre Buchungsgruppe eine Bankbuchung mit Konto enthält. `PostingReversalService` berücksichtigt dabei die Besitzer der gesamten Gruppe über die vorhandenen `Account`-, `Security`-, `Contact`- und `SavingsPlan`-Referenzen; mehrere unterschiedliche auflösbare Besitzer oder ein nicht ermittelbarer Besitzer führen zu einer sauberen fachlichen Ablehnung.

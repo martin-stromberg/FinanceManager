@@ -37,6 +37,151 @@ public static class BlazorServerSync
         await selectorWait;
         return response;
     }
+
+    /// <summary>
+    /// Waits until <c>blazor.web.js</c> has replaced the prerendered component markers: pending prerendered
+    /// components are represented by <c>&lt;!--bl-root--&gt;</c> (.NET 11+) or legacy typed
+    /// <c>&lt;!--Blazor:{...}--&gt;</c> comments. The markers disappear only after the interactive renderer attached,
+    /// so visibility of prerendered markup alone does not prove interactivity.
+    /// </summary>
+    /// <param name="page">The Playwright page whose Blazor interactivity is awaited.</param>
+    /// <param name="timeoutMilliseconds">Maximum synchronization time.</param>
+    public static async Task WaitForBlazorInteractivityAsync(IPage page, int timeoutMilliseconds = 15_000)
+    {
+        const string script = """
+            () => {
+                const isPendingMarker = data => data === 'bl-root'
+                    || (data.startsWith('Blazor:{')
+                        && (data.includes('"type":"server"') || data.includes('"type":"webassembly"') || data.includes('"type":"auto"')));
+                const hasPendingMarkers = node => {
+                    for (let child = node.firstChild; child; child = child.nextSibling) {
+                        if (child.nodeType === Node.COMMENT_NODE && isPendingMarker(child.nodeValue ?? '')) {
+                            return true;
+                        }
+                        if (hasPendingMarkers(child)) {
+                            return true;
+                        }
+                    }
+                    return false;
+                };
+                return !hasPendingMarkers(document);
+            }
+            """;
+
+        try
+        {
+            await page.WaitForFunctionAsync(script, null, new() { Timeout = timeoutMilliseconds });
+        }
+        catch (TimeoutException ex)
+        {
+            throw new Xunit.Sdk.XunitException($"The Blazor page did not become interactive within {timeoutMilliseconds / 1000}s. Url: {page.Url}", ex);
+        }
+    }
+
+    /// <summary>
+    /// Captures the current element instance matched by <paramref name="selector"/> together with its
+    /// <c>innerHTML</c> fingerprint as the navigation baseline in the page-global state key. Callers must
+    /// invoke this immediately before a navigation-triggering action so that
+    /// <see cref="WaitForStableElementAsync"/> can require the predecessor state to be left before the
+    /// quiet interval counts. A missing match is a hard test failure — in a navigation context a baseline
+    /// that cannot be captured must not silently fall back to baseline-free waiting.
+    /// </summary>
+    /// <param name="page">The Playwright page whose element is captured.</param>
+    /// <param name="selector">The selector of the element to capture; the first <c>querySelector</c> match applies.</param>
+    /// <param name="stateKey">The page-global JavaScript state key shared with the stability wait.</param>
+    /// <exception cref="Xunit.Sdk.XunitException">Thrown when no element matches the selector.</exception>
+    public static async Task CaptureElementBaselineAsync(IPage page, string selector, string stateKey)
+    {
+        const string captureScript = """
+            ([sel, key]) => {
+                const el = document.querySelector(sel);
+                if (!el) { return false; }
+                const state = window[key] || (window[key] = {});
+                state.baseline = el;
+                state.baselineHtml = el.innerHTML;
+                state.el = null;
+                state.html = null;
+                state.since = null;
+                return true;
+            }
+            """;
+        var captured = await page.EvaluateAsync<bool>(captureScript, new object?[] { selector, stateKey });
+        if (!captured)
+        {
+            throw new Xunit.Sdk.XunitException(
+                $"No element matches selector '{selector}' for the navigation baseline. Url: {page.Url}");
+        }
+    }
+
+    /// <summary>
+    /// Waits until the element matched by <paramref name="selector"/> is continuously stable in the DOM:
+    /// the same element instance must stay present unchanged (identity and <c>innerHTML</c> fingerprint)
+    /// for <paramref name="quietMilliseconds"/>. When a navigation baseline was captured via
+    /// <see cref="CaptureElementBaselineAsync"/>, the quiet interval only starts once the predecessor
+    /// state is provably left — departure is signalled by the baseline being detached, the matched
+    /// element being a different instance, or the same instance carrying a changed <c>innerHTML</c>
+    /// fingerprint (the Blazor in-place patch case). Without a baseline the behaviour matches the
+    /// original identity-based wait. Selector and state key are passed as serialized function
+    /// arguments and the state is addressed via <c>window[stateKey]</c> bracket access, so valid CSS
+    /// selectors containing apostrophes and non-identifier state keys cannot break the script.
+    /// </summary>
+    /// <param name="page">The Playwright page whose element stability is awaited.</param>
+    /// <param name="selector">The selector of the element whose stability is required.</param>
+    /// <param name="stateKey">The page-global JavaScript state key used to track element identity across evaluations.</param>
+    /// <param name="description">Selector-specific description used in the timeout failure message.</param>
+    /// <param name="quietMilliseconds">Required continuous stability interval.</param>
+    /// <param name="timeoutMilliseconds">Maximum synchronization time.</param>
+    public static async Task WaitForStableElementAsync(
+        IPage page,
+        string selector,
+        string stateKey,
+        string description,
+        int quietMilliseconds = 400,
+        int timeoutMilliseconds = 30_000)
+    {
+        const string stabilityScript = """
+            ([sel, key, quiet]) => {
+                const el = document.querySelector(sel);
+                const now = performance.now();
+                const state = window[key] || (window[key] = {});
+                if (!el) {
+                    state.el = null;
+                    state.html = null;
+                    state.since = null;
+                    return false;
+                }
+                if (state.baseline) {
+                    const unchangedPredecessor = el === state.baseline
+                        && state.baseline.isConnected
+                        && el.innerHTML === state.baselineHtml;
+                    if (unchangedPredecessor) {
+                        state.el = null;
+                        state.html = null;
+                        state.since = null;
+                        return false;
+                    }
+                }
+                if (state.el === el && state.html === el.innerHTML && state.since !== null) {
+                    return now - state.since >= quiet;
+                }
+                state.el = el;
+                state.html = el.innerHTML;
+                state.since = now;
+                return false;
+            }
+            """;
+        try
+        {
+            await page.WaitForFunctionAsync(stabilityScript,
+                new object?[] { selector, stateKey, quietMilliseconds },
+                new() { Timeout = timeoutMilliseconds });
+        }
+        catch (TimeoutException ex)
+        {
+            throw new Xunit.Sdk.XunitException(
+                $"{description} within {timeoutMilliseconds / 1000}s. Url: {page.Url}", ex);
+        }
+    }
 }
 
 /// <summary>
