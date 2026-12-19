@@ -1,4 +1,4 @@
-using FinanceManager.Application.Aggregates;
+﻿using FinanceManager.Application.Aggregates;
 using FinanceManager.Application.Attachments; // new
 using FinanceManager.Application.Setup;
 using FinanceManager.Application.Statements;
@@ -235,6 +235,19 @@ public sealed class SetupImportService : ISetupImportService
         var draftMap = new Dictionary<Guid, Guid>();
         var draftEntryMap = new Dictionary<Guid, Guid>();
         var postingMap = new Dictionary<Guid, Guid>();
+        // Statement-entry id remapping for Posting.SourceId: postings created from statement entries
+        // carry the entry id as their source reference — after the restore the entry has a new id and the
+        // reference must follow it, exactly like the posting-to-posting references. Ids of entries that
+        // exist in the backup but could not be imported (duplicate RawHash, unmappable import) count as
+        // unresolvable: the reference is reset to a non-referential id instead of keeping the dangling
+        // backup id (the null-equivalent — SourceId is a required, non-empty value on postings).
+        var statementEntryIdMap = new Dictionary<Guid, Guid>();
+        var backupStatementEntryIds = new HashSet<Guid>();
+        // Same remapping contract for statement draft entries: productively, postings booked from a
+        // statement draft carry the StatementDraftEntry id as their SourceId, so the reference must
+        // follow the restored draft entry. Backup draft entry ids that could not be imported count as
+        // unresolvable and are reset to a non-referential id just like unresolvable statement entries.
+        var backupDraftEntryIds = new HashSet<Guid>();
         var favoriteMap = new Dictionary<Guid, Guid>();
         var reportMap = new Dictionary<Guid, Guid>();
         var attachmentCatMap = new Dictionary<Guid, Guid>();
@@ -746,6 +759,10 @@ public sealed class SetupImportService : ISetupImportService
         var postingCount = 0;
         ProgressChanged?.Invoke(this, progress.SetDescription("Postings"));
         Dictionary<Guid, Posting> postingMapCollection = new Dictionary<Guid, Posting>();
+        // GroupIds are remapped per import just like every entity id: identical backups imported by
+        // different users (or twice by the same user) must not form cross-import posting groups,
+        // because a group is always reversed as a whole.
+        var postingGroupIdMap = new Dictionary<Guid, Guid>();
         if (root.TryGetProperty("Postings", out var postArr) && postArr.ValueKind == JsonValueKind.Array)
         {
             var list = JsonSerializer.Deserialize<List<FinanceManager.Domain.Postings.Posting.PostingBackupDto>>(postArr.GetRawText(), jsonOptions) ?? new List<FinanceManager.Domain.Postings.Posting.PostingBackupDto>();
@@ -778,7 +795,15 @@ public sealed class SetupImportService : ISetupImportService
                     dto.Description,
                     dto.SecuritySubType,
                     dto.Quantity);
-                if (dto.GroupId.HasValue && dto.GroupId != Guid.Empty) entity.SetGroup(dto.GroupId.Value);
+                if (dto.GroupId.HasValue && dto.GroupId != Guid.Empty)
+                {
+                    if (!postingGroupIdMap.TryGetValue(dto.GroupId.Value, out var mappedGroupId))
+                    {
+                        mappedGroupId = Guid.NewGuid();
+                        postingGroupIdMap[dto.GroupId.Value] = mappedGroupId;
+                    }
+                    entity.SetGroup(mappedGroupId);
+                }
                 if (dto.SavingsPlanSubType.HasValue) entity.SetSavingsPlanSubType(dto.SavingsPlanSubType.Value);
                 _db.Postings.Add(entity);
                 postingMapCollection.Add(dto.Id, entity);
@@ -803,6 +828,10 @@ public sealed class SetupImportService : ISetupImportService
         if (root.TryGetProperty("StatementEntries", out var stmtEntriesEl) && stmtEntriesEl.ValueKind == JsonValueKind.Array)
         {
             var list = JsonSerializer.Deserialize<List<FinanceManager.Domain.Statements.StatementEntry.StatementEntryBackupDto>>(stmtEntriesEl.GetRawText(), jsonOptions) ?? new List<FinanceManager.Domain.Statements.StatementEntry.StatementEntryBackupDto>();
+            foreach (var dto in list)
+            {
+                backupStatementEntryIds.Add(dto.Id);
+            }
             ProgressChanged?.Invoke(this, progress.InitSub(list.Count));
             foreach (var dto in list)
             {
@@ -815,10 +844,30 @@ public sealed class SetupImportService : ISetupImportService
                     continue;
                 }
                 // RawHash has a global unique index - tolerate duplicates so a merge import
-                // (replaceExisting: false) stays resilient.
+                // (replaceExisting: false) stays resilient. A duplicate is not automatically
+                // unresolvable: when the existing, fachlich identical entry belongs to the importing
+                // user (owner path StatementEntry → StatementImport → Account.OwnerUserId), the backup
+                // id is mapped onto that existing target row, so statement-backed postings keep their
+                // entry reference across the merge. Foreign or not fully resolvable duplicates stay
+                // unresolvable — merging across tenants is never allowed — and their posting SourceId
+                // is reset to a non-referential id in the apply pass.
                 if (await _db.StatementEntries.AnyAsync(e => e.RawHash == dto.RawHash, ct))
                 {
-                    _logger.LogWarning("ImportVersion3: StatementEntry skipped - duplicate RawHash {RawHash} (BackupId={BackupId})", dto.RawHash, dto.Id);
+                    var existingDuplicate = await (
+                        from existing in _db.StatementEntries
+                        where existing.RawHash == dto.RawHash
+                        join import in _db.StatementImports on existing.StatementImportId equals import.Id
+                        join account in _db.Accounts on import.AccountId equals account.Id
+                        select new { EntryId = existing.Id, account.OwnerUserId }).FirstOrDefaultAsync(ct);
+                    if (existingDuplicate != null && existingDuplicate.OwnerUserId == userId)
+                    {
+                        statementEntryIdMap[dto.Id] = existingDuplicate.EntryId;
+                        _logger.LogInformation("ImportVersion3: StatementEntry merged - duplicate RawHash {RawHash} maps to existing own entry {ExistingId} (BackupId={BackupId})", dto.RawHash, existingDuplicate.EntryId, dto.Id);
+                    }
+                    else
+                    {
+                        _logger.LogWarning("ImportVersion3: StatementEntry skipped - duplicate RawHash {RawHash} (BackupId={BackupId})", dto.RawHash, dto.Id);
+                    }
                     ProgressChanged?.Invoke(this, progress.IncSub());
                     continue;
                 }
@@ -830,6 +879,7 @@ public sealed class SetupImportService : ISetupImportService
                 var entity = new StatementEntry(mappedImportId, dto.BookingDate, dto.Amount, dto.Subject, dto.RawHash, dto.RecipientName, dto.ValutaDate, dto.CurrencyCode, dto.BookingDescription, dto.IsAnnounced, dto.IsCostNeutral);
                 entity.AssignBackupDto(dto with { StatementImportId = mappedImportId, ContactId = contactId, SavingsPlanId = savingsPlanId, SecurityTransactionId = securityTransactionId });
                 _db.StatementEntries.Add(entity);
+                statementEntryIdMap[dto.Id] = entity.Id;
                 if (progress.SubStep % 100 == 0)
                 {
                     await _db.SaveChangesAsync(ct);
@@ -866,6 +916,10 @@ public sealed class SetupImportService : ISetupImportService
         if (root.TryGetProperty("StatementDraftEntries", out var draftEntries) && draftEntries.ValueKind == JsonValueKind.Array)
         {
             var list = JsonSerializer.Deserialize<List<FinanceManager.Domain.Statements.StatementDraftEntry.StatementDraftEntryBackupDto>>(draftEntries.GetRawText(), jsonOptions) ?? new List<FinanceManager.Domain.Statements.StatementDraftEntry.StatementDraftEntryBackupDto>();
+            foreach (var dto in list)
+            {
+                backupDraftEntryIds.Add(dto.Id);
+            }
             ProgressChanged?.Invoke(this, progress.InitSub(list.Count));
             var entryNo = 0;
             foreach (var dto in list)
@@ -1405,7 +1459,55 @@ public sealed class SetupImportService : ISetupImportService
                 Guid? contactId = dto.ContactId.HasValue && contactMap.TryGetValue(dto.ContactId.Value, out var c) ? c : null;
                 Guid? savingsPlanId = dto.SavingsPlanId.HasValue && savingsMap.TryGetValue(dto.SavingsPlanId.Value, out var s) ? s : null;
                 Guid? securityId = dto.SecurityId.HasValue && securityMap.TryGetValue(dto.SecurityId.Value, out var sd) ? sd : null;
-                adjusted = adjusted with { AccountId = accountId, ContactId = contactId, SavingsPlanId = savingsPlanId, SecurityId = securityId };
+                Guid? groupId = dto.GroupId;
+                if (dto.GroupId.HasValue && dto.GroupId != Guid.Empty)
+                {
+                    groupId = postingGroupIdMap.TryGetValue(dto.GroupId.Value, out var mappedGroup) ? mappedGroup : null;
+                }
+                Guid? reversedByPostingId = dto.ReversedByPostingId.HasValue && postingMap.TryGetValue(dto.ReversedByPostingId.Value, out var mappedReversedBy) ? mappedReversedBy : null;
+                Guid? reversalForPostingId = dto.ReversalForPostingId.HasValue && postingMap.TryGetValue(dto.ReversalForPostingId.Value, out var mappedReversalFor) ? mappedReversalFor : null;
+                Guid? parentId = dto.ParentId.HasValue && postingMap.TryGetValue(dto.ParentId.Value, out var mappedParent) ? mappedParent : null;
+                Guid? linkedPostingId = dto.LinkedPostingId.HasValue && postingMap.TryGetValue(dto.LinkedPostingId.Value, out var mappedLinked) ? mappedLinked : null;
+                // SourceId references either a statement entry (posting created from the account
+                // statement import) or a statement draft entry (posting booked from a statement draft).
+                // Remap it to the restored entry id; a backup entry that could not be imported is
+                // unresolvable and the reference is reset to a fresh non-referential id (the
+                // null-equivalent) rather than keeping the dangling backup id. Source values that never
+                // named a backup entry stay untouched — they are opaque lineage markers.
+                var sourceId = dto.SourceId;
+                var isBackupStatementEntry = backupStatementEntryIds.Contains(dto.SourceId);
+                var isBackupDraftEntry = backupDraftEntryIds.Contains(dto.SourceId);
+                if (isBackupStatementEntry && isBackupDraftEntry)
+                {
+                    // Pathological id collision across both backup entity kinds: the source kind cannot
+                    // be determined, so fail closed instead of guessing a wrong reference kind.
+                    sourceId = Guid.NewGuid();
+                }
+                else if (draftEntryMap.TryGetValue(dto.SourceId, out var mappedSourceDraftEntryId))
+                {
+                    sourceId = mappedSourceDraftEntryId;
+                }
+                else if (statementEntryIdMap.TryGetValue(dto.SourceId, out var mappedSourceEntryId))
+                {
+                    sourceId = mappedSourceEntryId;
+                }
+                else if (isBackupStatementEntry || isBackupDraftEntry)
+                {
+                    sourceId = Guid.NewGuid();
+                }
+                adjusted = adjusted with
+                {
+                    SourceId = sourceId,
+                    AccountId = accountId,
+                    ContactId = contactId,
+                    SavingsPlanId = savingsPlanId,
+                    SecurityId = securityId,
+                    GroupId = groupId,
+                    ReversedByPostingId = reversedByPostingId,
+                    ReversalForPostingId = reversalForPostingId,
+                    ParentId = parentId,
+                    LinkedPostingId = linkedPostingId
+                };
 
                 if (postingMap.TryGetValue(dto.Id, out var mappedId))
                 {

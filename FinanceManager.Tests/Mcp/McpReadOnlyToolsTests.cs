@@ -679,15 +679,38 @@ public sealed class McpReadOnlyToolsTests : McpToolTestBase
     public async Task ReversalCheck_NormalizesInaccessiblePostings()
     {
         var owner = Guid.NewGuid();
-        var postingId = Guid.NewGuid();
+        var target = new FinanceManager.Domain.Postings.Posting(
+            Guid.NewGuid(), PostingKind.Bank, Guid.NewGuid(), null, null, null,
+            DateTime.UtcNow, DateTime.UtcNow, 10m, "target", "recip", "desc", null, null);
+        var postingId = target.Id;
         var reversals = new Mock<IPostingReversalService>();
         reversals.Setup(r => r.CanReverseAsync(postingId, owner, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ReversalValidationDto(false, new[] { $"User {owner} is not authorized to reverse posting {postingId}" }));
-        var handler = new FmPostingReversalCheckHandler(reversals.Object, Mock.Of<IMcpScopeEvaluator>());
+            .ReturnsAsync(new ReversalValidationDto(false, new[] { $"User {owner} is not authorized to reverse posting {postingId}" })
+            {
+                ErrorKinds = new[] { ReversalValidationErrorKind.NotAuthorized }
+            });
+        reversals.Setup(r => r.GetPostingGroupAsync(postingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { target });
+        var handler = new FmPostingReversalCheckHandler(reversals.Object, NewPostingRecordGuard());
         using var doc = Serialize(await handler.InvokeAsync(
             Args($"{{\"postingId\":\"{postingId}\"}}"), NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
         Assert.False(doc.RootElement.GetProperty("found").GetBoolean());
         Assert.Equal(0, doc.RootElement.GetProperty("errors").GetArrayLength());
+    }
+
+    private static McpPostingRecordScopeGuard NewPostingRecordGuard()
+    {
+        var evaluator = new Mock<IMcpScopeEvaluator>();
+        evaluator.Setup(e => e.CheckRecordAccessAsync(
+                It.IsAny<McpAccess>(), It.IsAny<McpDataType>(), It.IsAny<McpRightKind>(),
+                It.IsAny<McpRecordContext>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(McpAccessVerdict.Allowed);
+        return new McpPostingRecordScopeGuard(
+            evaluator.Object,
+            Mock.Of<IAccountService>(),
+            Mock.Of<IContactService>(),
+            Mock.Of<ISavingsPlanService>(),
+            Mock.Of<ISecurityService>());
     }
 
     /// <summary>Test case.</summary>
@@ -696,20 +719,19 @@ public sealed class McpReadOnlyToolsTests : McpToolTestBase
     {
         var owner = Guid.NewGuid();
         var access = NewAccess(owner);
-        var postingId = Guid.NewGuid();
+        var target = new FinanceManager.Domain.Postings.Posting(
+            Guid.NewGuid(), PostingKind.Bank, Guid.NewGuid(), null, null, null,
+            DateTime.UtcNow, DateTime.UtcNow, 10m, "target", "recip", "desc", null, null);
+        var postingId = target.Id;
         var related = new FinanceManager.Domain.Postings.Posting(
             Guid.NewGuid(), PostingKind.Bank, Guid.NewGuid(), null, null, null,
             DateTime.UtcNow, DateTime.UtcNow, -10m, "subject", "recip", "desc", null, null);
         var reversals = new Mock<IPostingReversalService>();
         reversals.Setup(r => r.CanReverseAsync(postingId, owner, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReversalValidationDto(true, Array.Empty<string>()));
-        reversals.Setup(r => r.GetRelatedPostingsAsync(postingId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new[] { related });
-        var evaluator = new Mock<IMcpScopeEvaluator>();
-        evaluator.Setup(e => e.CheckRecordAccessAsync(access, McpDataType.Postings, McpRightKind.Read,
-                It.IsAny<McpRecordContext>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(McpAccessVerdict.Allowed);
-        var handler = new FmPostingReversalCheckHandler(reversals.Object, evaluator.Object);
+        reversals.Setup(r => r.GetPostingGroupAsync(postingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { target, related });
+        var handler = new FmPostingReversalCheckHandler(reversals.Object, NewPostingRecordGuard());
         var ctx = NewAccessContext(owner, access);
         using var doc = Serialize(await handler.InvokeAsync(
             Args($"{{\"postingId\":\"{postingId}\"}}"), NewCallContext(ctx.Object), CancellationToken.None));

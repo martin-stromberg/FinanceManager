@@ -80,6 +80,22 @@
 
 **Umsetzung:** `McpToolSecurityClass`, `IMcpApprovalGate`, `McpApprovalMode`, `AiActionRequest.ParameterSnapshot`.
 
+## Storno-Werkzeuge prüfen zweiphasig und klassifizieren stabil
+
+**Beschreibung:** `fm_posting_reverse` ist eine finale Gruppenoperation und darf deshalb nicht allein auf die zum Genehmigungszeitpunkt geprüfte Lage vertrauen. Das Werkzeug prüft die Stornierbarkeit sowohl beim Einreihen der Anforderung als auch erneut bei der genehmigten Ausführung; beide Phasen verwenden denselben `IPostingReversalService` wie die REST-API und die Oberfläche.
+
+**Bedingungen:**
+- Erforderlicher Scope: `(Buchungen, Löschung)`; `fm_posting_reversal_check` erfordert `(Buchungen, Lesen)`.
+- Die Buchungsgruppe muss fachlich stornierbar sein, einen eindeutig auflösbaren Besitzer haben und eine Bankbuchung mit Konto als Grundlage des Reversal-Entwurfs enthalten.
+
+**Verhalten:**
+- Kontolose Wertpapier-, Kontakt- und Sparplanposten sind zulässige Ziele, weil die Besitzer- und Bankbuchungsprüfung gruppenbasiert erfolgt.
+- Die Validierungsklassifikation von `fm_posting_reverse` basiert auf den maschinenlesbaren `ErrorKinds` des `ReversalValidationDto`, nicht auf dem frei umformulierbaren Fehlertext: `NotFound`/`NotAuthorized` sowie die fail-closed-Fälle `OwnerNotResolvable`/`InconsistentOwners` (nicht verifizierbare Eigentümerschaft) werden als `Err_TargetGone` ohne Existenzoffenbarung und ohne interne Detailtexte behandelt, `AlreadyReversed` als `Err_AlreadyReversed`, übrige fachliche Ablehnungen als `Err_ValidationFailed`.
+- Ändert sich die Lage zwischen Genehmigung und Ausführung, wird die erneute Prüfung wirksam. Wird die Ausführung durch eine `PostingReversalTargetNotVerifiableException` (Existenz oder Besitz sind bei der Ausführung nicht mehr verifizierbar) oder eine bei der Ausführung erkannte `PostingAlreadyReversedException` verhindert, werden zuvor gestufte Audit-Daten verworfen; der Fehler wird als `Err_TargetGone` beziehungsweise `Err_AlreadyReversed` klassifiziert statt als unklassifizierte Ausführungsstörung.
+- `fm_posting_reversal_check` bleibt ein reiner Lesewerkzeugvertrag: Er gibt `found`, `canReverse`, menschenlesbare `errors` und die sichtbaren Gruppenmitglieder zurück; fehlende und fremde Postings werden bewusst gemeinsam als `found: false` normalisiert. Die zusätzlichen `ErrorKinds` des internen DTO werden in dieser Werkzeugantwort derzeit nicht ausgegeben.
+
+**Umsetzung:** `FmPostingReverseHandler.ValidateRequestAsync`/`InvokeAsync`, `FmPostingReverseHandler.ThrowClassified`, `FmPostingReversalCheckHandler.InvokeAsync` und `PostingReversalService`; fachliche Details siehe [Konten und Buchungen — Business Rules](../konten-und-buchungen/business-rules.md).
+
 ## Token-Sicherheit
 
 **Beschreibung:** Das Zugriffstoken ist ein Personal Access Token mit striktem Lebenszyklus; der Klartext wird nie persistiert.

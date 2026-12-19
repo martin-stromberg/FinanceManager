@@ -337,6 +337,67 @@ public sealed class PostingsCardViewModelLinkedTests
     }
 
     /// <summary>
+    /// Without a reversal statement-draft reference the "OpenStatementDraft" action is hidden —
+    /// where no statement draft can be linked, the action is not shown at all instead of
+    /// remaining visible as an unexplained disabled element.
+    /// </summary>
+    [Fact]
+    public async Task GetRibbonRegisters_OpenStatementDraft_Hidden_WhenNoStatementDraftId()
+    {
+        // Arrange
+        var (vm, apiMock) = CreateVm();
+        var postingId = Guid.NewGuid();
+        apiMock.Setup(a => a.Postings_GetByIdAsync(postingId, It.IsAny<CancellationToken>()))
+               .ReturnsAsync(BuildPostingDto(id: postingId));
+
+        // Act
+        await vm.InitializeAsync(postingId);
+
+        // Assert
+        var action = FindLinkedAction(vm, "OpenStatementDraft");
+        Assert.NotNull(action);
+        TestAssert.WithContext("no statement-draft reference means a hidden link", () => Assert.True(action!.Hidden));
+    }
+
+    /// <summary>
+    /// With a reversal statement-draft reference the "OpenStatementDraft" action is enabled and its
+    /// callback raises the generic "OpenPostings" action with an app-relative card URL payload that
+    /// starts with <c>card/statement-drafts/{draftId}</c> — no leading slash, no absolute path.
+    /// </summary>
+    [Fact]
+    public async Task GetRibbonRegisters_OpenStatementDraft_Enabled_AndRaisesOpenPostingsUrl()
+    {
+        // Arrange
+        var (vm, apiMock) = CreateVm();
+        var postingId = Guid.NewGuid();
+        var statementDraftId = Guid.NewGuid();
+        apiMock.Setup(a => a.Postings_GetByIdAsync(postingId, It.IsAny<CancellationToken>()))
+               .ReturnsAsync(BuildPostingDto(id: postingId));
+        vm.ReversalStatementDraftId = statementDraftId;
+
+        var events = CaptureUiActions(vm);
+        await vm.InitializeAsync(postingId);
+
+        // Act
+        var action = FindLinkedAction(vm, "OpenStatementDraft");
+        Assert.NotNull(action);
+        Assert.False(action!.Disabled);
+        TestAssert.WithContext("a statement-draft reference means a visible link", () => Assert.False(action.Hidden));
+        await action.Callback!();
+
+        // Assert
+        var evt = Assert.Single(events);
+        Assert.Equal("OpenPostings", evt.Action);
+        var payload = Assert.IsType<string>(evt.Payload);
+        TestAssert.WithContext("the payload is the app-relative statement-draft card URL", () =>
+        {
+            Assert.StartsWith($"card/statement-drafts/{statementDraftId}", payload, StringComparison.Ordinal);
+            Assert.False(payload.StartsWith("/", StringComparison.Ordinal), "the payload must be app-relative, not root-absolute");
+            Assert.DoesNotContain("://", payload, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
     /// Invoking a linked navigation callback directly while its link id is <c>null</c> (for example
     /// when the link was removed after the ribbon state was computed) raises no UI action at all.
     /// </summary>

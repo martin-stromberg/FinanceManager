@@ -28,6 +28,43 @@ window.fmAuthLogin = async (username, password) => {
   }
 };
 
+window.fmAuthChangePassword = async (currentPassword, newPassword) => {
+  try {
+    let requestVerificationToken = null;
+    try {
+      const tokenResponse = await fetch('api/antiforgery', { credentials: 'same-origin' });
+      if (tokenResponse.ok) {
+        requestVerificationToken = (await tokenResponse.json()).requestToken || null;
+      }
+    } catch { }
+
+    const headers = { 'Content-Type': 'application/json' };
+    if (requestVerificationToken) {
+      headers.RequestVerificationToken = requestVerificationToken;
+    }
+
+    const resp = await fetch('api/user/settings/password', {
+      method: 'PUT',
+      headers,
+      credentials: 'same-origin',
+      body: JSON.stringify({ currentPassword, newPassword })
+    });
+    if (!resp.ok) {
+      let errText = '';
+      let code = null;
+      try {
+        const data = await resp.json();
+        errText = data.message || data.error || '';
+        code = data.code || data.error || null;
+      } catch { }
+      return { ok: false, status: resp.status, code, error: errText };
+    }
+    return { ok: true, status: resp.status, code: null };
+  } catch (e) {
+    return { ok: false, status: 0, code: null, error: e?.message || 'Network error' };
+  }
+};
+
 window.fmAuthLogout = async () => {
   try {
     const resp = await fetch('api/auth/logout', {
