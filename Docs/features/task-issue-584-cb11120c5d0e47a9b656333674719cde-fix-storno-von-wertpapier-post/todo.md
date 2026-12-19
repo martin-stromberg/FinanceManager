@@ -24,6 +24,6 @@ Branch: `task-issue-584-cb11120c5d0e47a9b656333674719cde-fix-storno-von-wertpapi
 | [ ] | 12 | Dokumentation erstellen (Unteragent) | `docs/help/` |
 | [ ] | 12b | README aktualisieren (Unteragent) | `README.md` |
 | [ ] | 12c | Release Notes aktualisieren (Unteragent) | `docs/RELEASE_NOTES.md` |
-| [ ] | 13 | Nacharbeiten abschließen (offene Punkte aus `continue.md`) | `continue-done.md` |
+| [x] | 13 | Nacharbeiten abschließen (offene Punkte aus `continue.md`) | `continue-done.md` |
 | [ ] | – | Feature-Verzeichnis löschen | – |
 | [ ] | – | Commit durchführen | – |

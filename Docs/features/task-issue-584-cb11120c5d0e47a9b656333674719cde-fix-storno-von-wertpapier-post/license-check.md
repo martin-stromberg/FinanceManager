@@ -6,12 +6,16 @@
 
 ## Projektlizenz und Vertriebsmodell
 
-- Projektlizenz: MIT (Quelle: `LICENSE`, Zeile 1; zusätzlich verlinkt in `README.md`, Zeilen 5 und 104)
-- Vertriebsmodell: Open-Source-Release mit Binärauslieferung über GitHub-Releases; die Anwendung ist eine Blazor-Server-Webanwendung und kann als Netzwerkdienst betrieben werden. Quellen: `README.md`, Zeilen 4, 9 und 38; `.github/actions/build-and-package/action.yml`, Zeilen 3–8 und 42–54 (self-contained Publish von `FinanceManager.Web` für `win-x64` und `linux-x64`, anschließend ZIP-Pakete).
+- Projektlizenz: MIT (Quelle: `LICENSE`, Zeile 1; zusätzlich verlinkt in `README.md`)
+- Vertriebsmodell: Open-Source-Release mit Binärauslieferung über GitHub-Releases; die Anwendung ist eine Blazor-Server-Webanwendung und kann als Netzwerkdienst betrieben werden. Quellen: `README.md`; `.github/actions/build-and-package/action.yml` (self-contained Publish von `FinanceManager.Web` für `win-x64` und `linux-x64`, anschließend ZIP-Pakete).
 
-## Prüfumfang seit aktualisiertem Planungscommit `4b45a09b`
+## Prüfumfang (aktuelle uncommitted Umsetzung)
 
-Der Prüfumfang umfasst die aktuelle uncommitted Umsetzung des aktualisierten Plans (`git diff HEAD` bzw. `git status`) sowie den vollständigen Branch-Diff gegen den Basisbranch (`git merge-base HEAD main` = `5ab911b3`, `git diff --name-only --diff-filter=AM`). Weder in den uncommitted Änderungen noch im gesamten Branch-Diff ist eine Manifestdatei (`*.csproj`, `package.json`, `package-lock.json`, `Directory.Packages.props`, `packages.config` oder Manifeste anderer Paketökosysteme) neu oder geändert. Folglich gibt es **keine neuen oder geänderten Drittanbieter-Abhängigkeiten in diesem Branch**; sämtliche Zeilen der Tabellen sind daher mit „Nein“ markiert. Die Änderungen betreffen fachlichen UI-Code, ViewModels, Ressourcen (resx), Tests und Dokumentation.
+Basisbranch-Ermittlung nach `/review-code`: Der Branch wurde per Reflog von `origin/staging` abgezweigt (`git reflog show`, Eintrag „branch: Created from origin/staging"); Basisbranch ist daher `staging`, Merge-Base `f3b477e5` (`git merge-base HEAD staging`).
+
+Der Prüfumfang umfasst die aktuelle uncommitted Umsetzung (`git status --porcelain`) sowie den vollständigen Branch-Diff gegen den Basisbranch (`git diff --name-only --diff-filter=AM $(git merge-base HEAD staging)`). Weder in den uncommitted Änderungen noch im gesamten Branch-Diff gegen `staging` ist eine Manifestdatei (`*.csproj`, `package.json`, `package-lock.json`, `Directory.Packages.props`, `packages.config` oder Manifeste anderer Paketökosysteme) neu oder geändert. Folglich gibt es **keine neuen oder geänderten Drittanbieter-Abhängigkeiten in diesem Branch**; sämtliche Zeilen der Tabellen sind daher mit „Nein" markiert. Die Änderungen betreffen fachlichen UI-Code, ViewModels, Ressourcen (resx), Tests und Dokumentation.
+
+Hinweis: Ein Diff gegen `main` zeigt Versionsänderungen in drei Test-Projekten (`Microsoft.Playwright` 1.65.2 → 1.66.0, `xunit.runner.visualstudio` 3.1.5 → 4.0.2); diese stammen jedoch nicht aus diesem Branch, sondern aus dem Basisbranch `staging` und sind in den untenstehenden Tabellen mit den aktuellen Versionen bereits bewertet.
 
 Ermittelte Ökosysteme anhand vorhandener Manifeste: NuGet (`*.csproj`, `NuGet.config`) und npm (`package.json`/`package-lock.json` im Repo-Root sowie in `scripts/screenshots` und `scripts/stitch`). Es wurden keine Python-, Go-, Rust- oder Java-Manifeste gefunden.
 
@@ -19,7 +23,7 @@ Ermittelte Ökosysteme anhand vorhandener Manifeste: NuGet (`*.csproj`, `NuGet.c
 
 ### NuGet — direkte Abhängigkeiten
 
-Lizenzangaben wurden aus den `.nuspec`-Metadaten der exakt referenzierten Versionen im lokalen NuGet-Cache ermittelt; bei dateibasierten Lizenzen wurde die mitgelieferte Lizenzdatei gelesen. Für das vendored Paket `msTools.Updater` liegt die Lizenz als SPDX-Ausdruck `MIT` vor.
+Lizenzangaben wurden aus den `.nuspec`-Metadaten der exakt referenzierten Versionen im lokalen NuGet-Cache ermittelt; bei dateibasierten Lizenzen wurde die mitgelieferte Lizenzdatei gelesen. Für das vendored Paket `msTools.Updater` liegt die Lizenz als SPDX-Ausdruck `MIT` vor. Die aktuell in den `*.csproj` referenzierten Paketversionen wurden erneut gegen diese Tabelle gegengeprüft und stimmen überein.
 
 | Paket | Version | Neu/geändert in diesem Branch | Lizenz | Kategorie | Bewertung |
 |-------|---------|-------------------------------|--------|-----------|-----------|
@@ -82,4 +86,4 @@ Keine.
 
 ## Einschränkungen der Prüfung
 
-Keine. Direkte Abhängigkeiten wurden vollständig geprüft; transitive NuGet- und npm-Abhängigkeiten konnten mit den Assets- bzw. Lockdateien ebenfalls ausgewertet werden. Da in diesem Branch keine Manifestdatei geändert wurde, gilt die aus der vorherigen Prüfrunde übernommene transitive Analyse unverändert. Die Prüfung bewertet ausschließlich Software-Lizenzkompatibilität und ersetzt keine juristische Prüfung in strittigen Einzelfällen.
+Keine. Direkte Abhängigkeiten wurden vollständig geprüft; transitive NuGet- und npm-Abhängigkeiten konnten mit den Assets- bzw. Lockdateien ebenfalls ausgewertet werden. Da in diesem Branch (gegen Basisbranch `staging`) und im uncommitted Stand keine Manifestdatei geändert wurde, gilt die aus der vorherigen Prüfrunde übernommene transitive Analyse unverändert; die aktuell referenzierten Paketversionen wurden erneut stichprobenartig gegen die `*.csproj`-Dateien verifiziert. Die Prüfung bewertet ausschließlich Software-Lizenzkompatibilität und ersetzt keine juristische Prüfung in strittigen Einzelfällen.

@@ -2,40 +2,29 @@
 
 ## Ergebnis
 
-**Status:** Befunde vorhanden
-
-## Befunde
-
-### FinanceManager.Web/Components/Pages/CardPage.razor (CardPage)
-
-- **Fehlerbehandlung / Validierung** — Die `statementDraft`-Validierung akzeptiert `Guid.Empty` als gültige GUID (`CardPage.razor`:454–460). Eine URL wie `card/postings/{id}?statementDraft=00000000-0000-0000-0000-000000000000` setzt dadurch `ReversalStatementDraftId` auf die leere GUID, aktiviert die Linked-Aktion `OpenStatementDraft` und erzeugt genau die im Plan ausgeschlossene scheinbar aktive, aber fachlich tote Navigation auf einen nicht existierenden Kontoauszug. In dieser Codebasis ist `Guid.Empty` durchgehend das Sentinel für „kein Datensatz“; eine Entitäts-ID mit diesem Wert ist kein zulässiger Verweis.
-
-  Empfehlung: Die Query-Validierung um `statementDraftId != Guid.Empty` ergänzen und einen Komponententest für den leeren GUID-Wert hinzufügen. Fehlende, malformed und leere Werte müssen gleichermaßen zu `ReversalStatementDraftId == null` und damit zu einer deaktivierten Aktion führen.
-
-### FinanceManager.Tests.E2E/Helpers/BlazorServerSync.cs (BlazorServerSync)
-
-- **Testqualität / falsche Stabilitätsaussage über Navigationen hinweg** — `WaitForStableElementAsync` speichert die Elementidentität in einem page-globalen `window`-Schlüssel (`BlazorServerSync.cs`:102–117). Dieser Zustand überlebt Blazor-Client- bzw. Enhanced-Navigationen im selben Dokument. Die aktuellen Aufrufer verwenden `__e2eStableCard` sowohl für die ursprüngliche Posting-Karte als auch nach der Storno-Navigation und erneut nach der Kontoauszug-Navigation (`PostingReversalPlaywrightTests.cs`:172–176, 610–618). Direkt nach dem URL-Wechsel ist das alte `.card-view`-Element typischerweise noch sichtbar, bis die serverseitige Parameterverarbeitung den Ladezustand rendert. Der vorhandene State erfüllt dann `state.el === el` bereits seit weit mehr als 400 ms, sodass die Warte sofort bzw. aufgrund des Vorgängerelements erfolgreich endet, ohne den Aufbau der Zielkarte nachzuweisen. Selbst ein Zurücksetzen des Zeitstempels zu Beginn würde das Problem nicht deterministisch lösen, weil das alte Element weiterhin unverändert im DOM stehen kann. Damit ist die zentrale Stabilitätslogik gerade in den neuen navigationsbasierten Testflüssen nicht navigationssicher und kann false-green bzw. flake-anfällig sein.
-
-  Empfehlung: Die Stabilitätswarte navigationsbewusst machen. Beispielsweise muss vor der Navigation ein Element-/Generationsbezug erfasst und nach der Navigation der Nachweis verlangt werden, dass der Vorgängerzustand verlassen wurde (detachtes/ersetztes Element, eindeutige Zielmarkierung oder eine von der Zielseite gesetzte Render-Generation), bevor das Quiet-Intervall gilt. Alternativ kann die Warte mit einer expliziten Navigationsgeneration bzw. Circuit-Quiescence nach der Navigation kombiniert werden. Der reine Vergleich einer page-globalen Elementidentität darf nicht als Nachweis des Zielkartenzustands nach einer Blazor-Navigation verwendet werden.
-
-- **Fehlende Eingabevalidierung / fragile JS-Erzeugung** — `selector` und `stateKey` werden unmaskiert per String-Interpolation in JavaScript eingesetzt (`BlazorServerSync.cs`:102–111). Der öffentliche Hilfsmethodenvertrag akzeptiert beliebige Strings, dokumentiert aber keine Einschränkung: Ein gültiger CSS-Selektor mit Apostroph (z. B. `[data-kind='x']`) bricht das erzeugte Script syntaktisch; ein `stateKey`, der kein gültiger JavaScript-Identifier ist (z. B. mit Bindestrich), erzeugt ebenfalls ungültiges JavaScript. Die zentrale Hilfsmethode ist damit für zulässige Eingaben ihres eigenen Contracts fehlerhaft und zukünftige Aufrufer erhalten schwer diagnostizierbare Playwright-Syntaxfehler.
-
-  Empfehlung: Selektor und State-Key nicht roh interpolieren. Entweder Werte als Argumente an die ausgewertete Funktion übergeben bzw. mit `JsonSerializer.Serialize` sicher einbetten und den State über `window[stateKey]` adressieren, oder den Contract explizit validieren und unzulässige Werte früh mit einer klaren Ausnahme ablehnen.
+**Status:** Keine Befunde
 
 ## Projektregelbezogene Nachprüfungen
 
-- **Query-Parameter und Navigation:** Der Happy-Path-Aufbau `NavigateToPosting` → `card/postings/{id}?statementDraft={draftId}` ist anwendungsrelativ und ohne führenden Slash (`PostingsCardViewModel.cs`:235, `CardPage.razor`:254–258). Die Linked-Navigation nutzt `RequestOpenLinkedCard("statement-drafts", …)` und damit ebenfalls ein anwendungsrelatives Ziel (`PostingsCardViewModel.cs`:152, `BaseViewModel.cs`:361–383). Keine neuen root-absoluten internen `NavigateTo`-, `href`- oder `src`-Ziele wurden im produktiven Diff gefunden (Suchraum: die geänderten Produktivdateien; Muster `NavigateTo("/`, `href="/`, `src="/`).
-- **Handler-Verkettung:** Alle im geänderten `PostingsCardViewModel` ausgelösten bzw. über Basismethoden ausgelösten Aktionen besitzen eine Behandlung: `Back` (`CardPage.razor`:149–231), `OpenPostings` (`CardPage.razor`:232–234; von `RequestOpenLinkedCard` verwendet), `NavigateToPosting` (`CardPage.razor`:254–259) und `OpenAttachments` (`CardPage.razor`:308–310 bzw. `OverlayHost`). Die Ribbon-Aktion `OpenStatementDraft` selbst ruft `RequestOpenLinkedCard` und benötigt daher keinen gleichnamigen direkten Raise; der vorhandene gleichnamige Handler wird weiterhin von `BankAccountCardViewModel` verwendet.
-- **Zentrale Bestätigung und Reentrancy:** Der einzige produktive `Postings_ReverseAsync`-Aufruf in `FinanceManager.Web` liegt hinter `IConfirmationService.ConfirmAsync` (`PostingsCardViewModel.cs`:214–224). Es wurde kein produktiver nativer Browser-`confirm()`-Aufruf gefunden. Die atomare `Interlocked`-Sperre wird vor der Bestätigung gesetzt und im äußeren `finally` zurückgesetzt (`PostingsCardViewModel.cs`:211–253).
-- **Modalität:** `ConfirmationDialogHost` wird auf der Kartenseite außerhalb des `backdrop-filter`-Containers `.card-page-content` gerendert (`CardPage.razor`:88–92); dadurch kann die fixed Dialog-Schicht viewportweit wirken.
-- **Ressourcen:** XML-Auswertung von `Pages.resx`, `Pages.de.resx` und `Pages.en.resx`: je 1509 Keys, identische Key-Mengen, keine Duplikate. `Confirmation_ReversePosting_Title`, `Confirmation_ReversePosting_Message` und `Ribbon_OpenStatementDraft` sind in allen drei Dateien vorhanden und nicht leer. Im neuen produktiven Diff wurden keine hartcodierten neuen UI-Anzeigetexte gefunden.
-- **Persistenz/Backup/Enums:** Der uncommitted Umsetzungsdiff ändert keine persistierten Felder, Entitäten, EF-Migrationen oder Enum-Mitglieder; zusätzliche Backup- oder Enum-Coverage-Anpassungen sind daher nicht erforderlich.
-- **Querschnitt:** `inventory/querschnitt.md` wurde geprüft. Die als migriert beschriebene UI-Storno-Stelle ist hinter der zentralen Bestätigung umgesetzt; die ausgenommenen API-/MCP-Einstiegspunkte wurden nicht verändert.
+- **Basisbranch und Prüfumfang:** Der Reflog nennt `origin/staging` als Abzweig des aktuellen Branches. Geprüft wurde der aktuelle uncommittete Umsetzungsstand der fachlich relevanten Produktiv-, Test- und Regeldateien; der bestätigte Scope-Ausschluss zum transienten `statementDraft`-Link wurde nicht als Architekturverstoß gewertet.
+- **Zentrale Bestätigung:** Der einzige produktive `Postings_ReverseAsync`-Aufruf im Suchraum `FinanceManager.Web` liegt hinter `IConfirmationService.ConfirmAsync` mit den storno-spezifischen Ressourcen-Keys, `Warning`-Severity und postinggebundenem `ContextId` (`PostingsCardViewModel.cs`:239–243). Im Suchraum `FinanceManager.Web` (`*.cs`, `*.razor`, `*.js`) wurde kein nativer Browser-`confirm()`-Aufruf gefunden. Die globale `ShowConfirmations`-Option wird ausschließlich im zentralen `ConfirmationService` ausgewertet und nicht am Aufrufort umgangen.
+- **Reentrancy und Ribbon-Zustand:** Die atomare `Interlocked`-Sperre wird vor der Bestätigung gesetzt und im äußeren `finally` zurückgesetzt (`PostingsCardViewModel.cs`:232, 276–283). Die Aktion wird unmittelbar nach dem Sperreintritt neu gerendert und ist zusätzlich bei fehlendem Posting, laufendem Storno, bereits stornierter Buchung und Storno-Buchung deaktiviert (`PostingsCardViewModel.cs`:156–180). Die vier erklärungsbedürftigen Deaktivierungszustände sind über die lokalisierten Schlüssel `Ribbon_Reverse_Tooltip_Loading`, `Ribbon_Reverse_Tooltip_InProgress`, `Ribbon_Reverse_Tooltip_AlreadyReversed` und `Ribbon_Reverse_Tooltip_IsReversal` aufgelöst (`PostingsCardViewModel.cs`:161–177); ein fehlgeschlagener Ladevorgang behält bewusst keinen Lade-Tooltip, weil die sichtbare Fehlermeldung den Zustand erklärt.
+- **Query-Validierung und Kontoauszug-Link:** `CardPage.razor`:454–461 übernimmt `statementDraft` nur bei erfolgreichem `Guid.TryParse` und zusätzlich bei `statementDraftId != Guid.Empty`; fehlende, malformed und leere Werte lassen `ReversalStatementDraftId` ungesetzt. Die Übergabe erfolgt vor `InitializeAsync` (`CardPage.razor`:462–463). `OpenStatementDraft` wird mit `Hidden = ReversalStatementDraftId == null` erzeugt (`PostingsCardViewModel.cs`:152); das Ribbon filtert `Hidden`-Aktionen generisch und entfernt leer werdende Gruppen (`Ribbon.razor`:190–218).
+- **Navigation und Pfadform:** Der Storno-Navigationspayload bleibt anwendungsrelativ (`PostingsCardViewModel.cs`:255–261; `CardPage.razor`:254–258). Die Linked-Navigation nutzt `RequestOpenLinkedCard("statement-drafts", …)` und damit ein anwendungsrelatives Kartziel (`PostingsCardViewModel.cs`:152; `BaseViewModel.cs`:361–383). In den geänderten Produktivdateien wurden keine neuen root-absoluten internen `NavigateTo("/`-, `href="/`- oder `src="/`-Ziele gefunden.
+- **Modalität:** `ConfirmationDialogHost` wird auf der Kartenseite außerhalb des `backdrop-filter`-Containers `.card-page-content` gerendert (`CardPage.razor`:35–92), sodass die fixed Dialog-Schicht viewportweit wirken kann.
+- **Ressourcen:** XML-Auswertung von `Pages.resx`, `Pages.de.resx` und `Pages.en.resx`: jeweils 1513 Keys, keine Duplikate, identische Key-Mengen, keine leeren Werte. `Confirmation_ReversePosting_Title`, `Confirmation_ReversePosting_Message`, `Ribbon_OpenStatementDraft` und alle vier `Ribbon_Reverse_Tooltip_*`-Keys sind in allen drei Dateien vorhanden und nicht leer.
+- **Navigationssichere E2E-Warte:** `CaptureElementBaselineAsync` speichert Elementinstanz und `innerHTML`-Fingerabdruck und schlägt bei fehlendem Treffer hart fehl (`BlazorServerSync.cs`:93–114). `WaitForStableElementAsync` verlangt bei vorhandener Baseline zunächst eines der drei Departure-Signale (detacht, andere Instanz oder geänderter `innerHTML`-Fingerabdruck) und wertet Selektor/State-Key als serialisierte Funktionsargumente über `window[stateKey]` aus (`BlazorServerSync.cs`:134–184). Die navigationsauslösenden Klickstellen besitzen die Baseline-Erfassung unmittelbar vor dem Klick: nicht umgehbar in `ConfirmReverseDialogAsync` (`PostingReversalPlaywrightTests.cs`:533–538), explizit vor `#Reverse` bei deaktivierten Dialogen (`PostingReversalPlaywrightTests.cs`:352–356) und explizit vor `#OpenStatementDraft` (`PostingReversalPlaywrightTests.cs`:166–169).
+- **E2E-Testrefactoring:** Die kontrollierten Regressionstests der Stabilitätswarte decken Apostroph-Selektoren, nicht identifier-fähige State-Keys, unveränderte Baselines sowie Ersetzungs- und In-place-Departure getrennt ab (`BlazorServerSyncPlaywrightTests.cs`:25–153). Die Kontrollausführungen bestätigen die syntaktische und semantische Robustheit im echten Browser.
+- **Testqualität:** Die neuen Unit-, bUnit- und E2E-Tests trennen Bestätigungspayload, Abbruch, deaktivierte Dialoge, Reentrancy, fehlende Reversal-ID, Tooltip-Zustände, Hidden-Link-Verhalten und Query-Negativfälle. Die festgestellte Ähnlichkeit der klasseninternen Testhelfer in den beiden bestehenden ViewModel-Testdateien ist keine neue blockweise Duplizierung dieses Diffs und entspricht dem bestehenden Teststil; sie wurde nicht als Befund gewertet.
+- **Persistenz/Backup/Enums:** Der uncommittete Umsetzungsdiff ändert keine persistierten Felder, Entitäten, EF-Migrationen oder Enum-Mitglieder; zusätzliche Backup- oder Enum-Coverage-Anpassungen sind nicht erforderlich.
+- **Querschnitt:** Die migrierte UI-Storno-Stelle ist hinter der zentralen Bestätigung umgesetzt; die ausdrücklich ausgenommenen API-/MCP-Einstiegspunkte wurden in diesem uncommitteten Diff nicht verändert.
 
 ## Kontrollausführungen
 
-- `dotnet test FinanceManager.Tests/FinanceManager.Tests.csproj --filter "FullyQualifiedName~PostingsCardViewModelReversalTests|FullyQualifiedName~PostingsCardViewModelLinkedTests|FullyQualifiedName~PostingReversalConfirmationResourceTests|FullyQualifiedName~ConfirmDialogTests|FullyQualifiedName~CardPageBackNavigationTests" --nologo --verbosity minimal` — **47/47 bestanden** (nur bereits bekannte NU1510-/BL-Warnungen).
-- XML-Auswertung der drei `Pages*.resx` — **Key-Gleichstand bestätigt (je 1509 Keys, keine Duplikate)**.
+- `dotnet test FinanceManager.Tests/FinanceManager.Tests.csproj --filter "FullyQualifiedName~PostingsCardViewModelReversalTests|FullyQualifiedName~PostingsCardViewModelLinkedTests|FullyQualifiedName~PostingReversalConfirmationResourceTests|FullyQualifiedName~ConfirmDialogTests|FullyQualifiedName~CardPageBackNavigationTests|FullyQualifiedName~CardPagePostingReverseTooltipTests" --nologo --verbosity minimal` — **72/72 bestanden** (nur bereits bekannte NU1510-/BL-Warnungen).
+- `dotnet test FinanceManager.Tests.E2E/FinanceManager.Tests.E2E.csproj --filter "FullyQualifiedName~BlazorServerSyncPlaywrightTests" --nologo --verbosity minimal --no-restore` — **6/6 bestanden** (nur bereits bekannte NU1510-/BL-Warnungen).
+- `dotnet test FinanceManager.Tests.E2E/FinanceManager.Tests.E2E.csproj --filter "FullyQualifiedName~PostingReversalPlaywrightTests" --nologo --verbosity minimal` — **6/6 bestanden** (nur bereits bekannte NU1510-/BL-Warnungen).
+- XML-Auswertung der drei `Pages*.resx` — **Key-Gleichstand bestätigt (je 1513 Keys, keine Duplikate, keine leeren Werte)**.
 
 ## Geprüfte Dateien
 
@@ -48,21 +37,21 @@ Liste aller geprüften Dateien:
 - `FinanceManager.Web/Resources/Pages.en.resx`
 - `FinanceManager.Tests.E2E/Helpers/BlazorServerSync.cs`
 - `FinanceManager.Tests.E2E/Helpers/ListPageGateway.cs`
+- `FinanceManager.Tests.E2E/Tests/Infrastructure/BlazorServerSyncPlaywrightTests.cs`
 - `FinanceManager.Tests.E2E/Tests/Postings/PostingReversalPlaywrightTests.cs`
 - `FinanceManager.Tests/Components/CardPageBackNavigationTests.cs`
+- `FinanceManager.Tests/Components/CardPagePostingReverseTooltipTests.cs`
 - `FinanceManager.Tests/Components/ConfirmDialogTests.cs`
 - `FinanceManager.Tests/ViewModels/PostingsCardViewModelLinkedTests.cs`
 - `FinanceManager.Tests/ViewModels/PostingsCardViewModelReversalTests.cs`
 - `FinanceManager.Tests/ViewModels/PostingReversalConfirmationResourceTests.cs`
 
 Kontextuell geprüft:
-- `FinanceManager.Web/Components/Shared/ConfirmDialog.razor`
-- `FinanceManager.Web/Components/Shared/ConfirmationDialogHost.razor`
+- `FinanceManager.Web/Components/Pages/GenericCardPage.razor`
+- `FinanceManager.Web/Components/Pages/GenericListPage.razor`
+- `FinanceManager.Web/Components/Shared/Ribbon.razor`
 - `FinanceManager.Web/Services/ConfirmationService.cs`
 - `FinanceManager.Web/ViewModels/Common/BaseViewModel.cs`
-- `FinanceManager.Web/Extensions/NavigationManagerExtensions.cs`
-- `FinanceManager.Web/Components/Pages/GenericCardPage.razor`
-- `Docs/features/task-issue-584-cb11120c5d0e47a9b656333674719cde-fix-storno-von-wertpapier-post/plan.md`
-- `Docs/features/task-issue-584-cb11120c5d0e47a9b656333674719cde-fix-storno-von-wertpapier-post/correction-request.md`
-- `Docs/features/task-issue-584-cb11120c5d0e47a9b656333674719cde-fix-storno-von-wertpapier-post/inventory/querschnitt.md`
-- `Docs/features/task-issue-584-cb11120c5d0e47a9b656333674719cde-fix-storno-von-wertpapier-post/review-code.5.md`
+- `FinanceManager.Web/ViewModels/Common/RibbonModels.cs`
+- `Docs/features/task-issue-584-cb11120c5d0e47a9b656333674719cde-fix-storno-von-wertpapier-post/requirement.md`
+- `Docs/features/task-issue-584-cb11120c5d0e47a9b656333674719cde-fix-storno-von-wertpapier-post/review-code.8.md`

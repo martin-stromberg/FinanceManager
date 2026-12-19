@@ -6,34 +6,40 @@
 
 ## Befunde
 
-### FinanceManager.Web/ViewModels/Postings/Common/PostingsCardViewModel.cs / FinanceManager.Web/Components/Pages/CardPage.razor (Posting-Detailkarte)
+### FinanceManager.Web/ViewModels/Postings/Common/PostingsCardViewModel.cs (Posting-Detailkarte)
 
-- **Unerklärte Blockade** — Der Kontoauszug-Link hängt ausschließlich am flüchtigen URL-Parameter `statementDraft` (`CardPage.razor` Zeilen 104 und 456–460). Unmittelbar nach der Stornierung ist er dadurch zwar erreichbar; dieselbe Stornobuchung verliert den aktiven Zugang aber, wenn sie später auf normalem Weg aus einer Buchungsliste, Suche oder einem Lesezeichen ohne diesen Parameter geöffnet wird. Die Anwenderin sieht dann weiterhin eine Schaltfläche „Kontoauszug“, diese ist jedoch ohne erkennbaren Grund deaktiviert (`PostingsCardViewModel.cs` Zeile 152), obwohl fachlich ein Kontoauszug zur Stornierung existieren kann. Damit ist der versprochene Folgeschritt vom bloßen Navigationsweg abhängig und nicht verlässlich auffindbar. Zudem wird die Schaltfläche auch auf völlig unbeteiligten Buchungen als deaktiviertes Element angezeigt, statt dort zu entfallen.
+- **Wirkungslose Aktion** — Bei Buchungen, die fachlich nicht storniert werden können, wirkt die Ribbon-Aktion „Stornieren“ weiterhin ausführbar: Die Karte prüft nur `Posting == null`, `IsReversed`, `IsReversal` und den laufenden Vorgang (`PostingsCardViewModel.cs`, Zeilen 156–180), nicht aber die übrigen Storno-Voraussetzungen. Betroffen sind etwa eine bereits teilweise stornierte Buchungsgruppe oder eine Gruppe ohne kontoführende Bankbuchung; diese Fälle werden serverseitig explizit als ungültig erkannt (`PostingReversalService.cs`, Zeilen 358–370). Die Anwenderin klickt dennoch auf „Stornieren“, bestätigt sogar einen Dialog, der die Erstellung eines offenen Kontoauszugs zusagt, und erhält erst danach einen nicht lokalisierten Techniktext wie `Bad Request: Cannot reverse posting ...` bzw. `Bad Request: The posting group contains no bank posting ...` als Kartenfehler (`PostingsCardViewModel.cs`, Zeilen 249–253). Für eine nicht-technische Anwenderin ist das eine scheinbar aktive, aber wirkungslose Aktion mit widersprüchlicher und unverständlicher Rückmeldung.
 
-  Empfehlung: Die Zugehörigkeit zwischen Stornobuchung und Kontoauszug nicht nur als Navigationsparameter transportieren, sondern aus den Buchungsdaten bzw. einer serverseitig exposedten Referenz auflösen. Die Aktion sollte nur bei einer tatsächlich zugehörigen Stornobuchung angeboten werden. Existiert kein (mehr) verknüpfbarer offener Kontoauszug, sollte die Aktion entfallen oder — wenn sie aus Konsistenzgründen sichtbar bleibt — einen verständlichen, lokalisierten Grund als Tooltip/Hinweis nennen.
+  Empfehlung: Die vorhandene Validierung `Postings_ValidateReversalAsync` bereits beim Laden der Detailkarte auswerten. Bei negativem Ergebnis die Storno-Aktion deaktivieren und den Grund anhand des maschinell lesbaren `ErrorKinds` lokalisiert und in Alltagssprache erklären (z. B. „Diese Buchung kann nicht storniert werden, weil keine Kontobuchung als Abrechnungsgrundlage vorhanden ist.“). Mindestens müssen 400/409-Fehler der Storno-API auf verständliche deutsche/englische resx-Texte abgebildet werden, statt Server-ProblemDetails ungefiltert anzuzeigen.
 
-### FinanceManager.Web/Resources/Pages.de.resx / FinanceManager.Web/Resources/Pages.en.resx (Bestätigungsdialog)
+### FinanceManager.Web/ViewModels/Postings/Common/PostingsCardViewModel.cs (Ribbon-Aktion „Stornieren“)
 
-- **Erreichbarkeit** — Der Bestätigungstext (`Pages.de.resx` Zeile 3073, `Pages.en.resx` Zeile 3073) ist für eine nicht-technische Anwenderin zu dicht und teilweise widersprüchlich wirksam: „zusammengehörige Buchungen desselben Vorgangs“, „Gegenbuchungen“ und „erneut kontiert“ setzen Buchhaltungs- bzw. Modellwissen voraus. Unmittelbar nach dem Satz, die Buchung könne im offenen Kontoauszug erneut gebucht werden, folgt „Dieser Vorgang kann nicht rückgängig gemacht werden“; ohne Erläuterung ist nicht klar, ob die Buchung nun wiederherstellbar ist oder nicht. Außerdem sagt der Dialog nicht, wie die Anwenderin nach dem Bestätigen zu diesem Kontoauszug gelangt. Sie kann daher zwar formal bestätigen, aber nicht sicher einschätzen, was gleich passiert und wo sie danach weiterarbeiten soll.
+- **Unerklärte Blockade** — Die Erklärungen für deaktivierte Storno-Zustände werden ausschließlich als `Tooltip` übergeben (`PostingsCardViewModel.cs`, Zeilen 161–180). Das Ribbon rendert diesen Text nur in das `title`-Attribut eines echten HTML-`disabled`-Buttons. In Chromium/Edge zeigen deaktivierte Buttons diesen nativen Tooltip beim Darüberfahren nicht; auf Touch-Geräten gibt es ohnehin keinen Hover, und per Tastatur ist ein deaktivierter Button nicht fokussierbar. Damit sehen gerade bei „Diese Buchung wurde bereits storniert.“ oder „Stornobuchungen können nicht storniert werden.“ viele Anwenderinnen nur eine abgeblendete Aktion ohne erkennbaren Grund. Die Detailkarte zeigt den Stornostatus zusätzlich nicht als sichtbares Feld an.
 
-  Empfehlung: Den Text in kurze, alltagssprachliche Sätze oder Aufzählungen gliedern und die beiden Konsequenzen klar trennen: Die Stornierung selbst kann nicht widerrufen werden; die ursprüngliche Buchung kann aber im offenen Kontoauszug verworfen oder neu zugeordnet und erneut gebucht werden. Den nächsten Schritt explizit benennen, etwa: „Nach der Stornierung öffnen Sie den Kontoauszug über die Schaltfläche ‚Kontoauszug‘.“ Fachbegriffe wie „kontiert“ vermeiden oder durch „neu zuordnen“ ersetzen.
+  Empfehlung: Den Grund nicht ausschließlich über `title` an einem deaktivierten Button vermitteln. Entweder einen kurzen sichtbaren Status-/Hinweistext in der Karte oder an der Aktion ergänzen (z. B. „Bereits storniert“ bzw. „Stornobuchung“), oder die Ribbon-Darstellung so umbauen, dass die Erklärung über einen hover- und fokussierbaren Wrapper bzw. ein Hilfesymbol mit `aria-describedby` zugänglich ist. Bei Letzterem muss die Aktion selbst weiterhin zuverlässig inert bleiben.
 
 ## Geprüfte Interaktionen
 
 Liste der aus der Anforderung geprüften Benutzerinteraktionen:
-- Ribbon-Aktion „Stornieren“ in der Posting-Detailansicht öffnen → unauffällig
-- Bestätigungsdialog lesen und Tragweite verstehen → Befund vorhanden
-- Bestätigungsdialog abbrechen → unauffällig (kein Storno-Aufruf vor Bestätigung erkennbar)
-- Bestätigungsdialog bestätigen und Stornierung ausführen → unauffällig im Happy Path
-- Ausführung bei deaktivierten Bestätigungsdialogen → unauffällig (zentrale Service-Prüfung kann ohne Dialog durchlaufen)
-- Kontoauszug-Link auf der unmittelbar angezeigten Stornobuchung verwenden → unauffällig im Happy Path
-- Kontoauszug-Link beim erneuten direkten Öffnen derselben Stornobuchung oder ohne transportierte Referenz verwenden → Befund vorhanden
+- Ribbon-Aktion „Stornieren“ in der Posting-Detailansicht auslösen → Befund vorhanden (fachlich nicht stornierbare Buchungen bleiben scheinbar ausführbar und scheitern erst nach Bestätigung mit Techniktext)
+- Bestätigungsdialog bei aktivierter Benutzeroption anzeigen und verstehen → unauffällig
+- Stornierung im Dialog bestätigen → unauffällig für eine tatsächlich stornierbare Buchung; Befund vorhanden für nicht stornierbare Buchungen
+- Stornierung über „Abbrechen“, Schließen oder Backdrop abbrechen → unauffällig (kein API-Aufruf erkennbar, Kartenansicht bleibt unverändert)
+- Stornierung bei deaktivierter Benutzeroption ohne Dialog ausführen → unauffällig
+- Nach erfolgreicher Stornierung die angezeigte Stornobuchung verwenden → unauffällig
+- Kontoauszug-Aktion in der Stornobuchung auswählen → unauffällig (sichtbarer Ribbon-Eintrag „Kontoauszug“/„Statement draft“, verdrahtet mit der Kontoauszug-Karte)
+- Kontoauszug-Aktion bei fehlendem oder ungültigem `statementDraft`-Parameter → unauffällig (Aktion entfällt wie vorgesehen)
+- Grund einer deaktivierten Storno-Aktion erkennen → Befund vorhanden (Erklärung nur als nicht zuverlässig zugänglicher Tooltip)
 
 ## Geprüfte Dateien
 
 Liste aller geprüften UI-Dateien:
 - `FinanceManager.Web/Components/Pages/CardPage.razor`
+- `FinanceManager.Web/Components/Pages/ChangePassword.razor`
+- `FinanceManager.Web/Components/Pages/Login.razor`
 - `FinanceManager.Web/ViewModels/Postings/Common/PostingsCardViewModel.cs`
 - `FinanceManager.Web/Resources/Pages.de.resx`
 - `FinanceManager.Web/Resources/Pages.en.resx`
 - `FinanceManager.Web/Resources/Pages.resx`
+- `FinanceManager.Web/wwwroot/auth.js`
+- `FinanceManager.Web/wwwroot/css/app.css`
