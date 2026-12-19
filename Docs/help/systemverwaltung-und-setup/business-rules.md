@@ -99,7 +99,7 @@ Identity-`SecurityStamp` des Benutzers gebunden.
 - Bei Überschreitung: HTTP `429` als JSON-`ApiErrorDto` mit `origin = API_Auth` und `Err_LoginRateLimited`; der Request wird vor Modellbindung, Authentifizierung und Passwortprüfung abgelehnt. Die Antwort ist bewusst generisch und zeitlich unbestimmt.
 - Ungültige oder nicht positive Konfigurationswerte gelten als Fehlkonfiguration und verhindern den Betrieb statt das Limit still zu deaktivieren.
 
-**Umsetzung:** `AuthLoginRateLimiterPolicy`, Policy `RateLimitPolicies.AuthLogin`, `[EnableRateLimiting]` auf `AuthController.LoginAsync`, lokalisierbare Fehlermeldung über Controller-Ressourcen und clientseitige Zuordnung in `Login.razor`/`auth.js`.
+**Umsetzung:** `AuthLoginRateLimiterPolicy`, Policy `RateLimitPolicies.AuthLogin`, `[EnableRateLimiting]` auf `AuthController.LoginAsync`, lokalisierbare Fehlermeldung über Controller-Ressourcen und clientseitige Zuordnung in `Login.razor`/`js/auth.js`.
 
 ## Backup-Dateien liegen in benutzerbezogenen Verzeichnissen
 
