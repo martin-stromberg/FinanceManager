@@ -21,7 +21,7 @@
 // deterministic SSR DOM is captured. Views with actions/multiCapture keep a
 // live circuit (their chrome works; data may be partial — see data-gaps.md).
 
-const { chromium } = require('playwright');
+const { launchChromium } = require('./lib/browser-launch');
 const fs = require('fs');
 const path = require('path');
 const {
@@ -541,7 +541,7 @@ function writeIndexAndGaps() {
   let adminOk = false;
 
   try {
-    const browser = await chromium.launch({ headless: true });
+    const browser = await launchChromium({ headless: true });
     const actionContext = { demoCsvPath };
 
     const newViewContext = async (viewportName, vp) => {

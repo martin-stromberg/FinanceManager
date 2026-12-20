@@ -181,7 +181,7 @@ public sealed class BlazorServerSyncBrowserFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _playwright = await Microsoft.Playwright.Playwright.CreateAsync();
-        _browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+        _browser = await BrowserLaunchHelper.LaunchBrowserAsync(_playwright, PlaywrightBrowserEngine.Chromium, headless: true, channel: null);
     }
 
     /// <inheritdoc/>

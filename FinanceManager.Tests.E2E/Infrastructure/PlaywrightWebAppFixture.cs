@@ -310,46 +310,9 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
             return existing;
         }
 
-        var browser = await LaunchBrowserAsync(_playwright!, engine);
+        var browser = await BrowserLaunchHelper.LaunchBrowserAsync(_playwright!, engine, _options.Headless, _options.BrowserChannel);
         _browsers[engine] = browser;
         return browser;
-    }
-
-    private async Task<IBrowser> LaunchBrowserAsync(IPlaywright playwright, PlaywrightBrowserEngine engine)
-    {
-        var opts = new BrowserTypeLaunchOptions
-        {
-            Headless = _options.Headless,
-        };
-
-        var browserType = engine switch
-        {
-            PlaywrightBrowserEngine.Chromium => playwright.Chromium,
-            PlaywrightBrowserEngine.Firefox => playwright.Firefox,
-            PlaywrightBrowserEngine.WebKit => playwright.Webkit,
-            _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "Unsupported Playwright browser engine.")
-        };
-
-        if (engine == PlaywrightBrowserEngine.Chromium && !string.IsNullOrWhiteSpace(_options.BrowserChannel))
-        {
-            opts.Channel = _options.BrowserChannel;
-        }
-
-        try
-        {
-            return await browserType.LaunchAsync(opts);
-        }
-        catch
-        {
-            if (engine == PlaywrightBrowserEngine.Chromium
-                && !string.Equals(_options.BrowserChannel, "chromium", StringComparison.OrdinalIgnoreCase))
-            {
-                opts.Channel = null;
-                return await browserType.LaunchAsync(opts);
-            }
-
-            throw;
-        }
     }
 
     private void StartServer(int port, string webDll, string dbPath)
