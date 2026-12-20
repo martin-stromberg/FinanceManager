@@ -82,10 +82,10 @@ public sealed class PostingReferenceInvariantTests
     /// <returns>Rows of <c>accountId</c>, <c>contactId</c>, <c>savingsPlanId</c>, <c>securityId</c> with exactly one non-null value.</returns>
     public static IEnumerable<object?[]> SingleReferenceCases()
     {
-        yield return new object?[] { Guid.NewGuid(), null, null, null };
-        yield return new object?[] { null, Guid.NewGuid(), null, null };
-        yield return new object?[] { null, null, Guid.NewGuid(), null };
-        yield return new object?[] { null, null, null, Guid.NewGuid() };
+        yield return new object?[] { Guid.Parse("680775c7-3976-442b-87bb-a3b969f86cb6"), null, null, null };
+        yield return new object?[] { null, Guid.Parse("8d816a22-113f-4cbb-9a96-7dbf3bb9052f"), null, null };
+        yield return new object?[] { null, null, Guid.Parse("a2ccd95a-2373-4438-9932-820238fb7e7d"), null };
+        yield return new object?[] { null, null, null, Guid.Parse("107a92d4-3537-4fbb-95ab-dc484aa2c990") };
     }
 
     /// <summary>
