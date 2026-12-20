@@ -1,5 +1,7 @@
 # E3-05 – Shared integration test infrastructure: Umsetzung und Nachweise
 
+> Historischer Nachweis vor dem aktuellen staging-Abgleich. Konfliktauflösung und erneute Prüfungen: [aktueller Konfliktauflösungsbeleg](test-layout-e3-05-conflict-resolution.md). Die nachstehend dokumentierte offene E2E-Abnahme bleibt bestehen.
+
 **Status: Draft – E2E-Abnahme offen; kein erfolgreicher Gesamtabschluss.**
 
 Datum: 20.12.2026. Basis: staging `c89a260a6aa83ea129e03ea2c34f3ae2bfd0a69d`. Paketbranch: `task/issue-712-e3-05-integration-infrastructure`.
