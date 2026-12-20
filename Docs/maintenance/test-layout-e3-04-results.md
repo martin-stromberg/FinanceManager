@@ -1,5 +1,7 @@
 # E3-04 – CSP rendering and headers: Umsetzung und Nachweise
 
+> Historischer Einzelpaket-Nachweis vor der Zusammenführung. Aktueller gemeinsamer PR ist #725; Konfliktauflösung und erneute Verifikation: [Konsolidierungsbeleg](test-layout-consolidation-results.md).
+
 Datum: 20.12.2026. Basis: staging `c89a260a6aa83ea129e03ea2c34f3ae2bfd0a69d`. Paketbranch: `task/issue-712-e3-04-csp-integration`.
 
 [Analyse und Paketumfang](https://github.com/martin-stromberg/FinanceManager/issues/712#issuecomment-7874294076), [schriftliche Freigabe](https://github.com/martin-stromberg/FinanceManager/issues/712#issuecomment-7874443268), [Fortsetzungsentscheidung zur Zufalls-GUID-Ausnahme](https://github.com/martin-stromberg/FinanceManager/issues/712#issuecomment-7880268379).
