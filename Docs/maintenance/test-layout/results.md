@@ -1,5 +1,7 @@
 # Issue #712 – Umsetzungsstand der freigegebenen E3-Pakete
 
+> Aktualisierung vom 20.12.2026: E3-01/#723 und E3-02/#724 sind bereits in staging integriert. Auf ausdrücklichen Auftrag des Inhabers sind E3-03, E3-04 und E3-06 jetzt gemeinsam in [PR #725](https://github.com/martin-stromberg/FinanceManager/pull/725) enthalten; #726 und #727 wurden als ersetzt geschlossen. Die Konflikte sind kumulativ aufgelöst. [Aktueller Konsolidierungs- und Prüfbeleg](https://github.com/martin-stromberg/FinanceManager/blob/d73ddfd4da249367270ac18de9fa40709b9e9517/Docs/maintenance/test-layout-consolidation-results.md). Die nachfolgende Tabelle dokumentiert den historischen Einzelpaketstand; E3-05/#728 bleibt separat.
+
 Stand: 20.12.2026. **16 inhaltlich unveränderte Datei-Umzüge in sechs getrennten Paket-PRs gegen staging; kein Merge vorgenommen.** Ein offener E2E-Nachweis wird nicht als erfolgreicher Abschluss gewertet.
 
 [Analyse](https://github.com/martin-stromberg/FinanceManager/issues/712#issuecomment-7874294076) · [Paketfreigabe](https://github.com/martin-stromberg/FinanceManager/issues/712#issuecomment-7874443268) · [Entscheidung zur GUID-Normalisierung](https://github.com/martin-stromberg/FinanceManager/issues/712#issuecomment-7880268379).
