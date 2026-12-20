@@ -1,5 +1,7 @@
 # Issue #712 – Analyse und Freigabevorlage E3
 
+> Historischer Analysestand vor der Paketfreigabe. Freigabe, Umsetzung, PRs und offene E2E-Abnahme sind im [Umsetzungsstand](results.md) dokumentiert.
+
 Stand: 19.12.2026. **Status: Analyse abgeschlossen, keine Migrationsfreigabe erteilt, keine Testdatei verschoben.**
 
 ## Verbindliche Basis und Startentscheidung
