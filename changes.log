@@ -1,3 +1,8 @@
+## 2026-12-21 — Documentation and metadata cleanup (Issue #713)
+
+- Removed 402 merged historical task working files and four obsolete metadata/editor files after preserving four project indexes and a complete immutable Git manifest. Retained direct task files, MCP concepts and the fix-security baseline.
+- Documented local ignored MCP configuration and clarified E6 review ownership and cumulative history versus version-relative release notes.
+
 ## 2026-12-19 — UI-geschützte Buchungsstornierung mit Klickzeit-Validierung und Kontoauszug-Link (Issue #584)
 
 - Die Ribbon-Aktion „Stornieren“ in der Buchungskarte bleibt in allen fachlichen Dauerzuständen sichtbar und aktiv. `PostingsCardViewModel` prüft die Stornierbarkeit erst beim Klick über `Postings_ValidateReversalAsync`; nicht stornierbare oder nicht eindeutig validierbare Buchungen erhalten sofort eine verständliche, lokalisierte Kartenrückmeldung ohne Bestätigungsdialog, ohne Reverse-Aufruf und ohne Zustandsänderung.
