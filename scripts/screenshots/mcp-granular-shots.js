@@ -1,5 +1,5 @@
 const { spawn } = require('child_process');
-const { chromium } = require('playwright');
+const { launchChromium } = require('./lib/browser-launch');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -52,7 +52,7 @@ function getFreePort() {
     }
     if (!up) throw new Error('app did not start, log: ' + appLogPath);
 
-    const browser = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests', '--allow-insecure-localhost'] });
+    const browser = await launchChromium({ extraArgs: ['--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests', '--allow-insecure-localhost'] });
     const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
     const page = await context.newPage();
     page.on('console', m => { if (m.type() === 'error') console.log('PAGE-ERR:', m.text()); });

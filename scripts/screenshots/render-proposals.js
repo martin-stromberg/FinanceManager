@@ -4,7 +4,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('playwright');
+const { launchChromium } = require('./lib/browser-launch');
 
 const repoRoot = path.resolve(__dirname, '..', '..');
 const propRoot = path.join(repoRoot, 'Docs', 'design', 'proposals');
@@ -24,7 +24,7 @@ const VIEWPORTS = {
 };
 
 (async () => {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await launchChromium({ headless: true });
   for (const variant of ['variantA', 'variantB']) {
     if (onlyVariant && variant !== `variant${onlyVariant.toUpperCase()}`) continue;
     for (const device of Object.keys(VIEWPORTS)) {

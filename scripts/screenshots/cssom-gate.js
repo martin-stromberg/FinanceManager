@@ -18,7 +18,8 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { chromium, firefox, webkit } = require('playwright');
+const { firefox, webkit } = require('playwright');
+const { launchChromium } = require('./lib/browser-launch');
 
 function parseArgs(argv) {
   const args = { engines: ['chromium', 'firefox', 'webkit'], output: null };
@@ -113,11 +114,7 @@ function startServer() {
 
 async function launchEngine(engine) {
   if (engine === 'chromium') {
-    try {
-      return await chromium.launch({ headless: true, channel: 'msedge' });
-    } catch {
-      return await chromium.launch({ headless: true });
-    }
+    return await launchChromium({ headless: true, channelFallback: true });
   }
   if (engine === 'firefox') {
     return await firefox.launch({ headless: true });
