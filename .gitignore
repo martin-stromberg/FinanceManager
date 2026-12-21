@@ -463,3 +463,6 @@ _scraptchpad/
 # Local build and test transcripts (issue #706)
 /build_output.txt
 /test_results.txt
+
+# Local VS Code MCP configuration (issue #713)
+/.vscode/mcp.json

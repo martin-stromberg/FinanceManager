@@ -103,6 +103,8 @@ Die zeitabhängigen Session-E2E-Tests verwenden regulär drei Minuten Tokenlaufz
 - [Contributing](CONTRIBUTING.md) — Richtlinien für Mitwirkende
 - [Bekannte Einschränkungen](Docs/known-issues.md) — Aktuell bekannte Probleme
 - [Changelog](CHANGELOG.md)
+- [Kumulative Lifecycle-Historie](changes.log) — Änderungen seit Einführung dieses Protokolls
+- [Release Notes](Docs/RELEASE_NOTES.md) — Änderungen gegenüber der aktuellen Releaseversion
 - [Lizenz](LICENSE)
 
 ## Repository

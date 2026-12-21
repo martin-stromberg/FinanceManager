@@ -302,3 +302,8 @@ HEAD:Docs/projects/task/issue-615-402322e4f20b4dda89951a3e430efcc7-feature-bundl
 ```
 
 Reproduzierbar mit git grep -n/-l -E und den angegebenen Mustern/Pfadbereichen. rg ohne --no-ignore lieferte in dieser Umgebung für mehrere Verzeichnisse keine Treffer; deshalb wurden die abschließenden Listen über den versionierten Git-Bestand erstellt.
+
+
+## Historical search-output preservation (#713)
+
+The frozen `HEAD:` search excerpts above are historical evidence, not current-tree navigation. Their original targets are preserved at commit `53dc9ab293a05850d6d91ad165e54b3280c59045`; [the complete preservation manifest](documentation-metadata-cleanup-results.md#complete-402-file-preservation-manifest) provides immutable file links. Retrieve a quoted target with `git show 53dc9ab293a05850d6d91ad165e54b3280c59045:<path-after-HEAD:>`. This binding identifies a retrievable preservation snapshot; it does not change the proposal's originally reported working HEAD.

@@ -71,7 +71,7 @@ Beispiele für gängige Clients — die genauen Bezeichnungen der Einstellungen 
   }
   ```
 
-- **VS Code / KI-Assistenten mit MCP-Unterstützung** (z. B. Cline): In der MCP-Konfigurationsdatei `.vscode/mcp.json` einen Server vom Typ `http` eintragen. Über eine `inputs`-Variable fragt VS Code das Token beim ersten Aufruf ab, statt es in der Datei zu speichern (`"password": true` maskiert die Eingabe):
+- **VS Code / KI-Assistenten mit MCP-Unterstützung** (z. B. Cline): Legen Sie im lokalen Repository bei Bedarf den Ordner `.vscode` und darin die Datei `mcp.json` anhand des folgenden Beispiels selbst an. Diese lokale Konfiguration wird nicht vom Repository mitgeliefert; der genaue Pfad `.vscode/mcp.json` wird von Git ignoriert. Tragen Sie einen Server vom Typ `http` ein. Über eine `inputs`-Variable fragt VS Code das Token beim ersten Aufruf ab, statt es in der Datei zu speichern (`"password": true` maskiert die Eingabe):
 
   ```json
   {
