@@ -135,6 +135,52 @@ test("workflows do not use an ad hoc playwright version", () => {
   assert.match(stagingWorkflow, /node node_modules\/playwright\/cli\.js install --with-deps/);
 });
 
+function projectFiles(directory) {
+  const results = [];
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if ([".git", "bin", "obj", "node_modules", "TestResults"].includes(entry.name)) {
+      continue;
+    }
+
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...projectFiles(fullPath));
+    } else if (entry.name.endsWith(".csproj")) {
+      results.push(fullPath);
+    }
+  }
+
+  return results;
+}
+
+test("node playwright version matches the Microsoft.Playwright package version", () => {
+  // The CI installs browsers through the Node playwright CLI while the E2E lane drives them
+  // through the .NET Microsoft.Playwright package. Browser revision numbers are pinned per
+  // release (e.g. 1.66.0 ships headless-shell-1259, 1.66.1 ships headless-shell-1260), so any
+  // version drift between the two ecosystems leaves the runners without the executables the
+  // .NET side expects ("Executable doesn't exist at .../ms-playwright/..."). Dependabot cannot
+  // group bumps across the nuget/npm ecosystems, so this guard is the only merge-time net.
+  const packageJson = JSON.parse(readFileSync(path.join(repositoryRoot, "package.json"), "utf8"));
+  const nodeVersion = packageJson.dependencies?.playwright ?? packageJson.devDependencies?.playwright;
+  assert.ok(nodeVersion, "package.json must declare a pinned playwright dependency");
+  assert.doesNotMatch(nodeVersion, /^[~^]/, "the playwright dependency must be pinned exactly, without range operators");
+
+  const references = projectFiles(repositoryRoot).flatMap((projectFile) => {
+    const text = readFileSync(projectFile, "utf8");
+    return [...text.matchAll(/<PackageReference\s+Include="Microsoft\.Playwright"\s+Version="([^"]+)"/g)]
+      .map((match) => ({ projectFile: path.relative(repositoryRoot, projectFile), version: match[1] }));
+  });
+
+  assert.ok(references.length > 0, "at least one Microsoft.Playwright package reference must exist");
+  for (const reference of references) {
+    assert.equal(
+      reference.version,
+      nodeVersion,
+      `${reference.projectFile}: Microsoft.Playwright ${reference.version} does not match node playwright ${nodeVersion} - bump both ecosystems together`,
+    );
+  }
+});
+
 test("npm gate is enabled only in the weekly security scan", () => {
   const files = ciFiles().filter((file) => file.startsWith(".github/workflows/"));
   const filesEnablingNpmScan = files.filter((file) => /scan-npm:\s*['"]?true['"]?/.test(workflowText(file)));
