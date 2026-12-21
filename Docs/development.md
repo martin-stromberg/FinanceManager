@@ -49,7 +49,7 @@ Beim Start der Webanwendung werden in `Program.cs` und `ProgramExtensions.cs` un
 
 Schemaänderungen werden ausschließlich als EF-Core-Migrationen per `dotnet ef migrations add <Name>` erzeugt. Der frühere Laufzeit-`SchemaPatcher` enthält keine schemaändernden SQL-Anweisungen mehr; er führt nur noch die dokumentierten Post-Migration-Tasks für den Backup-Dateiumzug und das Einreihen von Aggregate-Rebuilds aus.
 
-Beim Anwendungsstart prüft `ApplyMigrationsAndSeed` SQLite-Datenbanken zusätzlich auf historische `EnsureCreated`-Bestände ohne verwertbare `__EFMigrationsHistory`. Solche Dateien werden nicht mehr einfach als Startfehler behandelt: Die vorhandene Datei wird unter einem `*.legacy-<zeitstempel>.db`-Namen erhalten, eine neue Datenbank wird vollständig per EF-Migrationen erzeugt und gemeinsame Tabellen/Spalten werden übernommen. Die detaillierte Upgrade-Matrix liegt im Projektartefakt `Docs/projects/task/issue-675-6199ee8ece17477898cd7c1e08733b0d-maintenance-bundle/upgrade-matrix.md`.
+Beim Anwendungsstart prüft `ApplyMigrationsAndSeed` SQLite-Datenbanken zusätzlich auf historische `EnsureCreated`-Bestände ohne verwertbare `__EFMigrationsHistory`. Solche Dateien werden nicht mehr einfach als Startfehler behandelt: Die vorhandene Datei wird unter einem `*.legacy-<zeitstempel>.db`-Namen erhalten, eine neue Datenbank wird vollständig per EF-Migrationen erzeugt und gemeinsame Tabellen/Spalten werden übernommen. Die detaillierte Upgrade-Matrix liegt im [historischen Projektartefakt](https://github.com/martin-stromberg/FinanceManager/blob/53dc9ab293a05850d6d91ad165e54b3280c59045/Docs/projects/task/issue-675-6199ee8ece17477898cd7c1e08733b0d-maintenance-bundle/upgrade-matrix.md).
 
 ## Demodaten lokal testen
 
