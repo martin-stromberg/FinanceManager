@@ -523,3 +523,13 @@ The preexisting targets are `.github/workflows/test.yml` and `.github/workflows/
 | [Docs/features/task/issue-660-47cc4a33a5344bd49cef4b4453e6a2ab-security-autorisierung-fuer-hi-tasks.md](https://github.com/martin-stromberg/FinanceManager/blob/53dc9ab293a05850d6d91ad165e54b3280c59045/Docs/features/task/issue-660-47cc4a33a5344bd49cef4b4453e6a2ab-security-autorisierung-fuer-hi-tasks.md) | `e39247481e87a463975c3164f8965b87fccebb4d` |
 | [Docs/features/task/issue-665-bcaa033f66fa4637ab559f9720276796-maintenance-fluentassertions-l-tasks.md](https://github.com/martin-stromberg/FinanceManager/blob/53dc9ab293a05850d6d91ad165e54b3280c59045/Docs/features/task/issue-665-bcaa033f66fa4637ab559f9720276796-maintenance-fluentassertions-l-tasks.md) | `998c0b0eebcf2e52113267bf66d57e7f0e28a75e` |
 | [Docs/features/task/issue-682-b992db9af18a455196da51c3d1443398-feat-kontierung-bei-mehrdeutig-tasks.md](https://github.com/martin-stromberg/FinanceManager/blob/53dc9ab293a05850d6d91ad165e54b3280c59045/Docs/features/task/issue-682-b992db9af18a455196da51c3d1443398-feat-kontierung-bei-mehrdeutig-tasks.md) | `4cec666bfde7af38c7561a884ddeeb2c0a3c2e44` |
+
+## Completed cleanup lifecycle evidence
+
+The working directory of this cleanup was also removed after all mandatory local gates passed. Its full completed evidence is preserved at commit `36b316091d67aa800054717351e65baa7170b167`:
+
+- [Targeted checks and real Help generation](https://github.com/martin-stromberg/FinanceManager/blob/36b316091d67aa800054717351e65baa7170b167/Docs/features/chore/issue-713-e6-cleanup/test-results.md).
+- [Resolved implementation-plan review](https://github.com/martin-stromberg/FinanceManager/blob/36b316091d67aa800054717351e65baa7170b167/Docs/features/chore/issue-713-e6-cleanup/review.md), [independent change review](https://github.com/martin-stromberg/FinanceManager/blob/36b316091d67aa800054717351e65baa7170b167/Docs/features/chore/issue-713-e6-cleanup/review-code.md) and [dependency applicability check](https://github.com/martin-stromberg/FinanceManager/blob/36b316091d67aa800054717351e65baa7170b167/Docs/features/chore/issue-713-e6-cleanup/license-check.md).
+- [Completed lifecycle tracking](https://github.com/martin-stromberg/FinanceManager/blob/36b316091d67aa800054717351e65baa7170b167/Docs/features/chore/issue-713-e6-cleanup/todo.md).
+
+No continuation file or unresolved local review finding remained. Remote PR checks are reported separately and are not represented as historical or local test successes.
