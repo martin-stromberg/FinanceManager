@@ -4,8 +4,12 @@
 
 - Attachment downloads: anonymous token-based download links are removed — `POST api/attachments/{id}/download-token` no longer exists, and existing tokens or `token` query parameters no longer work; external API integrations must use authenticated owner access for downloads (issue #660).
 
+- Reverse proxy deployments: verify the trusted proxies/networks configured via `ReverseProxy:KnownProxies` or `ReverseProxy:KnownNetworks`; forwarded headers are now ignored without an explicit trust configuration, and the new per-client-IP login rate limit can otherwise group all users under the proxy address (issue #658).
+- Reverse proxies must not cache HTML responses or override the `Cache-Control: no-store, no-cache` / `Pragma: no-cache` headers — with the new CSP hardening, HTML pages carry a per-response security nonce and are delivered uncacheable; a cached HTML document would re-serve a stale nonce (issue #653).
+
 ## What's New
 
+- Bugfix: statement assignment now offers accountless and credit-card statements; assignments to statements with other account types are rejected when saved, checked or booked, including previously stored invalid associations (issue #732).
 - Repository maintenance (#713): archived merged historical task evidence with immutable Git links, removed obsolete task/editor metadata, and documented locally created, Git-ignored VS Code MCP configuration.
 
 - Bugfix: after changing the password in the UI, the browser session remains valid — the rotated authentication cookie is now updated in the browser.
@@ -17,11 +21,6 @@
 - Statement import: manual contact selections are protected from later reclassification across the UI and MCP completion paths; their provenance is included in backups/restores, while existing rows and old backups default to automatic provenance because pre-update manual assignments cannot be distinguished (issue #682).
 - MCP: `fm_statement_draft_analyze` and `fm_contacts_suggest` use the same contact matcher as the statement pipeline; ambiguity returns candidates with `confidence: "low"` and `ambiguous: true` instead of a high-confidence single-contact suggestion or alias/new-contact suggestions (issue #682).
 - Security: user attachments are now downloadable only by the authenticated owner — anonymous access to non-catalog attachments returns 401, while foreign, missing or deleted attachments return 404; help content remains intentionally public, and fixed standard-symbol catalog assets remain anonymously available (issue #660).
-
-- Reverse proxy deployments: verify the trusted proxies/networks configured via `ReverseProxy:KnownProxies` or `ReverseProxy:KnownNetworks`; forwarded headers are now ignored without an explicit trust configuration, and the new per-client-IP login rate limit can otherwise group all users under the proxy address (issue #658).
-- Reverse proxies must not cache HTML responses or override the `Cache-Control: no-store, no-cache` / `Pragma: no-cache` headers — with the new CSP hardening, HTML pages carry a per-response security nonce and are delivered uncacheable; a cached HTML document would re-serve a stale nonce (issue #653).
-
-## What's New
 
 - Platform: the application has been upgraded to **.NET 11** — all projects now target `net11.0`, and all packages of the .NET release train (ASP.NET Core, Entity Framework Core 11, Microsoft.Extensions) follow the unified `11.x` line at patch level `11.0.1`. Since releases are published self-contained, no manual runtime installation is required for updates; for source builds, a .NET 11 SDK (`11.0.100` or newer within the .NET 11 line, pinned via `global.json`) is now required (issue #655).
 - Platform: the vendored self-update library `msTools.Updater` has been raised to `1.0.0-rc.1`, whose package now targets `net11.0`; the public update API and setup UI remain unchanged.
@@ -43,8 +42,12 @@
 
 - Attachment-Downloads: anonyme tokenbasierte Download-Links entfallen — `POST api/attachments/{id}/download-token` existiert nicht mehr, und bestehende Tokens oder `token`-Query-Parameter wirken nicht mehr; externe API-Integrationen müssen Downloads authentifiziert im Owner-Kontext ausführen (Issue #660).
 
+- Reverse-Proxy-Deployments: die über `ReverseProxy:KnownProxies` bzw. `ReverseProxy:KnownNetworks` konfigurierten vertrauenswürdigen Proxys/Netzwerke prüfen; ohne explizite Trust-Konfiguration werden Forwarded Headers jetzt ignoriert, und das neue Client-IP-basierte Login-Rate-Limit kann sonst alle Benutzer unter der Proxy-Adresse bündeln (Issue #658).
+- Reverse-Proxies dürfen HTML-Antworten nicht zwischenspeichern und die Header `Cache-Control: no-store, no-cache` / `Pragma: no-cache` nicht überschreiben — mit der neuen CSP-Härtung tragen HTML-Seiten eine response-bezogene Sicherheits-Nonce und werden uncacheable ausgeliefert; ein zwischengespeichertes HTML-Dokument würde eine veraltete Nonce erneut ausliefern (Issue #653).
+
 ## Neuerungen
 
+- Bugfix: Die Auszugszuordnung bietet jetzt kontofreie Auszüge und Kreditkartenauszüge an; Zuordnungen zu Auszügen mit anderen Kontotypen werden beim Speichern, Prüfen oder Buchen abgelehnt, einschließlich bereits gespeicherter ungültiger Zuordnungen (Issue #732).
 - Repository-Pflege (#713): Historische Aufgabenbelege bereits gemergter Arbeiten mit unveränderlichen Git-Links archiviert, veraltete Aufgaben-/Editor-Metadaten entfernt und die lokal anzulegende, von Git ignorierte VS-Code-MCP-Konfiguration dokumentiert.
 
 - Bugfix: nach dem Ändern des Passworts in der UI bleibt die Browser-Sitzung gültig — das rotierte Authentifizierungs-Cookie wird jetzt im Browser aktualisiert.
@@ -56,11 +59,6 @@
 - Kontoauszugsimport: manuell gewählte Kontakte sind über die UI- und MCP-Completion-Pfade gegen spätere Reklassifizierung geschützt; ihre Provenienz ist in Sicherungen/Wiederherstellungen enthalten, während Bestandszeilen und alte Sicherungen als automatische Provenienz gelten, weil manuelle Zuordnungen vor dem Update nicht unterscheidbar sind (Issue #682).
 - MCP: `fm_statement_draft_analyze` und `fm_contacts_suggest` nutzen denselben Kontakt-Matcher wie die Kontoauszugspipeline; Mehrdeutigkeit liefert Kandidaten mit `confidence: "low"` und `ambiguous: true` statt eines hochkonfidenten Einzelkontakt-Vorschlags oder von Alias-/Neuanlage-Vorschlägen (Issue #682).
 - Sicherheit: benutzerbezogene Attachments sind nur noch für den authentifizierten Owner abrufbar — anonymer Zugriff auf Nicht-Katalog-Attachments liefert 401, Fremdzugriffe sowie fehlende oder gelöschte Attachments liefern 404; Hilfeinhalte bleiben bewusst öffentlich, und feste Standardsymbol-Katalogassets bleiben anonym verfügbar (Issue #660).
-
-- Reverse-Proxy-Deployments: die über `ReverseProxy:KnownProxies` bzw. `ReverseProxy:KnownNetworks` konfigurierten vertrauenswürdigen Proxys/Netzwerke prüfen; ohne explizite Trust-Konfiguration werden Forwarded Headers jetzt ignoriert, und das neue Client-IP-basierte Login-Rate-Limit kann sonst alle Benutzer unter der Proxy-Adresse bündeln (Issue #658).
-- Reverse-Proxies dürfen HTML-Antworten nicht zwischenspeichern und die Header `Cache-Control: no-store, no-cache` / `Pragma: no-cache` nicht überschreiben — mit der neuen CSP-Härtung tragen HTML-Seiten eine response-bezogene Sicherheits-Nonce und werden uncacheable ausgeliefert; ein zwischengespeichertes HTML-Dokument würde eine veraltete Nonce erneut ausliefern (Issue #653).
-
-## Neuerungen
 
 - Plattform: die Anwendung wurde auf **.NET 11** angehoben — alle Projekte targeten jetzt `net11.0`, und alle Pakete des .NET-Release-Takts (ASP.NET Core, Entity Framework Core 11, Microsoft.Extensions) folgen einheitlich der `11.x`-Linie auf Patch-Stand `11.0.1`. Da Releases self-contained veröffentlicht werden, ist für Updates keine manuelle Laufzeitinstallation erforderlich; für Quell Builds ist jetzt ein .NET-11-SDK (`11.0.100` oder neuer innerhalb der .NET-11-Linie, per `global.json` gepinnt) erforderlich (Issue #655).
 - Plattform: die vendored eingebundene Self-Update-Bibliothek `msTools.Updater` wurde auf `1.0.0-rc.1` angehoben; das Paket targetiert jetzt `net11.0`. Die öffentliche Update-API und die Setup-Oberfläche bleiben unverändert.

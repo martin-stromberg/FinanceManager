@@ -1933,4 +1933,9 @@ public interface IApiClient
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The monitoring DTO or null when not found.</returns>
     Task<FinanceManager.Shared.Dtos.Mcp.McpAccessMonitoringDto?> Mcp_GetAccessMonitoringAsync(Guid accessId, CancellationToken ct = default);
+    /// <summary>Returns assignment candidates for an owned parent draft.</summary>
+    /// <param name="draftId">Parent identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Eligible candidates.</returns>
+    Task<IReadOnlyList<StatementDraftAssignmentCandidateDto>> StatementDrafts_GetAssignmentCandidatesAsync(Guid draftId, CancellationToken ct = default);
 }

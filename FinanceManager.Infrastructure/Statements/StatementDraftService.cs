@@ -1779,6 +1779,10 @@ public sealed partial class StatementDraftService : IStatementDraftService
 
         if (splitDraftId != null)
         {
+            if (splitDraftId == draftId)
+            {
+                throw new InvalidOperationException("A draft cannot reference itself.");
+            }
             if (entry.ContactId == null)
             {
                 throw new InvalidOperationException("Contact required for split.");
@@ -2035,33 +2039,56 @@ public sealed partial class StatementDraftService : IStatementDraftService
             return group;
         }
 
+        var accountGraphVisited = new HashSet<Guid> { draft.Id };
+        var accountGraphActive = new HashSet<Guid> { draft.Id };
+        async Task ValidateSplitAccountsAsync(StatementDraftEntry parentEntry)
+        {
+            if (parentEntry.SplitDraftId is not Guid childId) { return; }
+            if (accountGraphActive.Contains(childId))
+            {
+                Add("SPLIT_CYCLE_DETECTED", "Error", "Validation_SPLIT_CYCLE_DETECTED", parentEntry.DraftId, parentEntry.Id);
+                return;
+            }
+            if (!accountGraphVisited.Add(childId)) { return; }
+            var child = await _db.StatementDrafts.Include(d => d.Entries)
+                .FirstOrDefaultAsync(d => d.Id == childId && d.OwnerUserId == ownerUserId, ct);
+            if (child == null)
+            {
+                Add("SPLIT_DRAFT_NOT_FOUND", "Error", "Validation_SPLIT_DRAFT_NOT_FOUND", parentEntry.DraftId, parentEntry.Id);
+                return;
+            }
+            var group = await LoadSplitGroupAsync(child, draft, ownerUserId, ct);
+            foreach (var member in group)
+            {
+                if (member.DetectedAccountId is Guid accountId
+                    && !await _db.Accounts.AsNoTracking().AnyAsync(a => a.Id == accountId && a.OwnerUserId == ownerUserId && a.Type == AccountType.CreditCard, ct))
+                {
+                    Add("SPLIT_DRAFT_HAS_ACCOUNT", "Error", "Validation_SPLIT_DRAFT_HAS_ACCOUNT", parentEntry.DraftId, parentEntry.Id);
+                }
+                accountGraphActive.Add(member.Id);
+                foreach (var nested in member.Entries.Where(e => e.Status != StatementDraftEntryStatus.AlreadyBooked && e.Status != StatementDraftEntryStatus.Announced))
+                {
+                    await ValidateSplitAccountsAsync(nested);
+                }
+                accountGraphActive.Remove(member.Id);
+            }
+        }
+        foreach (var entry in entries)
+        {
+            await ValidateSplitAccountsAsync(entry);
+        }
+
+        var activeSplitBranches = new HashSet<Guid>();
         async Task ValidateSplitBranchAsync(StatementDraftEntry parentEntry, string prefix, CancellationToken token)
         {
-            if (parentEntry.SplitDraftId == null) { return; }
+            if (parentEntry.SplitDraftId == null || !activeSplitBranches.Add(parentEntry.SplitDraftId.Value)) { return; }
             var firstChild = await _db.StatementDrafts.Include(d => d.Entries)
                 .FirstOrDefaultAsync(d => d.Id == parentEntry.SplitDraftId && d.OwnerUserId == ownerUserId, token);
-            if (firstChild == null) { return; }
+            if (firstChild == null) { activeSplitBranches.Remove(parentEntry.SplitDraftId.Value); return; }
             var groupDrafts = await LoadSplitGroupAsync(firstChild, draft, ownerUserId, token);
             var groupEntries = groupDrafts.SelectMany(d => d.Entries)
                 .Where(e => e.Status != StatementDraftEntryStatus.AlreadyBooked)
                 .ToList();
-            var groupAccountIds = groupDrafts
-                .Where(d => d.DetectedAccountId != null)
-                .Select(d => d.DetectedAccountId!.Value)
-                .Distinct()
-                .ToList();
-            if (groupAccountIds.Count > 0)
-            {
-                // Credit-card exemption: a card statement draft may keep its
-                // CreditCard account assignment inside a split group.
-                var nonCardAccountAssigned = await _db.Accounts.AsNoTracking()
-                    .Where(a => groupAccountIds.Contains(a.Id) && a.Type != AccountType.CreditCard)
-                    .AnyAsync(token);
-                if (nonCardAccountAssigned)
-                {
-                    Add("SPLIT_DRAFT_HAS_ACCOUNT", "Error", "Validation_SPLIT_DRAFT_HAS_ACCOUNT", draft.Id, parentEntry.Id, prefix);
-                }
-            }
             var sum = groupEntries.Sum(e => e.Amount);
             if (sum != parentEntry.Amount)
             {
@@ -2147,6 +2174,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
                     }
                 }
             }
+            activeSplitBranches.Remove(parentEntry.SplitDraftId.Value);
         }
 
         foreach (var e in entries)
@@ -3255,5 +3283,24 @@ public sealed partial class StatementDraftService : IStatementDraftService
         await ClassifyInternalAsync(draft, null, ownerUserId, ct);
         await _db.SaveChangesAsync(ct);
         return await GetDraftAsync(draft.Id, ownerUserId, ct);
+    }
+    /// <summary>Returns assignment candidates for an owned parent draft.</summary>
+    /// <param name="draftId">Parent identifier.</param>
+    /// <param name="ownerUserId">Authenticated owner identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Eligible candidates, or null when the parent is not owned.</returns>
+    public async Task<IReadOnlyList<StatementDraftAssignmentCandidateDto>?> GetAssignmentCandidatesAsync(Guid draftId, Guid ownerUserId, CancellationToken ct)
+    {
+        _logger.LogInformation("Loading assignment candidates for draft {DraftId}", draftId);
+        if (!await _db.StatementDrafts.AsNoTracking().AnyAsync(d => d.Id == draftId && d.OwnerUserId == ownerUserId, ct))
+        {
+            return null;
+        }
+        return await _db.StatementDrafts.AsNoTracking()
+            .Where(d => d.OwnerUserId == ownerUserId && d.Id != draftId && d.Status == StatementDraftStatus.Draft)
+            .Where(d => d.DetectedAccountId == null || _db.Accounts.Any(a => a.Id == d.DetectedAccountId && a.OwnerUserId == ownerUserId && a.Type == AccountType.CreditCard))
+            .OrderBy(d => d.CreatedUtc).ThenBy(d => d.Description).ThenBy(d => d.Id)
+            .Select(d => new StatementDraftAssignmentCandidateDto(d.Id, d.OriginalFileName))
+            .ToListAsync(ct);
     }
 }

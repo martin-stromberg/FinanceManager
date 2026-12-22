@@ -1058,10 +1058,8 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
                     {
                         try
                         {
-                            // Load open drafts and filter to those without detected account assignment and not the current draft
-                            var drafts = await ApiClient.StatementDrafts_ListOpenAsync(skip: 0, take: 200, CancellationToken.None);
+                            var drafts = await ApiClient.StatementDrafts_GetAssignmentCandidatesAsync(DraftId, CancellationToken.None);
                             var candidates = drafts?
-                                .Where(d => d.DraftId != DraftId && d.DetectedAccountId == null)
                                 .Select(d => new FinanceManager.Web.ViewModels.Common.BaseViewModel.LookupItem(d.DraftId, d.OriginalFileName))
                                 .ToList() ?? new List<FinanceManager.Web.ViewModels.Common.BaseViewModel.LookupItem>();
 

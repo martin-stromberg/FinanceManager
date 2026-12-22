@@ -91,6 +91,25 @@ public sealed class StatementDraftsController : ControllerBase
         _budgetImpact = budgetImpact;
     }
 
+    /// <summary>Returns assignment candidates for an owned parent draft.</summary>
+    /// <param name="draftId">Parent identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Eligible candidates.</returns>
+    /// <response code="200">The HTTP 200 response.</response>
+    /// <response code="404">The HTTP 404 response.</response>
+    [HttpGet("{draftId:guid}/assignment-candidates")]
+    [ProducesResponseType(typeof(IReadOnlyList<StatementDraftAssignmentCandidateDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAssignmentCandidatesAsync(Guid draftId, CancellationToken ct)
+    {
+        var candidates = await _drafts.GetAssignmentCandidatesAsync(draftId, _current.UserId, ct);
+        if (candidates == null)
+        {
+            return NotFound();
+        }
+        return Ok(candidates);
+    }
+
     /// <summary>
     /// Lists open (not booked / cancelled) statement drafts with paging (max 3 per page).
     /// </summary>

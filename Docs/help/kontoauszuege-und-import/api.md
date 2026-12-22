@@ -8,6 +8,14 @@ Die Schnittstelle wird über `StatementDraftsController` und `StatementDraftEntr
 
 ## Endpunkte / Methoden
 
+### `GET /api/statement-drafts/{draftId}/assignment-candidates`
+
+**Beschreibung:** Authentifizierter Kandidatenabruf für einen eigenen Eltern-Entwurf. `draftId` ist dessen Kennung; der Besitzer stammt aus dem Authentifizierungskontext. Der relative Clientaufruf `StatementDrafts_GetAssignmentCandidatesAsync` liefert `StatementDraftAssignmentCandidateDto[]` mit `draftId` und `originalFileName`.
+
+Die Antwort enthält alle eigenen Entwürfe im Status `Draft`, außer dem Eltern-Entwurf, deren `DetectedAccountId` leer ist oder auf ein eigenes `CreditCard`-Konto verweist. Sortierung: `CreatedUtc`, `Description`, `Id`; kein Paging und kein stiller 200er-Cap. Andere Kontotypen sowie fehlende oder fremde Konten sind ausgeschlossen. Bereits verknüpfte Split-Entwürfe werden nicht zusätzlich ausgefiltert; der In-use-Guard bleibt beim Zuordnen wirksam.
+
+**Status:** `200` mit Array (gegebenenfalls leer); `404`, wenn der Eltern-Entwurf fehlt oder fremd ist. Unauthentifizierte Aufrufe unterliegen der Controller-Authentifizierung (`401`). Keine neue Konfiguration oder Persistenz.
+
 ### `POST /api/statement-drafts/upload`
 
 **Beschreibung:** Upload einer Datei und Erzeugung eines Entwurfs.
@@ -71,7 +79,7 @@ Die Schnittstelle wird über `StatementDraftsController` und `StatementDraftEntr
 
 ### `GET /api/statement-drafts/{draftId}/validate`
 
-**Beschreibung:** Liefert Validierungsergebnis.
+**Beschreibung:** Liefert Validierungsergebnis. Die Kontotypregel für Split-Kinder wird kontaktunabhängig auch über verarbeitete verschachtelte Verweise und Upload-Gruppen erneut geprüft. Historische ungültige Kontozuordnungen melden `SPLIT_DRAFT_HAS_ACCOUNT` als `Error`; fehlende oder fremde Kinder melden `SPLIT_DRAFT_NOT_FOUND`. Die Buchung bleibt bei diesen Fehlern auch mit `forceWarnings` gesperrt.
 
 ### `POST /api/statement-drafts/{draftId}/book`
 
@@ -96,7 +104,7 @@ Die Schnittstelle wird über `StatementDraftsController` und `StatementDraftEntr
 
 ### `POST /api/statement-drafts/{draftId}/entries/{entryId}/split`
 
-**Beschreibung:** Setzt oder löst die Split-Zuordnung einer Entwurfszeile (`StatementDraftSetSplitDraftRequest` mit `splitDraftId`; `null` löst die Zuordnung). Die Zeile verweist damit als Eltern-Zeile auf einen Kind-Entwurf, der indirekt über sie mitgebucht wird — Voraussetzungen und Rahmenbedingungen (Zahlungsvermittler-Kontakt, `UploadGroupId`-Unterschiedlichkeit, einmalige Verknüpfbarkeit, `CreditCard`-Ausnahme) siehe [Business Rules](business-rules.md). Die Antwort (`StatementDraftSetEntrySplitDraftResultDto`) enthält die aktualisierte Zeile sowie `splitSum` und `diff` — die Summe der Split-Gruppe im Abgleich zum Zeilenbetrag.
+**Beschreibung:** Setzt oder löst die Split-Zuordnung einer Entwurfszeile (`StatementDraftSetSplitDraftRequest` mit `splitDraftId`; `null` löst die Zuordnung). Die Zeile verweist damit als Eltern-Zeile auf einen Kind-Entwurf, der indirekt über sie mitgebucht wird — Voraussetzungen und Rahmenbedingungen (Zahlungsvermittler-Kontakt, `UploadGroupId`-Unterschiedlichkeit, einmalige Verknüpfbarkeit, `CreditCard`-Ausnahme) siehe [Business Rules](business-rules.md). Selbstbezug und ein inzwischen unzulässiger Kontotyp werden serverseitig abgelehnt (`409`, `Err_InvalidState`). Die Antwort (`StatementDraftSetEntrySplitDraftResultDto`) enthält die aktualisierte Zeile sowie `splitSum` und `diff` — die Summe der Split-Gruppe im Abgleich zum Zeilenbetrag.
 
 **Fehler:**
 
