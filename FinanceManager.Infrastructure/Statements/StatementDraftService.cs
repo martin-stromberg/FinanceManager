@@ -1807,6 +1807,29 @@ public sealed partial class StatementDraftService : IStatementDraftService
                     throw new InvalidOperationException("Split draft must not have an account assigned.");
                 }
             }
+            // Upload-group check at assign time, mirroring the validation semantics of
+            // LoadSplitGroupAsync in ValidateCoreAsync: every draft of the same upload group is
+            // part of the split and therefore subject to the same account-type rule — otherwise
+            // the assignment would succeed here and only fail later during validation.
+            if (splitDraft.UploadGroupId != null)
+            {
+                var groupAccountIds = await _db.StatementDrafts.AsNoTracking()
+                    .Where(d => d.OwnerUserId == ownerUserId && d.Status == StatementDraftStatus.Draft)
+                    .Where(d => d.UploadGroupId == splitDraft.UploadGroupId)
+                    .Where(d => d.Id != draft.Id)
+                    .Where(d => d.DetectedAccountId != null)
+                    .Select(d => d.DetectedAccountId!.Value)
+                    .ToListAsync(ct);
+                foreach (var groupAccountId in groupAccountIds)
+                {
+                    var groupAccount = await _db.Accounts.AsNoTracking()
+                        .FirstOrDefaultAsync(a => a.Id == groupAccountId && a.OwnerUserId == ownerUserId, ct);
+                    if (groupAccount?.Type != AccountType.CreditCard)
+                    {
+                        throw new InvalidOperationException("Split draft must not have an account assigned.");
+                    }
+                }
+            }
             bool inUse = await _db.StatementDraftEntries.AnyAsync(e => e.SplitDraftId == splitDraftId, ct);
             if (inUse) { throw new InvalidOperationException("Split draft already linked."); }
             // Require different upload groups
@@ -2018,10 +2041,11 @@ public sealed partial class StatementDraftService : IStatementDraftService
             stack.Remove(id);
             return false;
         }
-        if (DetectCycle(draft.Id))
-        {
-            Add("SPLIT_CYCLE_DETECTED", "Error", "Validation_SPLIT_CYCLE_DETECTED", null, null);
-        }
+        // The draft-wide result is computed up front, but the message is emitted only after the
+        // entry-anchored validation below: when the nested traversal already reported the same cycle
+        // anchored to a concrete entry, the draft-wide message would be a redundant duplicate.
+        var draftWideCycleDetected = DetectCycle(draft.Id);
+        var entryAnchoredCycleReported = false;
 
         async Task<List<StatementDraft>> LoadSplitGroupAsync(StatementDraft rootChild, StatementDraft parent, Guid userId, CancellationToken token)
         {
@@ -2047,6 +2071,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
             if (accountGraphActive.Contains(childId))
             {
                 Add("SPLIT_CYCLE_DETECTED", "Error", "Validation_SPLIT_CYCLE_DETECTED", parentEntry.DraftId, parentEntry.Id);
+                entryAnchoredCycleReported = true;
                 return;
             }
             if (!accountGraphVisited.Add(childId)) { return; }
@@ -2065,17 +2090,27 @@ public sealed partial class StatementDraftService : IStatementDraftService
                 {
                     Add("SPLIT_DRAFT_HAS_ACCOUNT", "Error", "Validation_SPLIT_DRAFT_HAS_ACCOUNT", parentEntry.DraftId, parentEntry.Id);
                 }
-                accountGraphActive.Add(member.Id);
+                // Bind the removal to the addition performed in this frame: when the member is
+                // already active (re-traversed through a nested upload-group expansion), the Add
+                // fails and an unconditional Remove would corrupt the outer frame's active set.
+                var addedToActive = accountGraphActive.Add(member.Id);
                 foreach (var nested in member.Entries.Where(e => e.Status != StatementDraftEntryStatus.AlreadyBooked && e.Status != StatementDraftEntryStatus.Announced))
                 {
                     await ValidateSplitAccountsAsync(nested);
                 }
-                accountGraphActive.Remove(member.Id);
+                if (addedToActive)
+                {
+                    accountGraphActive.Remove(member.Id);
+                }
             }
         }
         foreach (var entry in entries)
         {
             await ValidateSplitAccountsAsync(entry);
+        }
+        if (draftWideCycleDetected && !entryAnchoredCycleReported)
+        {
+            Add("SPLIT_CYCLE_DETECTED", "Error", "Validation_SPLIT_CYCLE_DETECTED", null, null);
         }
 
         var activeSplitBranches = new HashSet<Guid>();
@@ -3298,6 +3333,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         }
         return await _db.StatementDrafts.AsNoTracking()
             .Where(d => d.OwnerUserId == ownerUserId && d.Id != draftId && d.Status == StatementDraftStatus.Draft)
+            .Where(d => !_db.StatementDraftEntries.Any(e => e.SplitDraftId == d.Id))
             .Where(d => d.DetectedAccountId == null || _db.Accounts.Any(a => a.Id == d.DetectedAccountId && a.OwnerUserId == ownerUserId && a.Type == AccountType.CreditCard))
             .OrderBy(d => d.CreatedUtc).ThenBy(d => d.Description).ThenBy(d => d.Id)
             .Select(d => new StatementDraftAssignmentCandidateDto(d.Id, d.OriginalFileName))

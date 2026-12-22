@@ -17,7 +17,7 @@ namespace FinanceManager.Tests.Infrastructure.Statements;
 /// <summary>Exercises the server-side assignment candidate query against SQLite.</summary>
 public sealed class StatementDraftAssignmentTests
 {
-    /// <summary>Filters accounts and owners, preserving linked drafts and all results beyond old limits.</summary>
+    /// <summary>Filters accounts, owners and already linked drafts, preserving all results beyond old limits.</summary>
     [Fact]
     public async Task GetAssignmentCandidatesAsync_ShouldReturnEligibleDrafts_WhenAccountsDiffer()
     {
@@ -61,8 +61,9 @@ public sealed class StatementDraftAssignmentTests
         var candidates = await sut.GetAssignmentCandidatesAsync(parent.Id, owner.Id, TestContext.Current.CancellationToken);
 
         Assert.NotNull(candidates);
-        Assert.Equal(206, candidates.Count);
-        Assert.Contains(candidates, d => d.DraftId == card.Id && d.OriginalFileName == "card");
+        Assert.Equal(205, candidates.Count);
+        // The linked card draft must no longer appear as a candidate; unlinked drafts still do.
+        Assert.DoesNotContain(candidates, d => d.DraftId == card.Id);
         Assert.All(free, draft => Assert.Contains(candidates, d => d.DraftId == draft.Id));
         Assert.DoesNotContain(candidates, d => new[] { parent.Id, giro.Id, savings.Id, foreignAccount.Id, booked.Id, foreign.Id }.Contains(d.DraftId));
         Assert.Null(await sut.GetAssignmentCandidatesAsync(foreign.Id, owner.Id, TestContext.Current.CancellationToken));
