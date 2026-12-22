@@ -2800,7 +2800,7 @@
     <value>[Split] Cycles detected in split connections.</value>
   </data>
   <data name="Validation_SPLIT_DRAFT_HAS_ACCOUNT" xml:space="preserve">
-    <value>Split draft must not have an account assigned.</value>
+    <value>The assigned statement must have no bank account or a credit card account. Remove the assignment or select a suitable statement.</value>
   </data>
   <data name="Validation_SPLIT_AMOUNT_MISMATCH" xml:space="preserve">
     <value>Sum of split does not match original amount.</value>
@@ -3596,5 +3596,8 @@
   </data>
   <data name="Lookup_ContactCandidate_MatchAlias" xml:space="preserve">
     <value>alias match: {0}</value>
+  </data>
+  <data name="Validation_SPLIT_DRAFT_NOT_FOUND" xml:space="preserve">
+    <value>The assigned statement is no longer available. Remove the assignment or select an available statement.</value>
   </data>
 </root>

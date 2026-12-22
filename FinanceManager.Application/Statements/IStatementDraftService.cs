@@ -370,6 +370,12 @@ public interface IStatementDraftService
     /// <param name="description">Optional localized description to store on the draft.</param>
     /// <returns>The created <see cref="StatementDraftDto"/>; otherwise <c>null</c> when the account does not exist or is not owned.</returns>
     Task<StatementDraftDto?> CreatePreliminaryDraftAsync(Guid ownerUserId, Guid accountId, CancellationToken ct, string? description = null);
+    /// <summary>Returns assignment candidates for an owned parent draft.</summary>
+    /// <param name="draftId">Parent identifier.</param>
+    /// <param name="ownerUserId">Authenticated owner identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Eligible candidates, or null when the parent is not owned.</returns>
+    Task<IReadOnlyList<StatementDraftAssignmentCandidateDto>?> GetAssignmentCandidatesAsync(Guid draftId, Guid ownerUserId, CancellationToken ct);
 }
 
 

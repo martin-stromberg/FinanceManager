@@ -5,6 +5,17 @@ namespace FinanceManager.Shared;
 
 public partial class ApiClient
 {
+    /// <summary>Returns assignment candidates for an owned parent draft.</summary>
+    /// <param name="draftId">Parent identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Eligible candidates.</returns>
+    public async Task<IReadOnlyList<StatementDraftAssignmentCandidateDto>> StatementDrafts_GetAssignmentCandidatesAsync(Guid draftId, CancellationToken ct = default)
+    {
+        using var resp = await _http.GetAsync($"api/statement-drafts/{draftId}/assignment-candidates", ct);
+        await EnsureSuccessOrSetErrorAsync(resp);
+        return await resp.Content.ReadFromJsonAsync<IReadOnlyList<StatementDraftAssignmentCandidateDto>>(cancellationToken: ct) ?? Array.Empty<StatementDraftAssignmentCandidateDto>();
+    }
+
     #region Statement Drafts
 
     /// <summary>

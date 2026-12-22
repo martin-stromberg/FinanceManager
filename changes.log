@@ -1,3 +1,8 @@
+## 2026-12-22 — Kreditkarten-Auszüge als Aufteilung zuordnen (Issue #732)
+
+- Die Zuordnung einer Kontoauszugszeile bietet jetzt offene eigene Auszüge ohne Bankkonto und mit Kreditkartenkonto an; der aktuelle Auszug und andere Kontotypen bleiben ausgeschlossen. Der dedizierte Kandidatenabruf ersetzt die bisher auf 200 Auszüge begrenzte Vorauswahl.
+- Selbstbezug und unzulässige Kontotypen werden beim Zuordnen serverseitig abgelehnt. Die erneute Prüfung vor der Buchung erfasst auch ältere, verschachtelte und gruppierte Zuordnungen; Kontotypfehler lassen sich nicht durch Freigabe von Warnungen übergehen. Bestehende Schutzregeln gegen mehrfache Verknüpfung bleiben wirksam.
+
 ## 2026-12-21 — Documentation and metadata cleanup (Issue #713)
 
 - Removed 402 merged historical task working files and four obsolete metadata/editor files after preserving four project indexes and a complete immutable Git manifest. Retained direct task files, MCP concepts and the fix-security baseline.
