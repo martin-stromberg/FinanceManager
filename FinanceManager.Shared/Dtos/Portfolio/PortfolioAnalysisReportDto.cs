@@ -11,6 +11,7 @@ namespace FinanceManager.Shared.Dtos.Portfolio;
 /// <param name="DepotDevelopment">Year-over-year depot development series (year-end values and net dividends).</param>
 /// <param name="GeneratedUtc">UTC timestamp when the report was computed.</param>
 /// <param name="CacheValidUntilUtc">UTC timestamp until which the report is considered valid (end of the current month).</param>
+/// <param name="DataQuality">Eliminated reversal pairs and remaining data inconsistencies (Issue #740).</param>
 /// <returns>A portfolio analysis report record.</returns>
 public sealed record PortfolioAnalysisReportDto(
     PortfolioStructureDto Structure,
@@ -19,4 +20,5 @@ public sealed record PortfolioAnalysisReportDto(
     PortfolioRiskDto Risk,
     PortfolioDepotDevelopmentDto DepotDevelopment,
     DateTime GeneratedUtc,
-    DateTime CacheValidUntilUtc);
+    DateTime CacheValidUntilUtc,
+    PortfolioDataQualityDto DataQuality);

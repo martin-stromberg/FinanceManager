@@ -53,6 +53,8 @@
     }
     else if (_vm.PortfolioReportData != null && _vm.CurrentConfiguration != null)
     {
+        <PortfolioDataQualityNotice Data="_vm.PortfolioReportData.DataQuality" />
+
         <div class="portfolio-tile-grid">
             @foreach (var tile in _vm.CurrentConfiguration.TileOrder.Where(t => _vm.CurrentConfiguration.ActiveTileIds.Contains(t)))
             {

@@ -123,7 +123,7 @@ berechnet wurde.
 **Verhalten:**
 - `CacheValidUntilUtc` des Eintrags liegt in der Zukunft,
   `NeedsRefresh == false` und `Parameter` entspricht der aktuellen
-  `CacheSchemaVersion` (aktuell `"6"`): der gecachte Bericht wird
+  `CacheSchemaVersion` (aktuell `"8"`): der gecachte Bericht wird
   unverändert zurückgegeben.
 - `CacheValidUntilUtc` ist überschritten (Monatswechsel), der Eintrag fehlt,
   `NeedsRefresh == true` oder `Parameter` stammt aus einer älteren
@@ -168,7 +168,11 @@ aufgerufen aus `SecurityPriceService.CreateAsync`,
 Depotwerts als abgeleitete Liquidität auf Verrechnungskonten liegt.
 
 **Bedingungen:**
-- Wertpapier-Postings des Benutzers liefern nicht leere `GroupId`-Werte.
+- Wertpapier-Postings des Benutzers liefern nicht leere `GroupId`-Werte. Seit
+  Issue #740 zählen nur Gruppen mit mindestens einer aktiven Buchung (siehe
+  „Storno-Elimination vor der Berechnung"); ein versehentlich auf das falsche
+  Konto gebuchter und vollständig stornierter Kauf fließt nicht mehr in die
+  Liquiditätsquote ein.
 - Bank-Postings derselben Gruppen liefern `AccountId`-Werte.
 - Die gefundenen Konten gehören demselben Benutzer.
 
@@ -182,6 +186,117 @@ Depotwerts als abgeleitete Liquidität auf Verrechnungskonten liegt.
 
 **Umsetzung:** `PortfolioAnalysisReportService.LoadDepotCashBalanceAsync` und
 `PortfolioAnalysisReportService.BuildCashflow`.
+
+## Storno-Elimination vor der Berechnung (Issue #740)
+
+**Beschreibung:** Portfoliobericht und Einzelwertpapier-Renditeanalyse
+berechnen Bestand, FIFO-Lots, investiertes Kapital, Cashflows, Dividenden,
+Gebühren, Steuern und Renditen ausschließlich auf einer bereinigten
+Buchungsbasis, aus der vollständig konsistente Storno-Paare bereits entfernt
+sind. Beide Analysepfade laden diese Basis über denselben Dienst und sehen
+dadurch für denselben Datenbestand identische Bestände, FIFO-Lots,
+investiertes Kapital, Cashflow-Beträge, realisierte Gewinne und
+Netto-Dividenden.
+
+**Bedingungen (vollständig konsistentes Paar):**
+- Original und Storno verweisen gegenseitig aufeinander (`ReversedByPostingId`
+  / `ReversalForPostingId`), haben denselben `SecuritySubType`, einen exakt
+  negierten Betrag und eine exakt negierte Menge (beide `null` ist zulässig).
+- Oder: Das Original ist als vorläufig markiert, Original und Gegenbuchung
+  haben beide Betrag `0`, die Gegenbuchung hat keine Menge und ist selbst
+  nicht vorläufig (Form einer durch einen echten Kontoauszug ersetzten
+  vorläufigen Wertpapierbuchung).
+
+**Verhalten bei fehlender oder nicht eindeutiger Verknüpfung:**
+- Fehlt das Gegenstück, verweist es nicht zurück, oder erfüllt ein
+  gegenseitig verknüpftes Paar keines der obigen Kriterien: Beide Seiten
+  werden von der Berechnung ausgeschlossen und als Rest gemeldet
+  (`CounterpartMissing`, `CounterpartNotLinkedBack`, `CounterpartMismatch`).
+- Ein storno-artiger Kauf mit negativer Menge ohne verwertbare Verknüpfung
+  wird über eine feste Regel einem Kauf mit exakt entgegengesetzter Menge
+  zugeordnet: zuerst ein Kauf am oder vor dem Stornodatum, sonst — solange der
+  Bestand sonst eine Phantomposition ergäbe — ein später gebuchter Kauf
+  (`UnlinkedReversal`). Der zugeordnete Kauf wird vollständig ausgeschlossen.
+- Gebühren und Steuern einer Gruppe, deren Hauptbuchung (Kauf, Verkauf,
+  Dividende) eliminiert oder ausgeschlossen ist, werden ebenfalls
+  ausgeschlossen (`GroupPartiallyReversed`).
+- Jeder Ausschluss wird gezählt und im Bericht als Dateninkonsistenz gemeldet,
+  mit Ausnahme der regulär ersetzten vorläufigen Buchungen.
+
+**Umsetzung:** `SecurityReversalResolver.Resolve` (reine Regel, kein
+Datenbankzugriff), geladen über `IEffectiveSecurityTransactionService` /
+`EffectiveSecurityTransactionService.LoadAsync`; genutzt von
+`PortfolioAnalysisReportService.LoadPositionsAsync` und
+`ReturnAnalysisService.LoadPostingsAsync`.
+
+## Phantomposition: keine Position ohne aktiven Bestand
+
+**Beschreibung:** Bleiben nach der Storno-Elimination offene FIFO-Lots übrig,
+obwohl die aktive Nettomenge (Käufe abzüglich der Beträge der Verkäufe) null
+oder negativ ist, wird für dieses Wertpapier keine Position dargestellt.
+
+**Bedingungen:**
+- Käufe minus Verkäufe (Beträge) ist `<= 0`, während mindestens ein FIFO-Lot
+  noch eine offene Menge hat.
+
+**Verhalten:**
+- Die offenen Lots werden verworfen; das Wertpapier erscheint nicht in
+  Struktur, Top-10 und investiertem Kapital.
+- Realisierte Gewinne, Dividenden und die Depotentwicklung des Wertpapiers
+  bleiben unverändert erhalten.
+- Die verworfenen Lots werden als Dateninkonsistenz vom Typ
+  `PhantomPosition` gemeldet (Anzahl der betroffenen Käufe, Zeitraum von
+  deren Kaufdaten).
+
+**Umsetzung:** `FifoCostBasisCalculator.Calculate`
+(`DiscardedLots`/`HasPhantomLots`), ausgewertet in
+`PortfolioAnalysisReportService.CollectDataQuality`.
+
+## Netto-Dividenden ersetzen Brutto-Dividenden in der Cashflow-Kachel
+
+**Beschreibung:** Die Kachel „Netto-Dividenden (dieses Jahr)" zeigt seit
+Issue #740 Dividenden abzüglich aller im selben Jahr gebuchten Steuern, ohne
+Gruppenzuordnung — wie bereits die entsprechende Zeile der Depotentwicklung.
+
+**Bedingungen:**
+- Dividenden- und Steuerbuchungen des laufenden Kalenderjahres liegen auf der
+  bereinigten Buchungsbasis vor.
+
+**Verhalten:**
+- `NetDividendsCurrentYear` = Summe der Dividenden-Beträge minus Summe der
+  Absolutbeträge aller Steuerbuchungen des Jahres. Auch Steuern auf Verkäufe
+  mindern den Wert.
+- Eine stornierte Dividende oder eine stornierte Steuer trägt nicht zum Wert
+  bei (bereits durch die Storno-Elimination ausgeschlossen).
+
+**Umsetzung:** `SecurityCashflowHelper.NetDividends`, genutzt von
+`PortfolioAnalysisReportService.BuildCashflow` und von
+`ReturnAnalysisService`.
+
+## Datenqualitätshinweis im Depot-Analysebericht
+
+**Beschreibung:** Oberhalb des Kachelrasters zeigt der Bericht einen
+kompakten Hinweisbereich, sobald mindestens ein Storno-Paar eliminiert wurde
+oder eine Dateninkonsistenz vorliegt.
+
+**Bedingungen:**
+- `PortfolioDataQualityDto.EliminatedPairs` ist nicht leer: eine neutrale
+  Infozeile nennt die Anzahl eliminierter Paare je Buchungsart.
+- `PortfolioDataQualityDto.Inconsistencies` ist nicht leer: zusätzlich
+  erscheint eine Warnung mit einer Tabellenzeile je Wertpapier und Art
+  (Wertpapier, Art, Anzahl Buchungen, Zeitraum).
+- Liegt weder eine eliminierte Paarung noch eine Inkonsistenz vor, wird
+  nichts gerendert.
+
+**Verhalten:**
+- Infozeile und Warnung sind unabhängig voneinander und erscheinen bei Bedarf
+  gemeinsam.
+- Der Wertpapiername in der Warnungstabelle ist ein Link zur Wertpapierkarte.
+- Ein Info-Symbol öffnet eine Erläuterung, passend zu den vorhandenen Arten
+  in der Tabelle.
+
+**Umsetzung:** `PortfolioDataQualityNotice.razor`, eingebunden in
+`PortfolioAnalysisReportPage.razor` oberhalb des Kachelrasters.
 
 ## Depot-Analysebericht: Jahresserie der Depotentwicklung
 

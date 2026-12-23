@@ -811,7 +811,7 @@
     <value>Netto-Einzahlungen (dieses Jahr)</value>
   </data>
   <data name="PortfolioReport_Dividends" xml:space="preserve">
-    <value>Dividenden (dieses Jahr)</value>
+    <value>Netto-Dividenden (dieses Jahr)</value>
   </data>
   <data name="PortfolioReport_RealizedGains" xml:space="preserve">
     <value>Realisierte Gewinne/Verluste (dieses Jahr)</value>
@@ -886,10 +886,97 @@
     <value>Netto-Einzahlungen dieses Jahr = Summe aller Kauftransaktionen abzüglich der Summe aller Verkaufstransaktionen, die im laufenden Kalenderjahr für Wertpapiere gebucht wurden.</value>
   </data>
   <data name="PortfolioReport_Explain_Dividends_Title" xml:space="preserve">
-    <value>Wie sich die Dividenden berechnen</value>
+    <value>Wie sich die Netto-Dividenden berechnen</value>
   </data>
   <data name="PortfolioReport_Explain_Dividends_Text" xml:space="preserve">
-    <value>Summe aller Dividendenzahlungen, die im laufenden Kalenderjahr für gehaltene Wertpapiere gebucht wurden (brutto, vor Steuern).</value>
+    <value>Summe aller Dividendenzahlungen, die im laufenden Kalenderjahr für gehaltene Wertpapiere gebucht wurden, abzüglich aller im laufenden Kalenderjahr gebuchten Steuern (netto). Dieselbe Berechnung zeigt die Zeile des laufenden Jahres in der Depotentwicklung.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_InfoOnly" xml:space="preserve">
+    <value>Stornierte Buchungen und ihre Stornos heben sich auf und wurden nicht mitgerechnet. Anzahl Paare – {0}. Die Buchungen selbst bleiben unverändert.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_WarningTitle" xml:space="preserve">
+    <value>Dateninkonsistenzen gefunden</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Security" xml:space="preserve">
+    <value>Wertpapier</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Kind" xml:space="preserve">
+    <value>Art</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Count" xml:space="preserve">
+    <value>Anzahl Buchungen</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Period" xml:space="preserve">
+    <value>Zeitraum</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Buy" xml:space="preserve">
+    <value>Kauf</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Sell" xml:space="preserve">
+    <value>Verkauf</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Dividend" xml:space="preserve">
+    <value>Dividende</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Fee" xml:space="preserve">
+    <value>Gebühr</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Tax" xml:space="preserve">
+    <value>Steuer</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_CounterpartMissing" xml:space="preserve">
+    <value>Gegenstück fehlt</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_CounterpartNotLinkedBack" xml:space="preserve">
+    <value>Einseitig verknüpfter Storno</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_CounterpartMismatch" xml:space="preserve">
+    <value>Widersprüchlicher Storno</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_GroupPartiallyReversed" xml:space="preserve">
+    <value>Gebühr/Steuer eines entfallenen Kaufs, Verkaufs oder einer Dividende</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_UnlinkedReversal" xml:space="preserve">
+    <value>Unverknüpfter Storno</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_PhantomPosition" xml:space="preserve">
+    <value>Phantomposition</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_Title" xml:space="preserve">
+    <value>Was bedeutet das?</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_Excluded" xml:space="preserve">
+    <value>Buchungen aus unvollständigen oder widersprüchlichen Stornos fließen nicht in die Berechnung ein. Wurden aus einem ausgeschlossenen Kauf schon Stücke verkauft, können Bestand, investiertes Kapital und realisierter Gewinn zu hoch sein.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_Unmatched" xml:space="preserve">
+    <value>Bei Stornos ohne passenden Kauf kann der angezeigte Bestand um die Stornomenge zu hoch sein. Fehlt die Verknüpfung, wird der zugehörige Kauf nach Stückzahl, Betrag und Datum bestimmt. Trifft das den falschen Kauf, können investiertes Kapital, Netto-Einzahlungen, realisierter Gewinn und frühere Bestände abweichen.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_Phantom" xml:space="preserve">
+    <value>Phantomposition: Rechnerisch ist kein Bestand mehr vorhanden, obwohl einzelne Käufe noch offen sind. Anzahl und Zeitraum beziehen sich auf diese offenen Käufe. Das Wertpapier erscheint nicht als Position und nicht im investierten Kapital; alle nicht ausgeschlossenen Buchungen zählen weiterhin in Renditen, Einzahlungen, Dividenden und realisierten Gewinnen.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_TrimmedBuysHint" xml:space="preserve">
+    <value>Ausnahme: In seltenen Fällen wird ein Kauf nur zum Teil herausgerechnet; seine verbleibende Stückzahl zählt dann weiter.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Summary" xml:space="preserve">
+    <value>Einige Buchungen konnten nicht eindeutig zugeordnet werden und sind ganz oder teilweise nicht eingerechnet. Kennzahlen können abweichen.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SummaryPhantomOnly" xml:space="preserve">
+    <value>Für mindestens ein Wertpapier ist rechnerisch kein Bestand mehr vorhanden, obwohl einzelne Käufe noch offen sind. Es erscheint deshalb nicht als Position.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_CounterpartMissing" xml:space="preserve">
+    <value>Zu dieser Buchung fehlt der zugehörige Storno bzw. die ursprüngliche Buchung.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_CounterpartNotLinkedBack" xml:space="preserve">
+    <value>Nur eine der beiden Buchungen verweist auf die andere.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_CounterpartMismatch" xml:space="preserve">
+    <value>Buchung und Storno passen nicht zusammen, z. B. bei Betrag oder Stückzahl.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_UnlinkedReversal" xml:space="preserve">
+    <value>Ein Storno ist keiner ursprünglichen Buchung zugeordnet.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_GroupPartiallyReversed" xml:space="preserve">
+    <value>Die Gebühr oder Steuer gehört zu einem Kauf, Verkauf oder einer Dividende, der bzw. die selbst entfallen ist.</value>
   </data>
   <data name="PortfolioReport_Explain_RealizedGains_Title" xml:space="preserve">
     <value>Wie sich die realisierten Gewinne/Verluste berechnen</value>

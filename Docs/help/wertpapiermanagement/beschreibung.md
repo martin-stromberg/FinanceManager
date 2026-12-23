@@ -53,7 +53,8 @@ Einzelpositionen samt Marktwert auf:
 - **Performance** — Zeitgewichtete Rendite (Modified Dietz, verkettet über
   alle Jahre) seit dem ersten Wertpapiergeschäft, Jahr-zu-Datum-Rendite sowie
   jährliche Renditen.
-- **Cashflow** — Netto-Einzahlungen, Dividenden und realisierte
+- **Cashflow** — Netto-Einzahlungen, Netto-Dividenden (Dividenden abzüglich
+  aller im laufenden Jahr gebuchten Steuern) und realisierte
   Gewinne/Verluste des laufenden Jahres sowie die aktuelle
   Liquiditätsquote. Die Liquiditätsquote setzt den aktuellen Saldo der aus
   Wertpapier-Buchungsgruppen abgeleiteten Verrechnungskonten ins Verhältnis
@@ -114,6 +115,20 @@ oder beim Buchen Wertpapier-Postings entstehen. Manuell kann der Cache über
 den Ribbon-Button "Aktualisieren" oder nach dem Speichern der
 Kachel-Konfiguration verworfen werden.
 
+Stornierte Käufe, Verkäufe, Dividenden, Gebühren und Steuern fließen in
+keine Kennzahl des Berichts ein — rechnerisch so, als hätte es die
+stornierte Buchung nie gegeben. Konnte eine Storno-Buchung nicht eindeutig
+der zugehörigen ursprünglichen Buchung zugeordnet werden, oder bleibt bei
+einem Wertpapier trotz vollständigem Verkauf noch ein Lot offen, zeigt der
+Bericht oberhalb der Kacheln einen kompakten Hinweis: Eine neutrale
+Infozeile nennt, wie viele vollständig zueinander passende Storno-Paare
+automatisch herausgerechnet wurden; eine Warnung mit Tabelle listet
+zusätzlich jedes Wertpapier mit einer verbleibenden Unklarheit auf (Art,
+Anzahl betroffener Buchungen, Zeitraum) und verlinkt direkt auf die
+jeweilige Wertpapierkarte. Ein Info-Symbol erklärt die angezeigten Arten im
+Klartext. Liegt weder eine automatische Bereinigung noch eine verbleibende
+Unklarheit vor, erscheint kein Hinweis.
+
 ## Beispiele
 
 - Ein Wertpapier wird mit ISIN/WKN, Währung und Kategorie angelegt.
@@ -170,3 +185,13 @@ Kachel-Konfiguration verworfen werden.
   Browsers gespeichert und beim nächsten Aufruf wiederhergestellt; ein
   geleerter oder blockierter LocalStorage führt zum Standard
   („Gesamte Historie" bzw. „Jahresanfangswert").
+- Kann eine Storno-Buchung nicht eindeutig zugeordnet werden (z. B. bei
+  älteren, unvollständig verknüpften Buchungen), wird sie samt der
+  zugehörigen ursprünglichen Buchung von der Berechnung ausgeschlossen statt
+  geraten. Dadurch können Bestand, investiertes Kapital, Netto-Einzahlungen
+  und realisierter Gewinn des betroffenen Wertpapiers von den tatsächlichen
+  Werten abweichen; der Hinweis oberhalb der Kacheln macht dies sichtbar.
+  Reale Buchungen werden dabei nicht verändert.
+- Die Diagnose zu eliminierten und ausgeschlossenen Storno-Buchungen
+  erscheint nur im Depot-Analysebericht, nicht auf der Performance-Ansicht
+  des einzelnen Wertpapiers.

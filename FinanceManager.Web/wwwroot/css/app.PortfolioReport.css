@@ -650,6 +650,54 @@
     flex: 1 1 auto;
 }
 
+/* ---------- Data-quality notice ---------- */
+
+.portfolio-data-quality-notice {
+    border-radius: var(--radius);
+    padding: .75rem 1rem;
+}
+
+.portfolio-data-quality-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+}
+
+.portfolio-data-quality-notice h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.portfolio-data-quality-summary {
+    margin: .25rem 0 .5rem 0;
+    font-size: .9rem;
+}
+
+.portfolio-data-quality-notice.info {
+    font-size: .9rem;
+}
+
+.portfolio-data-quality-notice.info p {
+    margin: 0;
+}
+
+.portfolio-data-quality-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .9rem;
+}
+
+.portfolio-data-quality-table th,
+.portfolio-data-quality-table td {
+    padding: .4rem .5rem;
+    text-align: left;
+}
+
+.portfolio-data-quality-table td:not(:first-child),
+.portfolio-data-quality-table th:not(:first-child) {
+    text-align: right;
+}
+
 @media (max-width: 640px) {
     .portfolio-tile-grid {
         grid-template-columns: 1fr;

@@ -42,14 +42,6 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
         return (new FinanceManager.Shared.ApiClient(http), http);
     }
 
-    private static string NewUniqueIban()
-    {
-        // Generate a syntactically plausible German IBAN-like string that is unique per test.
-        // IBAN validation is not enforced by the application; uniqueness is the only requirement.
-        var digits = Math.Abs(Guid.NewGuid().GetHashCode()).ToString("D18").Substring(0, 18);
-        return $"DE50{digits}";
-    }
-
     /// <summary>
     /// Registers a fresh user (and auto-logs in via cookie) using a unique username.
     /// </summary>
@@ -71,7 +63,7 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
     private static async Task<(Guid accountId, Guid postingId)> BookPostingViaStatementAsync(
         FinanceManager.Shared.ApiClient api)
     {
-        var iban = NewUniqueIban();
+        var iban = IbanTestHelper.NewUniqueIban();
 
         // Create an account with the unique IBAN
         var acc = await api.CreateAccountAsync(new AccountCreateRequest(
@@ -152,7 +144,7 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
     private static async Task<(Guid accountId, Guid bankPostingId, Guid securityPostingId, Guid securityId)> BookSecurityPostingViaStatementAsync(
         FinanceManager.Shared.ApiClient api)
     {
-        var iban = NewUniqueIban();
+        var iban = IbanTestHelper.NewUniqueIban();
 
         var acc = await api.CreateAccountAsync(new AccountCreateRequest(
             Name: "Security Reversal Test Account",

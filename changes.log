@@ -1,3 +1,10 @@
+## 2026-12-23 — Storno-Semantik in der Wertpapier-Analysekette (Issue #740)
+
+- Depot-Analysebericht und Einzelwertpapier-Renditeanalyse beziehen ihre Wertpapierbuchungen jetzt über ein gemeinsames Lade-/Filterprinzip (`IEffectiveSecurityTransactionService`, `SecurityReversalResolver`), das vollständig konsistente Storno-Paare vor jeder Berechnung eliminiert und unvollständige oder widersprüchliche Storno-Reste ausschließt, statt sie einzeln und signbasiert in verteilten Rechenpfaden zu behandeln. Beide Berichte liefern dadurch für denselben Datenbestand identische Bestände, FIFO-Lots, investiertes Kapital, Cashflow-Beträge, realisierte Gewinne und Netto-Dividenden.
+- `FifoCostBasisCalculator` verwirft offene FIFO-Lots, wenn die aktive Nettomenge eines Wertpapiers trotz verbleibender Lots null oder negativ ist (Phantomposition), sodass keine Position mehr allein aus vollständig verkauften oder stornierten Käufen entstehen kann.
+- Die Cashflow-Kachel des Depot-Analyseberichts zeigt jetzt „Netto-Dividenden (dieses Jahr)“ statt brutto (Dividenden abzüglich aller Steuern des Jahres, wie bereits die Depotentwicklung); der Bericht erhält zusätzlich einen kompakten Datenqualitätshinweis, der eliminierte Storno-Paare und verbleibende Dateninkonsistenzen je Wertpapier mit Link zur Wertpapierkarte ausweist.
+- Die Liquiditätsquote berücksichtigt nur noch Verrechnungskonten aktiver (nicht vollständig stornierter) Buchungsgruppen. Der Berichts-Cache wurde auf eine neue Schema-Version angehoben, damit vor dem Update berechnete, fehlerhafte Berichte verworfen statt ausgeliefert werden.
+
 ## 2026-12-21 — Documentation and metadata cleanup (Issue #713)
 
 - Removed 402 merged historical task working files and four obsolete metadata/editor files after preserving four project indexes and a complete immutable Git manifest. Retained direct task files, MCP concepts and the fix-security baseline.

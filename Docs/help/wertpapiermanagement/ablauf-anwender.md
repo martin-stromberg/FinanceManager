@@ -30,6 +30,17 @@ Kennzahlen Ihres gesamten Depots.
 > einen Moment dauern, da der Bericht neu berechnet wird. Danach wird bis zum
 > Monatswechsel eine zwischengespeicherte Version angezeigt.
 
+Stornierte Buchungen werden automatisch herausgerechnet, bevor der Bericht
+berechnet wird. Wurde dabei mindestens eine Storno-Buchung herausgerechnet
+oder konnte eine Storno-Buchung nicht eindeutig zugeordnet werden, erscheint
+oberhalb der Kacheln ein Hinweisbereich **"Dateninkonsistenzen gefunden"**
+(bzw. eine kurze Infozeile, wenn alle Stornos eindeutig waren). Eine Tabelle
+listet in diesem Fall je betroffenem Wertpapier die Art der Unklarheit, die
+Anzahl der betroffenen Buchungen und den Zeitraum; ein Klick auf den
+Wertpapiernamen öffnet dessen Karte. Über das Info-Symbol neben der
+Überschrift wird jede angezeigte Art im Klartext erläutert. Liegt keine
+Unklarheit vor, wird kein Hinweisbereich angezeigt.
+
 ### 3. Kacheln ansehen
 
 Je nach Konfiguration werden bis zu fünf Kacheln angezeigt. Jede Kachel
@@ -43,7 +54,8 @@ kombiniert eine grafische Darstellung mit den zugehörigen Kennzahlen:
   noch nicht abgeschlossene Jahr ist mit "*" markiert und per Fußnote
   erläutert), dazu die zeitgewichtete Rendite seit Beginn und die Rendite
   Jahr-zu-Datum.
-- **Cashflow** — ein Balkendiagramm mit Netto-Einzahlungen, Dividenden und
+- **Cashflow** — ein Balkendiagramm mit Netto-Einzahlungen, Netto-Dividenden
+  (Dividenden abzüglich der im laufenden Jahr gebuchten Steuern) und
   realisierten Gewinnen/Verlusten des laufenden Jahres.
 - **Depotentwicklung Jahreswechsel** — ein kombiniertes Diagramm (Linie:
   Depotwert zum Jahresende; Balken: Netto-Dividenden je Jahr) und eine

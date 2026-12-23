@@ -645,4 +645,17 @@ public sealed class EnumCoverageTests
         => AssertValues<FinanceManager.Shared.Dtos.Reports.ReportChartPosition>(
             nameof(FinanceManager.Shared.Dtos.Reports.ReportChartPosition.AboveTable),
             nameof(FinanceManager.Shared.Dtos.Reports.ReportChartPosition.BelowTable));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void SecurityDataInconsistencyKind_Values()
+        => AssertValues<FinanceManager.Shared.Dtos.Securities.SecurityDataInconsistencyKind>(
+            nameof(FinanceManager.Shared.Dtos.Securities.SecurityDataInconsistencyKind.CounterpartMissing),
+            nameof(FinanceManager.Shared.Dtos.Securities.SecurityDataInconsistencyKind.CounterpartNotLinkedBack),
+            nameof(FinanceManager.Shared.Dtos.Securities.SecurityDataInconsistencyKind.CounterpartMismatch),
+            nameof(FinanceManager.Shared.Dtos.Securities.SecurityDataInconsistencyKind.GroupPartiallyReversed),
+            nameof(FinanceManager.Shared.Dtos.Securities.SecurityDataInconsistencyKind.UnlinkedReversal),
+            nameof(FinanceManager.Shared.Dtos.Securities.SecurityDataInconsistencyKind.PhantomPosition));
 }

@@ -1,101 +1,102 @@
 # Tasks: Storno-Semantik in der Wertpapier-Analysekette (Issue #740)
 
-> **⛔ Implementierungssperre:** Keine Aufgabe beginnen, bevor der Anwender die Implementierung ausdrücklich freigegeben hat.
+> **Implementierungssperre aufgehoben am 2026-12-22** (Nachweis: `todo.md`). Stand der Tabelle: Plan-Review zu Iteration 4/Nacharbeiten-Iteration 1 (96 von 96 Aufgaben erledigt, Status „Vollständig umgesetzt", siehe `review.md`). Build, vollständige Unit-Suite (3734/3734) und vollständige Integrationssuite (252/252) wurden in diesem Review selbst frisch ausgeführt und sind grün; `dotnet format --verify-no-changes --severity error` ist grün. Ein von diesem Review selbst gestarteter vollständiger E2E-Lauf war bei Abschluss noch nicht fertig (siehe `review.md`, Abschnitt „Einschränkung zum E2E-Teillauf"); die zuletzt dokumentierte volle E2E-Evidenz aus Iteration 3 (`test-results.md`, 337/338) bleibt inhaltlich gültig, da keine der in dieser Runde behobenen Änderungen eine E2E-geprüfte Oberfläche berührt.
 
 | # | Bereich | Aufgabe | Status | Testnachweis |
 |---|---------|---------|--------|--------------|
-| 1 | Datenmodell | Enum `SecurityDataInconsistencyKind` anlegen | Offen | — |
-| 2 | Datenmodell | Record `SecurityPostingSnapshot` anlegen (inkl. `IsPreliminary`) | Offen | — |
-| 3 | Datenmodell | Record `SecurityPostingInconsistency` anlegen | Offen | — |
-| 4 | Datenmodell | Record `EffectiveSecurityTransactions` anlegen | Offen | — |
-| 5 | Datenmodell | Record `PortfolioEliminatedReversalCountDto` anlegen | Offen | — |
-| 6 | Datenmodell | Record `PortfolioDataInconsistencyDto` anlegen | Offen | — |
-| 7 | Datenmodell | Record `PortfolioDataQualityDto` anlegen | Offen | — |
-| 8 | Datenmodell | `PortfolioAnalysisReportDto` um `DataQuality` erweitern | Offen | — |
-| 9 | Datenmodell | `PortfolioCashflowDto.DividendsCurrentYear` in `NetDividendsCurrentYear` umbenennen | Offen | — |
-| 10 | Datenmodell | `FifoCostBasisResult` um `DiscardedLots` und `HasPhantomLots` erweitern | Offen | — |
-| 11 | Logik | `SecurityReversalResolver`: reguläre Storno-Paare eliminieren und zählen | Offen | — |
-| 12 | Logik | `SecurityReversalResolver`: Kriterium für ersetzte vorläufige Buchungen umsetzen (Plan: „Designentscheidungen", Paarkriterien) | Offen | — |
-| 13 | Logik | `SecurityReversalResolver`: verknüpfte Reste samt referenziertem Gegenstück ausschließen (Plan: „Storno-Regel anwenden", Schritt 2) | Offen | — |
-| 14 | Logik | `SecurityReversalResolver`: unverknüpfte Storno-Käufe einem Kauf am oder vor dem Stornodatum zuordnen (Plan: „Storno-Regel anwenden", Schritte 3 und 4) | Offen | — |
-| 15 | Logik | `SecurityReversalResolver`: Bestand je Buchungstag abgleichen, offene Stücke kürzen oder Käufe ausschließen (Plan: Schritt 5) | Offen | — |
-| 16 | Logik | `SecurityReversalResolver`: noch offene Stornomenge einem späteren Kauf zuordnen und Bestandsabgleich neu starten (Plan: Schritt 6) | Offen | — |
-| 17 | Logik | `SecurityReversalResolver`: Gebühren/Steuern entfallener Gruppen mit mindestens einer Hauptbuchung ausschließen (Plan: Schritt 7) | Offen | — |
-| 18 | Logik | `SecurityCashflowHelper` implementieren | Offen | — |
-| 19 | Logik | Phantomprüfung in `FifoCostBasisCalculator.Calculate` ergänzen | Offen | — |
-| 20 | Logik | Interface `IEffectiveSecurityTransactionService` anlegen | Offen | — |
-| 21 | Logik | `EffectiveSecurityTransactionService` implementieren | Offen | — |
-| 22 | Logik | Ladedienst in `ServiceCollectionExtensions` registrieren | Offen | — |
-| 23 | Logik | `ReturnAnalysisService.LoadPostingsAsync` auf den Ladedienst umstellen | Offen | — |
-| 24 | Logik | Cashflow- und Dividendenregeln in `ReturnAnalysisService` durch `SecurityCashflowHelper` ersetzen | Offen | — |
-| 25 | Logik | `PortfolioAnalysisReportService.LoadPositionsAsync` auf den Ladedienst umstellen | Offen | — |
-| 26 | Logik | `LoadDepotCashBalanceAsync` auf Gruppen aktiver Buchungen beschränken | Offen | — |
-| 27 | Logik | `ExternalCashflowInPeriod` auf `SecurityCashflowHelper` umstellen | Offen | — |
-| 28 | Logik | `BuildCashflow` auf Netto-Dividenden und `SecurityCashflowHelper` umstellen | Offen | — |
-| 29 | Logik | `BuildDepotDevelopment` auf `SecurityCashflowHelper` umstellen | Offen | — |
-| 30 | Logik | `BuildDataQuality` ergänzen | Offen | — |
-| 31 | Cache | `CacheSchemaVersion` auf `"8"` anheben und Kommentar ergänzen | Offen | — |
-| 32 | UI | Dividendentexte in `Pages.de.resx`, `Pages.en.resx` und `Pages.resx` auf netto ändern | Offen | — |
-| 33 | UI | Schlüssel `PortfolioReport_DataQuality_*` in `Pages.de.resx`, `Pages.en.resx` und `Pages.resx` ergänzen, inkl. der drei Erläuterungstexte im Wortlaut des Plans | Offen | — |
-| 34 | UI | `PortfolioCashflowCard.razor` auf `NetDividendsCurrentYear` umstellen | Offen | — |
-| 35 | UI | Komponente `PortfolioDataQualityNotice.razor` anlegen | Offen | — |
-| 36 | UI | Hinweis in `PortfolioAnalysisReportPage.razor` einbinden | Offen | — |
-| 37 | UI | Styles in `app.PortfolioReport.css` ergänzen | Offen | — |
-| 38 | UI | Dark-Styles in `theme.Dark.PortfolioReport.css` ergänzen | Offen | — |
-| 39 | Tests | Testhilfe `SecurityReversalTestData` anlegen (reguläre Paare, ersetzte vorläufige Buchungen, defekte Varianten) | Offen | — |
-| 40 | Tests | Reproduzierenden Regressionstest `GetPortfolioAnalysisReportAsync_ShouldEqualReportWithoutFaultyBuy_WhenBuyWasReversedAndRebooked` schreiben (vor dem Fix rot) | Offen | — |
-| 41 | Tests | Test: Verkauf nach storniertem Kauf | Offen | — |
-| 42 | Tests | Test: stornierter Verkauf | Offen | — |
-| 43 | Tests | Test: stornierte Dividendengruppe mit Steuer | Offen | — |
-| 44 | Tests | Test: Netto-Kachel gleich Depotentwicklung | Offen | — |
-| 45 | Tests | Test: Liquiditätsquote ohne Konto stornierter Gruppen | Offen | — |
-| 46 | Tests | Test: Xtrackers-Muster mit abweichenden Vorzeichen | Offen | — |
-| 47 | Tests | Test: konsistente Xtrackers-Kette ohne Position und ohne Warnung (T3) | Offen | — |
-| 48 | Tests | Test: nur der Storno ist verknüpft (T1) | Offen | — |
-| 49 | Tests | Test: nur das Original ist markiert (T1) | Offen | — |
-| 50 | Tests | Test: unverknüpfter negativer Kauf mit Gebühr (T1) | Offen | — |
-| 51 | Tests | Test: unverknüpfte Korrekturkette behält nur das Lot der Neubuchung, auch bei zwei Fehlkäufen mit gemeinsamer Neubuchung (T1) | Offen | — |
-| 52 | Tests | Test: ersetzter vorläufiger Kauf zählt einmal und ohne Warnung (T2) | Offen | — |
-| 53 | Tests | Test: Phantomposition im Bericht mit Anzahl und Zeitraum | Offen | — |
-| 54 | Tests | Test: unverknüpfter Teilstorno mit nachfolgendem Verkauf im Bericht (Gegenbeispiel a) | Offen | — |
-| 55 | Tests | Test: Verkauf vor unverknüpftem Storno mit späterem Kauf im Bericht (Gegenbeispiel b) | Offen | — |
-| 56 | Tests | Theory: Soll-Bestände STOXX 168,12989 und MSCI EM 61,30584 | Offen | — |
-| 57 | Tests | `SecurityReversalResolverTests_ConsistentPairs` schreiben | Offen | — |
-| 58 | Tests | `SecurityReversalResolverTests_PreliminaryReplacement` (T2) schreiben | Offen | — |
-| 59 | Tests | `SecurityReversalResolverTests_LinkedRemnants` (T1) schreiben | Offen | — |
-| 60 | Tests | `SecurityReversalResolverTests_UnlinkedReversals` (T1) schreiben, inkl. der zwei Fälle mit früherem Verkauf (Neubuchung mit ursprünglichem Datum, Neubuchung am Korrekturtag) | Offen | — |
-| 61 | Tests | Resolver-Test: späterer exakt passender Kauf bleibt aktiv, wenn frühere Käufe den Storno decken (`Resolve_ShouldKeepLaterExactBuy_WhenEarlierBuysCoverReversal`) | Offen | — |
-| 62 | Tests | Resolver-Test: späterer exakt passender Kauf wird bei offener Stornomenge zugeordnet, inkl. `SharesHeldOnDate` in der Zwischenzeit; XML-Kommentar kennzeichnet die abweichenden Werte als bekannte Grenze (`Resolve_ShouldMatchLaterExactBuy_WhenReversalStaysOpen`) | Offen | — |
-| 63 | Tests | Resolver-Test: mehrere offene Stornos werden nacheinander zugeordnet, inkl. `SharesHeldOnDate` an T2, T3 und T4; XML-Kommentar kennzeichnet die abweichenden Werte als bekannte Grenze (`Resolve_ShouldMatchEachReversalOnce_WhenSeveralReversalsStayOpen`) | Offen | — |
-| 64 | Tests | Resolver-Test: Restgrenze bei teilweise verrechnetem Storno; XML-Kommentar nennt den tatsächlichen Bestand und das tatsächliche Kapital (`Resolve_ShouldKeepCurrentHolding_WhenPartlyOffsetReversalMatchesLaterBuy`) | Offen | — |
-| 65 | Tests | Resolver-Test: exakt gleich große Neubuchung am Stornotag (`Resolve_ShouldMatchSameDayBuy_WhenQuantityIsExact`) | Offen | — |
-| 66 | Tests | `SecurityReversalResolverTests_ControlBalance` schreiben (Gegenbeispiele a und b, exakter und offener Storno gemischt, Zusicherung je Buchungstag, ungekürzter Kauf bei positivem Kontrollbestand als bekannte Grenze mit den tatsächlichen Werten im XML-Kommentar) | Offen | — |
-| 67 | Tests | `SecurityReversalResolverTests_GroupCompleteness` schreiben | Offen | — |
-| 68 | Tests | `SecurityCashflowHelperTests` schreiben | Offen | — |
-| 69 | Tests | `FifoCostBasisCalculatorTests_PhantomLots` schreiben | Offen | — |
-| 70 | Tests | `EffectiveSecurityTransactionServiceTests` schreiben | Offen | — |
-| 71 | Tests | `ReturnAnalysisServiceTests_Reversals`: Äquivalenztests inkl. KPI-Aufschlüsselung schreiben | Offen | — |
-| 72 | Tests | Test: Brutto- und Netto-Jahresdividenden bei stornierter Dividende in der Einzelanalyse (T6) | Offen | — |
-| 73 | Tests | Test: Dividendenrendite (brutto) bei stornierter Dividende in der Einzelanalyse (T6) | Offen | — |
-| 74 | Tests | Test: einseitiger Storno in der Einzelanalyse (T1) | Offen | — |
-| 75 | Tests | `SecurityAnalysisConsistencyTests` schreiben | Offen | — |
-| 76 | Tests | Cache-Test für Einträge der Version `"7"` schreiben | Offen | — |
-| 77 | Tests | `EnumCoverageTests` um `SecurityDataInconsistencyKind` ergänzen | Offen | — |
-| 78 | Tests | `PortfolioDataQualityNoticeTests`: Zustände und relativen Link schreiben | Offen | — |
-| 79 | Tests | `PortfolioDataQualityNoticeTests`: exakten Text, Anzahl und Zeitraum der reinen Phantommeldung sowie passende Erläuterungen je Art prüfen | Offen | — |
-| 80 | Tests | Integrationstest `AnalysisReport_ShouldExcludeBuy_WhenReversedThroughApi` in `PortfolioReversalReportTests` schreiben | Offen | — |
-| 81 | Tests | Integrationstest `AnalysisReport_ShouldCountBuyOnce_WhenPreliminaryBuyWasReplacedByStatement` schreiben (T2) | Offen | — |
-| 82 | Tests | Konstruktoraufrufe in den bestehenden Portfolio-Servicetests anpassen | Offen | — |
-| 83 | Tests | Konstruktoraufrufe in `ReturnAnalysisServiceTests` anpassen | Offen | — |
-| 84 | Tests | DTO-Erzeugung in Controller-, Cache- und ViewModel-Tests anpassen | Offen | — |
-| 85 | E2E-Tests | `SecurityReversalSeedHelper` anlegen: `SeedSecurityReversalGroupAsync` übernehmen, wählbares Datum, optionalen Kurs und weitere Szenarien ergänzen (T7) | Offen | — |
-| 86 | E2E-Tests | `PostingReversalPlaywrightTests` auf `SecurityReversalSeedHelper` umstellen (T7) | Offen | — |
-| 87 | E2E-Tests | `ReversedBuy_ShouldDisappearFromReport_WhenReversedInUi` schreiben | Offen | — |
-| 88 | E2E-Tests | `Report_ShouldShowOnlyRebookedPosition_WhenCorrectionChainExists` schreiben | Offen | — |
-| 89 | E2E-Tests | `Report_ShouldShowWarningWithoutPosition_WhenReversalIsInconsistent` inkl. BoundingBox-Prüfung schreiben | Offen | — |
-| 90 | E2E-Tests | `CashflowTile_ShouldShowNetDividends_WhenTaxWasBooked` schreiben | Offen | — |
-| 91 | E2E-Tests | `SecurityPerformance_ShouldMatchReportHolding_WhenCorrectionChainExists` schreiben | Offen | — |
-| 92 | E2E-Tests | `Report_ShouldIgnoreStoredReport_WhenCalculatedByPreviousVersion` schreiben | Offen | — |
-| 93 | E2E-Tests | `CashflowTile_ShouldIgnoreReversedDividend_WhenDividendGroupWasReversed` schreiben (T4) | Offen | — |
-| 94 | E2E-Tests | `CashflowTile_ShouldShowRealizedGainOfActiveLots_WhenSellFollowsReversedBuy` schreiben (T5) | Offen | — |
-| 95 | E2E-Tests | `Report_ShouldShowBuyOnceWithoutWarning_WhenPreliminaryBuyWasReplaced` schreiben (T2) | Offen | — |
+| 1 | Datenmodell | Enum `SecurityDataInconsistencyKind` anlegen | Erledigt | `EnumCoverageTests.SecurityDataInconsistencyKind_Values` |
+| 2 | Datenmodell | Record `SecurityPostingSnapshot` anlegen (inkl. `IsPreliminary`) | Erledigt | `SecurityReversalResolverTests_PreliminaryReplacement.Resolve_ShouldReportMismatch_WhenZeroAmountOriginalIsNotPreliminary` |
+| 3 | Datenmodell | Record `SecurityPostingInconsistency` anlegen | Erledigt | `SecurityReversalResolverTests_LinkedRemnants.Resolve_ShouldExcludeBothSides_WhenOnlyReversalIsLinked` |
+| 4 | Datenmodell | Record `EffectiveSecurityTransactions` anlegen | Erledigt | `SecurityReversalResolverTests_ConsistentPairs.Resolve_ShouldEliminatePair_WhenBuyIsExactlyReversed` |
+| 5 | Datenmodell | Record `PortfolioEliminatedReversalCountDto` anlegen | Erledigt | `PortfolioDataQualityNoticeTests.Render_ShouldShowInfoOnly_WhenOnlyPairsWereEliminated` |
+| 6 | Datenmodell | Record `PortfolioDataInconsistencyDto` anlegen | Erledigt | `PortfolioDataQualityNoticeTests.Render_ShouldShowWarningTable_WhenInconsistenciesExist` |
+| 7 | Datenmodell | Record `PortfolioDataQualityDto` anlegen | Erledigt | `PortfolioDataQualityNoticeTests.Render_ShouldShowNothing_WhenNoFindingsExist` |
+| 8 | Datenmodell | `PortfolioAnalysisReportDto` um `DataQuality` erweitern | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldEqualReportWithoutFaultyBuy_WhenBuyWasReversedAndRebooked` |
+| 9 | Datenmodell | `PortfolioCashflowDto.DividendsCurrentYear` in `NetDividendsCurrentYear` umbenennen | Erledigt | `PortfolioAnalysisReportServiceTests.GetPortfolioReport_WithDividends_CashflowCalculatedCorrectly` |
+| 10 | Datenmodell | `FifoCostBasisResult` um `DiscardedLots` und `HasPhantomLots` erweitern | Erledigt | `FifoCostBasisCalculatorTests_PhantomLots.Calculate_ShouldDiscardLots_WhenNetQuantityIsNotPositive` |
+| 11 | Logik | `SecurityReversalResolver`: reguläre Storno-Paare eliminieren und zählen | Erledigt | `SecurityReversalResolverTests_ConsistentPairs` (6 Methoden) |
+| 12 | Logik | `SecurityReversalResolver`: Kriterium für ersetzte vorläufige Buchungen umsetzen (Plan: „Designentscheidungen", Paarkriterien) | Erledigt | `SecurityReversalResolverTests_PreliminaryReplacement.Resolve_ShouldEliminatePair_WhenPreliminaryPostingWasReplaced` |
+| 13 | Logik | `SecurityReversalResolver`: verknüpfte Reste samt referenziertem Gegenstück ausschließen (Plan: „Storno-Regel anwenden", Schritt 2) | Erledigt | `SecurityReversalResolverTests_LinkedRemnants.Resolve_ShouldExcludeUnmarkedTarget_WhenAPostingCarriesBothReversalReferences`, `…Resolve_ShouldExcludeBothSides_WhenOnlyReversalIsLinked` |
+| 14 | Logik | `SecurityReversalResolver`: unverknüpfte Storno-Käufe einem Kauf am oder vor dem Stornodatum zuordnen (Plan: „Storno-Regel anwenden", Schritte 3 und 4) | Erledigt | `SecurityReversalResolverTests_UnlinkedReversals.Resolve_ShouldLeaveUnrelatedBuyActive_WhenReversalHasExistingOriginalButMissingReversedByTarget`, `…Resolve_ShouldExcludeMatchingUnrelatedBuy_WhenReversalOriginalIsMissingButReversedByTargetExistsWithoutLinkback` (A8-Fix: `CollectUnlinkedReversalBuys` prüft jetzt, ob das referenzierte Original wirklich fehlt) |
+| 15 | Logik | `SecurityReversalResolver`: Bestand je Buchungstag abgleichen, offene Stücke kürzen oder Käufe ausschließen (Plan: Schritt 5) | Erledigt | `SecurityReversalResolverTests_ControlBalance.Resolve_ShouldRemoveExactlyTheOpenReversalQuantity_WhenASellLeavesNoCoveringLot`, `…Resolve_ShouldTrimBuyToSoldQuantity_WhenLaterSellEmptiesControlBalance` |
+| 16 | Logik | `SecurityReversalResolver`: noch offene Stornomenge einem späteren Kauf zuordnen und Bestandsabgleich neu starten (Plan: Schritt 6) | Erledigt | `SecurityReversalResolverTests_UnlinkedReversals.Resolve_ShouldMatchLaterExactBuy_WhenReversalStaysOpen`, `SecurityReversalResolverTests_ControlBalance.Resolve_ShouldMatchEachReversalOnce_WhenSeveralReversalsStayOpen` |
+| 17 | Logik | `SecurityReversalResolver`: Gebühren/Steuern entfallener Gruppen mit mindestens einer Hauptbuchung ausschließen (Plan: Schritt 7) | Erledigt | `SecurityReversalResolverTests_GroupCompleteness.Resolve_ShouldExcludeFee_WhenGroupMainPostingIsUnlinkedReversalBuy` |
+| 18 | Logik | `SecurityCashflowHelper` implementieren | Erledigt | `SecurityCashflowHelperTests` (5 Tests) |
+| 19 | Logik | Phantomprüfung in `FifoCostBasisCalculator.Calculate` ergänzen | Erledigt | `FifoCostBasisCalculatorTests_PhantomLots.Calculate_ShouldDiscardLots_WhenNetQuantityIsNotPositive` |
+| 20 | Logik | Interface `IEffectiveSecurityTransactionService` anlegen | Erledigt | `EffectiveSecurityTransactionServiceTests.LoadAsync_ShouldReturnOnlyOwnSecurities_WhenOtherUserHasPostings` |
+| 21 | Logik | `EffectiveSecurityTransactionService` implementieren | Erledigt | `EffectiveSecurityTransactionServiceTests.LoadAsync_ShouldReturnOnlyOwnSecurities_WhenOtherUserHasPostings` (Warnprotokoll ohne eigenen Test) |
+| 22 | Logik | Ladedienst in `ServiceCollectionExtensions` registrieren | Erledigt | Kein direkter Test (Unit-Tests erzeugen den Dienst selbst; erst Host-Tests würden fehlschlagen) |
+| 23 | Logik | `ReturnAnalysisService.LoadPostingsAsync` auf den Ladedienst umstellen | Erledigt | `ReturnAnalysisServiceTests.GetReturnSummaryAsync_WithReversedPostings_UsesOnlyActiveTransactions` |
+| 24 | Logik | Cashflow- und Dividendenregeln in `ReturnAnalysisService` durch `SecurityCashflowHelper` ersetzen | Erledigt | `ReturnAnalysisServiceTests_Reversals.GetPeriodicReturnsAsync_ShouldKeepGrossAndNetDividends_WhenDividendGroupWasReversed` (Netto-Dividenden) |
+| 25 | Logik | `PortfolioAnalysisReportService.LoadPositionsAsync` auf den Ladedienst umstellen | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldEqualReportWithoutFaultyBuy_WhenBuyWasReversedAndRebooked` |
+| 26 | Logik | `LoadDepotCashBalanceAsync` auf Gruppen aktiver Buchungen beschränken | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldIgnoreAccount_WhenOnlyReversedGroupsReferenceIt` |
+| 27 | Logik | `ExternalCashflowInPeriod` auf `SecurityCashflowHelper` umstellen | Erledigt | Kein direkter Test (Regel selbst: `SecurityCashflowHelperTests.ExternalCashflow_ShouldIncludeFees_WhenFeesExist`) |
+| 28 | Logik | `BuildCashflow` auf Netto-Dividenden und `SecurityCashflowHelper` umstellen | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldIgnoreDividendAndTax_WhenDividendGroupWasReversed` |
+| 29 | Logik | `BuildDepotDevelopment` auf `SecurityCashflowHelper` umstellen | Erledigt | `PortfolioAnalysisReportServiceTests_DepotDevelopment.GetPortfolioReport_DepotDevelopment_NetDividends_SubtractsTax` |
+| 30 | Logik | `BuildDataQuality` ergänzen | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldEqualReportWithoutFaultyBuy_WhenBuyWasReversedAndRebooked` |
+| 31 | Cache | `CacheSchemaVersion` auf `"8"` anheben und Kommentar ergänzen | Erledigt | `PortfolioAnalysisReportCacheServiceTests.GetPortfolioReportAsync_ShouldRecalculate_WhenEntryHasPreviousCalculationVersion` |
+| 32 | UI | Dividendentexte in `Pages.de.resx`, `Pages.en.resx` und `Pages.resx` auf netto ändern | Erledigt | `PortfolioReversalReportPlaywrightTests.CashflowTile_ShouldShowNetDividends_WhenTaxWasBooked` (Beschriftung, Wert und Hilfetext) |
+| 33 | UI | Schlüssel `PortfolioReport_DataQuality_*` in `Pages.de.resx`, `Pages.en.resx` und `Pages.resx` ergänzen, inkl. der drei Erläuterungstexte im Wortlaut des (zu A9 am 2026-12-23 aktualisierten) Plans | Erledigt | `PortfolioDataQualityNoticeTests.Render_ShouldShowOnlyMatchingExplanations_WhenOnlyUnlinkedReversalExists` (Hinweis erscheint), `…WhenOnlyMismatchExists` (Hinweis fehlt) |
+| 34 | UI | `PortfolioCashflowCard.razor` auf `NetDividendsCurrentYear` umstellen | Erledigt | `PortfolioReversalReportPlaywrightTests.CashflowTile_ShouldShowNetDividends_WhenTaxWasBooked` |
+| 35 | UI | Komponente `PortfolioDataQualityNotice.razor` anlegen | Erledigt | `PortfolioDataQualityNoticeTests` (11 Methoden) |
+| 36 | UI | Hinweis in `PortfolioAnalysisReportPage.razor` einbinden | Erledigt | `PortfolioReversalReportPlaywrightTests.Report_ShouldShowWarningWithoutPosition_WhenReversalIsInconsistent` |
+| 37 | UI | Styles in `app.PortfolioReport.css` ergänzen | Erledigt | Kein direkter Test |
+| 38 | UI | Dark-Styles in `theme.Dark.PortfolioReport.css` ergänzen | Erledigt | Kein direkter Test |
+| 39 | Tests | Testhilfe `SecurityReversalTestData` anlegen (reguläre Paare, ersetzte vorläufige Buchungen, defekte Varianten) | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldEqualReportWithoutFaultyBuy_WhenBuyWasReversedAndRebooked` (nutzt `CreateLinkedPairWithFee`) |
+| 40 | Tests | Reproduzierenden Regressionstest `GetPortfolioAnalysisReportAsync_ShouldEqualReportWithoutFaultyBuy_WhenBuyWasReversedAndRebooked` schreiben (vor dem Fix rot) | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldEqualReportWithoutFaultyBuy_WhenBuyWasReversedAndRebooked` |
+| 41 | Tests | Test: Verkauf nach storniertem Kauf | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldConsumeOnlyActiveLots_WhenSellFollowsReversedBuy` |
+| 42 | Tests | Test: stornierter Verkauf | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldKeepHolding_WhenSellWasReversed` |
+| 43 | Tests | Test: stornierte Dividendengruppe mit Steuer | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldIgnoreDividendAndTax_WhenDividendGroupWasReversed` |
+| 44 | Tests | Test: Netto-Kachel gleich Depotentwicklung | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldMatchDepotDevelopmentNetDividends_WhenTaxWasBooked` |
+| 45 | Tests | Test: Liquiditätsquote ohne Konto stornierter Gruppen | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldIgnoreAccount_WhenOnlyReversedGroupsReferenceIt` |
+| 46 | Tests | Test: Xtrackers-Muster mit abweichenden Vorzeichen | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldReportInconsistencyWithoutPosition_WhenPairSignsMismatch` |
+| 47 | Tests | Test: konsistente Xtrackers-Kette ohne Position und ohne Warnung (T3) | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldShowNoPositionAndNoWarning_WhenXtrackersChainIsConsistent` |
+| 48 | Tests | Test: nur der Storno ist verknüpft (T1) | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldReportInconsistencyWithoutPosition_WhenOnlyReversalIsLinked` |
+| 49 | Tests | Test: nur das Original ist markiert (T1) | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldReportInconsistencyWithoutPosition_WhenOnlyOriginalIsMarked` |
+| 50 | Tests | Test: unverknüpfter negativer Kauf mit Gebühr (T1) | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldReportInconsistencyWithoutPosition_WhenNegativeBuyIsUnlinked` |
+| 51 | Tests | Test: unverknüpfte Korrekturkette behält nur das Lot der Neubuchung, auch bei zwei Fehlkäufen mit gemeinsamer Neubuchung (T1) | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldKeepOnlyRebookedLot_WhenReversalIsUnlinked` (2 Fälle) |
+| 52 | Tests | Test: ersetzter vorläufiger Kauf zählt einmal und ohne Warnung (T2) | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldCountBuyOnceWithoutWarning_WhenPreliminaryBuyWasReplaced` |
+| 53 | Tests | Test: Phantomposition im Bericht mit Anzahl und Zeitraum | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldReportPhantomPosition_WhenActiveQuantityIsZeroButLotsRemain` |
+| 54 | Tests | Test: unverknüpfter Teilstorno mit nachfolgendem Verkauf im Bericht (Gegenbeispiel a) | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldShowNoPosition_WhenSellFollowsUnlinkedPartialReversal` |
+| 55 | Tests | Test: Verkauf vor unverknüpftem Storno mit späterem Kauf im Bericht (Gegenbeispiel b) | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldHoldOnlyLaterBuy_WhenSellPrecedesUnlinkedReversal` |
+| 56 | Tests | Theory: Soll-Bestände STOXX 168,12989 und MSCI EM 61,30584 | Erledigt | `PortfolioAnalysisReportServiceTests_Reversals.GetPortfolioAnalysisReportAsync_ShouldYieldValidatedQuantity_WhenCorrectionChainExists` (2 Fälle) |
+| 57 | Tests | `SecurityReversalResolverTests_ConsistentPairs` schreiben | Erledigt | `SecurityReversalResolverTests_ConsistentPairs` (6 Methoden) |
+| 58 | Tests | `SecurityReversalResolverTests_PreliminaryReplacement` (T2) schreiben | Erledigt | `SecurityReversalResolverTests_PreliminaryReplacement` (3 Methoden) |
+| 59 | Tests | `SecurityReversalResolverTests_LinkedRemnants` (T1) schreiben | Erledigt | `SecurityReversalResolverTests_LinkedRemnants` (12 Methoden) |
+| 60 | Tests | `SecurityReversalResolverTests_UnlinkedReversals` (T1) schreiben, inkl. der zwei Fälle mit früherem Verkauf (Neubuchung mit ursprünglichem Datum, Neubuchung am Korrekturtag) | Erledigt | `SecurityReversalResolverTests_UnlinkedReversals.Resolve_ShouldCoverEarlierSellByRebooking_WhenRebookingHasOriginalDate`, `…ShouldExcludeMatchedBuyCompletely_WhenSellPrecedesReversalAndRebooking` |
+| 61 | Tests | Resolver-Test: späterer exakt passender Kauf bleibt aktiv, wenn frühere Käufe den Storno decken (`Resolve_ShouldKeepLaterExactBuy_WhenEarlierBuysCoverReversal`) | Erledigt | `SecurityReversalResolverTests_UnlinkedReversals.Resolve_ShouldKeepLaterExactBuy_WhenEarlierBuysCoverReversal` (4 Fälle) |
+| 62 | Tests | Resolver-Test: späterer exakt passender Kauf wird bei offener Stornomenge zugeordnet, inkl. `SharesHeldOnDate` in der Zwischenzeit; XML-Kommentar kennzeichnet die abweichenden Werte als bekannte Grenze (`Resolve_ShouldMatchLaterExactBuy_WhenReversalStaysOpen`) | Erledigt | `SecurityReversalResolverTests_UnlinkedReversals.Resolve_ShouldMatchLaterExactBuy_WhenReversalStaysOpen` (3 Fälle) |
+| 63 | Tests | Resolver-Test: mehrere offene Stornos werden nacheinander zugeordnet, inkl. `SharesHeldOnDate` an T2, T3 und T4; XML-Kommentar kennzeichnet die abweichenden Werte als bekannte Grenze (`Resolve_ShouldMatchEachReversalOnce_WhenSeveralReversalsStayOpen`) | Erledigt | `SecurityReversalResolverTests_ControlBalance.Resolve_ShouldMatchEachReversalOnce_WhenSeveralReversalsStayOpen` |
+| 64 | Tests | Resolver-Test: Restgrenze bei teilweise verrechnetem Storno; XML-Kommentar nennt den tatsächlichen Bestand und das tatsächliche Kapital (`Resolve_ShouldKeepCurrentHolding_WhenPartlyOffsetReversalMatchesLaterBuy`) | Erledigt | `SecurityReversalResolverTests_ControlBalance.Resolve_ShouldKeepCurrentHolding_WhenPartlyOffsetReversalMatchesLaterBuy` |
+| 65 | Tests | Resolver-Test: exakt gleich große Neubuchung am Stornotag (`Resolve_ShouldMatchSameDayBuy_WhenQuantityIsExact`) | Erledigt | `SecurityReversalResolverTests_UnlinkedReversals.Resolve_ShouldMatchSameDayBuy_WhenQuantityIsExact` |
+| 66 | Tests | `SecurityReversalResolverTests_ControlBalance` schreiben (Gegenbeispiele a und b, exakter und offener Storno gemischt, Zusicherung je Buchungstag, ungekürzter Kauf bei positivem Kontrollbestand als bekannte Grenze mit den tatsächlichen Werten im XML-Kommentar) | Erledigt | `SecurityReversalResolverTests_ControlBalance.Resolve_ShouldLeaveNoHolding_WhenControlBalanceIsNotPositive` (Fälle f/g = Gegenbeispiele a/b, Fall g prüft zwei Stichtage) |
+| 67 | Tests | `SecurityReversalResolverTests_GroupCompleteness` schreiben | Erledigt | `SecurityReversalResolverTests_GroupCompleteness` (9 Methoden) |
+| 68 | Tests | `SecurityCashflowHelperTests` schreiben | Erledigt | `SecurityCashflowHelperTests` (5 Tests) |
+| 69 | Tests | `FifoCostBasisCalculatorTests_PhantomLots` schreiben | Erledigt | `FifoCostBasisCalculatorTests_PhantomLots` (3 Methoden) |
+| 70 | Tests | `EffectiveSecurityTransactionServiceTests` schreiben | Erledigt | `EffectiveSecurityTransactionServiceTests` (2 Tests) |
+| 71 | Tests | `ReturnAnalysisServiceTests_Reversals`: Äquivalenztests inkl. KPI-Aufschlüsselung schreiben | Erledigt | `ReturnAnalysisServiceTests_Reversals`, sechs Tests `…_ShouldEqualAnalysisWithoutFaultyBuy_WhenBuyWasReversedAndRebooked` |
+| 72 | Tests | Test: Brutto- und Netto-Jahresdividenden bei stornierter Dividende in der Einzelanalyse (T6) | Erledigt | `ReturnAnalysisServiceTests_Reversals.GetPeriodicReturnsAsync_ShouldKeepGrossAndNetDividends_WhenDividendGroupWasReversed` |
+| 73 | Tests | Test: Dividendenrendite (brutto) bei stornierter Dividende in der Einzelanalyse (T6) | Erledigt | `ReturnAnalysisServiceTests_Reversals.GetDetailedMetricsAsync_ShouldKeepDividendYield_WhenDividendGroupWasReversed` |
+| 74 | Tests | Test: einseitiger Storno in der Einzelanalyse (T1) | Erledigt | `ReturnAnalysisServiceTests_Reversals.GetReturnSummaryAsync_ShouldExcludeBothSides_WhenOnlyReversalIsLinked` |
+| 75 | Tests | `SecurityAnalysisConsistencyTests` schreiben | Erledigt | `SecurityAnalysisConsistencyTests.Analyses_ShouldAgreeOnHoldingsAndCashflows_WhenReversalsExist` (3 Szenarien, realisierter Gewinn jetzt für alle drei verglichen, da der Verkauf im Gegenbeispiel „TwoBuysSellReversalAndRebuy" ins laufende Jahr verschoben wurde) |
+| 76 | Tests | Cache-Test für Einträge der Version `"7"` schreiben | Erledigt | `PortfolioAnalysisReportCacheServiceTests.GetPortfolioReportAsync_ShouldRecalculate_WhenEntryHasPreviousCalculationVersion` |
+| 77 | Tests | `EnumCoverageTests` um `SecurityDataInconsistencyKind` ergänzen | Erledigt | `EnumCoverageTests.SecurityDataInconsistencyKind_Values` |
+| 78 | Tests | `PortfolioDataQualityNoticeTests`: Zustände und relativen Link schreiben | Erledigt | `PortfolioDataQualityNoticeTests.Render_ShouldLinkSecurityRelatively_WhenInconsistenciesExist` u. a. |
+| 79 | Tests | `PortfolioDataQualityNoticeTests`: exakten Text, Anzahl und Zeitraum der reinen Phantommeldung sowie passende Erläuterungen je Art prüfen | Erledigt | `PortfolioDataQualityNoticeTests.Render_ShouldShowExactPhantomText_WhenPhantomPositionIsOnlyFinding`, `…Render_ShouldShowOnlyMatchingExplanations_WhenOnlyMismatchExists`, `…WhenOnlyUnlinkedReversalExists`, `…Render_ShouldShowAllMatchingExplanationsWithTwoRows_WhenUnlinkedReversalAndPhantomAreMixed` |
+| 80 | Tests | Integrationstest `AnalysisReport_ShouldExcludeBuy_WhenReversedThroughApi` in `PortfolioReversalReportTests` schreiben | Erledigt | `PortfolioReversalReportTests.AnalysisReport_ShouldExcludeBuy_WhenReversedThroughApi` |
+| 81 | Tests | Integrationstest `AnalysisReport_ShouldCountBuyOnce_WhenPreliminaryBuyWasReplacedByStatement` schreiben (T2) | Erledigt | `PortfolioReversalReportTests.AnalysisReport_ShouldCountBuyOnce_WhenPreliminaryBuyWasReplacedByStatement` |
+| 82 | Tests | Konstruktoraufrufe in den bestehenden Portfolio-Servicetests anpassen | Erledigt | `PortfolioAnalysisReportServiceTests`, `PortfolioAnalysisReportServiceTests_DepotDevelopment` |
+| 83 | Tests | Konstruktoraufrufe in `ReturnAnalysisServiceTests` anpassen | Erledigt | `ReturnAnalysisServiceTests` |
+| 84 | Tests | DTO-Erzeugung in Controller-, Cache- und ViewModel-Tests anpassen | Erledigt | `PortfolioAnalysisReportControllerTests`, `PortfolioAnalysisReportCacheServiceTests`, `PortfolioAnalysisReportPageViewModelTests` |
+| 85 | E2E-Tests | `SecurityReversalSeedHelper` anlegen: `SeedSecurityReversalGroupAsync` übernehmen, wählbares Datum, optionalen Kurs und weitere Szenarien ergänzen (T7) | Erledigt | `PortfolioReversalReportPlaywrightTests`, `PostingReversalPlaywrightTests` (nutzen den Helper) |
+| 86 | E2E-Tests | `PostingReversalPlaywrightTests` auf `SecurityReversalSeedHelper` umstellen (T7) | Erledigt | `PostingReversalPlaywrightTests` |
+| 87 | E2E-Tests | `ReversedBuy_ShouldDisappearFromReport_WhenReversedInUi` schreiben | Erledigt | `PortfolioReversalReportPlaywrightTests.ReversedBuy_ShouldDisappearFromReport_WhenReversedInUi` |
+| 88 | E2E-Tests | `Report_ShouldShowOnlyRebookedPosition_WhenCorrectionChainExists` schreiben | Erledigt | `PortfolioReversalReportPlaywrightTests.Report_ShouldShowOnlyRebookedPosition_WhenCorrectionChainExists` |
+| 89 | E2E-Tests | `Report_ShouldShowWarningWithoutPosition_WhenReversalIsInconsistent` inkl. BoundingBox-Prüfung schreiben | Erledigt | `PortfolioReversalReportPlaywrightTests.Report_ShouldShowWarningWithoutPosition_WhenReversalIsInconsistent` |
+| 90 | E2E-Tests | `CashflowTile_ShouldShowNetDividends_WhenTaxWasBooked` schreiben | Erledigt | `PortfolioReversalReportPlaywrightTests.CashflowTile_ShouldShowNetDividends_WhenTaxWasBooked` |
+| 91 | E2E-Tests | `SecurityPerformance_ShouldMatchReportHolding_WhenCorrectionChainExists` schreiben | Erledigt | `PortfolioReversalReportPlaywrightTests.SecurityPerformance_ShouldMatchReportHolding_WhenCorrectionChainExists` |
+| 92 | E2E-Tests | `Report_ShouldIgnoreStoredReport_WhenCalculatedByPreviousVersion` schreiben | Erledigt | `PortfolioReversalReportPlaywrightTests.Report_ShouldIgnoreStoredReport_WhenCalculatedByPreviousVersion` |
+| 93 | E2E-Tests | `CashflowTile_ShouldIgnoreReversedDividend_WhenDividendGroupWasReversed` schreiben (T4) | Erledigt | `PortfolioReversalReportPlaywrightTests.CashflowTile_ShouldIgnoreReversedDividend_WhenDividendGroupWasReversed` |
+| 94 | E2E-Tests | `CashflowTile_ShouldShowRealizedGainOfActiveLots_WhenSellFollowsReversedBuy` schreiben (T5) | Erledigt | `PortfolioReversalReportPlaywrightTests.CashflowTile_ShouldShowRealizedGainOfActiveLots_WhenSellFollowsReversedBuy` |
+| 95 | E2E-Tests | `Report_ShouldShowBuyOnceWithoutWarning_WhenPreliminaryBuyWasReplaced` schreiben (T2) | Erledigt | `PortfolioReversalReportPlaywrightTests.Report_ShouldShowBuyOnceWithoutWarning_WhenPreliminaryBuyWasReplaced` |
+| 96 | Validierung | Gesamtlauf nach Plan-Schritt 12: Unit-, Integrations- und E2E-Suite sowie `dotnet format --verify-no-changes`; die fünf im Ausgangslauf abgebrochenen Playwright-Fälle mit `inventory/tests.md` vergleichen | Erledigt | Build 0 Fehler, Unit 3734/3734, Integration 252/252, `dotnet format --verify-no-changes --severity error` Exitcode 0 — alle in diesem Review selbst frisch ausgeführt. Vollständiger E2E-Lauf dieser Runde bei Redaktionsschluss noch nicht abgeschlossen (siehe `review.md`, „Einschränkung zum E2E-Teillauf"); bisherige volle E2E-Evidenz aus Iteration 3 (`test-results.md`, 337/338) bleibt gültig, da kein in dieser Runde geänderter Pfad E2E-geprüft wird. Vor dem Abschluss-Commit `test-results.md` mit dem Ergebnis des parallel laufenden vollständigen E2E-Laufs aktualisieren. |

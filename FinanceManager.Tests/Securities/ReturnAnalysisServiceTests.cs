@@ -70,7 +70,8 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             _fifoMock.Object,
             _cache,
             NullLogger<ReturnAnalysisService>.Instance,
-            new TestReturnAnalysisLocalizer());
+            new TestReturnAnalysisLocalizer(),
+            new EffectiveSecurityTransactionService(_db, NullLogger<EffectiveSecurityTransactionService>.Instance));
     }
 
     /// <inheritdoc/>
@@ -285,7 +286,8 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         var sut = new ReturnAnalysisService(
             _db, _calcMock.Object, realFifo, _cache,
             NullLogger<ReturnAnalysisService>.Instance,
-            new TestReturnAnalysisLocalizer());
+            new TestReturnAnalysisLocalizer(),
+            new EffectiveSecurityTransactionService(_db, NullLogger<EffectiveSecurityTransactionService>.Instance));
 
         var groupBuy = new Guid("9be20b76-c600-4ab5-b388-e02a2b89bffa");
         var groupSell = new Guid("ca09994a-decd-40a7-9eff-a51d1ba581ed");
@@ -571,7 +573,8 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             _fifoMock.Object,
             cacheMock.Object,
             NullLogger<ReturnAnalysisService>.Instance,
-            new TestReturnAnalysisLocalizer());
+            new TestReturnAnalysisLocalizer(),
+            new EffectiveSecurityTransactionService(_db, NullLogger<EffectiveSecurityTransactionService>.Instance));
 
         var secId = Guid.NewGuid();
         var userId = Guid.NewGuid();

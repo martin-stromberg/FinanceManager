@@ -42,7 +42,8 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
             new PortfolioRiskDto(null, null, null, null, null),
             new PortfolioDepotDevelopmentDto([]),
             generatedUtc,
-            validUntilUtc);
+            validUntilUtc,
+            new PortfolioDataQualityDto([], []));
 
     /// <summary>
     /// Verifies that a second request within the same cache validity window returns the previously
@@ -96,6 +97,42 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
 
         Assert.Equal(999m, result.Structure.TotalMarketValue);
         _serviceMock.Verify(s => s.GetPortfolioAnalysisReportAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Regression guard for Issue #740: a cache entry written under the previous calculation
+    /// version ("7", before reversal resolution) must be treated as a miss and recalculated, with
+    /// the new entry stamped with the current version ("8") so it is not silently reused again.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioReportAsync_ShouldRecalculate_WhenEntryHasPreviousCalculationVersion()
+    {
+        var userId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        var validUntil = PortfolioAnalysisReportService.EndOfMonthUtc(now);
+
+        var entry = new Domain.Reports.ReportCacheEntry(
+            userId,
+            $"portfolio-analysis-report-{userId:N}",
+            System.Text.Json.JsonSerializer.Serialize(CreateReport(500m, now, validUntil)),
+            parameter: "7",
+            needsRefresh: false,
+            cacheValidUntilUtc: validUntil);
+        _db.ReportCacheEntries.Add(entry);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var freshReport = CreateReport(999m, now, validUntil);
+        _serviceMock.Setup(s => s.GetPortfolioAnalysisReportAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(freshReport);
+
+        var result = await _sut.GetPortfolioReportAsync(userId, CancellationToken.None);
+
+        Assert.Equal(999m, result.Structure.TotalMarketValue);
+        _serviceMock.Verify(s => s.GetPortfolioAnalysisReportAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
+
+        var storedEntry = await _db.ReportCacheEntries.AsNoTracking()
+            .SingleAsync(e => e.OwnerUserId == userId, TestContext.Current.CancellationToken);
+        Assert.Equal("8", storedEntry.Parameter);
     }
 
     /// <summary>

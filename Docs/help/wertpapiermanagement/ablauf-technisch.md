@@ -35,17 +35,24 @@ Beteiligte Komponenten:
 
 - Ist ein Eintrag vorhanden, `NeedsRefresh == false`,
   `CacheValidUntilUtc >= DateTime.UtcNow` und
-  `entry.Parameter == CacheSchemaVersion` (aktuell `"6"`), wird der
-  gecachte, als JSON gespeicherte `PortfolioAnalysisReportDto`
-  deserialisiert und zurückgegeben. Ein abweichender `Parameter`-Wert
-  gilt als Cache-Miss — so werden Einträge verworfen, die unter einer
-  älteren DTO-Form serialisiert wurden.
+  `entry.Parameter == CacheSchemaVersion` (aktuell `"8"`, zuletzt angehoben
+  mit der Storno-Elimination aus Issue #740), wird der gecachte, als JSON
+  gespeicherte `PortfolioAnalysisReportDto` deserialisiert und zurückgegeben.
+  Ein abweichender `Parameter`-Wert gilt als Cache-Miss — so werden Einträge
+  verworfen, die unter einer älteren DTO-Form oder einem älteren
+  Berechnungsstand serialisiert wurden.
 - Andernfalls berechnet `PortfolioAnalysisReportService.GetPortfolioAnalysisReportAsync`
   den Bericht neu:
   - `LoadPositionsAsync` lädt alle `Security`-Datensätze des Benutzers samt
-    `Region`, `Sector`, `CategoryId`, dazu alle `Posting`-Datensätze mit
-    gesetztem `SecuritySubType` und alle `SecurityPrice`-Datensätze; pro
-    Wertpapier wird `IFifoCostBasisCalculator.Calculate` aufgerufen.
+    `Region`, `Sector`, `CategoryId` sowie alle `SecurityPrice`-Datensätze.
+    Die Wertpapierbuchungen selbst bezieht es nicht mehr direkt, sondern über
+    `IEffectiveSecurityTransactionService.LoadAsync`, das je Wertpapier
+    `SecurityReversalResolver.Resolve` anwendet (siehe Abschnitt
+    „Storno-Elimination und Datenqualitätshinweis" unten) und eine bereits um
+    konsistente Storno-Paare bereinigte Buchungsbasis liefert. Pro Wertpapier
+    wird `IFifoCostBasisCalculator.Calculate` auf dieser Basis aufgerufen;
+    liefert es `HasPhantomLots == true`, entsteht für dieses Wertpapier keine
+    Position (siehe unten).
   - `BuildStructure` summiert Marktwert (`TotalSharesHeld * CurrentPrice`) und
     investiertes Kapital (`TotalCostBasis - StandaloneFeeTotal`) je Position,
     gruppiert nach Kategorie/Region/Sektor (fehlende Werte werden als
@@ -58,8 +65,10 @@ Beteiligte Komponenten:
     Modified-Dietz-Periodenrendite (`ComputePeriodMetrics`) und verkettet die
     Jahreswerte über `IReturnCalculationService.CalculateTwr` zur
     Gesamtrendite seit Beginn.
-  - `BuildCashflow` summiert Käufe/Verkäufe/Dividenden des laufenden Jahres
-    sowie realisierte Gewinne (Differenz der FIFO-Ergebnisse mit/ohne
+  - `BuildCashflow` summiert Käufe/Verkäufe des laufenden Jahres sowie
+    Netto-Dividenden (`SecurityCashflowHelper.NetDividends`: Dividenden
+    abzüglich aller Steuern des Jahres, seit Issue #740 statt brutto) sowie
+    realisierte Gewinne (Differenz der FIFO-Ergebnisse mit/ohne
     Transaktionen vor Jahresbeginn).
   - `BuildDepotDevelopment` erzeugt je Kalenderjahr vom ersten
     Transaktionsjahr bis zum letzten Serienjahr eine
@@ -86,24 +95,82 @@ Beteiligte Komponenten:
 Beteiligte Komponenten:
 - `PortfolioAnalysisReportCacheService.GetPortfolioReportAsync`
 - `PortfolioAnalysisReportService.GetPortfolioAnalysisReportAsync`, `LoadPositionsAsync`, `BuildStructure`, `BuildPerformance`, `BuildCashflow`, `BuildDepotDevelopment`, `GetSeriesYearRange`, `GetYearReferenceDate`, `GetPortfolioValueOnDate`
+- `IEffectiveSecurityTransactionService.LoadAsync`, `SecurityReversalResolver.Resolve`
 - `IFifoCostBasisCalculator.Calculate`, `IReturnCalculationService.CalculateTwr`
 - `SecurityValuationHelper.SharesHeldOnDate`, `SecurityValuationHelper.LatestPriceOnOrBefore`
+- `SecurityCashflowHelper.NetDividends` (Kachel „Netto-Dividenden")
+
+### 2a. Storno-Elimination und Datenqualitätshinweis (Issue #740)
+
+`EffectiveSecurityTransactionService.LoadAsync` lädt für einen Benutzer
+(optional eingeschränkt auf ein Wertpapier) alle Postings mit gesetztem
+`SecuritySubType` über den Join auf `Securities`, gefiltert auf
+`OwnerUserId`, lesend mit `AsNoTracking`. Je Wertpapier übergibt der Dienst
+die Buchungen als `SecurityPostingSnapshot`-Liste (inklusive beider
+Storno-Verweise und `IsPreliminary`) an `SecurityReversalResolver.Resolve`,
+eine reine, datenbankfreie Regel:
+
+1. Vollständig konsistente Storno-Paare (gegenseitiger Verweis, gleicher
+   `SecuritySubType`, exakt negierter Betrag und exakt negierte Menge, oder
+   das engere Kriterium einer durch einen echten Kontoauszug ersetzten
+   vorläufigen Buchung) werden eliminiert und je Subtyp gezählt.
+2. Übrige Buchungen mit einseitiger oder widersprüchlicher Verknüpfung werden
+   samt ihrem Gegenstück ausgeschlossen.
+3. Storno-Käufe mit negativer Menge ohne verwertbare Verknüpfung werden über
+   eine feste, zeitlich geordnete Regel einem Kauf mit exakt entgegengesetzter
+   Menge zugeordnet (zuerst ein Kauf am oder vor dem Stornodatum).
+4. Ein tagesgenauer Bestandsabgleich entfernt oder kürzt Käufe, deren Lots
+   sonst eine Phantomposition ergäben, und ordnet dafür nötigenfalls einen
+   später gebuchten Kauf zu.
+5. Gebühren und Steuern einer Gruppe, deren Hauptbuchung eliminiert oder
+   ausgeschlossen ist, werden ebenfalls ausgeschlossen.
+
+Das Ergebnis (`EffectiveSecurityTransactions`) enthält die aktiven Buchungen
+(gekürzte Käufe mit verbleibender Menge), die Paaranzahl je Subtyp und die
+verbleibenden Inkonsistenzen (`SecurityPostingInconsistency`,
+`SecurityDataInconsistencyKind`). `PortfolioAnalysisReportService` sammelt
+diese je Wertpapier in `CollectDataQuality`, ergänzt dabei
+`SecurityDataInconsistencyKind.PhantomPosition` aus
+`FifoCostBasisResult.DiscardedLots`, und verdichtet alles in
+`BuildDataQuality` zu `PortfolioDataQualityDto`
+(`PortfolioEliminatedReversalCountDto`, `PortfolioDataInconsistencyDto`) im
+Antwort-DTO.
+
+Beteiligte Komponenten:
+- `EffectiveSecurityTransactionService.LoadAsync`, `SecurityReversalResolver.Resolve`
+- `PortfolioAnalysisReportService.CollectDataQuality`, `BuildDataQuality`
+- `FifoCostBasisCalculator.Calculate` (`DiscardedLots`, `HasPhantomLots`)
+
+Dieselbe Basis bezieht `ReturnAnalysisService.LoadPostingsAsync` für die
+Einzelwertpapier-Renditeanalyse; die Diagnose wird dort jedoch nicht
+angezeigt (sie ist dem Depot-Analysebericht vorbehalten).
 
 ### 3. Kacheln rendern
 
-`PortfolioAnalysisReportPage.razor` iteriert `CurrentConfiguration.TileOrder`,
-gefiltert auf `ActiveTileIds`, und rendert je `PortfolioTileId` die passende
-Kachel-Komponente: `PortfolioStructureCard`, `PortfolioPerformanceCard`,
-`PortfolioCashflowCard`, `PortfolioDepotDevelopmentCard` bzw.
-`PortfolioRiskCard`. Jede Kachel bettet ihren Inhalt in die generische
-`PortfolioKpiCard` (Titel + Body) ein.
+Oberhalb des Kachelrasters rendert `PortfolioAnalysisReportPage.razor` die
+Komponente `PortfolioDataQualityNotice` mit `PortfolioAnalysisReportDto.DataQuality`.
+Sind sowohl `EliminatedPairs` als auch `Inconsistencies` leer, rendert die
+Komponente nichts. Sonst zeigt sie bei vorhandenen `EliminatedPairs` eine
+neutrale Infozeile mit Anzahl je Buchungsart und bei vorhandenen
+`Inconsistencies` zusätzlich eine Warnung mit einer Tabellenzeile je
+Wertpapier und Inkonsistenzart (Spalten Wertpapier, Art, Anzahl Buchungen,
+Zeitraum); der Wertpapiername verlinkt relativ auf `card/securities/{id}`.
+Ein `KpiInfoButton` zeigt die zu den vorhandenen Arten passenden
+Erläuterungstexte.
+
+`PortfolioAnalysisReportPage.razor` iteriert anschließend
+`CurrentConfiguration.TileOrder`, gefiltert auf `ActiveTileIds`, und rendert
+je `PortfolioTileId` die passende Kachel-Komponente: `PortfolioStructureCard`,
+`PortfolioPerformanceCard`, `PortfolioCashflowCard`,
+`PortfolioDepotDevelopmentCard` bzw. `PortfolioRiskCard`. Jede Kachel bettet
+ihren Inhalt in die generische `PortfolioKpiCard` (Titel + Body) ein.
 
 Für die visuelle Darstellung nutzen die Kacheln drei generische
 Diagramm-Komponenten aus `FinanceManager.Web/Components/Shared/`:
 - `DonutChart` (Ringdiagramm mit Legende und Zentrumswert) — Asset Allocation
   in `PortfolioStructureCard`.
 - `MiniBarChart` (kompaktes Balkendiagramm) — jährliche Renditen in
-  `PortfolioPerformanceCard` sowie Netto-Einzahlungen/Dividenden/realisierte
+  `PortfolioPerformanceCard` sowie Netto-Einzahlungen/Netto-Dividenden/realisierte
   Gewinne in `PortfolioCashflowCard`.
 - `PortfolioBarLineChart` (kombiniertes SVG-Linien-/Balkendiagramm mit
   getrennt skalierten Serien — die Linie nutzt die volle Zeichenhöhe, die
