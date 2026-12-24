@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -347,6 +347,138 @@ namespace FinanceManager.Tests.Infrastructure
             Assert.NotEqual(contactId, contact.Id);
             var fav = db.ReportFavorites.Single();
             Assert.Equivalent(new[] { contact.Id }, fav.GetFilters().ContactIds, strict: true);
+        }
+
+        /// <summary>
+        /// Verifies that posting <c>GroupId</c> values are remapped per import just like every entity id:
+        /// group members of the same backup group keep sharing one fresh group id, but the fresh id
+        /// differs from the backup id, and two independent imports of the same backup never form a
+        /// shared posting group. Without the remapping, identical backups imported by different users
+        /// would form cross-tenant posting groups, and a group is always reversed as a whole.
+        /// </summary>
+        [Fact]
+        public async Task ImportAsync_RemapsPostingGroupIdsPerImport()
+        {
+            // Arrange
+            var conn = new SqliteConnection("DataSource=:memory:");
+            conn.Open();
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options;
+            await using var db = new AppDbContext(options);
+            db.Database.EnsureCreated();
+
+            var contactId = Guid.NewGuid();
+            var backupGroupId = Guid.NewGuid();
+
+            object BuildPayload() => new
+            {
+                Contacts = new[]
+                {
+                    new
+                    {
+                        Id = contactId,
+                        OwnerUserId = Guid.NewGuid(),
+                        Name = "Alice",
+                        Type = 2,
+                        CategoryId = (Guid?)null,
+                        Description = (string?)null,
+                        IsPaymentIntermediary = false,
+                        SymbolAttachmentId = (Guid?)null
+                    }
+                },
+                Postings = new[]
+                {
+                    new
+                    {
+                        Id = Guid.NewGuid(),
+                        SourceId = Guid.NewGuid(),
+                        Kind = 1,
+                        AccountId = (Guid?)null,
+                        ContactId = (Guid?)contactId,
+                        SavingsPlanId = (Guid?)null,
+                        SecurityId = (Guid?)null,
+                        BookingDate = new DateTime(2025, 1, 15),
+                        ValutaDate = new DateTime(2025, 1, 15),
+                        Amount = 100m,
+                        OriginalAmount = (decimal?)null,
+                        Subject = (string?)"A",
+                        RecipientName = (string?)null,
+                        Description = (string?)null,
+                        SecuritySubType = (int?)null,
+                        Quantity = (decimal?)null,
+                        GroupId = (Guid?)backupGroupId,
+                        ParentId = (Guid?)null,
+                        LinkedPostingId = (Guid?)null,
+                        ReversedByPostingId = (Guid?)null,
+                        ReversalForPostingId = (Guid?)null,
+                        ReversedByUserId = (Guid?)null,
+                        ReversedAtUtc = (DateTime?)null,
+                        IsPreliminary = false,
+                        SavingsPlanSubType = (int?)null
+                    },
+                    new
+                    {
+                        Id = Guid.NewGuid(),
+                        SourceId = Guid.NewGuid(),
+                        Kind = 1,
+                        AccountId = (Guid?)null,
+                        ContactId = (Guid?)contactId,
+                        SavingsPlanId = (Guid?)null,
+                        SecurityId = (Guid?)null,
+                        BookingDate = new DateTime(2025, 1, 15),
+                        ValutaDate = new DateTime(2025, 1, 15),
+                        Amount = -100m,
+                        OriginalAmount = (decimal?)null,
+                        Subject = (string?)"B",
+                        RecipientName = (string?)null,
+                        Description = (string?)null,
+                        SecuritySubType = (int?)null,
+                        Quantity = (decimal?)null,
+                        GroupId = (Guid?)backupGroupId,
+                        ParentId = (Guid?)null,
+                        LinkedPostingId = (Guid?)null,
+                        ReversedByPostingId = (Guid?)null,
+                        ReversalForPostingId = (Guid?)null,
+                        ReversedByUserId = (Guid?)null,
+                        ReversedAtUtc = (DateTime?)null,
+                        IsPreliminary = false,
+                        SavingsPlanSubType = (int?)null
+                    }
+                }
+            };
+
+            async Task ImportOnceAsync(Guid userId)
+            {
+                var dataJson = JsonSerializer.Serialize(BuildPayload(), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                var fullJson = "{\"Type\":\"Backup\",\"Version\":3}" + "\n" + dataJson;
+                using var stream = new MemoryStream(Encoding.UTF8.GetBytes(fullJson));
+                var statementDraftMock = new Mock<IStatementDraftService>();
+                var aggregateMock = new Mock<IPostingAggregateService>();
+                aggregateMock
+                    .Setup(x => x.RebuildForUserAsync(It.IsAny<Guid>(), It.IsAny<Action<int, int>>(), It.IsAny<CancellationToken>()))
+                    .Returns(Task.CompletedTask);
+                var svc = new global::SetupImportService(
+                    db,
+                    statementDraftMock.Object,
+                    aggregateMock.Object,
+                    NullLogger<global::SetupImportService>.Instance);
+                await svc.ImportAsync(userId, stream, replaceExisting: false, CancellationToken.None);
+            }
+
+            // Act – two users import the identical backup
+            var firstUserId = Guid.NewGuid();
+            var secondUserId = Guid.NewGuid();
+            await ImportOnceAsync(firstUserId);
+            await ImportOnceAsync(secondUserId);
+
+            // Assert
+            var postings = db.Postings.ToList();
+            Assert.Equal(4, postings.Count);
+            // each import forms exactly one group of two members — two imports never share a group
+            var groups = postings.GroupBy(p => p.GroupId).ToList();
+            Assert.Equal(2, groups.Count);
+            Assert.All(groups, g => Assert.Equal(2, g.Count()));
+            // the fresh group ids never equal the backup group id
+            Assert.All(groups, g => Assert.NotEqual(backupGroupId, g.Key));
         }
     }
 }

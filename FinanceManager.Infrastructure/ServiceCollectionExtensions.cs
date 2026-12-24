@@ -171,6 +171,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IReturnCalculationService, ReturnCalculationService>();
         services.AddSingleton<IFifoCostBasisCalculator, FifoCostBasisCalculator>();
         services.AddSingleton<IReturnAnalysisCache, MemoryReturnAnalysisCache>();
+        services.AddScoped<IEffectiveSecurityTransactionService, FinanceManager.Infrastructure.Securities.ReturnAnalysis.EffectiveSecurityTransactionService>();
 
         // Portfolio analysis report services
         services.AddScoped<IPortfolioAnalysisReportService, PortfolioAnalysisReportService>();

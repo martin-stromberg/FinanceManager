@@ -4,6 +4,7 @@ using FinanceManager.Application.Attachments; // added
 using FinanceManager.Application.Budget;
 using FinanceManager.Application.Contacts;
 using FinanceManager.Application.Portfolio;
+using FinanceManager.Application.Securities.ReturnAnalysis;
 using FinanceManager.Application.Statements;
 using FinanceManager.Domain.Accounts; // added for Account type
 using FinanceManager.Domain.Attachments; // added
@@ -39,6 +40,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
     private readonly IAttachmentService? _attachments; // optional to keep compatibility with tests
     private readonly IReportCacheService? _reportCacheService;
     private readonly IPortfolioAnalysisReportCacheService? _portfolioAnalysisReportCacheService;
+    private readonly IReturnAnalysisService? _returnAnalysisService;
     private readonly IBudgetImpactEvaluationService? _budgetImpactEvaluationService;
     private readonly IKnownContactCatalog? _knownContactCatalog;
     // no-op
@@ -106,6 +108,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
     /// <param name="budgetImpactEvaluationService">Optional service used to evaluate how committed postings affect budget purposes.</param>
     /// <param name="knownContactCatalog">Optional catalog used to suggest known contacts during classification.</param>
     /// <param name="portfolioAnalysisReportCacheService">Optional portfolio analysis report cache invalidated when postings affecting a security are created.</param>
+    /// <param name="returnAnalysisService">Optional return analysis service used to invalidate security-specific statistic caches after successful booking.</param>
     public StatementDraftService(
         AppDbContext db,
         IPostingAggregateService aggregateService,
@@ -117,7 +120,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
         IReportCacheService? reportCacheService = null,
         IBudgetImpactEvaluationService? budgetImpactEvaluationService = null,
         IKnownContactCatalog? knownContactCatalog = null,
-        IPortfolioAnalysisReportCacheService? portfolioAnalysisReportCacheService = null)
+        IPortfolioAnalysisReportCacheService? portfolioAnalysisReportCacheService = null,
+        IReturnAnalysisService? returnAnalysisService = null)
     {
         _db = db;
         _aggregateService = aggregateService;
@@ -127,6 +131,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         _attachments = attachments;
         _reportCacheService = reportCacheService;
         _portfolioAnalysisReportCacheService = portfolioAnalysisReportCacheService;
+        _returnAnalysisService = returnAnalysisService;
         _budgetImpactEvaluationService = budgetImpactEvaluationService;
         _knownContactCatalog = knownContactCatalog;
         // localization not required in constructor
@@ -156,6 +161,25 @@ public sealed partial class StatementDraftService : IStatementDraftService
         var periodTo = bookingDate >= valutaDate ? bookingDate : valutaDate;
 
         await _reportCacheService.MarkBudgetReportCacheEntriesForUpdateAsync(periodFrom, periodTo, ct);
+    }
+
+    /// <summary>
+    /// Invalidates the per-security return-analysis cache for each collected security of a successful booking
+    /// operation, selectively per security and owner. No-op when the optional dependency is not registered or
+    /// no security postings were affected; the user-wide reset is deliberately not used here.
+    /// </summary>
+    /// <param name="ownerUserId">Owner user identifier from the server-side booking call.</param>
+    /// <param name="securityIds">Deduplicated security identifiers affected by the booking operation.</param>
+    private async Task InvalidateReturnAnalysisCachesAfterBookingAsync(Guid ownerUserId, IEnumerable<Guid> securityIds)
+    {
+        if (_returnAnalysisService == null)
+        {
+            return;
+        }
+        foreach (var securityId in securityIds)
+        {
+            await _returnAnalysisService.InvalidateCacheAsync(securityId, ownerUserId);
+        }
     }
 
     private async Task InvalidatePortfolioAnalysisReportCacheAfterBookingAsync(
@@ -203,7 +227,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
         var entry = draft.Entries.FirstOrDefault(e => e.Id == entryId);
         if (entry == null) { return null; }
 
-        // Contact
+        // Contact — a changed non-empty contact id counts as an explicit (manual) user choice;
+        // an unchanged id keeps its previous provenance via the entity rule.
         if (request.ContactId == null)
         {
             entry.ClearContact();
@@ -212,7 +237,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         {
             bool exists = await _db.Contacts.AsNoTracking().AnyAsync(c => c.Id == request.ContactId && c.OwnerUserId == ownerUserId, ct);
             if (!exists) { return null; }
-            entry.MarkAccounted(request.ContactId.Value);
+            entry.MarkAccounted(request.ContactId.Value, manual: entry.ContactId != request.ContactId.Value);
         }
 
         // Cost neutral
@@ -352,7 +377,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
             entry.SecurityFeeAmount,
             entry.SecurityTaxAmount,
             entry.PostingType,
-            entry.IsPostingTypeManual);
+            entry.IsPostingTypeManual,
+            entry.IsContactManual);
     }
 
     /// <summary>
@@ -1232,7 +1258,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
                     e.SecurityFeeAmount,
                     e.SecurityTaxAmount,
                     e.PostingType,
-                    e.IsPostingTypeManual)).ToList());
+                    e.IsPostingTypeManual,
+                    e.IsContactManual)).ToList());
 
             result.Add(dto);
         }
@@ -1390,6 +1417,97 @@ public sealed partial class StatementDraftService : IStatementDraftService
         if (draftEntry is null)
             return null;
         return Map(draftEntry);
+    }
+
+    /// <summary>
+    /// Read-only determination of the current ambiguity contact candidates of an owner-scoped draft entry.
+    /// Computes the same central matcher decision as the classification pipeline without mutating any data.
+    /// </summary>
+    /// <param name="draftId">The draft id.</param>
+    /// <param name="entryId">The entry id.</param>
+    /// <param name="ownerUserId">The owner user id.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The ambiguity candidates; an empty list when there is no current ambiguity or the entry was not found.</returns>
+    public async Task<IReadOnlyList<FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto>> GetEntryContactCandidatesAsync(Guid draftId, Guid entryId, Guid ownerUserId, CancellationToken ct)
+    {
+        var draft = await _db.StatementDrafts.AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == draftId && d.OwnerUserId == ownerUserId, ct);
+        if (draft is null) { return Array.Empty<FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto>(); }
+        var entry = await _db.StatementDraftEntries.AsNoTracking()
+            .FirstOrDefaultAsync(e => e.DraftId == draftId && e.Id == entryId, ct);
+        if (entry is null) { return Array.Empty<FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto>(); }
+
+        var contacts = await _db.Contacts.AsNoTracking()
+            .Where(c => c.OwnerUserId == ownerUserId)
+            .ToListAsync(ct);
+        var selfContact = contacts.FirstOrDefault(c => c.Type == ContactType.Self);
+        if (selfContact is null)
+        {
+            // Missing master data is no server fault: without a self contact the matcher cannot
+            // resolve the bank/self special rules, so no ambiguity display is required.
+            return Array.Empty<FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto>();
+        }
+        var contactIds = contacts.Select(c => c.Id).ToList();
+        var aliasNames = await _db.AliasNames.AsNoTracking()
+            .Where(a => contactIds.Contains(a.ContactId))
+            .ToListAsync(ct);
+        var aliasLookup = aliasNames
+            .GroupBy(a => a.ContactId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Pattern).ToList());
+
+        Guid? bankContactId = null;
+        if (draft.DetectedAccountId.HasValue)
+        {
+            bankContactId = await _db.Accounts.AsNoTracking()
+                .Where(a => a.Id == draft.DetectedAccountId.Value)
+                .Select(a => a.BankContactId)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        var sources = ContactMatchSource.CreateMany(contacts,
+            c => aliasLookup.TryGetValue(c.Id, out var aliases) ? aliases : null);
+
+        var decision = ContactMatcher.ResolveAssignment(sources, entry.RecipientName, entry.Subject, bankContactId, selfContact.Id);
+        if (decision.Kind is not (ContactAssignmentMatchKind.AmbiguousRecipient or ContactAssignmentMatchKind.AmbiguousPaymentIntermediarySubject))
+        {
+            return Array.Empty<FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto>();
+        }
+        var ambiguityCandidates = decision.AmbiguityCandidates
+            .Where(c => c.ContactId != Guid.Empty && !string.IsNullOrWhiteSpace(c.Name))
+            .ToList();
+        var categoryIds = contacts
+            .Where(c => ambiguityCandidates.Any(x => x.ContactId == c.Id) && c.CategoryId.HasValue)
+            .Select(c => c.CategoryId!.Value)
+            .Distinct()
+            .ToList();
+        var categoryNames = categoryIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : (await _db.ContactCategories.AsNoTracking()
+                // Owner filter is mandatory: Contact.CategoryId is a client-controllable reference,
+                // so a foreign category id can persist at an own contact and must not leak its name here.
+                .Where(cat => categoryIds.Contains(cat.Id) && cat.OwnerUserId == ownerUserId)
+                .ToListAsync(ct))
+                .ToDictionary(cat => cat.Id, cat => cat.Name);
+        return ambiguityCandidates
+            .Select(c =>
+            {
+                var contact = contacts.FirstOrDefault(x => x.Id == c.ContactId);
+                string? categoryName = null;
+                if (contact?.CategoryId is { } categoryId)
+                {
+                    categoryNames.TryGetValue(categoryId, out categoryName);
+                }
+                return new FinanceManager.Shared.Dtos.Contacts.ContactCandidateDto(
+                    c.ContactId,
+                    c.Name,
+                    contact?.Type,
+                    categoryName,
+                    contact?.Description,
+                    c.MatchedByName,
+                    c.MatchedByAlias,
+                    c.MatchedPatterns.ToList());
+            })
+            .ToList();
     }
 
     /// <summary>
@@ -1579,7 +1697,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         {
             bool contactExists = await _db.Contacts.AsNoTracking().AnyAsync(c => c.Id == contactId && c.OwnerUserId == ownerUserId, ct);
             if (!contactExists) { return null; }
-            entry.MarkAccounted(contactId.Value);
+            entry.MarkAccounted(contactId.Value, manual: true);
         }
         await _db.SaveChangesAsync(ct);
         return await GetDraftAsync(draftId, ownerUserId, ct);
@@ -1661,6 +1779,10 @@ public sealed partial class StatementDraftService : IStatementDraftService
 
         if (splitDraftId != null)
         {
+            if (splitDraftId == draftId)
+            {
+                throw new InvalidOperationException("A draft cannot reference itself.");
+            }
             if (entry.ContactId == null)
             {
                 throw new InvalidOperationException("Contact required for split.");
@@ -1683,6 +1805,29 @@ public sealed partial class StatementDraftService : IStatementDraftService
                 if (splitAccount?.Type != AccountType.CreditCard)
                 {
                     throw new InvalidOperationException("Split draft must not have an account assigned.");
+                }
+            }
+            // Upload-group check at assign time, mirroring the validation semantics of
+            // LoadSplitGroupAsync in ValidateCoreAsync: every draft of the same upload group is
+            // part of the split and therefore subject to the same account-type rule — otherwise
+            // the assignment would succeed here and only fail later during validation.
+            if (splitDraft.UploadGroupId != null)
+            {
+                var groupAccountIds = await _db.StatementDrafts.AsNoTracking()
+                    .Where(d => d.OwnerUserId == ownerUserId && d.Status == StatementDraftStatus.Draft)
+                    .Where(d => d.UploadGroupId == splitDraft.UploadGroupId)
+                    .Where(d => d.Id != draft.Id)
+                    .Where(d => d.DetectedAccountId != null)
+                    .Select(d => d.DetectedAccountId!.Value)
+                    .ToListAsync(ct);
+                foreach (var groupAccountId in groupAccountIds)
+                {
+                    var groupAccount = await _db.Accounts.AsNoTracking()
+                        .FirstOrDefaultAsync(a => a.Id == groupAccountId && a.OwnerUserId == ownerUserId, ct);
+                    if (groupAccount?.Type != AccountType.CreditCard)
+                    {
+                        throw new InvalidOperationException("Split draft must not have an account assigned.");
+                    }
                 }
             }
             bool inUse = await _db.StatementDraftEntries.AnyAsync(e => e.SplitDraftId == splitDraftId, ct);
@@ -1762,7 +1907,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
             entry.SecurityFeeAmount,
             entry.SecurityTaxAmount,
             entry.PostingType,
-            entry.IsPostingTypeManual);
+            entry.IsPostingTypeManual,
+            entry.IsContactManual);
     }
 
     /// <summary>
@@ -1895,10 +2041,11 @@ public sealed partial class StatementDraftService : IStatementDraftService
             stack.Remove(id);
             return false;
         }
-        if (DetectCycle(draft.Id))
-        {
-            Add("SPLIT_CYCLE_DETECTED", "Error", "Validation_SPLIT_CYCLE_DETECTED", null, null);
-        }
+        // The draft-wide result is computed up front, but the message is emitted only after the
+        // entry-anchored validation below: when the nested traversal already reported the same cycle
+        // anchored to a concrete entry, the draft-wide message would be a redundant duplicate.
+        var draftWideCycleDetected = DetectCycle(draft.Id);
+        var entryAnchoredCycleReported = false;
 
         async Task<List<StatementDraft>> LoadSplitGroupAsync(StatementDraft rootChild, StatementDraft parent, Guid userId, CancellationToken token)
         {
@@ -1916,33 +2063,67 @@ public sealed partial class StatementDraftService : IStatementDraftService
             return group;
         }
 
+        var accountGraphVisited = new HashSet<Guid> { draft.Id };
+        var accountGraphActive = new HashSet<Guid> { draft.Id };
+        async Task ValidateSplitAccountsAsync(StatementDraftEntry parentEntry)
+        {
+            if (parentEntry.SplitDraftId is not Guid childId) { return; }
+            if (accountGraphActive.Contains(childId))
+            {
+                Add("SPLIT_CYCLE_DETECTED", "Error", "Validation_SPLIT_CYCLE_DETECTED", parentEntry.DraftId, parentEntry.Id);
+                entryAnchoredCycleReported = true;
+                return;
+            }
+            if (!accountGraphVisited.Add(childId)) { return; }
+            var child = await _db.StatementDrafts.Include(d => d.Entries)
+                .FirstOrDefaultAsync(d => d.Id == childId && d.OwnerUserId == ownerUserId, ct);
+            if (child == null)
+            {
+                Add("SPLIT_DRAFT_NOT_FOUND", "Error", "Validation_SPLIT_DRAFT_NOT_FOUND", parentEntry.DraftId, parentEntry.Id);
+                return;
+            }
+            var group = await LoadSplitGroupAsync(child, draft, ownerUserId, ct);
+            foreach (var member in group)
+            {
+                if (member.DetectedAccountId is Guid accountId
+                    && !await _db.Accounts.AsNoTracking().AnyAsync(a => a.Id == accountId && a.OwnerUserId == ownerUserId && a.Type == AccountType.CreditCard, ct))
+                {
+                    Add("SPLIT_DRAFT_HAS_ACCOUNT", "Error", "Validation_SPLIT_DRAFT_HAS_ACCOUNT", parentEntry.DraftId, parentEntry.Id);
+                }
+                // Bind the removal to the addition performed in this frame: when the member is
+                // already active (re-traversed through a nested upload-group expansion), the Add
+                // fails and an unconditional Remove would corrupt the outer frame's active set.
+                var addedToActive = accountGraphActive.Add(member.Id);
+                foreach (var nested in member.Entries.Where(e => e.Status != StatementDraftEntryStatus.AlreadyBooked && e.Status != StatementDraftEntryStatus.Announced))
+                {
+                    await ValidateSplitAccountsAsync(nested);
+                }
+                if (addedToActive)
+                {
+                    accountGraphActive.Remove(member.Id);
+                }
+            }
+        }
+        foreach (var entry in entries)
+        {
+            await ValidateSplitAccountsAsync(entry);
+        }
+        if (draftWideCycleDetected && !entryAnchoredCycleReported)
+        {
+            Add("SPLIT_CYCLE_DETECTED", "Error", "Validation_SPLIT_CYCLE_DETECTED", null, null);
+        }
+
+        var activeSplitBranches = new HashSet<Guid>();
         async Task ValidateSplitBranchAsync(StatementDraftEntry parentEntry, string prefix, CancellationToken token)
         {
-            if (parentEntry.SplitDraftId == null) { return; }
+            if (parentEntry.SplitDraftId == null || !activeSplitBranches.Add(parentEntry.SplitDraftId.Value)) { return; }
             var firstChild = await _db.StatementDrafts.Include(d => d.Entries)
                 .FirstOrDefaultAsync(d => d.Id == parentEntry.SplitDraftId && d.OwnerUserId == ownerUserId, token);
-            if (firstChild == null) { return; }
+            if (firstChild == null) { activeSplitBranches.Remove(parentEntry.SplitDraftId.Value); return; }
             var groupDrafts = await LoadSplitGroupAsync(firstChild, draft, ownerUserId, token);
             var groupEntries = groupDrafts.SelectMany(d => d.Entries)
                 .Where(e => e.Status != StatementDraftEntryStatus.AlreadyBooked)
                 .ToList();
-            var groupAccountIds = groupDrafts
-                .Where(d => d.DetectedAccountId != null)
-                .Select(d => d.DetectedAccountId!.Value)
-                .Distinct()
-                .ToList();
-            if (groupAccountIds.Count > 0)
-            {
-                // Credit-card exemption: a card statement draft may keep its
-                // CreditCard account assignment inside a split group.
-                var nonCardAccountAssigned = await _db.Accounts.AsNoTracking()
-                    .Where(a => groupAccountIds.Contains(a.Id) && a.Type != AccountType.CreditCard)
-                    .AnyAsync(token);
-                if (nonCardAccountAssigned)
-                {
-                    Add("SPLIT_DRAFT_HAS_ACCOUNT", "Error", "Validation_SPLIT_DRAFT_HAS_ACCOUNT", draft.Id, parentEntry.Id, prefix);
-                }
-            }
             var sum = groupEntries.Sum(e => e.Amount);
             if (sum != parentEntry.Amount)
             {
@@ -2028,6 +2209,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
                     }
                 }
             }
+            activeSplitBranches.Remove(parentEntry.SplitDraftId.Value);
         }
 
         foreach (var e in entries)
@@ -2219,7 +2401,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
             var hasPreliminary = await _db.Postings.AsNoTracking().AnyAsync(p => p.AccountId == draft.DetectedAccountId.Value && p.Kind == PostingKind.Bank && p.IsPreliminary && !p.ReversedByPostingId.HasValue, ct);
             if (hasPreliminary)
             {
-                messages.Add(new("PRELIMINARY_POSTINGS_WILL_BE_REVERSED", "Warning", $"Validation_PRELIMINARY_POSTINGS_WILL_BE_REVERSED|/list/postings/account/{draft.DetectedAccountId.Value}", draft.Id, null, "accounts", draft.DetectedAccountId.Value));
+                messages.Add(new("PRELIMINARY_POSTINGS_WILL_BE_REVERSED", "Warning", $"Validation_PRELIMINARY_POSTINGS_WILL_BE_REVERSED|list/postings/account/{draft.DetectedAccountId.Value}", draft.Id, null, "accounts", draft.DetectedAccountId.Value));
             }
         }
         var isValid = messages.All(m => !string.Equals(m.Severity, "Error", StringComparison.OrdinalIgnoreCase));
@@ -2256,19 +2438,25 @@ public sealed partial class StatementDraftService : IStatementDraftService
                 retryable: true);
         }
 
+        var securityIdsToInvalidate = new HashSet<Guid>();
         try
         {
             if (string.Equals(_db.Database.ProviderName, "Microsoft.EntityFrameworkCore.InMemory", StringComparison.Ordinal))
             {
-                return await BookCoreAsync(draftId, entryId, ownerUserId, forceWarnings, ct);
+                var inMemoryResult = await BookCoreAsync(draftId, entryId, ownerUserId, forceWarnings, securityIdsToInvalidate, ct);
+                if (inMemoryResult.Success)
+                {
+                    await InvalidateReturnAnalysisCachesAfterBookingAsync(ownerUserId, securityIdsToInvalidate);
+                }
+                return inMemoryResult;
             }
 
             await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+            BookingResult result;
             try
             {
-                var result = await BookCoreAsync(draftId, entryId, ownerUserId, forceWarnings, ct);
+                result = await BookCoreAsync(draftId, entryId, ownerUserId, forceWarnings, securityIdsToInvalidate, ct);
                 await transaction.CommitAsync(ct);
-                return result;
             }
             catch (Exception ex)
             {
@@ -2276,6 +2464,15 @@ public sealed partial class StatementDraftService : IStatementDraftService
                 _logger.LogError(ex, "Statement booking failed and was rolled back for draft {DraftId}, entry {EntryId}", draftId, entryId);
                 throw;
             }
+
+            // Post-commit cache invalidation: deliberately outside the transaction try/catch, so a failing
+            // cache backend can neither run a rollback against the already committed transaction nor mask
+            // the original error. The booking itself is persistent at this point.
+            if (result.Success)
+            {
+                await InvalidateReturnAnalysisCachesAfterBookingAsync(ownerUserId, securityIdsToInvalidate);
+            }
+            return result;
         }
         finally
         {
@@ -2351,7 +2548,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         await _db.SaveChangesAsync(ct);
     }
 
-    private async Task<BookingResult> BookCoreAsync(Guid draftId, Guid? entryId, Guid ownerUserId, bool forceWarnings, CancellationToken ct)
+    private async Task<BookingResult> BookCoreAsync(Guid draftId, Guid? entryId, Guid ownerUserId, bool forceWarnings, HashSet<Guid> securityIdsToInvalidate, CancellationToken ct)
     {
         var validation = await ValidateCoreAsync(draftId, entryId, ownerUserId, includeBudgetImpact: false, ct);
         var hasErrors = validation.Messages.Any(m => m.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase));
@@ -2389,10 +2586,11 @@ public sealed partial class StatementDraftService : IStatementDraftService
 
         var account = await _db.Accounts.FirstAsync(a => a.Id == draft.DetectedAccountId, ct);
         var self = await _db.Contacts.FirstAsync(c => c.OwnerUserId == ownerUserId && c.Type == ContactType.Self, ct);
-        if (!draft.IsPreliminary)
-        {
-            await ReversePreliminaryPostingsAsync(account.Id, ownerUserId, ct);
-        }
+
+        // The already-booked early-return must run before the preliminary replacement: neither the entries
+        // query nor the SourceId lookup depends on the reversal (reversal postings always carry new random
+        // source ids), and a no-op rebooking must not leave the committed preliminary reversal behind without
+        // its cache invalidation.
         var allEntriesScope = await _db.StatementDraftEntries.Where(e => e.DraftId == draft.Id && (entryId == null || e.Id == entryId)).ToListAsync(ct);
         if (entryId.HasValue && allEntriesScope.Count == 0)
         {
@@ -2406,6 +2604,11 @@ public sealed partial class StatementDraftService : IStatementDraftService
                     "The statement draft entry has already been booked.",
                     retryable: false);
             }
+        }
+
+        if (!draft.IsPreliminary)
+        {
+            await ReversePreliminaryPostingsAsync(account.Id, ownerUserId, securityIdsToInvalidate, ct);
         }
 
         // ignore entries already booked
@@ -2469,6 +2672,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         async Task CreateSecurityPostingsAsync(StatementDraftEntry e, Guid gid, CancellationToken token)
         {
             if (e.SecurityId == null) { return; }
+            securityIdsToInvalidate.Add(e.SecurityId.Value);
             createdPortfolioSecurityPostings = true;
             var fee = Math.Abs(e.SecurityFeeAmount ?? 0m); var tax = Math.Abs(e.SecurityTaxAmount ?? 0m);
             if (e.Amount < 0) { fee = -fee; tax = -tax; }
@@ -2518,7 +2722,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
 
                 // pass valuta date of parent entry as override so child postings get parent's valuta
                 var overrideBookingDate = e.BookingDate;
-                await BookSplitDraftGroupAsync(e.SplitDraftId.Value, ownerUserId, draft.Id, self, account, ct, new HashSet<Guid>(), overrideBookingDate, parentBankId, parentContactId);
+                await BookSplitDraftGroupAsync(e.SplitDraftId.Value, ownerUserId, draft.Id, self, account, ct, new HashSet<Guid>(), overrideBookingDate, parentBankId, parentContactId, securityIdsToInvalidate);
             }
             else
             {
@@ -2753,7 +2957,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         return removed;
     }
 
-    private async Task BookSplitDraftGroupAsync(Guid representativeSplitDraftId, Guid ownerUserId, Guid parentDraftId, Contact self, Account account, CancellationToken ct, HashSet<Guid> visited, DateTime? overrideBookingDate = null, Guid? parentBankPostingId = null, Guid? parentContactPostingId = null)
+    private async Task BookSplitDraftGroupAsync(Guid representativeSplitDraftId, Guid ownerUserId, Guid parentDraftId, Contact self, Account account, CancellationToken ct, HashSet<Guid> visited, DateTime? overrideBookingDate = null, Guid? parentBankPostingId = null, Guid? parentContactPostingId = null, HashSet<Guid>? securityIdsToInvalidate = null)
     {
         if (!visited.Add(representativeSplitDraftId)) { return; }
         var rep = await _db.StatementDrafts.Include(d => d.Entries)
@@ -2813,6 +3017,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
                 async Task CreateSecurityAsync(StatementDraftEntry e, Guid gid, DateTime bookingDate, DateTime valutaDate)
                 {
                     if (e.SecurityId == null) { return; }
+                    securityIdsToInvalidate?.Add(e.SecurityId.Value);
                     var fee = Math.Abs(e.SecurityFeeAmount ?? 0m); var tax = Math.Abs(e.SecurityTaxAmount ?? 0m);
                     if (e.Amount < 0) { fee = -fee; tax = -tax; }
                     var factor = e.SecurityTransactionType switch { SecurityTransactionType.Buy => 1, SecurityTransactionType.Sell => -1, SecurityTransactionType.Dividend => -1, _ => -1 };
@@ -2852,7 +3057,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
                         }
                     }
 
-                    await BookSplitDraftGroupAsync(ce.SplitDraftId.Value, ownerUserId, childDraft.Id, self, account, ct, visited, overrideBookingDate, bankId, contactId);
+                    await BookSplitDraftGroupAsync(ce.SplitDraftId.Value, ownerUserId, childDraft.Id, self, account, ct, visited, overrideBookingDate, bankId, contactId, securityIdsToInvalidate);
                     await MarkReportCacheForEntryAsync(ce, ct);
                 }
                 else
@@ -3057,7 +3262,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
                 entry.SecurityFeeAmount,
                 entry.SecurityTaxAmount,
                 entry.PostingType,
-                entry.IsPostingTypeManual);
+                entry.IsPostingTypeManual,
+                entry.IsContactManual);
         }
 
         entry.ResetOpen();
@@ -3088,7 +3294,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
             entry.SecurityFeeAmount,
             entry.SecurityTaxAmount,
             entry.PostingType,
-            entry.IsPostingTypeManual);
+            entry.IsPostingTypeManual,
+            entry.IsContactManual);
     }
 
     /// <summary>
@@ -3111,5 +3318,25 @@ public sealed partial class StatementDraftService : IStatementDraftService
         await ClassifyInternalAsync(draft, null, ownerUserId, ct);
         await _db.SaveChangesAsync(ct);
         return await GetDraftAsync(draft.Id, ownerUserId, ct);
+    }
+    /// <summary>Returns assignment candidates for an owned parent draft.</summary>
+    /// <param name="draftId">Parent identifier.</param>
+    /// <param name="ownerUserId">Authenticated owner identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Eligible candidates, or null when the parent is not owned.</returns>
+    public async Task<IReadOnlyList<StatementDraftAssignmentCandidateDto>?> GetAssignmentCandidatesAsync(Guid draftId, Guid ownerUserId, CancellationToken ct)
+    {
+        _logger.LogInformation("Loading assignment candidates for draft {DraftId}", draftId);
+        if (!await _db.StatementDrafts.AsNoTracking().AnyAsync(d => d.Id == draftId && d.OwnerUserId == ownerUserId, ct))
+        {
+            return null;
+        }
+        return await _db.StatementDrafts.AsNoTracking()
+            .Where(d => d.OwnerUserId == ownerUserId && d.Id != draftId && d.Status == StatementDraftStatus.Draft)
+            .Where(d => !_db.StatementDraftEntries.Any(e => e.SplitDraftId == d.Id))
+            .Where(d => d.DetectedAccountId == null || _db.Accounts.Any(a => a.Id == d.DetectedAccountId && a.OwnerUserId == ownerUserId && a.Type == AccountType.CreditCard))
+            .OrderBy(d => d.CreatedUtc).ThenBy(d => d.Description).ThenBy(d => d.Id)
+            .Select(d => new StatementDraftAssignmentCandidateDto(d.Id, d.OriginalFileName))
+            .ToListAsync(ct);
     }
 }

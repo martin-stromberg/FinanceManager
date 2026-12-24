@@ -80,6 +80,22 @@
 
 **Umsetzung:** `McpToolSecurityClass`, `IMcpApprovalGate`, `McpApprovalMode`, `AiActionRequest.ParameterSnapshot`.
 
+## Storno-Werkzeuge prüfen zweiphasig und klassifizieren stabil
+
+**Beschreibung:** `fm_posting_reverse` ist eine finale Gruppenoperation und darf deshalb nicht allein auf die zum Genehmigungszeitpunkt geprüfte Lage vertrauen. Das Werkzeug prüft die Stornierbarkeit sowohl beim Einreihen der Anforderung als auch erneut bei der genehmigten Ausführung; beide Phasen verwenden denselben `IPostingReversalService` wie die REST-API und die Oberfläche.
+
+**Bedingungen:**
+- Erforderlicher Scope: `(Buchungen, Löschung)`; `fm_posting_reversal_check` erfordert `(Buchungen, Lesen)`.
+- Die Buchungsgruppe muss fachlich stornierbar sein, einen eindeutig auflösbaren Besitzer haben und eine Bankbuchung mit Konto als Grundlage des Reversal-Entwurfs enthalten.
+
+**Verhalten:**
+- Kontolose Wertpapier-, Kontakt- und Sparplanposten sind zulässige Ziele, weil die Besitzer- und Bankbuchungsprüfung gruppenbasiert erfolgt.
+- Die Validierungsklassifikation von `fm_posting_reverse` basiert auf den maschinenlesbaren `ErrorKinds` des `ReversalValidationDto`, nicht auf dem frei umformulierbaren Fehlertext: `NotFound`/`NotAuthorized` sowie die fail-closed-Fälle `OwnerNotResolvable`/`InconsistentOwners` (nicht verifizierbare Eigentümerschaft) werden als `Err_TargetGone` ohne Existenzoffenbarung und ohne interne Detailtexte behandelt, `AlreadyReversed` als `Err_AlreadyReversed`, übrige fachliche Ablehnungen als `Err_ValidationFailed`.
+- Ändert sich die Lage zwischen Genehmigung und Ausführung, wird die erneute Prüfung wirksam. Wird die Ausführung durch eine `PostingReversalTargetNotVerifiableException` (Existenz oder Besitz sind bei der Ausführung nicht mehr verifizierbar) oder eine bei der Ausführung erkannte `PostingAlreadyReversedException` verhindert, werden zuvor gestufte Audit-Daten verworfen; der Fehler wird als `Err_TargetGone` beziehungsweise `Err_AlreadyReversed` klassifiziert statt als unklassifizierte Ausführungsstörung.
+- `fm_posting_reversal_check` bleibt ein reiner Lesewerkzeugvertrag: Er gibt `found`, `canReverse`, menschenlesbare `errors` und die sichtbaren Gruppenmitglieder zurück; fehlende und fremde Postings werden bewusst gemeinsam als `found: false` normalisiert. Die zusätzlichen `ErrorKinds` des internen DTO werden in dieser Werkzeugantwort derzeit nicht ausgegeben.
+
+**Umsetzung:** `FmPostingReverseHandler.ValidateRequestAsync`/`InvokeAsync`, `FmPostingReverseHandler.ThrowClassified`, `FmPostingReversalCheckHandler.InvokeAsync` und `PostingReversalService`; fachliche Details siehe [Konten und Buchungen — Business Rules](../konten-und-buchungen/business-rules.md).
+
 ## Token-Sicherheit
 
 **Beschreibung:** Das Zugriffstoken ist ein Personal Access Token mit striktem Lebenszyklus; der Klartext wird nie persistiert.
@@ -152,6 +168,41 @@
 - Der Lauf erfolgt periodisch (Standard alle 720 Minuten); die gelöschten Abschnitte bleiben durch `RetentionPurged`-Ankereinträge in der Hash-Kette dokumentiert.
 
 **Umsetzung:** `McpAuditRetentionService`/`McpAuditRetentionExecutor`, `McpOptions.Retention`.
+
+## Kontaktvorschläge folgen der Pipeline-Eindeutigkeit
+
+**Beschreibung:** MCP darf bei mehrdeutiger Kontakterkennung keine automatische Einzelzuordnung suggerieren, die die Oberflächenpipeline selbst nicht vornehmen würde. Analyse- und Kontaktauflösungswerkzeuge verwenden deshalb denselben zentralen `ContactMatcher` wie die Klassifikation.
+
+**Bedingungen:**
+- `fm_statement_draft_analyze` bewertet `RecipientName` im Modus `Recipient` und `Subject` im Modus `PaymentSubject`; die historische Pipeline-Asymmetrie (Umlautumschreibung nur im Recipient-Suchtext) ist dabei verbindlich.
+- Der resolution mode von `fm_contacts_suggest` bewertet den übergebenen `referenceText` im `Recipient`-Modus.
+- Eintrag und Kontakte müssen den üblichen Besitz-, Scope- und Record-Filter-Prüfungen genügen; die Werkzeuge bleiben read-only.
+
+**Verhalten:**
+- Genau ein distinkter Kandidat erzeugt weiterhin einen hochkonfidenten Vorschlag (`fm_statement_draft_analyze`: `kind = "contact"`; `fm_contacts_suggest`: `kind = "resolve_contact"`).
+- Mehrere distinkte Kandidaten erzeugen je Kandidat einen Vorschlag mit `confidence = "low"` und `ambiguous = true`; `fm_statement_draft_analyze` kennzeichnet die Grundlage als `ambiguousRecipient` oder `ambiguousPaymentIntermediarySubject`.
+- Im Mehrdeutigkeitsfall werden kein hochkonfidenter Einzelvorschlag, kein `add_alias`-Vorschlag und kein `new_contact`-/Known-Contact-Vorschlag ausgegeben. Hintergrund: Auch die Pipeline unterdrückt dann das Known-Contact-Auto-Create, damit die erforderliche manuelle Eindeutigkeitsentscheidung nicht über einen MCP-Vorschlag umgangen wird.
+- Sagt die Mehrdeutigkeitsprognose das Entfernen einer vorhandenen nicht manuellen Kontaktzuordnung voraus, wird der effektive Kontakt in der Analyse als leer behandelt; die Daten selbst bleiben unverändert.
+- Manuell geschützte Kontakte (`IsContactManual && ContactId != null`) sind maßgeblich. Der Analyzer überspringt für sie die automatische Kontaktprognose, genau wie die Pipeline die automatische Suche auslässt.
+
+**Umsetzung:** `FmStatementDraftAnalyzeTool` und `FmContactsSuggestTool` über `ContactMatcher.ResolveAssignment`/`FindCandidates`; `McpSuggestionMatching` enthält keine Kontaktmatching-Replik mehr. Die fachlichen Matching-Regeln stehen in [Kontoauszüge und Import — Business Rules](../kontoauszuege-und-import/business-rules.md).
+
+## MCP-gefüllte Kontakte sind reklassifikationsfest
+
+**Beschreibung:** Eine Kontaktlücke, die ein Agent über `fm_statement_draft_complete` bewusst füllt, ist ein expliziter Schreibauftrag und keine Pipeline-Automatik. Sie erhält daher dieselbe manuelle Provenienz wie eine Benutzerauswahl in der Oberfläche.
+
+**Bedingungen:**
+- Der Aufruf besitzt die erforderlichen Schreibrechte und passiert die Vorabvalidierung des Werkzeugs.
+- Das Entry-Item enthält eine `contactId` für eine bislang leere Kontaktzuordnung.
+
+**Verhalten:**
+- Das Werkzeug schreibt über `IStatementDraftService.SaveEntryAllAsync`; die dortige Regel markiert die gefüllte nicht-leere Kontakt-Id als `IsContactManual = true`.
+- Ein unverändert mitgesendeter effektiver Kontakt behält seine bisherige Provenienz, weil der atomare Speicherpfad kein bewusstes erneutes Bestätigen derselben Id erkennen kann.
+- Ein bereits belegter abweichender Kontakt ist für das Completion-Werkzeug keine Lücke: Der Wert wird nicht überschrieben, sondern als `skipped` mit `reason = "alreadySet"` ausgewiesen.
+- Spätere Reklassifikationen überschreiben oder entfernen den so geschützten Kontakt nicht; die Zeile wird mit ihm erneut kontiert.
+- Die Regel gilt nur für die Zuordnung selbst. Bereits gebuchte oder vorgemerkte Entries folgen weiterhin ihren eigenen Pipeline-Sperrregeln.
+
+**Umsetzung:** `FmStatementDraftCompleteTool.ApplyEntryPlanAsync` → `StatementDraftService.SaveEntryAllAsync` → `StatementDraftEntry.MarkAccounted(contactId, manual)`; Details siehe [Kontoauszüge und Import — Business Rules](../kontoauszuege-und-import/business-rules.md).
 
 ## Kreditkarten-Abrechnungen buchen nur indirekt
 

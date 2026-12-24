@@ -1058,10 +1058,8 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
                     {
                         try
                         {
-                            // Load open drafts and filter to those without detected account assignment and not the current draft
-                            var drafts = await ApiClient.StatementDrafts_ListOpenAsync(skip: 0, take: 200, CancellationToken.None);
+                            var drafts = await ApiClient.StatementDrafts_GetAssignmentCandidatesAsync(DraftId, CancellationToken.None);
                             var candidates = drafts?
-                                .Where(d => d.DraftId != DraftId && d.DetectedAccountId == null)
                                 .Select(d => new FinanceManager.Web.ViewModels.Common.BaseViewModel.LookupItem(d.DraftId, d.OriginalFileName))
                                 .ToList() ?? new List<FinanceManager.Web.ViewModels.Common.BaseViewModel.LookupItem>();
 
@@ -1375,5 +1373,81 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
         {
             Loading = false; RaiseStateChanged();
         }
+    }
+
+    /// <summary>
+    /// Returns the entry-specific contact candidates of the loaded detail for the empty contact lookup query.
+    /// Typed queries and entries without candidates delegate to the generic base lookup.
+    /// </summary>
+    /// <param name="field">The card field the lookup is queried for.</param>
+    /// <param name="q">The current query text.</param>
+    /// <param name="skip">Paging offset.</param>
+    /// <param name="take">Paging size.</param>
+    /// <returns>The lookup items.</returns>
+    public override async Task<IReadOnlyList<LookupItem>> QueryLookupAsync(CardField field, string? q, int skip, int take)
+    {
+        if (string.Equals(field.LookupType, "Contact", StringComparison.OrdinalIgnoreCase)
+            && string.IsNullOrWhiteSpace(q)
+            && _entryDetail?.ContactCandidates is { Count: > 0 } candidates)
+        {
+            // The entry-specific candidate set is bounded by the number of matching contacts and
+            // must be offered completely — the scrollable overlay takes care of long lists, so the
+            // generic paging size must not cut off further ambiguous candidates silently.
+            return candidates
+                .Select(c => new LookupItem(c.ContactId, c.Name, Detail: BuildContactCandidateDetail(c)))
+                .ToList();
+        }
+        return await base.QueryLookupAsync(field, q, skip, take);
+    }
+
+    /// <summary>
+    /// Composes the secondary detail line of a contact candidate lookup item from the
+    /// distinguishing candidate metadata: localized contact type, match kind with the matched
+    /// alias patterns, category name and description. Returns <c>null</c> when no detail
+    /// information is available at all.
+    /// </summary>
+    /// <param name="candidate">The contact candidate DTO.</param>
+    /// <returns>The detail line or <c>null</c>.</returns>
+    private string? BuildContactCandidateDetail(ContactCandidateDto candidate)
+    {
+        var parts = new List<string>();
+        if (candidate.Type is { } type)
+        {
+            var raw = type.ToString();
+            var key = $"EnumType_ContactType_{raw}";
+            var localized = Localizer?[key];
+            parts.Add(localized != null && !localized.ResourceNotFound && !string.IsNullOrWhiteSpace(localized.Value)
+                ? localized.Value
+                : raw);
+        }
+        if (candidate.MatchedByName)
+        {
+            var label = Localizer?["Lookup_ContactCandidate_MatchName"];
+            if (label != null && !label.ResourceNotFound && !string.IsNullOrWhiteSpace(label.Value))
+            {
+                parts.Add(label.Value);
+            }
+        }
+        if (candidate.MatchedByAlias)
+        {
+            var patterns = candidate.MatchedPatterns ?? Array.Empty<string>();
+            if (patterns.Count > 0)
+            {
+                var format = Localizer?["Lookup_ContactCandidate_MatchAlias"];
+                if (format != null && !format.ResourceNotFound && !string.IsNullOrWhiteSpace(format.Value))
+                {
+                    parts.Add(string.Format(CultureInfo.CurrentCulture, format.Value, string.Join(", ", patterns)));
+                }
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(candidate.CategoryName))
+        {
+            parts.Add(candidate.CategoryName!);
+        }
+        if (!string.IsNullOrWhiteSpace(candidate.Description))
+        {
+            parts.Add(candidate.Description!);
+        }
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 }

@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
+using FinanceManager.Web.Infrastructure;
 
 namespace FinanceManager.Tests.E2E;
 
@@ -42,9 +43,12 @@ public sealed class SessionExpiryProbe(SessionExpiryWebAppFixture fixture, IPage
     public async Task<ApiObservation> ExpectApiAsync(string path, long afterSequence, Guid userId, int status = 200)
     {
         var deadline = DateTimeOffset.UtcNow.AddSeconds(15);
+        // RequestLoggingMiddleware redacts identifier segments before writing diagnostics, so the
+        // observed paths must be compared against the same privacy-preserving path classes.
+        var expectedPath = DiagnosticPathSanitizer.Sanitize(path);
         while (DateTimeOffset.UtcNow < deadline)
         {
-            var entry = fixture.ReadObservations().Where(e => e.Sequence > afterSequence && e.Path == path)
+            var entry = fixture.ReadObservations().Where(e => e.Sequence > afterSequence && e.Path == expectedPath)
                 .OrderBy(e => e.Sequence).FirstOrDefault();
             if (entry is not null)
             {

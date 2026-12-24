@@ -99,7 +99,7 @@ Identity-`SecurityStamp` des Benutzers gebunden.
 - Bei Überschreitung: HTTP `429` als JSON-`ApiErrorDto` mit `origin = API_Auth` und `Err_LoginRateLimited`; der Request wird vor Modellbindung, Authentifizierung und Passwortprüfung abgelehnt. Die Antwort ist bewusst generisch und zeitlich unbestimmt.
 - Ungültige oder nicht positive Konfigurationswerte gelten als Fehlkonfiguration und verhindern den Betrieb statt das Limit still zu deaktivieren.
 
-**Umsetzung:** `AuthLoginRateLimiterPolicy`, Policy `RateLimitPolicies.AuthLogin`, `[EnableRateLimiting]` auf `AuthController.LoginAsync`, lokalisierbare Fehlermeldung über Controller-Ressourcen und clientseitige Zuordnung in `Login.razor`/`auth.js`.
+**Umsetzung:** `AuthLoginRateLimiterPolicy`, Policy `RateLimitPolicies.AuthLogin`, `[EnableRateLimiting]` auf `AuthController.LoginAsync`, lokalisierbare Fehlermeldung über Controller-Ressourcen und clientseitige Zuordnung in `Login.razor`/`js/auth.js`.
 
 ## Backup-Dateien liegen in benutzerbezogenen Verzeichnissen
 
@@ -351,7 +351,7 @@ oder aus der Profil-API lesen koennen.
 
 ## Benutzer-Backup deckt alle persistierten Benutzerdaten ab
 
-**Beschreibung:** Jedes persistierte Feld muss im Benutzer-Backup enthalten sein, und jede von `ClearUserDataAsync` gelöschte Tabelle muss beim Restore wiederhergestellt werden — andernfalls würde ein Restore Daten vernichten. Die Vollständigkeit gilt als projektweite Invariante (siehe `AGENT.md`).
+**Beschreibung:** Jedes persistierte Feld muss im Benutzer-Backup enthalten sein, und jede von `ClearUserDataAsync` gelöschte Tabelle muss beim Restore wiederhergestellt werden — andernfalls würde ein Restore Daten vernichten. Die Vollständigkeit gilt als projektweite Invariante (siehe `AGENTS.md`).
 
 **Bedingungen:**
 - `BackupService.BuildBackupDataAsync` exportiert alle benutzerbezogenen Sektionen.
@@ -617,7 +617,7 @@ zurueckgeblieben ist.
 - Benutzer nicht gefunden: `404` beziehungsweise `Err_UserNotFound`.
 - Erfolg: `UserManager.ChangePasswordAsync` rotiert den Security Stamp; der Controller stellt über `ReissueAuthCookieAsync` ein neues JWT aus und ersetzt das Cookie `FinanceManager.Auth`, damit die aktuelle Sitzung weiterläuft. JWTs anderer Geräte/Browser werden durch die Stamp-Rotation ungültig.
 
-**Umsetzung:** `UserSettingsController.ChangePasswordAsync`, `UserAuthService.ChangePasswordAsync`, `UserSettingsController.ReissueAuthCookieAsync`, `ChangePassword.razor`.
+**Umsetzung:** `UserSettingsController.ChangePasswordAsync`, `UserAuthService.ChangePasswordAsync`, `UserSettingsController.ReissueAuthCookieAsync`, `ChangePassword.razor`, `fmAuthChangePassword` in `auth.js` (Browser-fetch, damit das ersetzte Auth-Cookie im Browser ankommt).
 
 ## Admin-Passwort-Reset bleibt vom Self-Service unverändert
 

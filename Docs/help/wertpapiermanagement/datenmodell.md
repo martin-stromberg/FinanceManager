@@ -43,7 +43,7 @@ Goldenes-Kreuz-Hinweise auf der Startseite erzeugt werden.
 
 | Eigenschaft | Typ | Beschreibung |
 |-------------|-----|--------------|
-| `CacheValidUntilUtc` | `DateTime?` | Zeitpunkt, bis zu dem der Cache-Eintrag gültig ist (z. B. Monatsende für den Depot-Analysebericht); `null` bedeutet keine zeitliche Begrenzung (bestehendes Verhalten anderer Berichte). Der Depot-Analysebericht wird unter dem Schlüssel `portfolio-analysis-report-{OwnerUserId:N}` abgelegt; `Parameter` trägt dabei die DTO-Schema-Version (`CacheSchemaVersion`, aktuell `"6"`) — abweichende Versionen gelten als Cache-Miss. |
+| `CacheValidUntilUtc` | `DateTime?` | Zeitpunkt, bis zu dem der Cache-Eintrag gültig ist (z. B. Monatsende für den Depot-Analysebericht); `null` bedeutet keine zeitliche Begrenzung (bestehendes Verhalten anderer Berichte). Der Depot-Analysebericht wird unter dem Schlüssel `portfolio-analysis-report-{OwnerUserId:N}` abgelegt; `Parameter` trägt dabei die DTO-Schema-Version (`CacheSchemaVersion`, aktuell `"8"`, zuletzt angehoben mit der Storno-Elimination aus Issue #740) — abweichende Versionen gelten als Cache-Miss. |
 
 ### `SecurityPrice`
 
@@ -93,10 +93,11 @@ unberührt; im Benutzer-Backup wandert sie als optionale Sektion
   `PortfolioAnalysisReportDto`, das als JSON in einem `ReportCacheEntry`
   zwischengespeichert wird.
 - Für die Liquiditätsquote leitet der Depot-Analysebericht Verrechnungskonten
-  aus vorhandenen `Posting.GroupId`-Beziehungen ab: Security-Postings des
-  Benutzers bestimmen relevante Gruppen, Bank-Postings derselben Gruppen
-  liefern die `AccountId`, und die aktuellen Salden dieser Konten werden
-  dedupliziert summiert.
+  aus vorhandenen `Posting.GroupId`-Beziehungen ab: Security-Postings
+  aktiver, nicht vollständig stornierter Buchungsgruppen des Benutzers
+  bestimmen relevante Gruppen, Bank-Postings derselben Gruppen liefern die
+  `AccountId`, und die aktuellen Salden dieser Konten werden dedupliziert
+  summiert.
 - Eine `PortfolioKpiConfiguration` gehört genau einem Benutzer
   (`OwnerUserId` eindeutig) und bestimmt, welche Kacheln im
   Depot-Analysebericht angezeigt werden und in welcher Reihenfolge.

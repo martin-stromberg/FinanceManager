@@ -16,6 +16,7 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
     private readonly AppDbContext _db;
     private readonly IFifoCostBasisCalculator _fifo;
     private readonly IReturnCalculationService _calc;
+    private readonly IEffectiveSecurityTransactionService _effectiveTransactions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PortfolioAnalysisReportService"/> class.
@@ -23,11 +24,17 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
     /// <param name="db">Application database context.</param>
     /// <param name="fifo">FIFO cost basis calculator, reused per-position from the single-security return analysis.</param>
     /// <param name="calc">Pure financial calculation service, reused for chain-linked time-weighted return.</param>
-    public PortfolioAnalysisReportService(AppDbContext db, IFifoCostBasisCalculator fifo, IReturnCalculationService calc)
+    /// <param name="effectiveTransactions">Shared reversal-resolved transaction basis (Issue #740).</param>
+    public PortfolioAnalysisReportService(
+        AppDbContext db,
+        IFifoCostBasisCalculator fifo,
+        IReturnCalculationService calc,
+        IEffectiveSecurityTransactionService effectiveTransactions)
     {
         _db = db;
         _fifo = fifo;
         _calc = calc;
+        _effectiveTransactions = effectiveTransactions;
     }
 
     private const string UncategorizedLabel = "Ohne Kategorie";
@@ -49,8 +56,15 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
     /// <inheritdoc />
     public async Task<PortfolioAnalysisReportDto> GetPortfolioAnalysisReportAsync(Guid ownerUserId, CancellationToken ct)
     {
-        var positions = await LoadPositionsAsync(ownerUserId, ct);
-        var depotCashBalance = await LoadDepotCashBalanceAsync(ownerUserId, ct);
+        var (positions, dataQuality) = await LoadPositionsAsync(ownerUserId, ct);
+
+        var activeGroupIds = positions
+            .SelectMany(p => p.Transactions)
+            .Select(t => t.GroupId)
+            .Where(g => g != Guid.Empty)
+            .Distinct()
+            .ToList();
+        var depotCashBalance = await LoadDepotCashBalanceAsync(ownerUserId, activeGroupIds, ct);
 
         var structure = BuildStructure(positions);
         var performance = BuildPerformance(positions);
@@ -61,7 +75,7 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
         var now = DateTime.UtcNow;
         var validUntil = EndOfMonthUtc(now);
 
-        return new PortfolioAnalysisReportDto(structure, performance, cashflow, risk, depotDevelopment, now, validUntil);
+        return new PortfolioAnalysisReportDto(structure, performance, cashflow, risk, depotDevelopment, now, validUntil, dataQuality);
     }
 
     /// <summary>
@@ -79,7 +93,7 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
     // Data loading
     // ─────────────────────────────────────────────────────────────────────────
 
-    private async Task<List<PositionSnapshot>> LoadPositionsAsync(Guid ownerUserId, CancellationToken ct)
+    private async Task<(List<PositionSnapshot> Positions, PortfolioDataQualityDto DataQuality)> LoadPositionsAsync(Guid ownerUserId, CancellationToken ct)
     {
         var securities = await _db.Securities
             .AsNoTracking()
@@ -87,7 +101,7 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
             .Select(s => new { s.Id, s.Name, s.CategoryId, s.Region, s.Sector })
             .ToListAsync(ct);
 
-        if (securities.Count == 0) { return []; }
+        if (securities.Count == 0) { return ([], new PortfolioDataQualityDto([], [])); }
 
         var categoryNames = await _db.SecurityCategories
             .AsNoTracking()
@@ -96,13 +110,7 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
 
         var securityIds = securities.Select(s => s.Id).ToList();
 
-        var allTransactions = await _db.Postings
-            .AsNoTracking()
-            .Where(p => p.SecurityId != null && securityIds.Contains(p.SecurityId.Value) && p.SecuritySubType != null)
-            .OrderBy(p => p.BookingDate)
-            .ThenBy(p => p.Id)
-            .Select(p => new { p.SecurityId, p.Id, p.BookingDate, Type = p.SecuritySubType!.Value, p.Amount, p.Quantity, p.GroupId })
-            .ToListAsync(ct);
+        var effectiveBySecurity = await _effectiveTransactions.LoadAsync(ownerUserId, securityId: null, ct);
 
         var allPrices = await _db.SecurityPrices
             .AsNoTracking()
@@ -111,55 +119,101 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
             .Select(p => new { p.SecurityId, p.Date, p.Close })
             .ToListAsync(ct);
 
-        var transactionsBySecurity = allTransactions
-            .GroupBy(t => t.SecurityId!.Value)
-            .ToDictionary(g => g.Key, g => g.Select(t => new SecurityTransaction(t.Id, t.BookingDate, t.Type, t.Amount, t.Quantity, t.GroupId)).ToList());
-
         var pricesBySecurity = allPrices
             .GroupBy(p => p.SecurityId)
             .ToDictionary(g => g.Key, g => g.Select(p => (p.Date, p.Close)).ToList());
 
         var positions = new List<PositionSnapshot>(securities.Count);
+        var dataQuality = new DataQualityAccumulator();
+
         foreach (var s in securities)
         {
-            var transactions = transactionsBySecurity.TryGetValue(s.Id, out var tx) ? tx : [];
+            if (!effectiveBySecurity.TryGetValue(s.Id, out var effective)) { continue; }
+
+            var transactions = effective.ActiveTransactions.ToList();
+            var fifo = _fifo.Calculate(transactions);
+
+            dataQuality.Add(s.Id, s.Name, effective, fifo);
+
             if (transactions.Count == 0) { continue; }
 
             var prices = pricesBySecurity.TryGetValue(s.Id, out var pr) ? pr : [];
-            var fifo = _fifo.Calculate(transactions);
             var currentPrice = prices.Count > 0 ? prices[^1].Close : 0m;
             string? categoryName = s.CategoryId.HasValue && categoryNames.TryGetValue(s.CategoryId.Value, out var cn) ? cn : null;
 
             positions.Add(new PositionSnapshot(s.Id, s.Name, s.CategoryId, categoryName, s.Region, s.Sector, transactions, prices, fifo, currentPrice));
         }
 
-        return positions;
+        return (positions, dataQuality.ToDto());
     }
 
-    private async Task<decimal> LoadDepotCashBalanceAsync(Guid ownerUserId, CancellationToken ct)
+    /// <summary>Report-wide data-quality figures accumulated per security while positions are loaded: eliminated
+    /// reversal-pair counts by sub-type, and inconsistency rows (including phantom positions).</summary>
+    private sealed class DataQualityAccumulator
     {
-        var securityIds = await _db.Securities
-            .AsNoTracking()
-            .Where(s => s.OwnerUserId == ownerUserId)
-            .Select(s => s.Id)
-            .ToListAsync(ct);
+        private readonly Dictionary<SecurityPostingSubType, int> _eliminatedTotals = [];
+        private readonly List<PortfolioDataInconsistencyDto> _inconsistencyRows = [];
 
-        if (securityIds.Count == 0)
+        /// <summary>
+        /// Accumulates one security's eliminated-pair counts and inconsistency rows (including phantom
+        /// positions, derived from the already-computed <paramref name="fifo"/> result). Pure diagnostics
+        /// aggregation - FIFO itself is computed by the caller, not here.
+        /// </summary>
+        /// <param name="securityId">Id of the security.</param>
+        /// <param name="securityName">Name of the security.</param>
+        /// <param name="effective">Effective transactions and diagnosis loaded for this security.</param>
+        /// <param name="fifo">FIFO cost-basis result already computed for the security's active transactions.</param>
+        public void Add(
+            Guid securityId,
+            string securityName,
+            EffectiveSecurityTransactions effective,
+            FifoCostBasisResult fifo)
         {
-            return 0m;
+            foreach (var (type, count) in effective.EliminatedPairCounts)
+            {
+                _eliminatedTotals[type] = _eliminatedTotals.GetValueOrDefault(type) + count;
+            }
+
+            foreach (var group in effective.Inconsistencies.GroupBy(i => i.Kind))
+            {
+                var items = group.ToList();
+                _inconsistencyRows.Add(new PortfolioDataInconsistencyDto(
+                    securityId, securityName, group.Key, items.Count, items.Min(i => i.Date), items.Max(i => i.Date)));
+            }
+
+            if (fifo.HasPhantomLots)
+            {
+                var discarded = fifo.DiscardedLots!;
+                _inconsistencyRows.Add(new PortfolioDataInconsistencyDto(
+                    securityId, securityName, SecurityDataInconsistencyKind.PhantomPosition, discarded.Count,
+                    discarded.Min(l => l.PurchaseDate), discarded.Max(l => l.PurchaseDate)));
+            }
         }
 
-        var securityGroupIds = await _db.Postings
-            .AsNoTracking()
-            .Where(p => p.SecurityId != null
-                        && securityIds.Contains(p.SecurityId.Value)
-                        && p.SecuritySubType != null
-                        && p.GroupId != Guid.Empty)
-            .Select(p => p.GroupId)
-            .Distinct()
-            .ToListAsync(ct);
+        /// <summary>Condenses the accumulated eliminated-pair totals and inconsistency rows into the report's data-quality diagnosis.</summary>
+        /// <returns>The data-quality diagnosis for the report.</returns>
+        public PortfolioDataQualityDto ToDto()
+        {
+            var eliminatedDtos = _eliminatedTotals
+                .Select(kv => new PortfolioEliminatedReversalCountDto(kv.Key, kv.Value))
+                .OrderBy(d => d.Type)
+                .ToList();
 
-        if (securityGroupIds.Count == 0)
+            // Deterministic row order: the effective-transaction loader does not guarantee any particular
+            // security order, so the diagnosis rows are sorted explicitly instead of relying on incidental
+            // dictionary/load order.
+            var sortedInconsistencyRows = _inconsistencyRows
+                .OrderBy(r => r.SecurityName, StringComparer.Ordinal)
+                .ThenBy(r => r.Kind)
+                .ToList();
+
+            return new PortfolioDataQualityDto(eliminatedDtos, sortedInconsistencyRows);
+        }
+    }
+
+    private async Task<decimal> LoadDepotCashBalanceAsync(Guid ownerUserId, IReadOnlyCollection<Guid> activeSecurityGroupIds, CancellationToken ct)
+    {
+        if (activeSecurityGroupIds.Count == 0)
         {
             return 0m;
         }
@@ -168,7 +222,7 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
             .AsNoTracking()
             .Where(p => p.Kind == PostingKind.Bank
                         && p.AccountId != null
-                        && securityGroupIds.Contains(p.GroupId))
+                        && activeSecurityGroupIds.Contains(p.GroupId))
             .Select(p => p.AccountId!.Value)
             .Distinct()
             .ToListAsync(ct);
@@ -362,12 +416,7 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
         decimal cf = 0m;
         foreach (var p in positions)
         {
-            foreach (var t in p.Transactions)
-            {
-                if (t.Date.Date < start.Date || t.Date.Date > end.Date) { continue; }
-                if (t.Type == SecurityPostingSubType.Buy || t.Type == SecurityPostingSubType.Fee) { cf += Math.Abs(t.Amount); }
-                else if (t.Type == SecurityPostingSubType.Sell) { cf -= t.Amount; }
-            }
+            cf += SecurityCashflowHelper.ExternalCashflow(p.Transactions.Where(t => t.Date.Date >= start.Date && t.Date.Date <= end.Date));
         }
         return cf;
     }
@@ -451,17 +500,15 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
         var yearStart = new DateTime(currentYear, 1, 1);
 
         decimal netDeposits = 0m;
-        decimal dividends = 0m;
+        decimal netDividends = 0m;
         decimal realizedGains = 0m;
 
         foreach (var p in positions)
         {
             var currentYearTx = p.Transactions.Where(t => t.Date.Year == currentYear).ToList();
 
-            netDeposits += currentYearTx.Where(t => t.Type == SecurityPostingSubType.Buy).Sum(t => Math.Abs(t.Amount));
-            netDeposits -= currentYearTx.Where(t => t.Type == SecurityPostingSubType.Sell).Sum(t => t.Amount);
-
-            dividends += currentYearTx.Where(t => t.Type == SecurityPostingSubType.Dividend).Sum(t => t.Amount);
+            netDeposits += SecurityCashflowHelper.NetTradeFlow(currentYearTx);
+            netDividends += SecurityCashflowHelper.NetDividends(currentYearTx);
 
             // Realized gains this year = delta between FIFO realized gains up to now and FIFO realized gains
             // computed on transactions strictly before the current year (isolates sells within the year).
@@ -472,7 +519,7 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
 
         return new PortfolioCashflowDto(
             netDeposits,
-            dividends,
+            netDividends,
             realizedGains,
             CalculateLiquidityRatio(depotCashBalance, totalMarketValue),
             depotCashBalance,
@@ -511,19 +558,9 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
 
             foreach (var p in positions)
             {
-                netDividends += p.Transactions
-                    .Where(t => t.Date.Year == year && t.Type == SecurityPostingSubType.Dividend)
-                    .Sum(t => t.Amount);
-                netDividends -= p.Transactions
-                    .Where(t => t.Date.Year == year && t.Type == SecurityPostingSubType.Tax)
-                    .Sum(t => Math.Abs(t.Amount));
-
-                netFlow += p.Transactions
-                    .Where(t => t.Date.Year == year && t.Type == SecurityPostingSubType.Buy)
-                    .Sum(t => Math.Abs(t.Amount));
-                netFlow -= p.Transactions
-                    .Where(t => t.Date.Year == year && t.Type == SecurityPostingSubType.Sell)
-                    .Sum(t => t.Amount);
+                var yearTx = p.Transactions.Where(t => t.Date.Year == year).ToList();
+                netDividends += SecurityCashflowHelper.NetDividends(yearTx);
+                netFlow += SecurityCashflowHelper.NetTradeFlow(yearTx);
 
                 var fifo = _fifo.Calculate(p.Transactions.Where(t => t.Date.Date <= referenceDate).ToList());
                 cumulativeInvestedCapital += fifo.TotalCostBasis - fifo.StandaloneFeeTotal;

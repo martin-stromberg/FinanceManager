@@ -27,7 +27,8 @@ public sealed record StatementDraftEntryDto(
     decimal? SecurityFeeAmount,
     decimal? SecurityTaxAmount,
     BankPostingType PostingType = BankPostingType.Unspecified,
-    bool IsPostingTypeManual = false
+    bool IsPostingTypeManual = false,
+    bool IsContactManual = false
 )
 {
     /// <summary>

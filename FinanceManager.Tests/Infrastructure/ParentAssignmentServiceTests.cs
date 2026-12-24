@@ -2,8 +2,13 @@ using FinanceManager.Domain.Contacts;
 using FinanceManager.Domain.Statements;
 using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
+using FinanceManager.Infrastructure.Aggregates;
 using FinanceManager.Infrastructure.Common;
+using FinanceManager.Infrastructure.Statements;
+using FinanceManager.Infrastructure.Statements.Files;
 using FinanceManager.Shared.Dtos.Common;
+using FinanceManager.Shared.Dtos.Statements;
+using FinanceManager.Tests.TestHelpers;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -18,6 +23,19 @@ namespace FinanceManager.Tests.Infrastructure;
 public sealed class ParentAssignmentServiceTests
 {
     private const string StatementEntryParentKind = "statement-drafts/entries";
+
+    private sealed class StubStatementFileFactory : IStatementFileFactory
+    {
+        public IStatementFile? Load(string fileName, byte[] fileBytes) => null;
+    }
+
+    private static StatementDraftService CreateStatementDraftService(AppDbContext db)
+        => new(db,
+            new PostingAggregateService(db),
+            new StubAccountService(),
+            new StubStatementFileFactory(),
+            null,
+            NullLogger<StatementDraftService>.Instance);
 
     private static AppDbContext CreateSqliteContext()
     {
@@ -196,5 +214,55 @@ public sealed class ParentAssignmentServiceTests
         var reloaded = await db.StatementDraftEntries.AsNoTracking().SingleAsync(e => e.Id == entry.Id, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(contact.Id, reloaded.ContactId);
         Assert.Equal(modifiedUtcBefore, reloaded.ModifiedUtc);
+        Assert.False(reloaded.IsContactManual);
+    }
+
+    /// <summary>
+    /// Create-and-assign from the entry lookup is an explicit user choice: the new contact is manual
+    /// immediately, a later classification accounts the entry without replacing that choice, and the
+    /// idempotent same-id no-op does not rewrite an existing automatic provenance.
+    /// </summary>
+    [Fact]
+    public async Task CreateAndAssign_Contact_MarksManual_AndSurvivesReclassification()
+    {
+        using var db = CreateSqliteContext();
+        var (owner, draft, entry) = SeedDraftWithEntry(db, "owner-create-assign");
+        var self = new Contact(owner.Id, "Ich", ContactType.Self, null, null, false);
+        var otto = new Contact(owner.Id, "Otto", ContactType.Organization, null, null, false);
+        var westlotto = new Contact(owner.Id, "Westlotto", ContactType.Organization, null, null, false);
+        var created = new Contact(owner.Id, "Manuell angelegter Kontakt", ContactType.Organization, null, null, false);
+        db.Contacts.AddRange(self, otto, westlotto, created);
+        entry.UpdateCore(entry.BookingDate, entry.ValutaDate, entry.Amount, entry.Subject, "otto westlotto zahlung", entry.CurrencyCode, entry.BookingDescription);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var assignment = new ParentAssignmentService(db, NullLogger<ParentAssignmentService>.Instance);
+        var parent = new ParentLinkRequest(StatementEntryParentKind, entry.Id, "ContactId");
+        var assigned = await assignment.TryAssignAsync(owner.Id, parent, "contacts", created.Id, TestContext.Current.CancellationToken);
+
+        Assert.True(assigned);
+        var reloaded = await db.StatementDraftEntries.AsNoTracking().SingleAsync(e => e.Id == entry.Id, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(created.Id, reloaded.ContactId);
+        Assert.True(reloaded.IsContactManual);
+        Assert.NotEqual(StatementDraftEntryStatus.Accounted, reloaded.Status);
+
+        var classification = CreateStatementDraftService(db);
+        await classification.ClassifyAsync(draft.Id, null, owner.Id, TestContext.Current.CancellationToken);
+
+        reloaded = await db.StatementDraftEntries.AsNoTracking().SingleAsync(e => e.Id == entry.Id, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(created.Id, reloaded.ContactId);
+        Assert.True(reloaded.IsContactManual);
+        Assert.Equal(StatementDraftEntryStatus.Accounted, reloaded.Status);
+
+        var tracked = await db.StatementDraftEntries.SingleAsync(e => e.Id == entry.Id, cancellationToken: TestContext.Current.CancellationToken);
+        tracked.ClearContact();
+        tracked.AssignContactWithoutAccounting(created.Id, manual: false);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var noOp = await assignment.TryAssignAsync(owner.Id, parent, "contacts", created.Id, TestContext.Current.CancellationToken);
+
+        Assert.True(noOp);
+        reloaded = await db.StatementDraftEntries.AsNoTracking().SingleAsync(e => e.Id == entry.Id, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(created.Id, reloaded.ContactId);
+        Assert.False(reloaded.IsContactManual);
     }
 }

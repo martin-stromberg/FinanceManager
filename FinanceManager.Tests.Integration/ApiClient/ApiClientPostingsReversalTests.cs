@@ -42,14 +42,6 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
         return (new FinanceManager.Shared.ApiClient(http), http);
     }
 
-    private static string NewUniqueIban()
-    {
-        // Generate a syntactically plausible German IBAN-like string that is unique per test.
-        // IBAN validation is not enforced by the application; uniqueness is the only requirement.
-        var digits = Math.Abs(Guid.NewGuid().GetHashCode()).ToString("D18").Substring(0, 18);
-        return $"DE50{digits}";
-    }
-
     /// <summary>
     /// Registers a fresh user (and auto-logs in via cookie) using a unique username.
     /// </summary>
@@ -71,7 +63,7 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
     private static async Task<(Guid accountId, Guid postingId)> BookPostingViaStatementAsync(
         FinanceManager.Shared.ApiClient api)
     {
-        var iban = NewUniqueIban();
+        var iban = IbanTestHelper.NewUniqueIban();
 
         // Create an account with the unique IBAN
         var acc = await api.CreateAccountAsync(new AccountCreateRequest(
@@ -141,6 +133,98 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
         return (acc.Id, postingId);
     }
 
+    /// <summary>
+    /// Runs the full statement-import flow including a security assignment with fee and tax parts,
+    /// producing the production-shaped posting group: one bank posting with an account plus
+    /// security/fee/tax postings without <c>AccountId</c> in a shared group.
+    /// Returns the account id, the bank posting id and the id of the security buy posting.
+    /// </summary>
+    /// <param name="api">The API client used for the statement flow.</param>
+    /// <returns>The result.</returns>
+    private static async Task<(Guid accountId, Guid bankPostingId, Guid securityPostingId, Guid securityId)> BookSecurityPostingViaStatementAsync(
+        FinanceManager.Shared.ApiClient api)
+    {
+        var iban = IbanTestHelper.NewUniqueIban();
+
+        var acc = await api.CreateAccountAsync(new AccountCreateRequest(
+            Name: "Security Reversal Test Account",
+            Type: AccountType.Giro,
+            Iban: iban,
+            BankContactId: null,
+            NewBankContactName: "Test Bank",
+            SymbolAttachmentId: null,
+            SavingsPlanExpectation: SavingsPlanExpectation.Optional,
+            SecurityProcessingEnabled: true));
+        Assert.NotNull(acc);
+
+        var csv =
+            "Umsatzanzeige;Datei erstellt am: 02.12.2025 19:04\r\n" +
+            "\r\n" +
+            $"IBAN;{iban}\r\n" +
+            "Kontoname;Girokonto\r\n" +
+            "Bank;ING\r\n" +
+            "Kunde;TestUser\r\n" +
+            "Zeitraum;02.11.2025 - 02.12.2025\r\n" +
+            "Saldo;1.000,00;EUR\r\n" +
+            "\r\n" +
+            "Sortierung;Datum absteigend\r\n" +
+            "\r\n" +
+            "\r\n" +
+            "Buchung;Wertstellungsdatum;Auftraggeber/Empfänger;Buchungstext;Verwendungszweck;Saldo;Währung;Betrag;Währung\r\n" +
+            "02.12.2025;02.12.2025;Broker;Wertpapierkauf;ETF Kauf;1.000,00;EUR;-1.050,00;EUR\r\n";
+
+        using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
+        var upload = await api.StatementDrafts_UploadAsync(ms, "reversal_security_test.csv");
+        Assert.NotNull(upload);
+        var draft = upload!.FirstDraft;
+        Assert.NotNull(draft);
+
+        var draftDetail = await api.StatementDrafts_GetAsync(draft!.DraftId);
+        Assert.NotNull(draftDetail);
+        var firstEntryId = draftDetail!.Entries.First().Id;
+
+        // Security assignments require the entry contact to be the bank contact of the detected account
+        await api.StatementDrafts_SetEntryContactAsync(
+            draft.DraftId, firstEntryId,
+            new StatementDraftSetContactRequest(acc.BankContactId));
+
+        var security = await api.Securities_CreateAsync(new SecurityRequest
+        {
+            Name = $"Test ETF {Guid.NewGuid():N}",
+            Identifier = $"DE{Guid.NewGuid():N}".Substring(0, 12),
+            CurrencyCode = "EUR"
+        }, TestContext.Current.CancellationToken);
+        Assert.NotNull(security);
+
+        var securityAssignment = await api.StatementDrafts_SetEntrySecurityAsync(
+            draft.DraftId, firstEntryId,
+            new StatementDraftSetEntrySecurityRequest(security!.Id, SecurityTransactionType.Buy, 10m, 30m, 20m),
+            TestContext.Current.CancellationToken);
+        Assert.NotNull(securityAssignment);
+
+        var bookResult = await api.StatementDrafts_BookAsync(draft.DraftId, forceWarnings: true);
+        Assert.NotNull(bookResult);
+        TestAssert.WithContext("booking must succeed to obtain a security posting group for reversal tests", () => Assert.True(bookResult!.Success));
+
+        var accountPostings = await api.Postings_GetAccountAsync(acc.Id, 0, 10);
+        TestAssert.WithContext("a bank posting must exist after booking", () =>
+        {
+            Assert.NotNull(accountPostings);
+            Assert.NotEmpty(accountPostings);
+        });
+        var bankPostingId = accountPostings.First().Id;
+
+        var securityPostings = await api.Postings_GetSecurityAsync(security.Id, 0, 10, ct: TestContext.Current.CancellationToken);
+        TestAssert.WithContext("security postings must exist after booking", () =>
+        {
+            Assert.NotNull(securityPostings);
+            Assert.NotEmpty(securityPostings);
+        });
+        var securityPostingId = securityPostings.First(p => p.SecuritySubType == SecurityPostingSubType.Buy).Id;
+
+        return (acc.Id, bankPostingId, securityPostingId, security.Id);
+    }
+
     // ──────────────────────────────────────────────────────────────────────────
     // Tests
     // ──────────────────────────────────────────────────────────────────────────
@@ -162,7 +246,6 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
 
         // Assert
         TestAssert.WithContext("reverse must succeed for the posting owner", () =>
-        // Assert
         Assert.NotNull(result));
         Assert.Contains(postingId, result!.ReversedPostingIds);
         Assert.NotEmpty(result.CreatedReversalIds);
@@ -189,19 +272,16 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
 
         // Assert
         TestAssert.WithContext("reversing an already-reversed posting must result in 409 Conflict", () =>
-        // Assert
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode));
     }
 
     /// <summary>
     /// L03 – Cross-user reversal attempt: user B cannot reverse a posting owned by user A.
-    /// NOTE: The controller documents HTTP 403 for this case, but the service actually throws
-    /// InvalidOperationException (not UnauthorizedAccessException), so the actual response is
-    /// HTTP 400 Bad Request. This is a known discrepancy; the test asserts the actual behaviour.
-    /// See PostingsController.ReversePosting and PostingReversalService.ReversePostingAsync.
+    /// Existence normalization: a foreign posting is indistinguishable from a missing one —
+    /// the controller answers HTTP 404 Not Found, never 403.
     /// </summary>
     [Fact]
-    public async Task ReversePosting_ShouldReturn400_WhenUserIsNotOwner()
+    public async Task ReversePosting_ShouldReturn404_WhenUserIsNotOwner()
     {
         // Arrange – user A creates a posting
         var (apiA, _) = CreateClients();
@@ -217,21 +297,17 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
         // Act – user B tries to reverse user A's posting
         var response = await httpB.PostAsync($"/api/postings/{postingId}/reverse", null, TestContext.Current.CancellationToken);
 
-        // Assert – HTTP 400 is the actual response (InvalidOperationException mapped to 400)
-        // The controller would return 403 only if the service threw UnauthorizedAccessException,
-        // which it currently does not for ownership violations.
-        TestAssert.WithContext("ownership violation currently maps to 400 (InvalidOperationException path in controller)", () =>
-        // Assert – HTTP 400 is the actual response (InvalidOperationException mapped to 400)
-        // The controller would return 403 only if the service threw UnauthorizedAccessException,
-        // which it currently does not for ownership violations.
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode));
+        // Assert – ownership violations normalize to 404 exactly like a missing posting
+        TestAssert.WithContext("ownership violation must normalize to 404 Not Found", () =>
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
     }
 
     /// <summary>
-    /// L04 – Reversing a non-existent posting id returns HTTP 400 Bad Request.
+    /// L04 – Reversing a non-existent posting id returns HTTP 404 Not Found — identical to the
+    /// answer for a foreign posting, so existence cannot be probed.
     /// </summary>
     [Fact]
-    public async Task ReversePosting_ShouldReturn400_WhenPostingNotFound()
+    public async Task ReversePosting_ShouldReturn404_WhenPostingNotFound()
     {
         // Arrange
         var (api, http) = CreateClients();
@@ -242,9 +318,8 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
         var response = await http.PostAsync($"/api/postings/{nonExistentId}/reverse", null, TestContext.Current.CancellationToken);
 
         // Assert
-        TestAssert.WithContext("a non-existent posting id results in 400 Bad Request", () =>
-        // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode));
+        TestAssert.WithContext("a non-existent posting id results in 404 Not Found", () =>
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode));
     }
 
     /// <summary>
@@ -286,7 +361,91 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
 
         // Assert
         TestAssert.WithContext("unauthenticated requests must be rejected with 401", () =>
-        // Assert
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
+    }
+
+    /// <summary>
+    /// Full HTTP path for the reported bug: reversing a production-shaped security posting without
+    /// <c>AccountId</c> (bank posting in the same group) returns HTTP 200; all group members are
+    /// reversed and counter-postings exist.
+    /// </summary>
+    [Fact]
+    public async Task ReversePosting_SecurityPostingWithoutAccountInBankGroup_Returns200()
+    {
+        // Arrange
+        var (api, http) = CreateClients();
+        await RegisterUserAsync(api);
+        var (accountId, bankPostingId, securityPostingId, securityId) = await BookSecurityPostingViaStatementAsync(api);
+
+        // Production shape proof: the security posting carries no account reference
+        var securityPostingsBefore = await api.Postings_GetSecurityAsync(securityId, 0, 10, ct: TestContext.Current.CancellationToken);
+        var securityPostingBefore = securityPostingsBefore.First(p => p.Id == securityPostingId);
+        TestAssert.WithContext("the security posting must carry no account reference (production shape)", () =>
+            Assert.Null(securityPostingBefore.AccountId));
+
+        // Act
+        var response = await http.PostAsync($"/api/postings/{securityPostingId}/reverse", null, TestContext.Current.CancellationToken);
+
+        // Assert
+        TestAssert.WithContext("reversing an account-less security posting in a bank group must return 200", () =>
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+
+        var bankPostings = await api.Postings_GetAccountAsync(accountId, 0, 50, ct: TestContext.Current.CancellationToken);
+        var originalBank = bankPostings.First(p => p.Id == bankPostingId);
+        TestAssert.WithContext("the original bank posting must be marked as reversed", () => Assert.True(originalBank.IsReversed));
+        TestAssert.WithContext("a reversal bank posting must exist", () =>
+            Assert.Contains(bankPostings, p => p.IsReversal && p.ReversalForPostingId == bankPostingId));
+    }
+
+    /// <summary>
+    /// GET /validate-reversal for a production-shaped security posting without <c>AccountId</c> returns
+    /// HTTP 200 with a regular <see cref="ReversalValidationDto"/> instead of a server error.
+    /// </summary>
+    [Fact]
+    public async Task ValidateReversal_SecurityPostingWithoutAccountInBankGroup_Returns200WithDto()
+    {
+        // Arrange
+        var (api, _) = CreateClients();
+        await RegisterUserAsync(api);
+        var (_, _, securityPostingId, _) = await BookSecurityPostingViaStatementAsync(api);
+
+        // Act
+        var validation = await api.Postings_ValidateReversalAsync(securityPostingId, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.NotNull(validation);
+        TestAssert.WithContext("an account-less security posting in a bank group must be reversible for the owner", () =>
+            Assert.True(validation!.IsValid));
+        Assert.Empty(validation.Errors);
+    }
+
+    /// <summary>
+    /// GET /validate-reversal of a foreign account-less security posting stays a regular DTO response
+    /// with IsValid = false — but existence normalization collapses the outcome to the same uniform
+    /// negative answer a missing posting produces: no 'not authorized' detail, no distinguishing
+    /// error kind.
+    /// </summary>
+    [Fact]
+    public async Task ValidateReversal_SecurityPostingWithoutAccountForForeignUser_ReturnsInvalidDto()
+    {
+        // Arrange – user A creates the security booking
+        var (apiA, _) = CreateClients();
+        await RegisterUserAsync(apiA);
+        var (_, _, securityPostingId, _) = await BookSecurityPostingViaStatementAsync(apiA);
+
+        // User B (different client = independent cookie/session)
+        var (apiB, _) = CreateClients();
+        await RegisterUserAsync(apiB);
+
+        // Act
+        var validation = await apiB.Postings_ValidateReversalAsync(securityPostingId, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.NotNull(validation);
+        TestAssert.WithContext("a foreign posting must not be validatable as reversible", () => Assert.False(validation!.IsValid));
+        TestAssert.WithContext("the normalized answer must not leak the ownership violation", () =>
+            Assert.DoesNotContain(validation.Errors, e => e.Contains("not authorized", StringComparison.OrdinalIgnoreCase)));
+        TestAssert.WithContext("the normalized answer carries exactly the collapsed NotFound kind", () =>
+            Assert.Equal(new[] { FinanceManager.Shared.Dtos.Postings.ReversalValidationErrorKind.NotFound }, validation.ErrorKinds));
     }
 }

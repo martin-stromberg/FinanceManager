@@ -6,6 +6,7 @@ using FinanceManager.Domain.Securities;
 using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Portfolio;
+using FinanceManager.Infrastructure.Securities.ReturnAnalysis;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -36,7 +37,8 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var fifo = new FifoCostBasisCalculator(NullLogger<FifoCostBasisCalculator>.Instance);
         var calc = new ReturnCalculationService(NullLogger<ReturnCalculationService>.Instance);
-        _sut = new PortfolioAnalysisReportService(_db, fifo, calc);
+        var effectiveTransactions = new EffectiveSecurityTransactionService(_db, NullLogger<EffectiveSecurityTransactionService>.Instance);
+        _sut = new PortfolioAnalysisReportService(_db, fifo, calc, effectiveTransactions);
     }
 
     /// <summary>Releases the in-memory <see cref="AppDbContext"/> used by each test.</summary>
@@ -150,7 +152,7 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
     /// <summary>
     /// Verifies that a dividend posting in the current year is reflected in
-    /// <c>Cashflow.DividendsCurrentYear</c>, confirming dividend income is picked up separately
+    /// <c>Cashflow.NetDividendsCurrentYear</c>, confirming dividend income is picked up separately
     /// from the buy/sell postings that drive market value.
     /// </summary>
     [Fact]
@@ -165,7 +167,7 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        Assert.Equal(42m, report.Cashflow.DividendsCurrentYear);
+        Assert.Equal(42m, report.Cashflow.NetDividendsCurrentYear);
     }
 
     /// <summary>

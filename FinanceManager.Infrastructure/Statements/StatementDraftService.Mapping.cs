@@ -50,7 +50,8 @@ public sealed partial class StatementDraftService
             e.SecurityFeeAmount,
             e.SecurityTaxAmount,
             e.PostingType,
-            e.IsPostingTypeManual);
+            e.IsPostingTypeManual,
+            e.IsContactManual);
     }
 
     private static StatementDraftDto Map(StatementDraft draft, IDictionary<Guid, dynamic> splitRefLookup, AccountDto? account = null)
@@ -99,7 +100,8 @@ public sealed partial class StatementDraftService
                 e.SecurityFeeAmount,
                 e.SecurityTaxAmount,
                 e.PostingType,
-                e.IsPostingTypeManual)).ToList(),
+                e.IsPostingTypeManual,
+                    e.IsContactManual)).ToList(),
             draft.IsPreliminary);
     }
 }

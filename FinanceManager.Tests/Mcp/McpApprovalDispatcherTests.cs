@@ -182,8 +182,15 @@ public sealed class McpApprovalDispatcherTests
 
         var reversals = new Mock<IPostingReversalService>();
         reversals.Setup(r => r.CanReverseAsync(postingId, access.OwnerUserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ReversalValidationDto(false, new List<string> { "Posting already reversed" }));
-        IMcpToolHandler handler = new FmPostingReverseHandler(reversals.Object, Mock.Of<IMcpAuditWriter>());
+            .ReturnsAsync(new ReversalValidationDto(false, new List<string> { "Posting already reversed" })
+            {
+                ErrorKinds = new[] { FinanceManager.Shared.Dtos.Postings.ReversalValidationErrorKind.AlreadyReversed }
+            });
+        var groupPosting = new FinanceManager.Domain.Postings.Posting(Guid.NewGuid(), FinanceManager.Shared.Dtos.Postings.PostingKind.Bank,
+            Guid.NewGuid(), null, null, null, new DateTime(2025, 1, 15), 100m, "subject", null, null, null, null);
+        reversals.Setup(r => r.GetPostingGroupAsync(postingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { groupPosting });
+        IMcpToolHandler handler = new FmPostingReverseHandler(reversals.Object, Mock.Of<IMcpAuditWriter>(), PostingRecordScopeGuardTestHelper.AllowAll());
         var services = new ServiceCollection().AddSingleton(handler).BuildServiceProvider();
 
         var dispatcher = NewDispatcher(descriptor, audit,
@@ -212,7 +219,11 @@ public sealed class McpApprovalDispatcherTests
         var reversals = new Mock<IPostingReversalService>();
         reversals.Setup(r => r.CanReverseAsync(postingId, access.OwnerUserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReversalValidationDto(true, new List<string>()));
-        IMcpToolHandler handler = new FmPostingReverseHandler(reversals.Object, Mock.Of<IMcpAuditWriter>());
+        var groupPosting = new FinanceManager.Domain.Postings.Posting(Guid.NewGuid(), FinanceManager.Shared.Dtos.Postings.PostingKind.Bank,
+            Guid.NewGuid(), null, null, null, new DateTime(2025, 1, 15), 100m, "subject", null, null, null, null);
+        reversals.Setup(r => r.GetPostingGroupAsync(postingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { groupPosting });
+        IMcpToolHandler handler = new FmPostingReverseHandler(reversals.Object, Mock.Of<IMcpAuditWriter>(), PostingRecordScopeGuardTestHelper.AllowAll());
         var services = new ServiceCollection().AddSingleton(handler).BuildServiceProvider();
 
         var dispatcher = NewDispatcher(descriptor, audit,

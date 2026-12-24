@@ -32,16 +32,25 @@ Prüfen Sie außerdem die automatisch ermittelte Postenart in der gleichnamigen 
 >
 > Eine manuell gewählte Postenart ist geschützt: Sie bleibt auch dann erhalten, wenn die Zeile später erneut klassifiziert wird.
 
+Bleibt eine Entwurfszeile wegen mehrerer passender Kontakte ohne Kontakt und „Offen", lösen Sie die Zuordnung manuell auf:
+
+1. Öffnen Sie die Karte der Entwurfszeile.
+2. Fokussieren Sie das leere Auswahlfeld „Kontakt". Die Auswahl zeigt die erkannten Kontaktkandidaten statt der allgemeinen Kontaktliste; bei Bedarf können Sie in einer langen Liste scrollen.
+3. Nutzen Sie die Zusatzangaben der Trefferzeile — etwa Kontakttyp, „Namens-Treffer", „Alias-Treffer", Kategorie oder Beschreibung — und wählen Sie den zutreffenden Kontakt.
+4. Speichern Sie die Entwurfszeile. Danach ist sie „Kontiert".
+
+> **Hinweis:** Sobald Sie im Feld „Kontakt" Text eingeben, wird wieder die normale Kontaktsuche verwendet. Die manuell gewählte Kontaktzuordnung bleibt bei einer späteren Ausführung von „Neu klassifizieren" erhalten.
+
 ### 3. Aufteilung (Split) zuordnen
 
 Sofern die Zeile einen als Zahlungsvermittler gekennzeichneten Kontakt trägt, können Sie ihr einen anderen Entwurf als Aufteilung (Split) zuordnen — typischerweise die Kreditkartenabrechnung der Abbuchungszeile des Girokontos.
 
 1. Öffnen Sie die Karte der Entwurfszeile und wählen Sie die Ribbon-Aktion „Aufteilungsaufzug zuordnen".
-2. Wählen Sie im Auswahl-Overlay den passenden Entwurf aus — angeboten werden offene Entwürfe ohne Kontozuordnung.
+2. Wählen Sie im Auswahl-Overlay den passenden Entwurf aus — angeboten werden offene eigene Entwürfe ohne Bankkontozuordnung oder mit einem Kreditkartenkonto. Der aktuelle Auszug und Auszüge anderer Kontotypen werden nicht angeboten. Bestätigen Sie mit „Zuordnen“.
 3. Prüfen Sie anschließend auf der Zeilenkarte die Felder „Zugeordneter Betrag" und „Differenz": Sie zeigen die Summe der zugeordneten Split-Gruppe im Abgleich zum Betrag der Zeile.
 4. Über die Ribbon-Aktion „Zugeordneter Kontoauszug" springen Sie zum zugeordneten Entwurf; „Kontoauszugzuordnung entfernen" löst die Zuordnung wieder auf.
 
-> **Hinweis:** Ohne als Zahlungsvermittler gekennzeichneten Kontakt auf der Zeile steht keine Split-Aktion bereit. Weicht die Summe der Split-Gruppe vom Betrag der Zeile ab, warnt die Validierung.
+> **Hinweis:** Ohne als Zahlungsvermittler gekennzeichneten Kontakt auf der Zeile steht keine Split-Aktion bereit. Weicht die Summe der Split-Gruppe vom Betrag der Zeile ab, warnt die Validierung. Eine bereits anderweitig verwendete Zuordnung kann weiterhin abgelehnt werden, auch wenn der Auszug in der Auswahl erscheint. Wird eine ältere Zuordnung wegen eines unzulässigen Bankkontos beanstandet, entfernen Sie sie über „Kontoauszugzuordnung entfernen“ und wählen Sie einen passenden Auszug. Prüfen Sie danach erneut; der Kontotypfehler verhindert die Buchung auch bei Freigabe von Warnungen.
 
 ### 4. Mehrere Zeilen gemeinsam bearbeiten
 

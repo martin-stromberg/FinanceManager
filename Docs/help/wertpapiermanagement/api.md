@@ -67,14 +67,14 @@ monatlichen Cache; bei Cache-Miss wird der Bericht neu berechnet.
 
 | Typ | Beschreibung |
 |-----|--------------|
-| `PortfolioAnalysisReportDto` | Enthält `Structure`, `Performance`, `Cashflow`, `Risk`, `DepotDevelopment`, `GeneratedUtc`, `CacheValidUntilUtc`. |
+| `PortfolioAnalysisReportDto` | Enthält `Structure`, `Performance`, `Cashflow`, `Risk`, `DepotDevelopment`, `GeneratedUtc`, `CacheValidUntilUtc`, `DataQuality`. |
 
 **DTO-Struktur `PortfolioCashflowDto` (in `PortfolioAnalysisReportDto.Cashflow`):**
 
 | Feld | Typ | Beschreibung |
 |------|-----|--------------|
 | `NetDepositsCurrentYear` | `decimal` | Netto-Einzahlungen des laufenden Jahres |
-| `DividendsCurrentYear` | `decimal` | Dividenden des laufenden Jahres |
+| `NetDividendsCurrentYear` | `decimal` | Netto-Dividenden des laufenden Jahres (Dividenden abzüglich aller im laufenden Jahr gebuchten Steuern, auch der Steuern auf Verkäufe); bis Issue #740 hieß das Feld `DividendsCurrentYear` und war brutto |
 | `RealizedGainsCurrentYear` | `decimal` | FIFO-realisierte Gewinne/Verluste des laufenden Jahres |
 | `LiquidityRatio` | `decimal?` | Aktueller Saldo der aus Wertpapierbuchungen abgeleiteten Verrechnungskonten geteilt durch Marktwert plus Cash-Bestand; `null`, wenn wegen negativem Cash-Bestand, fehlendem Marktwert oder nicht positivem Nenner keine belastbare Berechnung möglich ist |
 | `LiquidityCashBalance` | `decimal` | Aktueller Cash-Bestand der fuer die Liquiditaetsquote abgeleiteten Verrechnungskonten |
@@ -128,6 +128,48 @@ monatlichen Cache; bei Cache-Miss wird der Bericht neu berechnet.
 | `NetDividends` | `decimal` | Netto-Dividenden des Jahres (Dividenden- minus Steuerbuchungen) |
 | `CumulativeInvestedCapital` | `decimal` | Kumuliertes eingezahltes Kapital zum Stichtag: FIFO-Anschaffungskostenbasis der gehaltenen Positionen abzüglich Standalone-Gebühren |
 | `NetFlow` | `decimal` | Netto-Ein-/Auszahlungen des Jahres: Summe der `Buy`-Buchungsbeträge (absolut) minus Summe der `Sell`-Buchungsbeträge |
+
+**DTO-Struktur `PortfolioDataQualityDto` (in `PortfolioAnalysisReportDto.DataQuality`, Issue #740):**
+
+Vor jeder Berechnung werden vollständig konsistente Storno-Paare (stornierte
+Original-Buchung und ihre exakt entgegengesetzte Storno-Buchung) eliminiert;
+unvollständige oder widersprüchliche Storno-Reste werden ausgeschlossen und
+hier gemeldet. Siehe [Business Rules](business-rules.md) und
+[Technischer Ablauf](ablauf-technisch.md).
+
+| Feld | Typ | Beschreibung |
+|------|-----|--------------|
+| `EliminatedPairs` | `List<PortfolioEliminatedReversalCountDto>` | Anzahl eliminierter, vollständig konsistenter Storno-Paare je Buchungsart |
+| `Inconsistencies` | `List<PortfolioDataInconsistencyDto>` | Verbleibende Dateninkonsistenzen (unvollständige/widersprüchliche Storno-Reste, Phantompositionen), eine Zeile je Wertpapier und Art |
+
+**DTO-Struktur `PortfolioEliminatedReversalCountDto` (in `PortfolioDataQualityDto.EliminatedPairs`):**
+
+| Feld | Typ | Beschreibung |
+|------|-----|--------------|
+| `Type` | `SecurityPostingSubType` | Buchungsart (`Buy`, `Sell`, `Dividend`, `Fee`, `Tax`) |
+| `PairCount` | `int` | Anzahl eliminierter Paare dieser Art |
+
+**DTO-Struktur `PortfolioDataInconsistencyDto` (in `PortfolioDataQualityDto.Inconsistencies`):**
+
+| Feld | Typ | Beschreibung |
+|------|-----|--------------|
+| `SecurityId` | `Guid` | Id des betroffenen Wertpapiers |
+| `SecurityName` | `string` | Name des betroffenen Wertpapiers |
+| `Kind` | `SecurityDataInconsistencyKind` | Art der Inkonsistenz |
+| `PostingCount` | `int` | Anzahl der gezählten Buchungen (siehe Business Rules für die genaue Zählweise je Art) |
+| `FirstDate` | `DateTime` | Frühestes Buchungsdatum der gezählten Buchungen |
+| `LastDate` | `DateTime` | Spätestes Buchungsdatum der gezählten Buchungen |
+
+**Enum `SecurityDataInconsistencyKind`:**
+
+| Wert | Bedeutung |
+|------|-----------|
+| `CounterpartMissing` | Die Buchung verweist auf einen Storno bzw. ein Original, das für dieses Wertpapier nicht existiert. |
+| `CounterpartNotLinkedBack` | Das referenzierte Gegenstück existiert, verweist aber nicht auf diese Buchung zurück. |
+| `CounterpartMismatch` | Buchung und Gegenstück verweisen gegenseitig aufeinander, erfüllen aber kein Paarkriterium (z. B. abweichender Betrag oder abweichende Menge). |
+| `GroupPartiallyReversed` | Gebühr/Steuer ausgeschlossen, weil jede Hauptbuchung (Kauf, Verkauf, Dividende) ihrer Gruppe eliminiert oder ausgeschlossen ist. |
+| `UnlinkedReversal` | Storno-Kauf (negative Menge) ohne verwertbare Verknüpfung, über Menge/Betrag/Datum einem Kauf zugeordnet oder offengeblieben. |
+| `PhantomPosition` | Offene FIFO-Lots bestehen, obwohl die aktive Menge null oder negativ ist; keine Position wird dargestellt. |
 
 ### `GET /api/portfolio/kpi-configuration`
 

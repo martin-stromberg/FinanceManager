@@ -245,6 +245,49 @@ namespace FinanceManager.Tests.Components
         }
 
         /// <summary>
+        /// An invalid <c>statementDraft</c> query parameter must be ignored: a malformed value is not
+        /// parseable as a GUID, and <see cref="Guid.Empty"/> is the sentinel for "no record" in this
+        /// codebase and never a valid entity reference. In both cases the posting card renders without
+        /// an error, <c>ReversalStatementDraftId</c> stays unset and the linked
+        /// <c>OpenStatementDraft</c> ribbon action is completely hidden instead of remaining visible as
+        /// an unexplained dead element.
+        /// </summary>
+        /// <param name="statementDraftValue">The invalid query-parameter value supplied to the card URL.</param>
+        [Theory]
+        [InlineData("not-a-guid")]
+        [InlineData("00000000-0000-0000-0000-000000000000")]
+        public void CardPage_InvalidStatementDraftQueryParam_IsIgnored(string statementDraftValue)
+        {
+            var apiMock = new Mock<IApiClient>();
+            var postingId = Guid.NewGuid();
+            var accountId = Guid.NewGuid();
+            apiMock.Setup(a => a.Postings_GetByIdAsync(postingId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new PostingServiceDto(postingId, DateTime.Today, DateTime.Today, 12.5m,
+                    PostingKind.Bank, accountId, null, null, null, Guid.NewGuid(),
+                    "subject", "recipient", "description", null, null, Guid.NewGuid(),
+                    null, null, null, null, null, null, null, null, false, false, null, null));
+            RegisterServices(apiMock);
+
+            Services.GetRequiredService<NavigationManager>()
+                .NavigateTo($"card/postings/{postingId}?statementDraft={statementDraftValue}");
+
+            var cut = Render<FinanceManager.Web.Components.Pages.CardPage>(parameters => parameters
+                .Add(p => p.Kind, "postings")
+                .Add(p => p.Id, postingId));
+
+            cut.WaitForState(() => cut.FindAll("button").Any(b => b.Id == "Back"));
+
+            Assert.Empty(cut.FindAll(".error-msg"));
+
+            var vm = cut.FindComponent<FinanceManager.Web.Components.Shared.Ribbon<FinanceManager.Web.Components.Pages.CardPage.TabId>>()
+                .Instance.Provider as FinanceManager.Web.ViewModels.Postings.Common.PostingsCardViewModel;
+            Assert.NotNull(vm);
+            Assert.Null(vm!.ReversalStatementDraftId);
+
+            Assert.Empty(cut.FindAll("button").Where(b => b.Id == "OpenStatementDraft"));
+        }
+
+        /// <summary>
         /// The <c>OpenCategory</c> ribbon action of the savings-plan card must carry the current card
         /// URL as <c>?back=</c> target so the category card's Back action returns to the originating
         /// savings-plan card (issue #602).

@@ -811,7 +811,7 @@
     <value>Netto-Einzahlungen (dieses Jahr)</value>
   </data>
   <data name="PortfolioReport_Dividends" xml:space="preserve">
-    <value>Dividenden (dieses Jahr)</value>
+    <value>Netto-Dividenden (dieses Jahr)</value>
   </data>
   <data name="PortfolioReport_RealizedGains" xml:space="preserve">
     <value>Realisierte Gewinne/Verluste (dieses Jahr)</value>
@@ -886,10 +886,97 @@
     <value>Netto-Einzahlungen dieses Jahr = Summe aller Kauftransaktionen abzüglich der Summe aller Verkaufstransaktionen, die im laufenden Kalenderjahr für Wertpapiere gebucht wurden.</value>
   </data>
   <data name="PortfolioReport_Explain_Dividends_Title" xml:space="preserve">
-    <value>Wie sich die Dividenden berechnen</value>
+    <value>Wie sich die Netto-Dividenden berechnen</value>
   </data>
   <data name="PortfolioReport_Explain_Dividends_Text" xml:space="preserve">
-    <value>Summe aller Dividendenzahlungen, die im laufenden Kalenderjahr für gehaltene Wertpapiere gebucht wurden (brutto, vor Steuern).</value>
+    <value>Summe aller Dividendenzahlungen, die im laufenden Kalenderjahr für gehaltene Wertpapiere gebucht wurden, abzüglich aller im laufenden Kalenderjahr gebuchten Steuern (netto). Dieselbe Berechnung zeigt die Zeile des laufenden Jahres in der Depotentwicklung.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_InfoOnly" xml:space="preserve">
+    <value>Stornierte Buchungen und ihre Stornos heben sich auf und wurden nicht mitgerechnet. Anzahl Paare – {0}. Die Buchungen selbst bleiben unverändert.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_WarningTitle" xml:space="preserve">
+    <value>Dateninkonsistenzen gefunden</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Security" xml:space="preserve">
+    <value>Wertpapier</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Kind" xml:space="preserve">
+    <value>Art</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Count" xml:space="preserve">
+    <value>Anzahl Buchungen</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Period" xml:space="preserve">
+    <value>Zeitraum</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Buy" xml:space="preserve">
+    <value>Kauf</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Sell" xml:space="preserve">
+    <value>Verkauf</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Dividend" xml:space="preserve">
+    <value>Dividende</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Fee" xml:space="preserve">
+    <value>Gebühr</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Tax" xml:space="preserve">
+    <value>Steuer</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_CounterpartMissing" xml:space="preserve">
+    <value>Gegenstück fehlt</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_CounterpartNotLinkedBack" xml:space="preserve">
+    <value>Einseitig verknüpfter Storno</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_CounterpartMismatch" xml:space="preserve">
+    <value>Widersprüchlicher Storno</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_GroupPartiallyReversed" xml:space="preserve">
+    <value>Gebühr/Steuer eines entfallenen Kaufs, Verkaufs oder einer Dividende</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_UnlinkedReversal" xml:space="preserve">
+    <value>Unverknüpfter Storno</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_PhantomPosition" xml:space="preserve">
+    <value>Phantomposition</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_Title" xml:space="preserve">
+    <value>Was bedeutet das?</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_Excluded" xml:space="preserve">
+    <value>Buchungen aus unvollständigen oder widersprüchlichen Stornos fließen nicht in die Berechnung ein. Wurden aus einem ausgeschlossenen Kauf schon Stücke verkauft, können Bestand, investiertes Kapital und realisierter Gewinn zu hoch sein.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_Unmatched" xml:space="preserve">
+    <value>Bei Stornos ohne passenden Kauf kann der angezeigte Bestand um die Stornomenge zu hoch sein. Fehlt die Verknüpfung, wird der zugehörige Kauf nach Stückzahl, Betrag und Datum bestimmt. Trifft das den falschen Kauf, können investiertes Kapital, Netto-Einzahlungen, realisierter Gewinn und frühere Bestände abweichen.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_Phantom" xml:space="preserve">
+    <value>Phantomposition: Rechnerisch ist kein Bestand mehr vorhanden, obwohl einzelne Käufe noch offen sind. Anzahl und Zeitraum beziehen sich auf diese offenen Käufe. Das Wertpapier erscheint nicht als Position und nicht im investierten Kapital; alle nicht ausgeschlossenen Buchungen zählen weiterhin in Renditen, Einzahlungen, Dividenden und realisierten Gewinnen.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_TrimmedBuysHint" xml:space="preserve">
+    <value>Ausnahme: In seltenen Fällen wird ein Kauf nur zum Teil herausgerechnet; seine verbleibende Stückzahl zählt dann weiter.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Summary" xml:space="preserve">
+    <value>Einige Buchungen konnten nicht eindeutig zugeordnet werden und sind ganz oder teilweise nicht eingerechnet. Kennzahlen können abweichen.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SummaryPhantomOnly" xml:space="preserve">
+    <value>Für mindestens ein Wertpapier ist rechnerisch kein Bestand mehr vorhanden, obwohl einzelne Käufe noch offen sind. Es erscheint deshalb nicht als Position.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_CounterpartMissing" xml:space="preserve">
+    <value>Zu dieser Buchung fehlt der zugehörige Storno bzw. die ursprüngliche Buchung.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_CounterpartNotLinkedBack" xml:space="preserve">
+    <value>Nur eine der beiden Buchungen verweist auf die andere.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_CounterpartMismatch" xml:space="preserve">
+    <value>Buchung und Storno passen nicht zusammen, z. B. bei Betrag oder Stückzahl.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_UnlinkedReversal" xml:space="preserve">
+    <value>Ein Storno ist keiner ursprünglichen Buchung zugeordnet.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_GroupPartiallyReversed" xml:space="preserve">
+    <value>Die Gebühr oder Steuer gehört zu einem Kauf, Verkauf oder einer Dividende, der bzw. die selbst entfallen ist.</value>
   </data>
   <data name="PortfolioReport_Explain_RealizedGains_Title" xml:space="preserve">
     <value>Wie sich die realisierten Gewinne/Verluste berechnen</value>
@@ -1289,6 +1376,9 @@
   </data>
   <data name="Ribbon_OpenSecurity" xml:space="preserve">
     <value>Wertpapier</value>
+  </data>
+  <data name="Ribbon_OpenStatementDraft" xml:space="preserve">
+    <value>Kontoauszug</value>
   </data>
   <data name="Title" xml:space="preserve">
     <value>Kurse</value>
@@ -2247,6 +2337,27 @@
   <data name="Ribbon_Reverse" xml:space="preserve">
     <value>Stornieren</value>
   </data>
+  <data name="Ribbon_Reverse_Tooltip_Loading" xml:space="preserve">
+    <value>Die Buchung wird noch geladen.</value>
+  </data>
+  <data name="Ribbon_Reverse_Tooltip_InProgress" xml:space="preserve">
+    <value>Die Stornierung wird bereits ausgeführt.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_AlreadyReversed" xml:space="preserve">
+    <value>Diese Buchung wurde bereits storniert und kann nicht erneut storniert werden.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_IsReversal" xml:space="preserve">
+    <value>Diese Buchung ist eine Stornobuchung und kann nicht storniert werden.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_PartiallyReversedGroup" xml:space="preserve">
+    <value>Diese Buchung kann nicht storniert werden, weil ein Teil der zusammengehörenden Buchungen bereits storniert wurde.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_NoBankDraftSource" xml:space="preserve">
+    <value>Diese Buchung kann nicht storniert werden, weil ihr kein Bankkonto zugeordnet ist, über das die Stornierung abgewickelt werden könnte.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_Generic" xml:space="preserve">
+    <value>Diese Buchung kann derzeit nicht storniert werden.</value>
+  </data>
   <data name="List_Th_Postings_IsReversal" xml:space="preserve">
     <value>Storno</value>
   </data>
@@ -2776,7 +2887,7 @@
     <value>[Split] Zyklen in Split-Verknüpfungen erkannt.</value>
   </data>
   <data name="Validation_SPLIT_DRAFT_HAS_ACCOUNT" xml:space="preserve">
-    <value>Split-Draft darf kein Konto zugeordnet haben.</value>
+    <value>Der zugeordnete Kontoauszug darf nur ohne Bankkonto oder mit einem Kreditkartenkonto verwendet werden. Entfernen Sie die Zuordnung oder wählen Sie einen passenden Kontoauszug.</value>
   </data>
   <data name="Validation_SPLIT_AMOUNT_MISMATCH" xml:space="preserve">
     <value>Summe der Aufteilung entspricht nicht dem Ursprungsbetrag.</value>
@@ -3066,6 +3177,8 @@
   <data name="Confirmation_Book_Message" xml:space="preserve"><value>Die Buchungen werden finalisiert.</value></data>
   <data name="Confirmation_RemoveAccountLink_Title" xml:space="preserve"><value>Verknüpfung lösen</value></data>
   <data name="Confirmation_RemoveAccountLink_Message" xml:space="preserve"><value>Die Kontoverknüpfung wird entfernt. Der Saldo des Sparplans folgt danach wieder den Sparplanposten.</value></data>
+  <data name="Confirmation_ReversePosting_Title" xml:space="preserve"><value>Stornierung bestätigen</value></data>
+  <data name="Confirmation_ReversePosting_Message" xml:space="preserve"><value>Die Buchung und alle dazugehörigen Buchungen werden storniert. Die Stornierung kann nicht rückgängig gemacht werden. Die ursprüngliche Buchung geht aber nicht verloren: Es wird ein offener Kontoauszug für sie erstellt. Dort können Sie sie verwerfen oder neu zuordnen und erneut buchen. Nach der Stornierung gelangen Sie über die Schaltfläche „Kontoauszug“ zu diesem Kontoauszug. Fortfahren?</value></data>
   <data name="Err_InvalidCurrentPassword" xml:space="preserve">
     <value>Das aktuelle Passwort ist nicht korrekt.</value>
   </data>
@@ -3565,4 +3678,13 @@
   <data name="Mcp_SaveConflict_ApprovalMode" xml:space="preserve"><value>Der ausgewählte Genehmigungsmodus ist nicht „Granular (Expertenmodus)“. Offene Entwürfe der Vorab-Freigaben können daher nicht gespeichert werden. Stellen Sie den Modus wieder auf „Granular (Expertenmodus)“ oder verwenden Sie „Zurücksetzen“, um diese Entwürfe zu verwerfen.</value></data>
   <data name="Mcp_Grants_ModeConflictHint" xml:space="preserve"><value>Vorab-Freigaben wirken nur im Genehmigungsmodus „Granular (Expertenmodus)“. Die offenen Entwürfe passen nicht zum ausgewählten Modus. Stellen Sie den Modus wieder auf „Granular (Expertenmodus)“ oder verwenden Sie „Zurücksetzen“, um die Entwürfe zu verwerfen.</value></data>
   <data name="Mcp_Filters_RemovedWithSave" xml:space="preserve"><value>Diese Zeile wird beim Speichern entfernt; ihre Filtereingaben sind deaktiviert.</value></data>
+  <data name="Lookup_ContactCandidate_MatchName" xml:space="preserve">
+    <value>Namens-Treffer</value>
+  </data>
+  <data name="Lookup_ContactCandidate_MatchAlias" xml:space="preserve">
+    <value>Alias-Treffer: {0}</value>
+  </data>
+  <data name="Validation_SPLIT_DRAFT_NOT_FOUND" xml:space="preserve">
+    <value>Der zugeordnete Kontoauszug ist nicht mehr verfügbar. Entfernen Sie die Zuordnung oder wählen Sie einen verfügbaren Kontoauszug.</value>
+  </data>
 </root>

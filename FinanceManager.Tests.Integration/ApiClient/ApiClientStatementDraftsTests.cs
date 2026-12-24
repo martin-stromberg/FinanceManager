@@ -804,4 +804,65 @@ public class ApiClientStatementDraftsTests : IClassFixture<TestWebApplicationFac
 
         Assert.Equal(System.Net.HttpStatusCode.NotFound, resp.StatusCode);
     }
+
+    /// <summary>
+    /// Full API transport of the candidates contract: when two distinct contacts match the recipient of
+    /// an entry ambiguously, the entry detail GET delivers exactly those contacts as
+    /// <c>ContactCandidates</c> in the detail DTO, and the entry itself carries no automatic contact.
+    /// </summary>
+    [Fact]
+    public async Task StatementDrafts_GetEntry_IncludesContactCandidates()
+    {
+        var api = CreateClient();
+        await EnsureAuthenticatedAsync(api);
+
+        await api.CreateAccountAsync(new AccountCreateRequest(
+            Name: "Candidates Test Account",
+            Type: AccountType.Giro,
+            Iban: "DE90700500000007882002",
+            BankContactId: null,
+            NewBankContactName: "Test Bank",
+            SymbolAttachmentId: null,
+            SavingsPlanExpectation: SavingsPlanExpectation.None,
+            SecurityProcessingEnabled: false), TestContext.Current.CancellationToken);
+
+        var otto = await api.Contacts_CreateAsync(new ContactCreateRequest(
+            Name: "Otto", Description: null, Type: ContactType.Organization,
+            CategoryId: null, IsPaymentIntermediary: false), TestContext.Current.CancellationToken);
+        var westlotto = await api.Contacts_CreateAsync(new ContactCreateRequest(
+            Name: "Westlotto", Description: null, Type: ContactType.Organization,
+            CategoryId: null, IsPaymentIntermediary: false), TestContext.Current.CancellationToken);
+        Assert.NotNull(otto);
+        Assert.NotNull(westlotto);
+
+        var csv = "Umsatzanzeige;Datei erstellt am: 02.12.2025 19:04\r\n\r\n" +
+                  "IBAN;DE90700500000007882002\r\n" +
+                  "Kontoname;Girokonto\r\nBank;ING\r\nKunde;Admin\r\n" +
+                  "Zeitraum;02.11.2025 - 02.12.2025\r\nSaldo;2.776,45;EUR\r\n\r\n" +
+                  "Sortierung;Datum absteigend\r\n\r\n\r\n" +
+                  "Buchung;Wertstellungsdatum;Auftraggeber/Empfänger;Buchungstext;Verwendungszweck;Saldo;Währung;Betrag;Währung\r\n" +
+                  "02.12.2025;02.12.2025;otto westlotto zahlung;Überweisung;Einkauf;2.776,45;EUR;-50,00;EUR\r\n";
+        using var ms = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(csv));
+        var upload = await api.StatementDrafts_UploadAsync(ms, "candidates.csv", TestContext.Current.CancellationToken);
+        Assert.NotNull(upload);
+        var draft = upload!.FirstDraft;
+        Assert.NotNull(draft);
+        var detail = await api.StatementDrafts_GetAsync(draft!.DraftId, ct: TestContext.Current.CancellationToken);
+        var entry = Assert.Single(detail!.Entries);
+
+        var entryDetail = await api.StatementDrafts_GetEntryAsync(draft.DraftId, entry.Id, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(entryDetail);
+        var candidateIds = entryDetail!.ContactCandidates.Select(c => c.ContactId).ToList();
+        Assert.Equal(2, candidateIds.Count);
+        Assert.Contains(otto!.Id, candidateIds);
+        Assert.Contains(westlotto!.Id, candidateIds);
+        // Ambiguous: no automatic contact assigned.
+        Assert.Null(entryDetail.Entry.ContactId);
+        // The distinguishing metadata survives the real JSON transport roundtrip.
+        var ottoCandidate = Assert.Single(entryDetail.ContactCandidates, c => c.ContactId == otto.Id);
+        Assert.Equal(ContactType.Organization, ottoCandidate.Type);
+        Assert.True(ottoCandidate.MatchedByName);
+        Assert.False(ottoCandidate.MatchedByAlias);
+    }
 }

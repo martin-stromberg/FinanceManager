@@ -29,6 +29,95 @@
 
 **Umsetzung:** `SetEntryContactAsync`, `AssignSavingsPlanAsync`, `SetEntrySecurityAsync`, `UpdateEntryCoreAsync`.
 
+## Kontaktzuordnung erfolgt nur bei eindeutigem Kandidaten
+
+**Beschreibung:** Die automatische Kontakterkennung darf keine implizite First-Match-Entscheidung mehr treffen. Zunächst werden alle zutreffenden Kontaktkandidaten gesammelt; nur genau ein distinkter Kontakt führt zu einer automatischen Zuordnung.
+
+**Bedingungen:**
+- Ausgewertet werden `RecipientName` im Modus `ContactMatchNormalizationMode.Recipient` sowie — nur in der zweiten Phase eines eindeutig erkannten Zahlungsvermittlers — `Subject` im Modus `PaymentSubject`. `BookingDescription` gehört nicht zur Kontakt-/Alias-Suche.
+- Namen- und Alias-Treffer werden gemeinsam gesammelt und je Kontakt dedupliziert. Derselbe Kontakt über Name und Alias zählt nur einmal; zwei verschiedene Kontakte erzeugen immer Mehrdeutigkeit.
+- Ein leerer oder whitespace-only Suchtext erzeugt keine Namen- oder Alias-Kandidaten. Catch-all-Aliasmuster matchen deshalb keine leeren Empfänger.
+- Ein Kontaktname muss im normalisierten Suchtext enthalten sein; Alias-Muster werden als verankerte Wildcard-Muster ausgewertet. Der zweite whitespace-freie Alias-Durchlauf wird nur ausgeführt, wenn der verbatim Durchlauf insgesamt keinen Kandidaten ergeben hat.
+
+**Verhalten:**
+- Genau ein Kandidat: bestehende Zuordnungs- und Sonderlogik wird angewendet (Self-/Bank-Kontakte, Kostenneutralität, Zahlungsvermittler).
+- Mehrere distinkte Recipient-Kandidaten: keine Zuordnung, keine Kontierung und keine Auswertung des Verwendungszwecks.
+- Eindeutiger Zahlungsvermittler im Recipient plus mehreren distinkten Subject-Kandidaten: keine Zuordnung — auch nicht des Vermittlers.
+- Eindeutiger Zahlungsvermittler ohne Subject-Treffer: Vermittler wird wie bisher zugeordnet, aber nicht kontiert.
+- Mehrdeutigkeit entfernt eine vorhandene nicht manuelle Kontaktzuordnung; ein älteres automatisches First-Match-Ergebnis bleibt dadurch nicht als Scheinzuordnung bestehen.
+- Kein Treffer entfernt eine bestehende Zuordnung nicht; sie bleibt mit dem durch den Klassifikationsreset gesetzten Status erhalten.
+
+**Umsetzung:** `ContactMatcher.FindCandidates`/`ResolveAssignment`, `ContactAssignmentMatchKind`, `StatementDraftService.TryAutoAssignContact`.
+
+## Mehrdeutigkeit unterdrückt Known-Contact-Automatik und wird aktuell aufgelöst
+
+**Beschreibung:** Bei Mehrdeutigkeit ist eine manuelle Auswahl erforderlich. Die automatische Kontaktanlage aus dem Known-Contact-Katalog darf diese Entscheidung nicht umgehen. Die Auswahlkandidaten sind eine aktuelle Auflösungshilfe und werden nicht historisiert.
+
+**Bedingungen:**
+- Die Entscheidung der automatischen Kontaktprüfung ist `AmbiguousRecipient` oder `AmbiguousPaymentIntermediarySubject`.
+- Die Detailkarte wird für eine vorhandene Entwurfszeile geladen.
+
+**Verhalten:**
+- `TryAutoCreateKnownContactAsync` wird bei Mehrdeutigkeit nicht ausgeführt.
+- `GetEntryContactCandidatesAsync` berechnet die Kandidaten read-only gegen die aktuellen Kontakt- und Alias-Stammdaten. Ohne aktuelle Mehrdeutigkeit ist die Liste leer; fehlende Entries oder ein fehlender Self-Kontakt liefern ebenfalls eine leere Liste.
+- Die Kandidaten werden nicht persistiert. Stammdatenänderungen können daher die beim nächsten Laden angebotene Liste verändern.
+- Die Kandidatenliste enthält Id und Anzeigename sowie zur Unterscheidung Kontakttyp, Kategorienamen, Beschreibung und Trefferinformationen (`MatchedByName`, `MatchedByAlias`, `MatchedPatterns`). Kategorienamen werden strikt owner-gefiltert aufgelöst.
+- Es gibt keine zusätzliche Mehrdeutigkeitsmarkierung in Liste, Ribbon oder Log; der nicht kontierte/offene Status und die Kandidaten im Kontakt-Lookup der Detailkarte sind der vorgesehene Wirkungsort.
+
+**Umsetzung:** `StatementDraftService.GetEntryContactCandidatesAsync`, `ContactCandidateDto`, `StatementDraftEntryDetailDto.ContactCandidates`, `StatementDraftEntryCardViewModel.QueryLookupAsync`.
+
+## Kontakt-Lookup zeigt Kandidaten nur bei leerer Suche
+
+**Beschreibung:** Die Detailkarte nutzt das vorhandene Kontakt-Auswahlfeld als Auflösungsassistenten, ohne die normale Freitextsuche zu verändern.
+
+**Bedingungen:**
+- Lookup-Typ ist `Contact`.
+- Der Query ist leer oder whitespace-only.
+- Das geladene Detail enthält mindestens einen Kontaktkandidaten.
+
+**Verhalten:**
+- Unter diesen Bedingungen werden ausschließlich die eintragsspezifischen Kandidaten angeboten — auch dann, wenn bereits ein Kontakt gesetzt ist, weil die Liste zugleich der Korrektur einer Mehrdeutigkeit dient.
+- Die Liste wird nicht auf die generische Paging-Größe zugeschnitten; alle Kandidaten bleiben verfügbar und das Overlay ist scrollbar.
+- Die Detailzeile kann Kontakttyp, Namenstreffer, Aliastreffer samt Muster, Kategorie und Beschreibung enthalten.
+- Sobald Text eingegeben wird oder keine Kandidaten vorhanden sind, greift die bisherige generische Kontaktsuche beziehungsweise alphabetische Kontaktliste.
+- Die Kontakt-Neuanlage aus dem Lookup bleibt verfügbar und erzeugt eine manuelle Zuordnung.
+
+**Umsetzung:** `StatementDraftEntryCardViewModel.QueryLookupAsync`/`BuildContactCandidateDetail`, `GenericCardPage.OnLookupFocusAsync`, `ParentAssignmentService.AssignContactToStatementDraftEntryAsync`.
+
+## Manuelle Kontaktzuordnung ist reklassifikationsgeschützt
+
+**Beschreibung:** Eine explizit gewählte Kontaktzuordnung ist maßgeblich und darf durch spätere automatische Klassifizierungen weder ersetzt noch entfernt werden. Die Provenienz wird durch `IsContactManual` persistiert.
+
+**Bedingungen:**
+- Die Entwurfszeile trägt einen Kontakt und `IsContactManual = true`.
+- Die Zeile ist nicht bereits gebucht. Vorgemerkte Zeilen werden zusätzlich vollständig von der Kontaktverarbeitung ausgenommen.
+
+**Verhalten:**
+- Die automatische Namen-/Alias-Suche wird übersprungen; die Fremdbank-/Self-Umlenkung wird nicht erneut angewendet.
+- Nach dem statusseitigen Reset wird die Zeile mit dem vorhandenen Kontakt wieder als kontiert geführt.
+- `IsCostNeutral` wird nur dann wieder auf `true` gesetzt, wenn der manuell gewählte Kontakt der Self-Kontakt des Besitzers ist; bei jedem anderen manuell gewählten Kontakt bleibt es `false`.
+- Ein manueller Kontakt an einer vorgemerkten Zeile bleibt unverändert, der Status geht auf `Announced` zurück; erst die endgültige Zeile wird wieder normal ausgewertet.
+- `ClearContact` oder ein bewusstes Zurücksetzen des Eintrags löscht die Provenienz.
+- Kontakt-Merges erhalten die Provenienz des ursprünglichen Eintrags; Backup-Restore übernimmt sie aus dem Backup. Altdaten und alte Backups ohne Provenienzangabe gelten als automatisch (`false`).
+
+**Umsetzung:** `StatementDraftEntry.IsContactManual`, `MarkAccounted(contactId, manual)`, `AssignContactWithoutAccounting(contactId, manual)`, `ContactService.MergeAsync`, `SetupImportService`.
+
+## Provenienz hängt vom Mutationspfad ab
+
+**Beschreibung:** Nicht jede technische Kontaktsetzung ist eine manuelle Entscheidung. Die Provenienz wird deshalb je Produktivpfad festgelegt; die Entität verhindert zusätzlich unbeabsichtigtes Überschreiben bei unverändertem Kontakt.
+
+**Bedingungen:**
+- `MarkAccounted(contactId, manual)` und `AssignContactWithoutAccounting(contactId, manual)` verwenden dieselbe Regel: explizites `manual: true` setzt immer manuell; bei geänderter Id wird der übergebene Wert übernommen; bei unveränderter Id und `manual: false` bleibt die bisherige Provenienz erhalten.
+
+**Verhalten:**
+- `SetEntryContactAsync` markiert jede nicht-leere explizite Setzung als manuell — auch die bewusste erneute Setzung derselben Id.
+- `SaveEntryAllAsync` markiert nur eine geänderte nicht-leere Id als manuell; eine unveränderte Id behält ihre bisherige Provenienz. Dadurch friert das bloße Speichern anderer Felder keine Automatikzuordnung ein. Eine korrekte Automatikzuordnung kann bei Bedarf über den Einzelendpunkt oder durch Wechsel auf eine andere und zurück auf die gewünschte Id ausdrücklich bestätigt werden.
+- `fm_statement_draft_complete` nutzt `SaveEntryAllAsync`; eine dort gefüllte Kontaktlücke ist damit reklassifikationsfest, unverändert mitgesendete Werte behalten ihre Provenienz. Bereits belegte abweichende Kontaktfelder sind für das Completion-Werkzeug keine Lücke und werden nicht geändert.
+- Create-and-assign aus dem Lookup ist manuell; die automatische Pipeline, Known-Contact-Anlage, Storno-Vorbelegungen und Initialisierungsdaten sind automatisch.
+- Batch-Statussetzung und Split-Parent-Ausgleich ändern die Kontakt-Id nicht und erhalten die Provenienz automatisch.
+
+**Umsetzung:** `StatementDraftService.SetEntryContactAsync`/`SaveEntryAllAsync`, `ParentAssignmentService`, `FmStatementDraftCompleteTool`, `StatementDraftEntry`-Provenienzregel.
+
 ## Klassifizierung ermittelt die Postenart
 
 **Beschreibung:** Jede Entwurfszeile erhält bei der Klassifizierung eine Postenart (`BankPostingType`), die später auf den gebuchten Bankposten übertragen wird.
@@ -354,10 +443,11 @@
 - Die Eltern-Zeile trägt einen Kontakt (`ContactId`), der als Zahlungsvermittler gekennzeichnet ist (`Contact.IsPaymentIntermediary`); ohne Kontakt bzw. ohne Zahlungsvermittler-Merkmal steht die Zuordnung nicht zur Verfügung.
 - Stammen Eltern- und Kind-Entwurf beide aus demselben Upload (beide tragen dieselbe `UploadGroupId`), wird die Zuordnung abgelehnt — ein Entwurf kann nicht seine eigene Upload-Gruppe als Split referenzieren; Entwürfe ohne Upload-Gruppe (`UploadGroupId = null`) sind als Split zulässig.
 - Der Kind-Entwurf darf noch nicht als Split verlinkt sein (einmalige Verknüpfbarkeit).
-- Serverseitig muss `DetectedAccountId` des Kind-Entwurfs `null` oder ein `CreditCard`-Konto sein (`SetEntrySplitDraftAsync`); das Auswahl-Overlay bietet dem Anwender davon nur offene Entwürfe ohne Kontozuordnung (`DetectedAccountId == null`) als Kandidaten an.
+- `GetAssignmentCandidatesAsync` liefert offene eigene Entwürfe ohne Konto oder mit einem eigenen `CreditCard`-Konto, ohne Selbstbezug und ohne stillen 200er-Cap. Bereits als Split verknüpfte Entwürfe (auf die ein `SplitDraftId`-Verweis zeigt) werden aus der Kandidatenliste ausgefiltert; der bestehende In-use-Guard bleibt beim Zuordnen zusätzlich wirksam. `SetEntrySplitDraftAsync` prüft Selbstbezug und Kontotyp vor der Mutation erneut — Kontotyp sowohl des gewählten Entwurfs als auch aller Entwürfe seiner Upload-Gruppe. Andere oder nicht auf den Besitzer auflösbare Konten sind unzulässig.
 
 **Verhalten:**
 - Die Validierung meldet `SPLIT_CYCLE_DETECTED` bei zyklischen `SplitDraftId`-Verweisen und `SPLIT_DRAFT_HAS_ACCOUNT`, wenn in der Split-Gruppe des Kind-Entwurfs — alle Entwürfe mit gleicher `UploadGroupId` im Status `Draft` sowie der referenzierte Kind-Entwurf selbst; hat der Kind-Entwurf keine Upload-Gruppe (`UploadGroupId = null`), besteht die Split-Gruppe nur aus ihm selbst — ein Entwurf ein Nicht-`CreditCard`-Konto trägt (`CreditCard`-Zuordnungen sind ausdrücklich erlaubt).
+- Die Kontotypprüfung traversiert auch verarbeitete verschachtelte Split-Verweise und Upload-Gruppen, unabhängig vom Zahlungsvermittler-Merkmal. Historisch ungültige Zuordnungen erzeugen vor der Buchung einen Fehler, den `forceWarnings` nicht übergeht. Fehlende oder fremde Kind-Entwürfe ergeben `SPLIT_DRAFT_NOT_FOUND`.
 - `SPLIT_AMOUNT_MISMATCH` wird gemeldet, wenn die Summe der Zeilen dieser Split-Gruppe — ohne Zeilen im Status `AlreadyBooked` — nicht dem Betrag der Eltern-Zeile entspricht; umgekehrt meldet `INTERMEDIARY_NO_SPLIT` eine Eltern-Zeile mit Zahlungsvermittler-Kontakt, aber ohne `SplitDraftId`.
 - Auf der Zeilenkarte zeigen die Felder „Zugeordneter Betrag" (`SplitSum`) und „Differenz" den Abgleich der Split-Gruppensumme zum Eltern-Betrag; die Anzeige summiert dabei alle Zeilen aller Entwürfe der Split-Gruppe (bei `UploadGroupId = null` nur die des Kind-Entwurfs) ohne Statusfilter und kann daher bei teilweise gebuchten Gruppen von der Validierungssumme abweichen.
 - Beim Buchen des Eltern-Entwurfs verbucht `BookSplitDraftGroupAsync` die Split-Gruppe des Kind-Entwurfs (alle Entwürfe mit gleicher `UploadGroupId` im Status `Draft` sowie der referenzierte Kind-Entwurf; bei `UploadGroupId = null` nur der Kind-Entwurf selbst) auf das Konto des Eltern-Entwurfs: Der Bankposten der Eltern-Zeile erhält Betrag `0`, die Buchungen der Kind-Zeilen verweisen auf die Eltern-Posten.

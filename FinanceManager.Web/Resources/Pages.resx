@@ -811,7 +811,7 @@
     <value>Net deposits (this year)</value>
   </data>
   <data name="PortfolioReport_Dividends" xml:space="preserve">
-    <value>Dividends (this year)</value>
+    <value>Net dividends (this year)</value>
   </data>
   <data name="PortfolioReport_RealizedGains" xml:space="preserve">
     <value>Realized gains/losses (this year)</value>
@@ -886,10 +886,97 @@
     <value>Net deposits this year = sum of all buy transactions minus the sum of all sell transactions booked for securities in the current calendar year.</value>
   </data>
   <data name="PortfolioReport_Explain_Dividends_Title" xml:space="preserve">
-    <value>How dividends are calculated</value>
+    <value>How net dividends are calculated</value>
   </data>
   <data name="PortfolioReport_Explain_Dividends_Text" xml:space="preserve">
-    <value>Sum of all dividend payments booked for held securities in the current calendar year (gross, before taxes).</value>
+    <value>Sum of all dividend payments booked for held securities in the current calendar year, minus all taxes booked in the current calendar year (net). The same calculation is shown by the current year's row in the depot development.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_InfoOnly" xml:space="preserve">
+    <value>Reversed postings and their reversals cancel out and were not included in the calculation. Pair count – {0}. The postings themselves remain unchanged.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_WarningTitle" xml:space="preserve">
+    <value>Data inconsistencies found</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Security" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Kind" xml:space="preserve">
+    <value>Kind</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Count" xml:space="preserve">
+    <value>Posting count</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Period" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Buy" xml:space="preserve">
+    <value>Buy</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Sell" xml:space="preserve">
+    <value>Sell</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Dividend" xml:space="preserve">
+    <value>Dividend</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Fee" xml:space="preserve">
+    <value>Fee</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SubType_Tax" xml:space="preserve">
+    <value>Tax</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_CounterpartMissing" xml:space="preserve">
+    <value>Counterpart missing</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_CounterpartNotLinkedBack" xml:space="preserve">
+    <value>One-sided reversal link</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_CounterpartMismatch" xml:space="preserve">
+    <value>Contradictory reversal</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_GroupPartiallyReversed" xml:space="preserve">
+    <value>Fee/tax of a cancelled buy, sell or dividend</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_UnlinkedReversal" xml:space="preserve">
+    <value>Unlinked reversal</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Kind_PhantomPosition" xml:space="preserve">
+    <value>Phantom position</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_Title" xml:space="preserve">
+    <value>What does this mean?</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_Excluded" xml:space="preserve">
+    <value>Postings from incomplete or contradictory reversals are not included in the calculation. If shares from an excluded purchase had already been sold, holdings, invested capital and realized gains may be too high.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_Unmatched" xml:space="preserve">
+    <value>For reversals without a matching purchase, the displayed holdings may be too high by the reversed quantity. If the link is missing, the related purchase is determined by quantity, amount and date. If this selects the wrong purchase, invested capital, net deposits, realized gains and past holdings may differ.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_Phantom" xml:space="preserve">
+    <value>Phantom position: No holdings remain by calculation, although some purchases are still open. Count and period refer to these open purchases. The security is not shown as a position or in invested capital; all postings that are not excluded still count towards returns, deposits, dividends and realized gains.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_TrimmedBuysHint" xml:space="preserve">
+    <value>Exception: In rare cases only part of a purchase is excluded; its remaining quantity then still counts.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Summary" xml:space="preserve">
+    <value>Some postings could not be matched unambiguously and are fully or partially excluded from the calculation. Figures may differ.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SummaryPhantomOnly" xml:space="preserve">
+    <value>For at least one security, no holdings remain by calculation even though some purchases are still open. It therefore does not appear as a position.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_CounterpartMissing" xml:space="preserve">
+    <value>This posting is missing its matching reversal or original posting.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_CounterpartNotLinkedBack" xml:space="preserve">
+    <value>Only one of the two postings references the other.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_CounterpartMismatch" xml:space="preserve">
+    <value>The posting and its reversal do not match, e.g. in amount or quantity.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_UnlinkedReversal" xml:space="preserve">
+    <value>A reversal is not linked to any original posting.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_KindHelp_GroupPartiallyReversed" xml:space="preserve">
+    <value>The fee or tax belongs to a buy, sell or dividend that was itself cancelled.</value>
   </data>
   <data name="PortfolioReport_Explain_RealizedGains_Title" xml:space="preserve">
     <value>How realized gains/losses are calculated</value>
@@ -1289,6 +1376,9 @@
   </data>
   <data name="Ribbon_OpenSecurity" xml:space="preserve">
     <value>Security</value>
+  </data>
+  <data name="Ribbon_OpenStatementDraft" xml:space="preserve">
+    <value>Statement draft</value>
   </data>
   <data name="Title" xml:space="preserve">
     <value>Prices</value>
@@ -2247,6 +2337,27 @@
   <data name="Ribbon_Reverse" xml:space="preserve">
     <value>Reverse</value>
   </data>
+  <data name="Ribbon_Reverse_Tooltip_Loading" xml:space="preserve">
+    <value>The posting is still loading.</value>
+  </data>
+  <data name="Ribbon_Reverse_Tooltip_InProgress" xml:space="preserve">
+    <value>The reversal is already in progress.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_AlreadyReversed" xml:space="preserve">
+    <value>Diese Buchung wurde bereits storniert und kann nicht erneut storniert werden.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_IsReversal" xml:space="preserve">
+    <value>Diese Buchung ist eine Stornobuchung und kann nicht storniert werden.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_PartiallyReversedGroup" xml:space="preserve">
+    <value>Diese Buchung kann nicht storniert werden, weil ein Teil der zusammengehörenden Buchungen bereits storniert wurde.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_NoBankDraftSource" xml:space="preserve">
+    <value>Diese Buchung kann nicht storniert werden, weil ihr kein Bankkonto zugeordnet ist, über das die Stornierung abgewickelt werden könnte.</value>
+  </data>
+  <data name="Error_ReverseNotPossible_Generic" xml:space="preserve">
+    <value>Diese Buchung kann derzeit nicht storniert werden.</value>
+  </data>
   <data name="List_Th_Postings_IsReversal" xml:space="preserve">
     <value>Reversal</value>
   </data>
@@ -2776,7 +2887,7 @@
     <value>[Split] Cycles detected in split connections.</value>
   </data>
   <data name="Validation_SPLIT_DRAFT_HAS_ACCOUNT" xml:space="preserve">
-    <value>Split draft must not have an account assigned.</value>
+    <value>The assigned statement must have no bank account or a credit card account. Remove the assignment or select a suitable statement.</value>
   </data>
   <data name="Validation_SPLIT_AMOUNT_MISMATCH" xml:space="preserve">
     <value>Sum of split does not match original amount.</value>
@@ -3066,6 +3177,8 @@
   <data name="Confirmation_Book_Message" xml:space="preserve"><value>Die Buchungen werden finalisiert.</value></data>
   <data name="Confirmation_RemoveAccountLink_Title" xml:space="preserve"><value>Verknüpfung lösen</value></data>
   <data name="Confirmation_RemoveAccountLink_Message" xml:space="preserve"><value>Die Kontoverknüpfung wird entfernt. Der Saldo des Sparplans folgt danach wieder den Sparplanposten.</value></data>
+  <data name="Confirmation_ReversePosting_Title" xml:space="preserve"><value>Stornierung bestätigen</value></data>
+  <data name="Confirmation_ReversePosting_Message" xml:space="preserve"><value>Die Buchung und alle dazugehörigen Buchungen werden storniert. Die Stornierung kann nicht rückgängig gemacht werden. Die ursprüngliche Buchung geht aber nicht verloren: Es wird ein offener Kontoauszug für sie erstellt. Dort können Sie sie verwerfen oder neu zuordnen und erneut buchen. Nach der Stornierung gelangen Sie über die Schaltfläche „Kontoauszug“ zu diesem Kontoauszug. Fortfahren?</value></data>
   <data name="Err_InvalidCurrentPassword" xml:space="preserve">
     <value>The current password is not correct.</value>
   </data>
@@ -3565,4 +3678,13 @@
   <data name="Mcp_SaveConflict_ApprovalMode" xml:space="preserve"><value>The selected approval mode is not "Granular (expert mode)". Open approval-grant drafts therefore cannot be saved. Change the mode back to "Granular (expert mode)" or use "Reset" to discard those drafts.</value></data>
   <data name="Mcp_Grants_ModeConflictHint" xml:space="preserve"><value>Approval grants only take effect in the "Granular (expert mode)" approval mode. The open drafts do not match the selected mode. Change the mode back to "Granular (expert mode)" or use "Reset" to discard the drafts.</value></data>
   <data name="Mcp_Filters_RemovedWithSave" xml:space="preserve"><value>This row will be removed when saved; its filter inputs are disabled.</value></data>
+  <data name="Lookup_ContactCandidate_MatchName" xml:space="preserve">
+    <value>name match</value>
+  </data>
+  <data name="Lookup_ContactCandidate_MatchAlias" xml:space="preserve">
+    <value>alias match: {0}</value>
+  </data>
+  <data name="Validation_SPLIT_DRAFT_NOT_FOUND" xml:space="preserve">
+    <value>Der zugeordnete Kontoauszug ist nicht mehr verfügbar. Entfernen Sie die Zuordnung oder wählen Sie einen verfügbaren Kontoauszug.</value>
+  </data>
 </root>

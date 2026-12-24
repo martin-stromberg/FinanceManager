@@ -4,7 +4,7 @@
 
 ## Es erscheint keine Nachfrage vor kritischen Aktionen
 
-**Symptom:** Beim Löschen oder Verbuchen erscheint kein Bestätigungsdialog; die Aktion wird sofort ausgeführt.
+**Symptom:** Beim Löschen, Verbuchen oder Stornieren erscheint kein Bestätigungsdialog; eine ausführbare Aktion wird sofort ausgeführt.
 
 **Ursache:** Die persönliche Einstellung „Bestätigungsdialoge anzeigen" ist deaktiviert.
 
@@ -12,6 +12,8 @@
 1. Öffnen Sie im Menü „Einrichtung" den Bereich „Profil".
 2. Aktivieren Sie „Bestätigungsdialoge anzeigen" und speichern Sie über „Speichern".
 3. Wiederholen Sie die Aktion — die Nachfrage erscheint nun vor der Ausführung.
+
+> **Hinweis:** Kann eine Buchung grundsätzlich nicht storniert werden, erscheint auch bei aktivierter Einstellung keine Bestätigungsabfrage. Stattdessen erklärt eine Meldung auf der Buchungskarte sofort den Ablehnungsgrund; das ist kein Hinweis auf eine deaktivierte Einstellung.
 
 ## Ein Bestätigungsdialog liegt hinter einem geöffneten Bereich
 

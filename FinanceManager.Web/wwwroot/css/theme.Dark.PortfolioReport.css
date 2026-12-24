@@ -192,3 +192,18 @@
 .portfolio-grouped-bar-chart-swatch.second {
     background: var(--dev-bar-color, var(--chart-3));
 }
+
+.portfolio-data-quality-notice {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--border);
+}
+
+.portfolio-data-quality-notice.warning {
+    border-left-color: var(--warning, #b58900);
+}
+
+.portfolio-data-quality-table th,
+.portfolio-data-quality-table td {
+    border-bottom: 1px solid var(--border);
+}

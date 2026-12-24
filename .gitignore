@@ -456,7 +456,13 @@ issue.md
 # Design reference artifact used while building the portfolio analysis visualizations (not a build input)
 /stitch_advanced_portfolio_analysis_report.zip
 /.agents/
-/AGENTS.md
 
 # Scratchpad with real bank data - must never be committed
 _scraptchpad/
+
+# Local build and test transcripts (issue #706)
+/build_output.txt
+/test_results.txt
+
+# Local VS Code MCP configuration (issue #713)
+/.vscode/mcp.json

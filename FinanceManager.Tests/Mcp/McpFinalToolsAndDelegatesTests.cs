@@ -337,7 +337,11 @@ public sealed class McpFinalToolsAndDelegatesTests
             .ReturnsAsync(new ReversalValidationDto(true, new List<string>()));
         reversals.Setup(r => r.ReversePostingAsync(postingId, owner, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReversalResultDto(new List<Guid> { postingId }, new List<Guid> { Guid.NewGuid() }, Guid.NewGuid()));
-        var handler = new FmPostingReverseHandler(reversals.Object, NullAudit().Object);
+        var groupPosting = new FinanceManager.Domain.Postings.Posting(Guid.NewGuid(), FinanceManager.Shared.Dtos.Postings.PostingKind.Bank,
+            Guid.NewGuid(), null, null, null, new DateTime(2025, 1, 15), 100m, "subject", null, null, null, null);
+        reversals.Setup(r => r.GetPostingGroupAsync(postingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { groupPosting });
+        var handler = new FmPostingReverseHandler(reversals.Object, NullAudit().Object, PostingRecordScopeGuardTestHelper.AllowAll());
         var result = await handler.InvokeAsync(Args($"{{\"postingId\":\"{postingId}\",\"reasonText\":\"x\"}}"),
             Ctx(owner, approved: true), CancellationToken.None);
         reversals.Verify(r => r.ReversePostingAsync(postingId, owner, It.IsAny<CancellationToken>()), Times.Once);
@@ -351,8 +355,15 @@ public sealed class McpFinalToolsAndDelegatesTests
         var owner = Guid.NewGuid(); var postingId = Guid.NewGuid();
         var reversals = new Mock<IPostingReversalService>();
         reversals.Setup(r => r.CanReverseAsync(postingId, owner, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ReversalValidationDto(false, new List<string> { "Posting already reversed" }));
-        var handler = new FmPostingReverseHandler(reversals.Object, NullAudit().Object);
+            .ReturnsAsync(new ReversalValidationDto(false, new List<string> { "Posting already reversed" })
+            {
+                ErrorKinds = new[] { FinanceManager.Shared.Dtos.Postings.ReversalValidationErrorKind.AlreadyReversed }
+            });
+        var groupPosting = new FinanceManager.Domain.Postings.Posting(Guid.NewGuid(), FinanceManager.Shared.Dtos.Postings.PostingKind.Bank,
+            Guid.NewGuid(), null, null, null, new DateTime(2025, 1, 15), 100m, "subject", null, null, null, null);
+        reversals.Setup(r => r.GetPostingGroupAsync(postingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { groupPosting });
+        var handler = new FmPostingReverseHandler(reversals.Object, NullAudit().Object, PostingRecordScopeGuardTestHelper.AllowAll());
         var ex = await Assert.ThrowsAsync<McpToolException>(() => handler.InvokeAsync(
             Args($"{{\"postingId\":\"{postingId}\"}}"), Ctx(owner, approved: true), CancellationToken.None));
         Assert.Equal("Err_AlreadyReversed", ex.Code);
@@ -367,8 +378,15 @@ public sealed class McpFinalToolsAndDelegatesTests
         var owner = Guid.NewGuid(); var postingId = Guid.NewGuid();
         var reversals = new Mock<IPostingReversalService>();
         reversals.Setup(r => r.CanReverseAsync(postingId, owner, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ReversalValidationDto(false, new List<string> { "Posting already reversed" }));
-        var handler = new FmPostingReverseHandler(reversals.Object, NullAudit().Object);
+            .ReturnsAsync(new ReversalValidationDto(false, new List<string> { "Posting already reversed" })
+            {
+                ErrorKinds = new[] { FinanceManager.Shared.Dtos.Postings.ReversalValidationErrorKind.AlreadyReversed }
+            });
+        var groupPosting = new FinanceManager.Domain.Postings.Posting(Guid.NewGuid(), FinanceManager.Shared.Dtos.Postings.PostingKind.Bank,
+            Guid.NewGuid(), null, null, null, new DateTime(2025, 1, 15), 100m, "subject", null, null, null, null);
+        reversals.Setup(r => r.GetPostingGroupAsync(postingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { groupPosting });
+        var handler = new FmPostingReverseHandler(reversals.Object, NullAudit().Object, PostingRecordScopeGuardTestHelper.AllowAll());
         var ex = await Assert.ThrowsAsync<McpToolException>(() => handler.ValidateRequestAsync(
             Args($"{{\"postingId\":\"{postingId}\"}}"), Ctx(owner, approved: false), CancellationToken.None));
         Assert.Equal("Err_AlreadyReversed", ex.Code);
@@ -382,7 +400,11 @@ public sealed class McpFinalToolsAndDelegatesTests
         var reversals = new Mock<IPostingReversalService>();
         reversals.Setup(r => r.CanReverseAsync(postingId, owner, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReversalValidationDto(true, new List<string>()));
-        var handler = new FmPostingReverseHandler(reversals.Object, NullAudit().Object);
+        var groupPosting = new FinanceManager.Domain.Postings.Posting(Guid.NewGuid(), FinanceManager.Shared.Dtos.Postings.PostingKind.Bank,
+            Guid.NewGuid(), null, null, null, new DateTime(2025, 1, 15), 100m, "subject", null, null, null, null);
+        reversals.Setup(r => r.GetPostingGroupAsync(postingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { groupPosting });
+        var handler = new FmPostingReverseHandler(reversals.Object, NullAudit().Object, PostingRecordScopeGuardTestHelper.AllowAll());
         await handler.ValidateRequestAsync(
             Args($"{{\"postingId\":\"{postingId}\"}}"), Ctx(owner, approved: false), CancellationToken.None);
         reversals.Verify(r => r.CanReverseAsync(postingId, owner, It.IsAny<CancellationToken>()), Times.Once);

@@ -6,6 +6,10 @@
 
 Die API für diesen Bereich wird primär über `AccountsController` und `PostingsController` bereitgestellt.
 
+## Authentifizierung
+
+Die Endpunkte erfordern einen authentifizierten Benutzer über das JWT-Bearer-Schema der REST-API. Die Benutzer-ID wird ausschließlich serverseitig aus dem Token bestimmt; sie kann nicht als Parameter übergeben werden.
+
 ## Endpunkte / Methoden
 
 ### `GET /api/accounts`
@@ -117,12 +121,75 @@ Die API für diesen Bereich wird primär über `AccountsController` und `Posting
 
 ### `POST /api/postings/{id}/reverse`
 
-**Beschreibung:** Führt eine fachliche Stornierung durch.
+**Beschreibung:** Storniert die vollständige Buchungsgruppe des angefragten Postens. Für jedes Gruppenmitglied wird eine Gegenbuchung mit negiertem Betrag und gegebenenfalls negierter Menge erzeugt; zusätzlich entsteht ein Reversal-`StatementDraft` auf Basis der Bankbuchung der Originalgruppe. Auch Wertpapier-, Kontakt- und Sparplanposten ohne eigene `AccountId` können angefragt werden, wenn ihre Gruppe eine Bankbuchung mit Konto enthält.
+
+**Parameter:**
+
+| Name | Typ | Pflicht | Beschreibung |
+|------|-----|---------|--------------|
+| `id` | `Guid` (Route) | Ja | ID eines beliebigen Originalpostens der zu stornierenden Buchungsgruppe |
+
+**Rückgabe:** `200 OK` mit `ReversalResultDto`
+
+| Feld | Typ | Beschreibung |
+|------|-----|--------------|
+| `reversedPostingIds` | `Guid[]` | IDs aller stornierten Originalposten der Gruppe |
+| `createdReversalIds` | `Guid[]` | IDs der neu erzeugten Gegenbuchungen; alle tragen eine gemeinsame neue Gruppen-ID |
+| `statementDraftId` | `Guid` | ID des zur Abstimmung erzeugten Reversal-Entwurfs |
+
+**Fehler:**
+
+| Status | Ursache |
+|--------|---------|
+| `400 Bad Request` | Der Posten ist selbst eine Gegenbuchung, die Gruppe ist teilstorniert oder enthält keine Bankbuchung mit Konto |
+| `404 Not Found` | Das Posting existiert nicht, gehört einem anderen Benutzer oder seine Besitzverhältnisse sind nicht vollständig verifizierbar — Existenznormalisierung: diese Fälle sind für den Aufrufer bewusst ununterscheidbar, damit die Existenz fremder Buchungen nicht erprobt werden kann |
+| `409 Conflict` | Das Ziel oder ein beanspruchtes Gruppenmitglied wurde bereits storniert — einschließlich eines verlorenen gleichzeitigen Storno-Rennens |
 
 ### `GET /api/postings/{id}/validate-reversal`
 
-**Beschreibung:** Prüft, ob eine Stornierung zulässig ist.
+**Beschreibung:** Prüft dieselben fachlichen Bedingungen wie die Stornierung, ohne Daten zu ändern. Für fachliche Ergebnisse — auch für fehlende, fremde oder nicht stornierbare Posten — liefert der Endpunkt regulär `200 OK` mit einem DTO; er verwendet keine `500`-Antwort für diese Fälle.
+
+**Parameter:**
+
+| Name | Typ | Pflicht | Beschreibung |
+|------|-----|---------|--------------|
+| `id` | `Guid` (Route) | Ja | ID des zu prüfenden Postens |
+
+**Rückgabe:** `200 OK` mit `ReversalValidationDto`
+
+| Feld | Typ | Beschreibung |
+|------|-----|--------------|
+| `isValid` | `bool` | `true`, wenn die Buchungsgruppe durch den angemeldeten Benutzer storniert werden kann |
+| `errors` | `string[]` | Menschenlesbare Fehlermeldungen; der Text ist kein stabiler Maschinenvertrag und kann umformuliert werden |
+| `errorKinds` | `int[]` | Maschinenlesbare Fehlerarten, indexgleich zu `errors`; additives Vertragsmitglied. Ältere Antworten ohne das Feld sind wie eine leere Liste zu behandeln und bedeuten „nicht klassifiziert“ |
+
+`errorKinds` enthält numerische Werte von `ReversalValidationErrorKind`:
+
+| Wert | Name | Bedeutung |
+|-----:|------|-----------|
+| 0 | `NotFound` | Das Posting existiert nicht |
+| 1 | `OwnerNotResolvable` | Über keine Referenz des Postens oder seiner Gruppe kann ein Besitzer aufgelöst werden, oder mindestens eine Referenz verweist auf eine nicht mehr vorhandene Zielentität, sodass die Gruppe nicht vollständig prüfbar ist |
+| 2 | `InconsistentOwners` | Vorhandene Referenzen des Postens oder seiner Gruppe gehören unterschiedlichen Besitzern |
+| 3 | `NotAuthorized` | Der angemeldete Benutzer ist nicht der eindeutig aufgelöste Besitzer |
+| 4 | `AlreadyReversed` | Der angefragte Posten wurde bereits storniert |
+| 5 | `IsReversal` | Der angefragte Posten ist selbst eine Gegenbuchung |
+| 6 | `PartiallyReversedGroup` | Mindestens ein Gruppenmitglied ist bereits storniert; die All-or-nothing-Regel verbietet den Rest |
+| 7 | `NoBankDraftSource` | Die Gruppe enthält keine Bankbuchung mit Konto als Grundlage des Reversal-Entwurfs |
+
+**Existenznormalisierung:** Die existenz- und besitzklassifizierten Ergebnisse (`NotFound`, `NotAuthorized`, `OwnerNotResolvable`, `InconsistentOwners`) werden in der öffentlichen Antwort zu einer einheitlichen negativen Antwort eingedampft — `errorKinds: [0]` mit generischem Fehlertext — und sind damit untereinander ununterscheidbar. Eine unterscheidbare Antwort würde die Existenz oder den Integritätszustand fremder Buchungen offenbaren. Die detaillierten Arten verbleiben allein serverseitig (z. B. für die MCP-Fehlerklassifikation); fachliche Ablehnungen eines verifizierbar eigenen Postens (`AlreadyReversed`, `IsReversal`, `PartiallyReversedGroup`, `NoBankDraftSource`) bleiben unverändert detailliert.
+
+**Beispiel einer fachlichen Ablehnung:**
+
+```json
+{
+  "isValid": false,
+  "errors": [
+    "Cannot reverse posting 5f0b5dd5-0000-4000-8000-000000000000: the posting group contains no bank posting with an account as basis for the reversal"
+  ],
+  "errorKinds": [7]
+}
+```
 
 ## Fehler
 
-Typische Fehler sind ungültige IDs, fehlende Berechtigung und fachliche Validierungsfehler bei Stornierungen.
+Typische Fehler sind ungültige IDs, fehlende Berechtigung und fachliche Validierungsfehler bei Stornierungen. Die konkrete Statusabbildung der Storno-Endpunkte ist in den jeweiligen Endpunktabschnitten beschrieben.

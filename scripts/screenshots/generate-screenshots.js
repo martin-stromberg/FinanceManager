@@ -1,4 +1,4 @@
-const { chromium } = require('playwright');
+const { launchChromium } = require('./lib/browser-launch');
 const fs = require('fs');
 const path = require('path');
 const {
@@ -19,7 +19,7 @@ fs.mkdirSync(outputDir, { recursive: true });
 
   let keepTempDir = false;
   try {
-    const browser = await chromium.launch({ headless: true, args: ['--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests', '--allow-insecure-localhost'] });
+    const browser = await launchChromium({ headless: true, extraArgs: ['--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests', '--allow-insecure-localhost'] });
     const context = await browser.newContext({
       viewport: { width: 1280, height: 900 },
       locale: 'de-DE',
