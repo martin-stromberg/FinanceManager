@@ -2887,7 +2887,7 @@
     <value>[Split] Zyklen in Split-Verknüpfungen erkannt.</value>
   </data>
   <data name="Validation_SPLIT_DRAFT_HAS_ACCOUNT" xml:space="preserve">
-    <value>Split-Draft darf kein Konto zugeordnet haben.</value>
+    <value>Der zugeordnete Kontoauszug darf nur ohne Bankkonto oder mit einem Kreditkartenkonto verwendet werden. Entfernen Sie die Zuordnung oder wählen Sie einen passenden Kontoauszug.</value>
   </data>
   <data name="Validation_SPLIT_AMOUNT_MISMATCH" xml:space="preserve">
     <value>Summe der Aufteilung entspricht nicht dem Ursprungsbetrag.</value>
@@ -3683,5 +3683,8 @@
   </data>
   <data name="Lookup_ContactCandidate_MatchAlias" xml:space="preserve">
     <value>Alias-Treffer: {0}</value>
+  </data>
+  <data name="Validation_SPLIT_DRAFT_NOT_FOUND" xml:space="preserve">
+    <value>Der zugeordnete Kontoauszug ist nicht mehr verfügbar. Entfernen Sie die Zuordnung oder wählen Sie einen verfügbaren Kontoauszug.</value>
   </data>
 </root>

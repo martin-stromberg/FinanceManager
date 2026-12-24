@@ -160,3 +160,9 @@ flowchart TD
 - Nicht autorisierte Draft-Zugriffe werden abgewiesen.
 - Laufende Hintergrundjobs (Klassifikation/Bulk-Booking) besitzen Status- und Cancel-Endpunkte.
 - Beim Export werden ungültige Formate (`Invalid format`) und eine Überschreitung des Zeilenlimits (`Export limit exceeded`) mit HTTP 400 beantwortet; fehlende oder fremde Entwürfe liefern HTTP 404.
+
+## Kandidatenauswahl und erneute Kontotypprüfung
+
+Die Ribbon-Aktion `AssignStatement` im `StatementDraftEntryCardViewModel` lädt über `StatementDrafts_GetAssignmentCandidatesAsync` den dedizierten Kandidatenabruf statt einer begrenzten offenen Liste mit lokalem Kontofilter. `StatementDraftService.GetAssignmentCandidatesAsync` prüft den Besitzer des Eltern-Entwurfs und liefert offene eigene Auszüge ohne Konto oder mit eigenem `CreditCard`-Konto, ohne Selbstbezug, ohne bereits als Split verknüpfte Entwürfe und ohne stilles Limit. Der Dialog verwendet die vorhandenen Dateinamen zur Auswahl.
+
+`SetEntrySplitDraftAsync` prüft Selbstbezug und Kontotyp vor der Mutation erneut — den Kontotyp des gewählten Entwurfs und den aller Entwürfe derselben Upload-Gruppe; bestehende Kontakt-, Upload-Gruppen- und In-use-Prüfungen bleiben wirksam. `SetAccountAsync` erlaubt bei bereits verknüpften Kindern weiterhin nur Kreditkartenkonten. `ValidateCoreAsync` prüft die Kontotypregel kontaktunabhängig auch für verarbeitete verschachtelte Split-Verweise und Upload-Gruppen. `BookCoreAsync` nutzt diese Validierung als Buchungsschranke; `forceWarnings` übergeht keine Fehler. Historisch ungültige Verweise müssen entfernt oder durch zulässige Auszüge ersetzt werden. Vertrag und Fehlerdetails stehen in [API](api.md) und [Business Rules](business-rules.md).

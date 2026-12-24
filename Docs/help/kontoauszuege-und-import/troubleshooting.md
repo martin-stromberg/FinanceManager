@@ -35,3 +35,18 @@
 1. Den Parameter `format` auf `csv` oder `xlsx` setzen — oder weglassen, dann gilt `csv` als Standard.
 
 > **Hinweis:** Der Fehler tritt nur bei direkten API-Aufrufen auf; die Ribbon-Aktionen „CSV exportieren" und „Excel exportieren" setzen stets gültige Formate.
+
+## Alte Kontoauszugzuordnung verhindert die Buchung
+
+**Symptom:** Beim Prüfen wird gemeldet, dass der zugeordnete Kontoauszug nur ohne Bankkonto oder mit einem Kreditkartenkonto verwendet werden darf. Die Buchung bleibt gesperrt.
+
+**Ursache:** Der zugeordnete Auszug, ein verschachtelter Auszug oder ein mitverarbeiteter Auszug derselben Gruppe trägt ein unzulässiges Konto. Dies wird auch für ältere Zuordnungen erneut geprüft.
+
+**Lösung:**
+
+1. Öffnen Sie die betroffene Entwurfszeile und bei Bedarf den „Zugeordneten Kontoauszug“.
+2. Entfernen Sie die unzulässige Zuordnung über „Kontoauszugzuordnung entfernen“.
+3. Wählen Sie über „Aufteilungsaufzug zuordnen“ einen passenden Auszug ohne Bankkonto oder mit Kreditkartenkonto.
+4. Prüfen Sie den übergeordneten Kontoauszug erneut. Die Freigabe von Warnungen hebt diese Buchungssperre nicht auf.
+
+Eine Auswahl kann zwischen Anzeige und Zuordnung unzulässig werden; öffnen Sie die Auswahl dann erneut. Bereits anderweitig verknüpfte Auszüge können angezeigt werden, bleiben aber gegen eine erneute Zuordnung geschützt.
