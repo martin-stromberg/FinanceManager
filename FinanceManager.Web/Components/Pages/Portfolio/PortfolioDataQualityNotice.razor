@@ -1,0 +1,133 @@
+@using FinanceManager.Shared.Dtos.Portfolio
+@using FinanceManager.Shared.Dtos.Securities
+@using FinanceManager.Web.Components.Shared
+@inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> Localizer
+@inject NavigationManager NavigationManager
+
+@if (Data.Inconsistencies.Count > 0)
+{
+    <div class="portfolio-data-quality-notice warning">
+        <div class="portfolio-data-quality-heading">
+            <h3>@Localizer["PortfolioReport_DataQuality_WarningTitle"]</h3>
+            <KpiInfoButton Title="@Localizer["PortfolioReport_DataQuality_Explain_Title"].Value" CloseLabel="@Localizer["Btn_Close"].Value">
+                @if (HasKind(SecurityDataInconsistencyKind.PhantomPosition))
+                {
+                    <p>@Localizer["PortfolioReport_DataQuality_Explain_Phantom"]</p>
+                }
+                @if (HasAnyKindExceptPhantom())
+                {
+                    <p>@Localizer["PortfolioReport_DataQuality_Explain_Excluded"]</p>
+                    @if (HasKind(SecurityDataInconsistencyKind.UnlinkedReversal) || HasKind(SecurityDataInconsistencyKind.CounterpartMissing))
+                    {
+                        <p>@Localizer["PortfolioReport_DataQuality_TrimmedBuysHint"]</p>
+                    }
+                }
+                @if (HasKind(SecurityDataInconsistencyKind.UnlinkedReversal) || HasKind(SecurityDataInconsistencyKind.CounterpartMissing))
+                {
+                    <p>@Localizer["PortfolioReport_DataQuality_Explain_Unmatched"]</p>
+                }
+                @foreach (var kind in PresentGlossaryKinds())
+                {
+                    <p><strong>@(KindLabel(kind)):</strong> @KindGlossary(kind)</p>
+                }
+            </KpiInfoButton>
+        </div>
+        <p class="portfolio-data-quality-summary">@SummaryText</p>
+        <div class="portfolio-table-scroll">
+            <table class="portfolio-data-quality-table">
+                <thead>
+                    <tr>
+                        <th>@Localizer["PortfolioReport_DataQuality_Th_Security"]</th>
+                        <th>@Localizer["PortfolioReport_DataQuality_Th_Kind"]</th>
+                        <th>@Localizer["PortfolioReport_DataQuality_Th_Count"]</th>
+                        <th>@Localizer["PortfolioReport_DataQuality_Th_Period"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Data.Inconsistencies)
+                    {
+                        <tr>
+                            <td><a href="@SecurityLink(row.SecurityId)">@row.SecurityName</a></td>
+                            <td>@KindLabel(row.Kind)</td>
+                            <td>@row.PostingCount</td>
+                            <td>@row.FirstDate.ToString("d") - @row.LastDate.ToString("d")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (Data.EliminatedPairs.Count > 0)
+{
+    <div class="portfolio-data-quality-notice info">
+        <p>@Localizer["PortfolioReport_DataQuality_InfoOnly", EliminatedPairsSummary]</p>
+    </div>
+}
+
+@code {
+    /// <summary>Data-quality diagnosis of the portfolio analysis report to display.</summary>
+    [Parameter, EditorRequired] public PortfolioDataQualityDto Data { get; set; } = null!;
+
+    private string EliminatedPairsSummary => string.Join(", ", Data.EliminatedPairs
+        .OrderBy(p => p.Type)
+        .Select(p => $"{SubTypeLabel(p.Type)}: {p.PairCount}"));
+
+    private string SummaryText => HasAnyKindExceptPhantom()
+        ? Localizer["PortfolioReport_DataQuality_Summary"].Value
+        : Localizer["PortfolioReport_DataQuality_SummaryPhantomOnly"].Value;
+
+    private bool HasKind(SecurityDataInconsistencyKind kind) => Data.Inconsistencies.Any(i => i.Kind == kind);
+
+    private bool HasAnyKindExceptPhantom() => Data.Inconsistencies.Any(i => i.Kind != SecurityDataInconsistencyKind.PhantomPosition);
+
+    private string SecurityLink(Guid securityId)
+    {
+        var back = Uri.EscapeDataString(NavigationManager.ToBaseRelativePath(NavigationManager.Uri));
+        return $"card/securities/{securityId}?back={back}";
+    }
+
+    private static readonly SecurityDataInconsistencyKind[] GlossaryKindOrder =
+    [
+        SecurityDataInconsistencyKind.CounterpartMissing,
+        SecurityDataInconsistencyKind.CounterpartNotLinkedBack,
+        SecurityDataInconsistencyKind.CounterpartMismatch,
+        SecurityDataInconsistencyKind.UnlinkedReversal,
+        SecurityDataInconsistencyKind.GroupPartiallyReversed
+    ];
+
+    private IEnumerable<SecurityDataInconsistencyKind> PresentGlossaryKinds()
+        => GlossaryKindOrder.Where(HasKind);
+
+    private string KindGlossary(SecurityDataInconsistencyKind kind) => kind switch
+    {
+        SecurityDataInconsistencyKind.CounterpartMissing => Localizer["PortfolioReport_DataQuality_KindHelp_CounterpartMissing"].Value,
+        SecurityDataInconsistencyKind.CounterpartNotLinkedBack => Localizer["PortfolioReport_DataQuality_KindHelp_CounterpartNotLinkedBack"].Value,
+        SecurityDataInconsistencyKind.CounterpartMismatch => Localizer["PortfolioReport_DataQuality_KindHelp_CounterpartMismatch"].Value,
+        SecurityDataInconsistencyKind.UnlinkedReversal => Localizer["PortfolioReport_DataQuality_KindHelp_UnlinkedReversal"].Value,
+        SecurityDataInconsistencyKind.GroupPartiallyReversed => Localizer["PortfolioReport_DataQuality_KindHelp_GroupPartiallyReversed"].Value,
+        _ => string.Empty
+    };
+
+    private string KindLabel(SecurityDataInconsistencyKind kind) => kind switch
+    {
+        SecurityDataInconsistencyKind.CounterpartMissing => Localizer["PortfolioReport_DataQuality_Kind_CounterpartMissing"].Value,
+        SecurityDataInconsistencyKind.CounterpartNotLinkedBack => Localizer["PortfolioReport_DataQuality_Kind_CounterpartNotLinkedBack"].Value,
+        SecurityDataInconsistencyKind.CounterpartMismatch => Localizer["PortfolioReport_DataQuality_Kind_CounterpartMismatch"].Value,
+        SecurityDataInconsistencyKind.GroupPartiallyReversed => Localizer["PortfolioReport_DataQuality_Kind_GroupPartiallyReversed"].Value,
+        SecurityDataInconsistencyKind.UnlinkedReversal => Localizer["PortfolioReport_DataQuality_Kind_UnlinkedReversal"].Value,
+        SecurityDataInconsistencyKind.PhantomPosition => Localizer["PortfolioReport_DataQuality_Kind_PhantomPosition"].Value,
+        _ => kind.ToString()
+    };
+
+    private string SubTypeLabel(SecurityPostingSubType type) => type switch
+    {
+        SecurityPostingSubType.Buy => Localizer["PortfolioReport_DataQuality_SubType_Buy"].Value,
+        SecurityPostingSubType.Sell => Localizer["PortfolioReport_DataQuality_SubType_Sell"].Value,
+        SecurityPostingSubType.Dividend => Localizer["PortfolioReport_DataQuality_SubType_Dividend"].Value,
+        SecurityPostingSubType.Fee => Localizer["PortfolioReport_DataQuality_SubType_Fee"].Value,
+        SecurityPostingSubType.Tax => Localizer["PortfolioReport_DataQuality_SubType_Tax"].Value,
+        _ => type.ToString()
+    };
+}

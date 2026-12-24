@@ -17,11 +17,12 @@ public sealed class PortfolioAnalysisReportCacheService : IPortfolioAnalysisRepo
 
     /// <summary>
     /// Version of the <see cref="PortfolioAnalysisReportDto"/> shape written to <see cref="Domain.Reports.ReportCacheEntry.Parameter"/>.
-    /// Bump this whenever the DTO gains/loses non-nullable members, so cache entries serialized under an older
-    /// shape are treated as a miss instead of being deserialized into a partially-null DTO (missing JSON
-    /// properties deserialize to <c>null</c> for reference-typed record parameters, even when declared non-nullable).
+    /// Bump this whenever the DTO gains/loses non-nullable members, or whenever the underlying
+    /// calculation changes (e.g. the reversal resolution in Issue #740), so cache entries serialized
+    /// under an older shape or computed with an older rule are treated as a miss instead of being
+    /// deserialized into a partially-null or stale DTO.
     /// </summary>
-    private const string CacheSchemaVersion = "7";
+    private const string CacheSchemaVersion = "8";
 
     private readonly AppDbContext _db;
     private readonly IPortfolioAnalysisReportService _service;

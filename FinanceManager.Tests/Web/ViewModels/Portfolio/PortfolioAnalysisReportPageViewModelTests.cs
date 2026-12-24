@@ -22,7 +22,8 @@ public sealed class PortfolioAnalysisReportPageViewModelTests
             new PortfolioRiskDto(null, null, null, null, null),
             new PortfolioDepotDevelopmentDto([]),
             DateTime.UtcNow,
-            DateTime.UtcNow.AddDays(5));
+            DateTime.UtcNow.AddDays(5),
+            new PortfolioDataQualityDto([], []));
 
     private static PortfolioKpiConfigurationDto CreateConfig()
         => new(

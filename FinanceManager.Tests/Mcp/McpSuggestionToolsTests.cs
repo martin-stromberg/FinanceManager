@@ -342,7 +342,7 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
         var handler = new FmBudgetRulesSuggestHandler(
             purposes.Object, Mock.Of<IBudgetRuleService>(), Mock.Of<IBudgetOverrideService>(),
             Mock.Of<IBudgetCategoryService>(), Mock.Of<IPostingsQueryService>(),
-            Mock.Of<IContactService>(), Mock.Of<Application.Savings.ISavingsPlanService>(),
+            Mock.Of<IContactService>(), Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(),
             evaluator.Object, NewFilter());
 
         using var doc = Serialize(await handler.InvokeAsync(Args("{}"),
@@ -392,7 +392,7 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
         var handler = new FmBudgetRulesSuggestHandler(
             purposes.Object, rules.Object, overrides.Object, categories.Object,
             postings.Object, Mock.Of<IContactService>(),
-            Mock.Of<Application.Savings.ISavingsPlanService>(), AllowAllEvaluator(), NewFilter());
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(), AllowAllEvaluator(), NewFilter());
 
         using var doc = Serialize(await handler.InvokeAsync(Args("{}"),
             NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
@@ -456,7 +456,7 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
         var handler = new FmBudgetRulesSuggestHandler(
             purposes.Object, rules.Object, overrides.Object, categories.Object,
             postings.Object, contacts.Object,
-            Mock.Of<Application.Savings.ISavingsPlanService>(), AllowAllEvaluator(), filter);
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(), AllowAllEvaluator(), filter);
 
         using var doc = Serialize(await handler.InvokeAsync(Args("{}"),
             NewCallContext(NewAccessContext(owner, access).Object), CancellationToken.None));
@@ -514,7 +514,7 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
         var handler = new FmBudgetRulesSuggestHandler(
             purposes.Object, rules.Object, overrides.Object, categories.Object,
             postings.Object, contacts.Object,
-            Mock.Of<Application.Savings.ISavingsPlanService>(), AllowAllEvaluator(), filter);
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(), AllowAllEvaluator(), filter);
 
         using var doc = Serialize(await handler.InvokeAsync(Args("{}"),
             NewCallContext(NewAccessContext(owner, access).Object), CancellationToken.None));
@@ -569,10 +569,10 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
                 new AccountDto(accountId, "Giro", AccountType.Giro, "DE00", 0m, Guid.NewGuid(), null,
                     SavingsPlanExpectation.None, false)
             });
-        var savings = new Mock<Application.Savings.ISavingsPlanService>();
+        var savings = new Mock<FinanceManager.Application.Savings.ISavingsPlanService>();
         savings.Setup(s => s.ListAsync(owner, true, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<Shared.Dtos.SavingsPlans.SavingsPlanDto>());
-        var securities = new Mock<Application.Securities.ISecurityService>();
+        var securities = new Mock<FinanceManager.Application.Securities.ISecurityService>();
         securities.Setup(s => s.ListAsync(owner, true, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<Shared.Dtos.Securities.SecurityDto>());
         // No Postings/StatementImports read scope → heuristics marked not-checked.
@@ -655,8 +655,8 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
             .ReturnsAsync(new AccountDto(accountId, "g", AccountType.Giro, null, 0m, Guid.Empty, null,
                 SavingsPlanExpectation.None, false));
         var handler = new FmStatementDraftAnalyzeHandler(
-            drafts.Object, Mock.Of<IContactService>(), Mock.Of<Application.Savings.ISavingsPlanService>(),
-            Mock.Of<Application.Securities.ISecurityService>(), accounts.Object,
+            drafts.Object, Mock.Of<IContactService>(), Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(),
+            Mock.Of<FinanceManager.Application.Securities.ISecurityService>(), accounts.Object,
             Mock.Of<IPostingsQueryService>(), Mock.Of<IStatementImportQueryService>(),
             Mock.Of<IKnownContactCatalog>(), Mock.Of<IMcpScopeEvaluator>(), NewFilter(scope));
 
@@ -691,10 +691,10 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
         var contacts = new Mock<IContactService>();
         contacts.Setup(c => c.ListAsync(owner, 0, 200, null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<ContactDto>());
-        var savings = new Mock<Application.Savings.ISavingsPlanService>();
+        var savings = new Mock<FinanceManager.Application.Savings.ISavingsPlanService>();
         savings.Setup(s => s.ListAsync(owner, true, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<Shared.Dtos.SavingsPlans.SavingsPlanDto>());
-        var securities = new Mock<Application.Securities.ISecurityService>();
+        var securities = new Mock<FinanceManager.Application.Securities.ISecurityService>();
         securities.Setup(s => s.ListAsync(owner, true, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<Shared.Dtos.Securities.SecurityDto>());
         var handler = new FmStatementDraftAnalyzeHandler(
@@ -726,10 +726,10 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
         contacts.Setup(c => c.ListAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<int>(),
                 It.IsAny<ContactType?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<ContactDto>());
-        var savings = new Mock<Application.Savings.ISavingsPlanService>();
+        var savings = new Mock<FinanceManager.Application.Savings.ISavingsPlanService>();
         savings.Setup(s => s.ListAsync(It.IsAny<Guid>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<Shared.Dtos.SavingsPlans.SavingsPlanDto>());
-        var securities = new Mock<Application.Securities.ISecurityService>();
+        var securities = new Mock<FinanceManager.Application.Securities.ISecurityService>();
         securities.Setup(s => s.ListAsync(It.IsAny<Guid>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<Shared.Dtos.Securities.SecurityDto>());
         var accounts = new Mock<IAccountService>();
@@ -781,8 +781,8 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
                 SavingsPlanExpectation.None, false));
         var handler = new FmStatementDraftPrepareBookingHandler(
             drafts.Object, contacts.Object, accounts.Object,
-            Mock.Of<Application.Savings.ISavingsPlanService>(),
-            Mock.Of<Application.Securities.ISecurityService>(),
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(),
+            Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             AllowAllEvaluator(), NewFilter());
 
         using var doc = Serialize(await handler.InvokeAsync(
@@ -846,8 +846,8 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
                 SavingsPlanExpectation.None, false));
         var handler = new FmStatementDraftPrepareBookingHandler(
             drafts.Object, contacts.Object, accounts.Object,
-            Mock.Of<Application.Savings.ISavingsPlanService>(),
-            Mock.Of<Application.Securities.ISecurityService>(),
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(),
+            Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             AllowAllEvaluator(), NewFilter());
 
         using var doc = Serialize(await handler.InvokeAsync(
@@ -871,8 +871,8 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
             .ReturnsAsync((StatementDraftDto?)null);
         var handler = new FmStatementDraftPrepareBookingHandler(
             drafts.Object, Mock.Of<IContactService>(), Mock.Of<IAccountService>(),
-            Mock.Of<Application.Savings.ISavingsPlanService>(),
-            Mock.Of<Application.Securities.ISecurityService>(),
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(),
+            Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             AllowAllEvaluator(), NewFilter());
 
         using var doc = Serialize(await handler.InvokeAsync(
@@ -903,8 +903,8 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
             McpRightKind.Suggest, accountTypesCsv: "1");
         var handler = new FmStatementDraftPrepareBookingHandler(
             drafts.Object, Mock.Of<IContactService>(), accounts.Object,
-            Mock.Of<Application.Savings.ISavingsPlanService>(),
-            Mock.Of<Application.Securities.ISecurityService>(),
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(),
+            Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             Mock.Of<IMcpScopeEvaluator>(), NewFilter(scope));
 
         using var doc = Serialize(await handler.InvokeAsync(
@@ -946,7 +946,7 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
             .ReturnsAsync(Array.Empty<ContactDto>());
         contacts.Setup(c => c.GetAsync(contactId, owner, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContactDto(contactId, "C", ContactType.Organization, null, null, false, null));
-        var savings = new Mock<Application.Savings.ISavingsPlanService>();
+        var savings = new Mock<FinanceManager.Application.Savings.ISavingsPlanService>();
         savings.Setup(s => s.GetAsync(planId, owner, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Shared.Dtos.SavingsPlans.SavingsPlanDto { Id = planId });
         var accounts = new Mock<IAccountService>();
@@ -957,7 +957,7 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
             McpRightKind.Suggest, accountTypesCsv: "0");
         var handler = new FmStatementDraftPrepareBookingHandler(
             drafts.Object, contacts.Object, accounts.Object, savings.Object,
-            Mock.Of<Application.Securities.ISecurityService>(),
+            Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             AllowAllEvaluator(), NewFilter(scope));
 
         using var doc = Serialize(await handler.InvokeAsync(
@@ -1022,10 +1022,10 @@ public sealed class McpSuggestionToolsTests : McpToolTestBase
                     new AccountDto(accountId, "Giro", AccountType.Giro, "DE00", 0m, Guid.NewGuid(), null,
                         SavingsPlanExpectation.None, false)
                 });
-            var savings = new Mock<Application.Savings.ISavingsPlanService>();
+            var savings = new Mock<FinanceManager.Application.Savings.ISavingsPlanService>();
             savings.Setup(x => x.ListAsync(owner, true, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Array.Empty<Shared.Dtos.SavingsPlans.SavingsPlanDto>());
-            var securities = new Mock<Application.Securities.ISecurityService>();
+            var securities = new Mock<FinanceManager.Application.Securities.ISecurityService>();
             securities.Setup(x => x.ListAsync(owner, true, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Array.Empty<Shared.Dtos.Securities.SecurityDto>());
             var evaluator = new Mock<IMcpScopeEvaluator>();

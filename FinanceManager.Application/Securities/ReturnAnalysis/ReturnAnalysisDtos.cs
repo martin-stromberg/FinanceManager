@@ -23,6 +23,10 @@ namespace FinanceManager.Application.Securities.ReturnAnalysis;
 /// These are included in <see cref="TotalCostBasis"/> but are tracked separately to allow
 /// detailed cost-basis breakdowns in the UI (e.g. "Kaufpreise + Gebühren = Investiertes Kapital").
 /// </param>
+/// <param name="DiscardedLots">
+/// Lots discarded because the net active quantity (buys minus absolute sells) was not positive despite
+/// open lots remaining (phantom position, Issue #740). <c>null</c> or empty when no phantom lots exist.
+/// </param>
 /// <returns>The result.</returns>
 public sealed record FifoCostBasisResult(
     decimal TotalCostBasis,
@@ -31,8 +35,12 @@ public sealed record FifoCostBasisResult(
     decimal TotalSharesHeld,
     bool HasOversellWarning,
     string? OversellWarningMessage,
-    decimal StandaloneFeeTotal
-);
+    decimal StandaloneFeeTotal,
+    IReadOnlyList<FifoLot>? DiscardedLots = null)
+{
+    /// <summary>True when <see cref="DiscardedLots"/> contains at least one discarded lot.</summary>
+    public bool HasPhantomLots => DiscardedLots is { Count: > 0 };
+}
 
 /// <summary>A single FIFO lot representing a purchase batch.</summary>
 /// <param name="PurchaseDate">Date of purchase.</param>

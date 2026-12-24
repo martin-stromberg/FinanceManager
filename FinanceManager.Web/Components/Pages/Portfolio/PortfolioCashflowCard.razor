@@ -23,7 +23,7 @@
                 <p>@Localizer["PortfolioReport_Explain_Dividends_Text"]</p>
             </KpiInfoButton>
         </span>
-        <span class="portfolio-kpi-value">@Data.DividendsCurrentYear.ToString("N2")</span>
+        <span class="portfolio-kpi-value">@Data.NetDividendsCurrentYear.ToString("N2")</span>
     </div>
     <div class="portfolio-kpi-row">
         <span class="portfolio-kpi-label-wrap">
@@ -66,7 +66,7 @@
         _chartPoints = new List<MiniBarChart.MiniBarChartPoint>
         {
             new(Localizer["PortfolioReport_NetDeposits"].Value, Data.NetDepositsCurrentYear),
-            new(Localizer["PortfolioReport_Dividends"].Value, Data.DividendsCurrentYear),
+            new(Localizer["PortfolioReport_Dividends"].Value, Data.NetDividendsCurrentYear),
             new(Localizer["PortfolioReport_RealizedGains"].Value, Data.RealizedGainsCurrentYear)
         };
     }

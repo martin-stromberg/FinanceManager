@@ -160,9 +160,9 @@ public sealed class McpReadOnlyToolsTests : McpToolTestBase
     public async Task PostingsQuery_RequiresExactlyOneContext()
     {
         var handler = new FmPostingsQueryHandler(
-            Mock.Of<Application.Postings.IPostingsQueryService>(),
-            Mock.Of<IAccountService>(), Mock.Of<Application.Contacts.IContactService>(),
-            Mock.Of<Application.Savings.ISavingsPlanService>(), Mock.Of<Application.Securities.ISecurityService>(),
+            Mock.Of<FinanceManager.Application.Postings.IPostingsQueryService>(),
+            Mock.Of<IAccountService>(), Mock.Of<FinanceManager.Application.Contacts.IContactService>(),
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(), Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             NewFilter());
         var ctx = NewCallContext(NewAccessContext(Guid.NewGuid()).Object);
         var ex = await Assert.ThrowsAsync<McpToolException>(
@@ -176,9 +176,9 @@ public sealed class McpReadOnlyToolsTests : McpToolTestBase
     {
         // The security-posting contract has no text filter — q must not be dropped silently.
         var handler = new FmPostingsQueryHandler(
-            Mock.Of<Application.Postings.IPostingsQueryService>(),
-            Mock.Of<IAccountService>(), Mock.Of<Application.Contacts.IContactService>(),
-            Mock.Of<Application.Savings.ISavingsPlanService>(), Mock.Of<Application.Securities.ISecurityService>(),
+            Mock.Of<FinanceManager.Application.Postings.IPostingsQueryService>(),
+            Mock.Of<IAccountService>(), Mock.Of<FinanceManager.Application.Contacts.IContactService>(),
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(), Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             NewFilter());
         var ctx = NewCallContext(NewAccessContext(Guid.NewGuid()).Object);
         var ex = await Assert.ThrowsAsync<McpToolException>(
@@ -192,12 +192,12 @@ public sealed class McpReadOnlyToolsTests : McpToolTestBase
     {
         var owner = Guid.NewGuid();
         var securityId = Guid.NewGuid();
-        var postings = new Mock<Application.Postings.IPostingsQueryService>();
+        var postings = new Mock<FinanceManager.Application.Postings.IPostingsQueryService>();
         postings.Setup(p => p.GetSecurityPostingsAsync(securityId, 0, 50, null, null, owner, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<PostingServiceDto>());
         var handler = new FmPostingsQueryHandler(
-            postings.Object, Mock.Of<IAccountService>(), Mock.Of<Application.Contacts.IContactService>(),
-            Mock.Of<Application.Savings.ISavingsPlanService>(), Mock.Of<Application.Securities.ISecurityService>(),
+            postings.Object, Mock.Of<IAccountService>(), Mock.Of<FinanceManager.Application.Contacts.IContactService>(),
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(), Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             NewFilter());
         using var doc = Serialize(await handler.InvokeAsync(
             Args($"{{\"securityId\":\"{securityId}\"}}"), NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
@@ -210,7 +210,7 @@ public sealed class McpReadOnlyToolsTests : McpToolTestBase
     {
         var owner = Guid.NewGuid();
         var accountId = Guid.NewGuid();
-        var postings = new Mock<Application.Postings.IPostingsQueryService>();
+        var postings = new Mock<FinanceManager.Application.Postings.IPostingsQueryService>();
         postings.Setup(p => p.GetAccountPostingsAsync(accountId, 0, 50, null, null, null, owner, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new[]
             {
@@ -220,8 +220,8 @@ public sealed class McpReadOnlyToolsTests : McpToolTestBase
                     false, false, null, null)
             });
         var handler = new FmPostingsQueryHandler(
-            postings.Object, Mock.Of<IAccountService>(), Mock.Of<Application.Contacts.IContactService>(),
-            Mock.Of<Application.Savings.ISavingsPlanService>(), Mock.Of<Application.Securities.ISecurityService>(),
+            postings.Object, Mock.Of<IAccountService>(), Mock.Of<FinanceManager.Application.Contacts.IContactService>(),
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(), Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             NewFilter());
         using var doc = Serialize(await handler.InvokeAsync(
             Args($"{{\"accountId\":\"{accountId}\"}}"), NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
@@ -239,7 +239,7 @@ public sealed class McpReadOnlyToolsTests : McpToolTestBase
         // Scope row restricted to AccountType=1 (Savings) — a Giro (0) posting is invisible.
         var scope = new McpAccessScope(access.Id, owner, McpDataType.Postings, McpRightKind.Read, accountTypesCsv: "1");
         var accountId = Guid.NewGuid();
-        var postings = new Mock<Application.Postings.IPostingsQueryService>();
+        var postings = new Mock<FinanceManager.Application.Postings.IPostingsQueryService>();
         postings.Setup(p => p.GetAccountPostingsAsync(accountId, 0, 50, null, null, null, owner, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new[]
             {
@@ -252,8 +252,8 @@ public sealed class McpReadOnlyToolsTests : McpToolTestBase
             .ReturnsAsync(new AccountDto(accountId, "g", AccountType.Giro, null, 0m, Guid.Empty, null, SavingsPlanExpectation.None, false));
         var filter = NewFilter(scope);
         var handler = new FmPostingsQueryHandler(
-            postings.Object, accounts.Object, Mock.Of<Application.Contacts.IContactService>(),
-            Mock.Of<Application.Savings.ISavingsPlanService>(), Mock.Of<Application.Securities.ISecurityService>(),
+            postings.Object, accounts.Object, Mock.Of<FinanceManager.Application.Contacts.IContactService>(),
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(), Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             filter);
         var ctx = NewAccessContext(owner, access);
         using var doc = Serialize(await handler.InvokeAsync(
@@ -322,8 +322,8 @@ public sealed class McpReadOnlyToolsTests : McpToolTestBase
                 It.IsAny<bool?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<AttachmentDto>());
         var handler = new FmStatementDraftsReadHandler(drafts.Object,
-            Mock.Of<IAccountService>(), Mock.Of<Application.Contacts.IContactService>(),
-            Mock.Of<Application.Savings.ISavingsPlanService>(), Mock.Of<Application.Securities.ISecurityService>(),
+            Mock.Of<IAccountService>(), Mock.Of<FinanceManager.Application.Contacts.IContactService>(),
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(), Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             attachments.Object, NewFilter());
         using var doc = Serialize(await handler.InvokeAsync(
             Args($"{{\"draftId\":\"{draftId}\"}}"), NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
@@ -359,8 +359,8 @@ public sealed class McpReadOnlyToolsTests : McpToolTestBase
                     draftId, "Kontoauszug_01.pdf", "application/octet-stream", 136203, null, DateTime.UtcNow, false)
             });
         var handler = new FmStatementDraftsReadHandler(drafts.Object,
-            Mock.Of<IAccountService>(), Mock.Of<Application.Contacts.IContactService>(),
-            Mock.Of<Application.Savings.ISavingsPlanService>(), Mock.Of<Application.Securities.ISecurityService>(),
+            Mock.Of<IAccountService>(), Mock.Of<FinanceManager.Application.Contacts.IContactService>(),
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(), Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             attachments.Object, NewFilter());
         using var doc = Serialize(await handler.InvokeAsync(
             Args($"{{\"draftId\":\"{draftId}\"}}"), NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
@@ -393,8 +393,8 @@ public sealed class McpReadOnlyToolsTests : McpToolTestBase
                 draftId, 0, 1, null, false, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<AttachmentDto>());
         var handler = new FmStatementDraftsReadHandler(drafts.Object,
-            Mock.Of<IAccountService>(), Mock.Of<Application.Contacts.IContactService>(),
-            Mock.Of<Application.Savings.ISavingsPlanService>(), Mock.Of<Application.Securities.ISecurityService>(),
+            Mock.Of<IAccountService>(), Mock.Of<FinanceManager.Application.Contacts.IContactService>(),
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(), Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             attachments.Object, NewFilter());
         using var doc = Serialize(await handler.InvokeAsync(
             Args($"{{\"draftId\":\"{draftId}\"}}"), NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
@@ -410,8 +410,8 @@ public sealed class McpReadOnlyToolsTests : McpToolTestBase
         // A single-entry lookup only exists inside a draft — entryId alone must not
         // silently fall into the list path (schema: "requires draftId").
         var handler = new FmStatementDraftsReadHandler(Mock.Of<IStatementDraftService>(),
-            Mock.Of<IAccountService>(), Mock.Of<Application.Contacts.IContactService>(),
-            Mock.Of<Application.Savings.ISavingsPlanService>(), Mock.Of<Application.Securities.ISecurityService>(),
+            Mock.Of<IAccountService>(), Mock.Of<FinanceManager.Application.Contacts.IContactService>(),
+            Mock.Of<FinanceManager.Application.Savings.ISavingsPlanService>(), Mock.Of<FinanceManager.Application.Securities.ISecurityService>(),
             Mock.Of<IAttachmentService>(), NewFilter());
         var ex = await Assert.ThrowsAsync<McpToolException>(
             () => handler.InvokeAsync(Args($"{{\"entryId\":\"{Guid.NewGuid()}\"}}"),

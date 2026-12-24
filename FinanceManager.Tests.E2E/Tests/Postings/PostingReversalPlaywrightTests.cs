@@ -40,43 +40,6 @@ public sealed class PostingReversalPlaywrightTests
     }
 
     /// <summary>
-    /// Seeds a production-shaped security booking group for the user directly into the SQLite database:
-    /// owner-carrying security, bank posting with account plus security/fee/tax postings with
-    /// <c>accountId: null</c> in one shared group with signed amounts.
-    /// </summary>
-    /// <param name="ownerUserId">The user that owns the seeded contacts, accounts, securities and postings.</param>
-    /// <returns>The IDs of the security posting, the shared posting group and the account of the bank posting.</returns>
-    private async Task<(Guid securityPostingId, Guid groupId, Guid accountId)> SeedSecurityReversalGroupAsync(Guid ownerUserId)
-    {
-        await using var db = CreateDbContext();
-
-        var bankContact = new Contact(ownerUserId, $"E2E Bank {Guid.NewGuid():N}", ContactType.Bank, null);
-        db.Contacts.Add(bankContact);
-        var account = new Account(ownerUserId, AccountType.Giro, "E2E Reversal Account", null, bankContact.Id);
-        db.Accounts.Add(account);
-        var security = new Security(ownerUserId, "E2E Test ETF", $"DE{Guid.NewGuid():N}".Substring(0, 12), null, null, "EUR", null);
-        db.Securities.Add(security);
-
-        var groupId = Guid.NewGuid();
-        var bankPosting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
-            new DateTime(2025, 5, 1), -1050m, "ETF Kauf", null, null, null);
-        bankPosting.SetGroup(groupId);
-        var securityPosting = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, security.Id,
-            new DateTime(2025, 5, 1), -1000m, "ETF Kauf", null, null, SecurityPostingSubType.Buy, 10m);
-        securityPosting.SetGroup(groupId);
-        var feePosting = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, security.Id,
-            new DateTime(2025, 5, 1), -30m, "Ordergebühr", null, null, SecurityPostingSubType.Fee);
-        feePosting.SetGroup(groupId);
-        var taxPosting = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, security.Id,
-            new DateTime(2025, 5, 1), -20m, "Kapitalertragsteuer", null, null, SecurityPostingSubType.Tax);
-        taxPosting.SetGroup(groupId);
-        db.Postings.AddRange(bankPosting, securityPosting, feePosting, taxPosting);
-        await db.SaveChangesAsync();
-
-        return (securityPosting.Id, groupId, account.Id);
-    }
-
-    /// <summary>
     /// Happy path: the owner opens the card of an account-less security posting, clicks the ribbon action
     /// <c>Reverse</c>, confirms the central confirmation dialog and is navigated to the reversal posting;
     /// the persisted group is fully counter-booked. No mutation happens before the confirmation.
@@ -451,7 +414,7 @@ public sealed class PostingReversalPlaywrightTests
     /// <returns>The IDs of the security posting and the shared posting group.</returns>
     private async Task<(Guid securityPostingId, Guid groupId)> SeedAndOpenSecurityPostingCardAsync(IPage page, Guid ownerUserId)
     {
-        var (securityPostingId, groupId, _) = await SeedSecurityReversalGroupAsync(ownerUserId);
+        var (securityPostingId, groupId, _, _) = await new SecurityReversalSeedHelper(_fixture.DatabasePath).SeedSecurityReversalGroupAsync(ownerUserId);
         await OpenPostingCardAsync(page, securityPostingId);
         return (securityPostingId, groupId);
     }

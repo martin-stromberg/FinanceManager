@@ -36,12 +36,6 @@ public sealed class ApiClientSecurityReturnCacheInvalidationTests : IClassFixtur
         return (new FinanceManager.Shared.ApiClient(http), http);
     }
 
-    private static string NewUniqueIban()
-    {
-        var digits = Math.Abs(Guid.NewGuid().GetHashCode()).ToString("D18").Substring(0, 18);
-        return $"DE50{digits}";
-    }
-
     private static async Task RegisterUserAsync(FinanceManager.Shared.ApiClient api)
     {
         var username = $"retcache_user_{Guid.NewGuid():N}";
@@ -136,7 +130,7 @@ public sealed class ApiClientSecurityReturnCacheInvalidationTests : IClassFixtur
         var (api, _) = CreateClients();
         await RegisterUserAsync(api);
 
-        var iban = NewUniqueIban();
+        var iban = IbanTestHelper.NewUniqueIban();
         var acc = await api.CreateAccountAsync(new AccountCreateRequest(
             Name: "Return Cache Test Account",
             Type: AccountType.Giro,
