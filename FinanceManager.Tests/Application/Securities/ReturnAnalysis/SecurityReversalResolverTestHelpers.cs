@@ -56,7 +56,7 @@ internal static class SecurityReversalResolverTestHelpers
     }
 
     /// <summary>
-    /// Runs the real <see cref="FifoCostBasisCalculator"/> (with a <see cref="NullLogger{T}"/>) over a
+    /// Runs the real <see cref="FifoCostBasisCalculator"/> (with a <see cref="Microsoft.Extensions.Logging.Abstractions.NullLogger{T}"/>) over a
     /// resolver result's active transactions, so tests that need FIFO-derived figures (realized gains,
     /// total shares held, phantom lots) do not each spell out the calculator's construction.
     /// </summary>

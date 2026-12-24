@@ -190,7 +190,7 @@ public sealed class SecurityReversalResolverTests_UnlinkedReversals
                 Posting(3, new DateTime(2025, 1, 3), SecurityPostingSubType.Sell, 550m, -50m),
                 Posting(5, new DateTime(2025, 1, 5), SecurityPostingSubType.Buy, -150m, 10m),
             },
-            null,
+            null!,
             150m,
             new DateTime(2025, 1, 3),
             0m,
@@ -209,7 +209,7 @@ public sealed class SecurityReversalResolverTests_UnlinkedReversals
                 Posting(5, new DateTime(2025, 1, 5), SecurityPostingSubType.Buy, -150m, 10m),
                 Posting(6, new DateTime(2025, 1, 6), SecurityPostingSubType.Sell, 160m, -10m),
             },
-            null,
+            null!,
             0m,
             new DateTime(2025, 1, 6),
             0m,
@@ -314,8 +314,8 @@ public sealed class SecurityReversalResolverTests_UnlinkedReversals
             },
             20m,
             240m,
-            null,
-            null,
+            null!,
+            null!,
             2,
         };
 
