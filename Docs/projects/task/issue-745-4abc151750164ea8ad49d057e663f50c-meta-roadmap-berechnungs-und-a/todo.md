@@ -43,3 +43,5 @@ Issue: `#745`
 - 2026-12-26: Entwicklungsschritt 1 als ausführbar gewählt und auf `In Arbeit` gesetzt; Schritt-Branch wird vorbereitet.
 
 - 2026-12-26: Abnahmedurchlauf 1 für Schritt 1 mit zwei Abweichungen abgeschlossen; Korrektur in Commit `942fbf6c`; Bericht als `acceptance-schritt-1.1.md` archiviert. Abnahmedurchlauf 2 folgt.
+
+- 2026-12-26: Entwicklungsschritt 1 im zweiten Abnahmedurchlauf vollständig erfüllt, in den Projekt-Basisbranch gemergt und Schritt-Branch gelöscht. Integrationsbuild `dotnet build FinanceManager.sln --no-restore`: Exit 0, 0 Fehler, 150 Warnungen.
