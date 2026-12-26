@@ -37,3 +37,5 @@ Issue: `#745`
 - 2026-12-26: Erste Planprüfung lückenhaft; Lücken im Plan geschlossen und Bericht als `project-plan-check.1.md` archiviert. Neue Prüfung folgt.
 
 - 2026-12-26: Aktualisierter Projektplan nach zweiter unabhängiger Prüfung mit Status `Projektplan vollständig` bestätigt.
+
+- 2026-12-26: Planungscommit `c71e1160` erstellt; Schritte-, Verifikations- und Status-Tracking initialisiert (lokaler Generator nicht vorhanden, `status.html` direkt erzeugt).
