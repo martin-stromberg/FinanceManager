@@ -12,3 +12,4 @@ Dieser Bereich verwaltet Wertpapiere, Kurse und Renditeauswertungen.
 - [API](api.md)
 - [Datenmodell](datenmodell.md)
 - [Business Rules](business-rules.md)
+- [Referenzdefinition: Storno- und Filtersemantik für Wertpapiertransaktionen](../../planung/wertpapier-storno-filtersemantik/referenzdefinition.md)

@@ -189,6 +189,10 @@ Depotwerts als abgeleitete Liquidität auf Verrechnungskonten liegt.
 
 ## Storno-Elimination vor der Berechnung (Issue #740)
 
+> **Einordnung:** Dieser Abschnitt beschreibt den implementierten Bestand. Verbindliche Zielsemantik ist die
+> [Referenzdefinition zur Storno- und Filtersemantik](../../planung/wertpapier-storno-filtersemantik/referenzdefinition.md);
+> bei Abweichungen ist sie maßgeblich.
+
 **Beschreibung:** Portfoliobericht und Einzelwertpapier-Renditeanalyse
 berechnen Bestand, FIFO-Lots, investiertes Kapital, Cashflows, Dividenden,
 Gebühren, Steuern und Renditen ausschließlich auf einer bereinigten
