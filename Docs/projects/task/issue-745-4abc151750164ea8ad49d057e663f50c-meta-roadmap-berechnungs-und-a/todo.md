@@ -41,3 +41,5 @@ Issue: `#745`
 - 2026-12-26: Planungscommit `c71e1160` erstellt; Schritte-, Verifikations- und Status-Tracking initialisiert (lokaler Generator nicht vorhanden, `status.html` direkt erzeugt).
 
 - 2026-12-26: Entwicklungsschritt 1 als ausführbar gewählt und auf `In Arbeit` gesetzt; Schritt-Branch wird vorbereitet.
+
+- 2026-12-26: Abnahmedurchlauf 1 für Schritt 1 mit zwei Abweichungen abgeschlossen; Korrektur in Commit `942fbf6c`; Bericht als `acceptance-schritt-1.1.md` archiviert. Abnahmedurchlauf 2 folgt.
