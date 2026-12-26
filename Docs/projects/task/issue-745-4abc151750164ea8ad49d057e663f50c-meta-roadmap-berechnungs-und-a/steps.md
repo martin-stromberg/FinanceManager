@@ -4,7 +4,7 @@ Branch: `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnung
 
 | # | Titel | Abhängigkeiten | Branch | Status | Verifikation |
 |---|-------|----------------|--------|--------|--------------|
-| 1 | Kanonische Storno- und Filtersemantik verbindlich dokumentieren | Keine | `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a-schritt-1-storno-filtersemantik` | Offen | ungeprüft |
+| 1 | Kanonische Storno- und Filtersemantik verbindlich dokumentieren | Keine | `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a-schritt-1-storno-filtersemantik` | In Arbeit | ungeprüft |
 | 2 | Buchungs-, Salden- und Aggregatfortschreibung atomar konsistent machen | Keine | `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a-schritt-2-salden-aggregatkonsistenz` | Offen | ungeprüft |
 | 3 | Integritätsmonitor und nicht blockierenden Reconciliationslauf einführen | 2 | `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a-schritt-3-integritaetsmonitor-reconciliation` | Offen | ungeprüft |
 | 4 | Serverseitige Abstimmungsaggregation und vollständige Buchungsmetadaten im MCP bereitstellen | Keine | `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a-schritt-4-mcp-abstimmungsaggregation` | Offen | ungeprüft |
