@@ -23,14 +23,14 @@ code { overflow-wrap: anywhere; }
 </head>
 <body>
 <h1>Meta: Roadmap Berechnungs- und Aggregationsarchitektur</h1>
-<div class="meta">Projektstatus – erzeugt 2026-12-28 20:18:00 +0100<br>
+<div class="meta">Projektstatus – erzeugt 2026-12-28 20:43:55 +0100<br>
 Basisbranch: <code>task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a</code><br>
 Integrationsziel: <code>staging</code></div>
 
 <section class="summary">
 <div class="card"><strong>12</strong>Schritte gesamt</div>
 <div class="card"><strong>2</strong>Fertig</div>
-<div class="card"><strong>0</strong>In Arbeit</div>
+<div class="card"><strong>1</strong>In Arbeit</div>
 <div class="card"><strong>0</strong>Blockiert</div>
 <div class="card"><strong>15</strong>Externe Verifikationen offen</div>
 </section>
@@ -44,12 +44,12 @@ Integrationsziel: <code>staging</code></div>
 <table>
 <thead><tr><th>Zeit</th><th>Projektschritt</th><th>Phase</th><th>Zustand</th><th>Beleg oder Artefakt</th></tr></thead>
 <tbody>
-<tr><td>2026-12-28 20:02:46 +0100</td><td>Projekt</td><td>Draft-PR-Aktualisierung/Push</td><td>abgeschlossen</td><td>Commit `c0054b66` mit PR-Dokumentation und Lifecycle-Zwischenständen nach `origin` gepusht; PR #756 aktualisiert.</td></tr>
-<tr><td>2026-12-28 20:02:46 +0100</td><td>Projekt</td><td>PR-Checks frühe CI-Prüfung</td><td>gestartet</td><td>Checks für PR #756 werden fail-fast überwacht; Ergebnis noch offen.</td></tr>
-<tr><td>2026-12-28 20:05:26 +0100</td><td>Projekt</td><td>PR-Checks frühe CI-Prüfung</td><td>wartend/laufend</td><td>Letzter beobachteter Stand: `detect-backmerge` und `no pending backmerge` erfolgreich, `build &amp; test` sowie `static checks` in GitHub-Run `52364200804` noch `in_progress`, kein Fehler beobachtet.</td></tr>
-<tr><td>2026-12-28 20:10:26 +0100</td><td>Projekt</td><td>PR-Checks frühe CI-Prüfung</td><td>fehlgeschlagen</td><td>`static checks` in GitHub-Job `161963862062` schlug nach 5m06s fehl: 8 als Fehler behandelte Testcode-Warnungen/Nullability-Befunde in vier Testdateien. `build &amp; test` lief zum Diagnosezeitpunkt noch.</td></tr>
-<tr><td>2026-12-28 20:10:26 +0100</td><td>Projekt</td><td>CI-Fehlerbehebung vor Schritt 3</td><td>gestartet</td><td>Projektverursachte static-checks-Fehler werden vor Beginn von Schritt 3 behoben; Joblog über GitHub-API ausgewertet.</td></tr>
-<tr><td>2026-12-28 20:18:00 +0100</td><td>Projekt</td><td>CI-Fehlerbehebung vor Schritt 3</td><td>abgeschlossen</td><td>Vier Testdateien minimal korrigiert; Testprojektbuild mit TreatWarningsAsErrors Exit 0, 38/38 fokussierte Tests erfolgreich, unabhängiger Review ohne Befund und pushfähig.</td></tr>
+<tr><td>2026-12-28 20:19:49 +0100</td><td>Projekt</td><td>Push CI-Fehlerbehebung</td><td>abgeschlossen</td><td>Commit `d5e61072` wurde nach `origin` gepusht; dadurch wird PR #756 mit korrigiertem Teststand synchronisiert und der vorherige PR-CI-Lauf durch GitHub-Concurrency ersetzt.</td></tr>
+<tr><td>2026-12-28 20:19:49 +0100</td><td>Projekt</td><td>PR-Checks nach CI-Fehlerbehebung</td><td>gestartet</td><td>Erneute Checks für PR #756 werden fail-fast überwacht; Ergebnis noch offen.</td></tr>
+<tr><td>2026-12-28 20:43:55 +0100</td><td>Projekt</td><td>Upstream-Abgleich vor Schritt 3</td><td>abgeschlossen</td><td>`origin/staging` ist gegenüber dem Projekt-Basisbranch nicht fortgeschritten (`HEAD...origin/staging` → `22 0`); kein Upstream-Merge erforderlich.</td></tr>
+<tr><td>2026-12-28 20:43:55 +0100</td><td>Projekt</td><td>PR-Checks nach CI-Fehlerbehebung</td><td>wartend/laufend</td><td>`static checks` erfolgreich (5m32s), Integration erfolgreich (12m12s); E2E-Tests laufen seit 19:41:40Z, Coverage-Gate noch nicht erreicht.</td></tr>
+<tr><td>2026-12-28 20:43:55 +0100</td><td>3</td><td>Projektschritt ausgewählt</td><td>abgeschlossen</td><td>Schritt 3 „Integritätsmonitor und nicht blockierenden Reconciliationslauf einführen“ gemäß Nutzerpräferenz gewählt; Abhängigkeit Schritt 2 ist `Fertig`.</td></tr>
+<tr><td>2026-12-28 20:43:55 +0100</td><td>3</td><td>Schritt-Branch vorbereitet</td><td>gestartet</td><td>Schritt 3 wird auf `In Arbeit` gesetzt und der dokumentierte Schritt-Branch wird vom aktuellen Projekt-Basisbranch erzeugt.</td></tr>
 </tbody>
 </table>
 
@@ -62,7 +62,7 @@ Integrationsziel: <code>staging</code></div>
 <tbody>
 <tr><td>1</td><td>Kanonische Storno- und Filtersemantik verbindlich dokumentieren</td><td>Keine</td><td><span class="status">Fertig</span></td><td>abgeschlossen</td></tr>
 <tr><td>2</td><td>Buchungs-, Salden- und Aggregatfortschreibung atomar konsistent machen</td><td>Keine</td><td><span class="status">Fertig</span></td><td>ausstehend</td></tr>
-<tr><td>3</td><td>Integritätsmonitor und nicht blockierenden Reconciliationslauf einführen</td><td>2</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
+<tr><td>3</td><td>Integritätsmonitor und nicht blockierenden Reconciliationslauf einführen</td><td>2</td><td><span class="status">In Arbeit</span></td><td>ungeprüft</td></tr>
 <tr><td>4</td><td>Serverseitige Abstimmungsaggregation und vollständige Buchungsmetadaten im MCP bereitstellen</td><td>Keine</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
 <tr><td>5</td><td>Wertpapierpositionen auf die kanonische Storno-Semantik ausrichten</td><td>1</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
 <tr><td>6</td><td>Depotanalyse positionsweise währungsrichtig in EUR bewerten</td><td>1, 5</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
