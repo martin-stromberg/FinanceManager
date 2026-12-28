@@ -178,7 +178,7 @@ public sealed class StatementDraftEntryCardViewModelTests_ValidationConcurrency
 
         harness.ViewModel.EmbeddedPanelFinished(new { Confirm = true });
 
-        await forcedBookingStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await forcedBookingStarted.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         harness.ApiMock.Verify(
             x => x.StatementDrafts_BookEntryAsync(draftId, entry.Id, true, It.IsAny<CancellationToken>()),
             Times.Once);

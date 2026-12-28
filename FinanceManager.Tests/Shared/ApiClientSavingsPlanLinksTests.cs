@@ -31,9 +31,11 @@ public sealed class ApiClientSavingsPlanLinksTests
         // Assert
         Assert.False(result);
         Assert.Equal("Err_Link_Duplicate", api.LastErrorCode);
-        Assert.Equal("Account already linked to this savings plan", api.LastError);
-        Assert.DoesNotContain("\"code\"", api.LastError, StringComparison.Ordinal);
-        Assert.DoesNotContain('{', api.LastError);
+        Assert.NotNull(api.LastError);
+        var lastError = api.LastError;
+        Assert.Equal("Account already linked to this savings plan", lastError);
+        Assert.DoesNotContain("\"code\"", lastError, StringComparison.Ordinal);
+        Assert.DoesNotContain('{', lastError);
     }
 
     /// <summary>
@@ -57,9 +59,11 @@ public sealed class ApiClientSavingsPlanLinksTests
         // Assert
         Assert.False(result);
         Assert.Equal("Err_Invalid_id", api.LastErrorCode);
-        Assert.Equal("Savings plan not found", api.LastError);
-        Assert.DoesNotContain("\"code\"", api.LastError, StringComparison.Ordinal);
-        Assert.DoesNotContain('{', api.LastError);
+        Assert.NotNull(api.LastError);
+        var lastError = api.LastError;
+        Assert.Equal("Savings plan not found", lastError);
+        Assert.DoesNotContain("\"code\"", lastError, StringComparison.Ordinal);
+        Assert.DoesNotContain('{', lastError);
     }
 
     /// <summary>

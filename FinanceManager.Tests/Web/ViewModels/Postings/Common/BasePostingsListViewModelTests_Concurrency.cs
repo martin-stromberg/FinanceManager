@@ -49,8 +49,8 @@ public sealed class BasePostingsListViewModelTests_Concurrency
     public async Task LoadAsync_OverlappingFirstPageLoads_KeepsNewestResponse()
     {
         var accountId = Guid.NewGuid();
-        var oldCompletion = new TaskCompletionSource<IReadOnlyList<PostingServiceDto>?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var newCompletion = new TaskCompletionSource<IReadOnlyList<PostingServiceDto>?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var oldCompletion = new TaskCompletionSource<IReadOnlyList<PostingServiceDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var newCompletion = new TaskCompletionSource<IReadOnlyList<PostingServiceDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var oldRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var newRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var apiMock = new Mock<IApiClient>();
@@ -87,7 +87,7 @@ public sealed class BasePostingsListViewModelTests_Concurrency
     public async Task LoadMoreAsync_ResponseSupersededByFirstPageReload_IsDiscarded()
     {
         var accountId = Guid.NewGuid();
-        var moreCompletion = new TaskCompletionSource<IReadOnlyList<PostingServiceDto>?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var moreCompletion = new TaskCompletionSource<IReadOnlyList<PostingServiceDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var moreRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var apiMock = new Mock<IApiClient>();
         apiMock
@@ -123,7 +123,7 @@ public sealed class BasePostingsListViewModelTests_Concurrency
     public async Task LoadMoreAsync_DuringFirstPageReload_DoesNotStartPageLoad()
     {
         var accountId = Guid.NewGuid();
-        var reloadCompletion = new TaskCompletionSource<IReadOnlyList<PostingServiceDto>?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reloadCompletion = new TaskCompletionSource<IReadOnlyList<PostingServiceDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var reloadRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var apiMock = new Mock<IApiClient>();
         apiMock

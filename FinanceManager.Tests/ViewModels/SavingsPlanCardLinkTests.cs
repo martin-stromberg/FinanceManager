@@ -791,7 +791,7 @@ public sealed class SavingsPlanCardLinkTests
         SetupLoad(apiMock, planId, Array.Empty<Guid>(), Array.Empty<AccountDto>());
         await vm.LoadAsync(planId);
         var events = new List<BaseViewModel.UiActionEventArgs>();
-        vm.UiActionRequested += (_, e) => events.Add(e);
+        vm.UiActionRequested += (_, e) => { if (e is not null) events.Add(e); };
 
         // Act
         vm.RequestActualReport();
