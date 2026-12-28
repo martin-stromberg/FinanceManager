@@ -23,7 +23,7 @@ code { overflow-wrap: anywhere; }
 </head>
 <body>
 <h1>Meta: Roadmap Berechnungs- und Aggregationsarchitektur</h1>
-<div class="meta">Projektstatus – erzeugt 2026-12-28 21:02:10 +0100<br>
+<div class="meta">Projektstatus – erzeugt 2026-12-28 21:23:12 +0100<br>
 Basisbranch: <code>task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a</code><br>
 Integrationsziel: <code>staging</code></div>
 
@@ -44,12 +44,12 @@ Integrationsziel: <code>staging</code></div>
 <table>
 <thead><tr><th>Zeit</th><th>Projektschritt</th><th>Phase</th><th>Zustand</th><th>Beleg oder Artefakt</th></tr></thead>
 <tbody>
-<tr><td>2026-12-28 20:43:55 +0100</td><td>3</td><td>Projektschritt ausgewählt</td><td>abgeschlossen</td><td>Schritt 3 „Integritätsmonitor und nicht blockierenden Reconciliationslauf einführen“ gemäß Nutzerpräferenz gewählt; Abhängigkeit Schritt 2 ist `Fertig`.</td></tr>
-<tr><td>2026-12-28 20:43:55 +0100</td><td>3</td><td>Schritt-Branch vorbereitet</td><td>gestartet</td><td>Schritt 3 wird auf `In Arbeit` gesetzt und der dokumentierte Schritt-Branch wird vom aktuellen Projekt-Basisbranch erzeugt.</td></tr>
 <tr><td>2026-12-28 20:46:05 +0100</td><td>3</td><td>Schritt-Branch vorbereitet</td><td>abgeschlossen</td><td>Dokumentierter Schritt-Branch `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a-schritt-3-integritaetsmonitor-reconciliation` wurde vom Projekt-Basisbranch erzeugt und ist aktiv.</td></tr>
 <tr><td>2026-12-28 20:49:31 +0100</td><td>3</td><td>Lifecycle-Unteragent delegiert</td><td>gestartet</td><td>Lifecycle-Orchestrator `d9885520` mit vollständiger Schritt-3-Anforderung, Basisbranch und Umgebungsreferenz r2 gestartet; kein Merge/Push durch den Unteragenten.</td></tr>
 <tr><td>2026-12-28 20:59:20 +0100</td><td>3</td><td>Anforderung/Bestandsaufnahme</td><td>Anforderung abgeschlossen</td><td>`requirement.md` im Feature-Verzeichnis erstellt und Schritt 3 im Lifecycle-Todo als erledigt markiert; Bestandsaufnahme folgt als nächste Phase.</td></tr>
 <tr><td>2026-12-28 21:02:10 +0100</td><td>3</td><td>Anforderung/Bestandsaufnahme</td><td>Bestandsaufnahme gestartet</td><td>Inventory-Unterverzeichnis im Feature-Artefaktbaum beobachtet; `inventory.md` noch nicht abgeschlossen.</td></tr>
+<tr><td>2026-12-28 21:23:12 +0100</td><td>Projekt</td><td>PR-Checks nach CI-Fehlerbehebung</td><td>fehlgeschlagen</td><td>GitHub-Job `161974310007`: Build, Unit-, Integrations- und E2E-Tests erfolgreich; `Enforce coverage threshold` schlug mit Line coverage 68,9 % gegen 70 % fehl. Coverage-Artefakt zeigt 6 Assemblies inklusive `FinanceManager.Tests` mit 0 %.</td></tr>
+<tr><td>2026-12-28 21:23:12 +0100</td><td>Projekt</td><td>CI-Coverage-Messbefund-Behebung</td><td>gestartet</td><td>Ursache als Messverzerrung diagnostiziert: `FinanceManager.Tests.Integration` referenziert `FinanceManager.Tests` als Hilfsassembly, wodurch Testcode in der Integrations-Coverage als sechste Assembly mitgezählt wird. Korrektur am Testassembly-Ursprung wird in separatem Worktree verifiziert; Schwelle/Workflow bleiben unverändert.</td></tr>
 </tbody>
 </table>
 
