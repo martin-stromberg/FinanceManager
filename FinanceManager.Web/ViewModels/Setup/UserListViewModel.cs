@@ -52,10 +52,28 @@ public sealed class UserListViewModel : BaseListViewModel<UserListItem>
     /// <returns>A task that completes when loading has finished.</returns>
     public async Task LoadAsync(CancellationToken ct = default)
     {
+        var loadGeneration = BeginIndependentListLoad();
+        try
+        {
+            await LoadCoreAsync(loadGeneration, ct);
+        }
+        finally
+        {
+            CompleteIndependentListLoad(loadGeneration);
+        }
+    }
+
+    private async Task LoadCoreAsync(long loadGeneration, CancellationToken ct)
+    {
         if (!IsAuthenticated) return;
         try
         {
             var list = await ApiClient.Admin_ListUsersAsync(ct);
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             Items.Clear();
             if (list != null)
             {
@@ -66,9 +84,15 @@ public sealed class UserListViewModel : BaseListViewModel<UserListItem>
                 Items.AddRange(filtered.Select(u => new UserListItem(u.Id, u.Username, u.IsAdmin, u.Active, u.LockoutEnd, u.LastLoginUtc)));
             }
         }
-        catch
+        catch (Exception ex)
         {
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             Items.Clear();
+            SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? ex.Message);
         }
         BuildRecords();
         RaiseStateChanged();
@@ -78,11 +102,15 @@ public sealed class UserListViewModel : BaseListViewModel<UserListItem>
     /// Loads a page of items. For the users list paging is disabled and the full list is loaded.
     /// </summary>
     /// <param name="resetPaging">When true the paging state should be reset; ignored in this implementation.</param>
-    protected override async Task LoadPageAsync(bool resetPaging)
+    /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
         // The generic list provider expects paging support; for users we load full list and disable paging
-        await LoadAsync(CancellationToken.None);
-        CanLoadMore = false;
+        await LoadCoreAsync(loadGeneration, CancellationToken.None);
+        if (IsCurrentLoadGeneration(loadGeneration))
+        {
+            CanLoadMore = false;
+        }
     }
 
     /// <summary>

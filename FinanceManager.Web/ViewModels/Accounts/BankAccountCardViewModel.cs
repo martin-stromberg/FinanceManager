@@ -123,7 +123,7 @@ namespace FinanceManager.Web.ViewModels.Accounts
                 Account = await api.GetAccountAsync(id);
                 if (Account == null)
                 {
-                    SetError(api.LastErrorCode ?? null, api.LastError ?? "Account not found");
+                    SetError(api.LastErrorCode ?? "Error_AccountNotFound", api.LastError ?? string.Empty);
                     CardRecord = new CardRecord(new List<CardField>());
                     InfoBoxes = Array.Empty<CardInfoBox>();
                     return;
@@ -146,7 +146,7 @@ namespace FinanceManager.Web.ViewModels.Accounts
             {
                 CardRecord = new CardRecord(new List<CardField>());
                 InfoBoxes = Array.Empty<CardInfoBox>();
-                SetError(api.LastErrorCode ?? null, api.LastError ?? ex.Message);
+                SetError(api.LastErrorCode ?? "Error_Unhandled", api.LastError ?? ex.Message);
             }
             finally { Loading = false; RaiseStateChanged(); }
         }
@@ -605,16 +605,29 @@ namespace FinanceManager.Web.ViewModels.Accounts
             var bookingActions = new List<UiRibbonAction>
             {
                 new UiRibbonAction("CreatePreliminaryDraft", localizer["Ribbon_CreatePreliminaryDraft"].Value ?? "Vorläufige Buchungen erfassen", "<svg><use href='icons/sprite.svg#edit'/></svg>", UiRibbonItemSize.Large, isNew, null, async () => {
-                    var request = new FinanceManager.Shared.Dtos.Statements.CreatePreliminaryStatementDraftRequest(Id);
-                    var draft = await ApiClient.StatementDrafts_CreatePreliminaryAsync(request);
-                    if (draft == null)
+                    try
                     {
-                        SetError(ApiClient.LastErrorCode, ApiClient.LastError ?? "Create preliminary draft failed");
-                        RaiseStateChanged();
-                        return;
+                        var request = new FinanceManager.Shared.Dtos.Statements.CreatePreliminaryStatementDraftRequest(Id);
+                        var draft = await ApiClient.StatementDrafts_CreatePreliminaryAsync(request);
+                        if (draft == null)
+                        {
+                            var errorCode = ApiClient.LastErrorCode;
+                            if (errorCode == null || string.Equals(errorCode, "Err_NotFound", StringComparison.Ordinal))
+                            {
+                                errorCode = "Error_AccountNotFound";
+                            }
+                            SetError(errorCode, ApiClient.LastError ?? string.Empty);
+                            RaiseStateChanged();
+                            return;
+                        }
+                        var url = $"card/statement-drafts/{draft.DraftId}?quickEdit=true";
+                        RaiseUiActionRequested("OpenStatementDraft", url);
                     }
-                    var url = $"card/statement-drafts/{draft.DraftId}?quickEdit=true";
-                    RaiseUiActionRequested("OpenStatementDraft", url);
+                    catch (Exception ex) when (ex is not OperationCanceledException and not ApiAuthenticationRequiredException)
+                    {
+                        SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? string.Empty);
+                        RaiseStateChanged();
+                    }
                 })
                 { MobileShortcut = true },
                 new UiRibbonAction("ReevaluatePostingTypes", localizer["Ribbon_ReevaluatePostingTypes"].Value ?? "Postenarten neu bewerten", "<svg><use href='icons/sprite.svg#refresh'/></svg>", UiRibbonItemSize.Small, isNew, null, async () => {

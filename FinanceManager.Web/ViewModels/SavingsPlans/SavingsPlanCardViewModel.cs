@@ -66,7 +66,13 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
     /// Whether the actual-balance report ("Istmeldung") can be captured for this plan:
     /// only existing plans without linked accounts are eligible.
     /// </summary>
-    public bool CanReportActualBalance => IsEdit && !HasLinkedAccounts;
+    public bool CanReportActualBalance => IsEdit && !HasLinkedAccounts && !LinkedAccountsLoadFailed;
+
+    /// <summary>
+    /// Whether the linked-account state could not be loaded. In that case the actual-balance report
+    /// must not appear available because the server-side eligibility depends on that state.
+    /// </summary>
+    public bool LinkedAccountsLoadFailed { get; private set; }
 
     /// <summary>
     /// Identifier of the account selected in the linked-accounts panel for linking.
@@ -223,20 +229,34 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
         {
             LinkedAccounts = Array.Empty<AccountDto>();
             LinkableAccounts = Array.Empty<AccountDto>();
+            LinkedAccountsLoadFailed = false;
             return;
         }
         try
         {
-            var linkedIds = await ApiClient.SavingsPlans_GetLinkedAccountsAsync(Id, ct) ?? Array.Empty<Guid>();
-            var accounts = await ApiClient.GetAccountsAsync(0, 500, ct: ct) ?? Array.Empty<AccountDto>();
+            var linkedIds = await ApiClient.SavingsPlans_GetLinkedAccountsAsync(Id, ct);
+            var accounts = linkedIds == null
+                ? null
+                : await ApiClient.GetAccountsAsync(0, 500, ct: ct);
+            if (linkedIds == null || accounts == null)
+            {
+                LinkedAccounts = Array.Empty<AccountDto>();
+                LinkableAccounts = Array.Empty<AccountDto>();
+                LinkedAccountsLoadFailed = true;
+                RaiseStateChanged();
+                return;
+            }
+
             var linkedSet = linkedIds.ToHashSet();
             LinkedAccounts = accounts.Where(a => linkedSet.Contains(a.Id)).ToList();
             LinkableAccounts = accounts.Where(a => !linkedSet.Contains(a.Id) && a.Type == FinanceManager.Shared.Dtos.Accounts.AccountType.Savings).ToList();
+            LinkedAccountsLoadFailed = false;
         }
         catch
         {
             LinkedAccounts = Array.Empty<AccountDto>();
             LinkableAccounts = Array.Empty<AccountDto>();
+            LinkedAccountsLoadFailed = true;
         }
         RaiseStateChanged();
     }
@@ -253,12 +273,15 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
         {
             return false;
         }
+        SetError(null, null);
         try
         {
             var ok = await ApiClient.SavingsPlans_AddAccountLinkAsync(Id, accountId, ct);
             if (!ok)
             {
-                SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? "Link failed");
+                SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? string.Empty);
+                await LoadLinkedAccountsAsync(ct);
+                await LoadAnalysisAsync(ct);
                 return false;
             }
             NewLinkedAccountId = null;
@@ -268,7 +291,7 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
         }
         catch (Exception ex)
         {
-            SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? ex.Message);
+            SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? ex.Message);
             return false;
         }
         finally { RaiseStateChanged(); }
@@ -297,12 +320,15 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
         {
             return;
         }
+        SetError(null, null);
         try
         {
             var ok = await ApiClient.SavingsPlans_RemoveAccountLinkAsync(Id, accountId, ct);
             if (!ok)
             {
-                SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? "Unlink failed");
+                SetError("Err_Link_NotFound", ApiClient.LastError ?? "Link not found");
+                await LoadLinkedAccountsAsync(ct);
+                await LoadAnalysisAsync(ct);
                 return;
             }
             await LoadLinkedAccountsAsync(ct);
@@ -310,7 +336,7 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
         }
         catch (Exception ex)
         {
-            SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? ex.Message);
+            SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? ex.Message);
         }
         finally { RaiseStateChanged(); }
     }
@@ -343,7 +369,7 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
             typeof(FinanceManager.Web.Components.Shared.SavingsPlanActualReportPanel),
             new Dictionary<string, object?>
             {
-                ["Title"] = Localizer?["ActualReport_Title"]?.Value ?? "Actual-balance report",
+                ["OverlayTitle"] = Localizer?["ActualReport_Title"]?.Value ?? "Actual-balance report",
                 ["Vm"] = this
             });
         RaiseUiActionRequested("OpenActualReport", spec);
@@ -361,7 +387,8 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
     {
         if (!CanReportActualBalance)
         {
-            SetError(null, Localizer?["ActualReport_Error_Linked"]?.Value ?? "Actual-balance reports are only available for plans without linked accounts.");
+            var errorKey = LinkedAccountsLoadFailed ? "ActualReport_Disabled_LinkStateUnavailable" : "ActualReport_Error_Linked";
+            SetError(null, Localizer?[errorKey]?.Value ?? "Actual-balance reports are only available for plans without linked accounts.");
             return false;
         }
         try
@@ -369,7 +396,7 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
             var result = await ApiClient.SavingsPlans_ReportActualBalanceAsync(Id, new SavingsPlanActualReportRequest(reportedBalance), ct);
             if (result is null)
             {
-                SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? "Report failed");
+                SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? string.Empty);
                 return false;
             }
             await LoadAsync(Id);
@@ -377,7 +404,7 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
         }
         catch (Exception ex)
         {
-            SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? ex.Message);
+            SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? ex.Message);
             return false;
         }
         finally { RaiseStateChanged(); }
@@ -915,9 +942,23 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
             )
         }, Sort: 40);
 
-        // Bookings group (Istmeldung): only for plans WITHOUT linked accounts — a
+        // Bookings group (Istmeldung): only for saved plans WITHOUT linked accounts — a
         // linked plan's account balance is the single source of truth, so the action is
         // disabled with an explanatory tooltip once a link exists.
+        string? actualReportTooltip = null;
+        if (!IsEdit)
+        {
+            actualReportTooltip = localizer["ActualReport_Disabled_NotSaved"].Value;
+        }
+        else if (HasLinkedAccounts)
+        {
+            actualReportTooltip = localizer["ActualReport_Disabled_Linked"].Value;
+        }
+        else if (LinkedAccountsLoadFailed)
+        {
+            actualReportTooltip = localizer["ActualReport_Disabled_LinkStateUnavailable"].Value;
+        }
+
         var bookings = new UiRibbonTab(localizer["Ribbon_Group_Bookings"].Value, new List<UiRibbonAction>
         {
             new UiRibbonAction(
@@ -926,7 +967,7 @@ public sealed class SavingsPlanCardViewModel : BaseCardViewModel<(string Key, st
                 IconSvg: "<svg><use href='icons/sprite.svg#edit'/></svg>",
                 Size: UiRibbonItemSize.Large,
                 Disabled: !CanReportActualBalance,
-                Tooltip: HasLinkedAccounts ? localizer["ActualReport_Disabled_Linked"].Value : null,
+                Tooltip: actualReportTooltip,
                 Callback: new Func<Task>(() => { RequestActualReport(); return Task.CompletedTask; })
             )
         }, Sort: 45);

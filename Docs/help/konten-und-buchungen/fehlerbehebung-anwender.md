@@ -33,6 +33,19 @@
 2. Die Buchung nicht erneut stornieren; der Bestand wurde nicht verändert.
 3. Wenn der Vorgang fachlich korrigiert werden muss, den Administrator oder Betreiber mit dem Zeitpunkt und dem Verwendungszweck der Buchung kontaktieren.
 
+## Konflikt mit einer gleichzeitigen Datenbankänderung
+
+**Symptom:** Nach der bestätigten Stornierung erscheint „Die Aktion stand in Konflikt mit einer gleichzeitigen Datenbankänderung und kann wiederholt werden.“
+
+**Ursache:** Die Datenbank war zum Ausführungszeitpunkt vorübergehend durch eine andere Schreibänderung belegt. Die Stornierung wurde deshalb nicht teilweise ausgeführt, sondern vollständig verworfen. Buchungen, Kontosalden und Auswertungssummen bleiben konsistent unverändert.
+
+**Lösung:**
+1. Einen kurzen Moment warten.
+2. Die Buchungskarte neu laden und prüfen, ob die Buchung weiterhin nicht storniert ist.
+3. Die Stornierung danach erneut ausführen. Tritt dieselbe Konfliktmeldung wiederholt auf, den Vorgang später erneut versuchen oder den Administrator beziehungsweise Betreiber kontaktieren.
+
+> **Wichtig:** Diese wiederholbare Konfliktmeldung ist nicht dasselbe wie „bereits storniert“. „Bereits storniert“ ist eine Endlage; dann darf die Aktion nicht erneut ausgeführt werden.
+
 ## Nach der Bestätigung bereits storniert oder gleichzeitig ausgeführt
 
 **Symptom:** Die Stornierung wurde bestätigt, danach besagt die Fehlermeldung aber, dass die Buchung bereits storniert wurde.
@@ -67,6 +80,17 @@
 1. Unmittelbar nach einer Stornierung die Schaltfläche direkt auf der geöffneten Gegenbuchung verwenden.
 2. Ist der direkte Übergang bereits verlassen, den offenen Kontoauszug über den Bereich der Kontoauszüge suchen und dort die ursprüngliche Buchung verwerfen oder neu zuordnen und erneut buchen.
 
+## Statistik konnte nicht geladen werden
+
+**Symptom:** In der Kontenübersicht zeigt die Statistik-Kachel „Statistik konnte nicht geladen werden.“ und daneben die Schaltfläche „Erneut laden“.
+
+**Ursache:** Die Summen und Verteilungen konnten nicht vollständig vom Server übernommen werden. Die Kontenliste selbst ist davon nicht automatisch ungültig; interne Serverdetails werden in der Kachel bewusst nicht angezeigt.
+
+**Lösung:**
+1. „Erneut laden“ wählen.
+2. Bleibt die Meldung bestehen, die Seite neu laden und es später erneut versuchen.
+3. Tritt der Fehler wiederholt auf, den Administrator beziehungsweise Betreiber mit Zeitpunkt der Meldung kontaktieren.
+
 ## Wann Hilfe nötig ist
 
-Der Administrator oder Betreiber sollte kontaktiert werden, wenn eine vorhandene eigene Buchung trotz passender Bankbuchung nicht storniert werden kann, wenn die einheitliche „nicht gefunden“-Meldung bei einer nachweislich eigenen Buchung bestehen bleibt oder wenn unklar ist, ob eine Gegenbuchung bereits entstanden ist. Bei abgelehnten Stornierungen bleibt der Buchungsbestand unverändert.
+Der Administrator oder Betreiber sollte kontaktiert werden, wenn eine vorhandene eigene Buchung trotz passender Bankbuchung nicht storniert werden kann, wenn die einheitliche „nicht gefunden“-Meldung bei einer nachweislich eigenen Buchung bestehen bleibt, wenn unklar ist, ob eine Gegenbuchung bereits entstanden ist oder wenn die Kontostatistik auch nach wiederholtem Laden nicht verfügbar ist. Bei abgelehnten Stornierungen bleibt der Buchungsbestand unverändert.

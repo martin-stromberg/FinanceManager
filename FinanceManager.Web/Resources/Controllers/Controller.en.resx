@@ -169,4 +169,7 @@
 	<data name="API_StatementDraft_SAVINGSPLAN_ACCOUNT_LINKED" xml:space="preserve">
 		<value>A savings plan cannot be assigned because the detected account is linked to a savings plan. Its postings already count via the account balance.</value>
 	</data>
+	<data name="API_StatementDraft_Err_Invalid_File" xml:space="preserve">
+		<value>A non-empty statement file is required.</value>
+	</data>
 </root>

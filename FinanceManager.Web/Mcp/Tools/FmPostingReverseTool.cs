@@ -1,3 +1,4 @@
+using FinanceManager.Application.Exceptions;
 using FinanceManager.Application.Mcp;
 using FinanceManager.Application.Postings;
 using FinanceManager.Domain.Mcp;
@@ -48,7 +49,8 @@ public sealed class FmPostingReverseDescriptor : McpToolDescriptorBase
 /// Missing/foreign postings collapse to <c>Err_TargetGone</c> (404 semantics). The reversal
 /// itself uses the regular <see cref="IPostingReversalService.ReversePostingAsync"/> path
 /// and commits atomically with its staged <c>DataChange</c> record (F-0301); the client
-/// reason text is kept as untrusted audit-field content only.
+/// reason text is kept as untrusted audit-field content only. Retryable database writer
+/// contention is classified as <c>Err_ConcurrencyConflict</c> after rollback and audit discard.
 /// </summary>
 public sealed class FmPostingReverseHandler : IMcpToolHandler, IMcpEnqueueValidator
 {
@@ -140,6 +142,15 @@ public sealed class FmPostingReverseHandler : IMcpToolHandler, IMcpEnqueueValida
         try
         {
             result = await _reversals.ReversePostingAsync(postingId, owner, ct);
+        }
+        catch (DatabaseConcurrencyConflictException)
+        {
+            // Transient writer contention after the unit-of-work rollback: discard the staged audit
+            // row and expose a stable, explicitly retryable execution failure.
+            McpWriteAudit.DiscardStaged(context, staged);
+            throw new McpToolException("Err_ConcurrencyConflict",
+                "The posting reversal conflicted with concurrent database work. Retry the request.",
+                retryable: true);
         }
         catch (PostingReversalTargetNotVerifiableException)
         {

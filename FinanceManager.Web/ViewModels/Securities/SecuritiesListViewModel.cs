@@ -50,10 +50,28 @@ public sealed partial class SecuritiesListViewModel : BaseListViewModel<Security
     /// <exception cref="OperationCanceledException">Thrown when the provided cancellation token requests cancellation.</exception>
     public async Task LoadAsync(CancellationToken ct = default)
     {
+        var loadGeneration = BeginIndependentListLoad();
+        try
+        {
+            await LoadCoreAsync(loadGeneration, ct);
+        }
+        finally
+        {
+            CompleteIndependentListLoad(loadGeneration);
+        }
+    }
+
+    private async Task LoadCoreAsync(long loadGeneration, CancellationToken ct)
+    {
         if (!IsAuthenticated) { return; }
         try
         {
             var list = await _api.Securities_ListAsync(OnlyActive, ct);
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             var search = Search?.Trim();
             var filtered = string.IsNullOrEmpty(search)
                 ? list
@@ -65,10 +83,16 @@ public sealed partial class SecuritiesListViewModel : BaseListViewModel<Security
             Items.Clear();
             Items.AddRange(filtered.Select(s => new SecurityListItem(s.Id, s.Name ?? string.Empty, s.Identifier ?? string.Empty, s.AlphaVantageCode, s.CategoryId, s.CategoryName, s.IsActive, s.SymbolAttachmentId)));
         }
-        catch
+        catch (Exception ex)
         {
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             Items.Clear();
             _displaySymbolBySecurity.Clear();
+            SetError(_api.LastErrorCode ?? "Error_Unhandled", _api.LastError ?? ex.Message);
             RaiseStateChanged();
             return;
         }
@@ -78,6 +102,11 @@ public sealed partial class SecuritiesListViewModel : BaseListViewModel<Security
         try
         {
             var clist = await _api.SecurityCategories_ListAsync(ct);
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             foreach (var c in clist)
             {
                 if (c.Id != Guid.Empty)
@@ -87,6 +116,11 @@ public sealed partial class SecuritiesListViewModel : BaseListViewModel<Security
             }
         }
         catch { }
+
+        if (!IsCurrentLoadGeneration(loadGeneration))
+        {
+            return;
+        }
 
         _displaySymbolBySecurity.Clear();
         foreach (var s in Items)
@@ -125,11 +159,15 @@ public sealed partial class SecuritiesListViewModel : BaseListViewModel<Security
     /// which currently loads the full list and disables further paging.
     /// </summary>
     /// <param name="resetPaging">When true reset paging state; ignored by the current implementation.</param>
-    protected override async Task LoadPageAsync(bool resetPaging)
+    /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
-        // For generic list provider load we delegate to LoadAsync which fills Items fully
-        await LoadAsync();
-        CanLoadMore = false;
+        // For generic list provider load we delegate to the full-list core logic and disable paging
+        await LoadCoreAsync(loadGeneration, CancellationToken.None);
+        if (IsCurrentLoadGeneration(loadGeneration))
+        {
+            CanLoadMore = false;
+        }
     }
 
     /// <summary>

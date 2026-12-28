@@ -1,10 +1,12 @@
 using FinanceManager.Application;
+using FinanceManager.Application.Exceptions;
 using FinanceManager.Application.Reports; // export service + time series
 using FinanceManager.Domain.Postings; // PostingKind for export and aggregates
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Savings;
 using FinanceManager.Shared.Dtos.Postings;
 using FinanceManager.Web.Infrastructure; // StreamCallbackResult
+using FinanceManager.Web.Infrastructure.ApiErrors;
 using FinanceManager.Web.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -168,7 +170,7 @@ public sealed class PostingsController : ControllerBase
     /// <response code="200">Returns the reversal result.</response>
     /// <response code="400">Posting cannot be reversed.</response>
     /// <response code="404">Posting not found or not verifiable for the caller (existence normalization — foreign postings are indistinguishable from missing ones).</response>
-    /// <response code="409">Posting is already reversed.</response>
+    /// <response code="409">Posting is already reversed, or a retryable database concurrency conflict occurred (ProblemDetails with <c>retryable=true</c>).</response>
     /// <returns>The result.</returns>
     [HttpPost("{id:guid}/reverse")]
     [ProducesResponseType(typeof(ReversalResultDto), StatusCodes.Status200OK)]
@@ -182,6 +184,12 @@ public sealed class PostingsController : ControllerBase
             var result = await _reversalService.ReversePostingAsync(id, _current.UserId, ct);
             return Ok(result);
         }
+        catch (DatabaseConcurrencyConflictException ex)
+        {
+            // Retryable transient writer contention — deliberately distinct from the final,
+            // non-retryable AlreadyReversed conflict below.
+            return ConcurrencyConflictProblemFactory.CreateResult(ex.Message, HttpContext?.TraceIdentifier);
+        }
         catch (Application.Postings.PostingReversalTargetNotVerifiableException)
         {
             // Existence normalization: a missing, foreign or not completely verifiable posting is
@@ -191,7 +199,21 @@ public sealed class PostingsController : ControllerBase
         }
         catch (Application.Postings.PostingAlreadyReversedException ex)
         {
-            return Problem(title: "Conflict", detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
+            var problem = new ProblemDetails
+            {
+                Type = "https://financemanager/errors/already-reversed",
+                Title = "Conflict",
+                Status = StatusCodes.Status409Conflict,
+                Detail = ex.Message
+            };
+            problem.Extensions["code"] = "Err_AlreadyReversed";
+            problem.Extensions["retryable"] = false;
+            var traceId = HttpContext?.TraceIdentifier;
+            if (!string.IsNullOrWhiteSpace(traceId))
+            {
+                problem.Extensions["traceId"] = traceId;
+            }
+            return new ObjectResult(problem) { StatusCode = StatusCodes.Status409Conflict };
         }
         catch (InvalidOperationException ex)
         {

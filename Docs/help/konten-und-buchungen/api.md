@@ -143,7 +143,8 @@ Die Endpunkte erfordern einen authentifizierten Benutzer über das JWT-Bearer-Sc
 |--------|---------|
 | `400 Bad Request` | Der Posten ist selbst eine Gegenbuchung, die Gruppe ist teilstorniert oder enthält keine Bankbuchung mit Konto |
 | `404 Not Found` | Das Posting existiert nicht, gehört einem anderen Benutzer oder seine Besitzverhältnisse sind nicht vollständig verifizierbar — Existenznormalisierung: diese Fälle sind für den Aufrufer bewusst ununterscheidbar, damit die Existenz fremder Buchungen nicht erprobt werden kann |
-| `409 Conflict` | Das Ziel oder ein beanspruchtes Gruppenmitglied wurde bereits storniert — einschließlich eines verlorenen gleichzeitigen Storno-Rennens |
+| `409 Conflict` | Das Ziel oder ein beanspruchtes Gruppenmitglied wurde bereits storniert — einschließlich eines verlorenen gleichzeitigen Storno-Rennens. Die ProblemDetails-Antwort trägt `code = "Err_AlreadyReversed"` und `retryable = false`; diese Endlage darf nicht erneut ausgelöst werden |
+| `409 Conflict` | Vorübergehender Schreibkonflikt mit einer gleichzeitigen Datenbankänderung. Die ProblemDetails-Antwort trägt `code = "Err_ConcurrencyConflict"` und `retryable = true`; der Vorgang wurde vollständig zurückgerollt und kann nach kurzer Wartezeit erneut aufgerufen werden |
 
 ### `GET /api/postings/{id}/validate-reversal`
 

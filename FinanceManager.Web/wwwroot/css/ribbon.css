@@ -123,8 +123,13 @@
 }
 
 .fm-ribbon-btn:disabled {
-    opacity: .45;
     cursor: default;
+}
+
+.fm-ribbon-btn:disabled .icon,
+.fm-ribbon-btn:disabled .text,
+.fm-ribbon-btn:disabled .text-inline {
+    opacity: .45;
 }
 
 .fm-ribbon-btn:focus-visible {
@@ -138,6 +143,23 @@
 .fm-ribbon-btn .icon svg {
     width: var(--rb-icon-size);
     height: var(--rb-icon-size);
+}
+
+.fm-ribbon svg.spin {
+    animation: ribbon-spin .9s linear infinite;
+    transform-origin: 50% 50%;
+}
+
+@keyframes ribbon-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fm-ribbon svg.spin {
+        animation: none;
+    }
 }
 
 .fm-ribbon-btn .text-inline,
@@ -170,6 +192,58 @@
     --rb-icon-size: 15px;
 }
 
+.fm-ribbon-btn .fm-ribbon-item-text,
+.fm-ribbon-mobile-menu-item .fm-ribbon-item-text {
+    display: inline-flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.fm-ribbon-btn.small .fm-ribbon-item-text,
+.fm-ribbon-mobile-menu-item .fm-ribbon-item-text {
+    align-items: flex-start;
+    text-align: left;
+}
+
+.fm-ribbon-btn.large .fm-ribbon-item-text {
+    align-items: center;
+    text-align: center;
+}
+
+.fm-ribbon-mobile-menu-item .fm-ribbon-item-text {
+    flex: 1 1 auto;
+}
+
+.fm-ribbon-btn--with-disabled-reason.small {
+    --rb-align: flex-start;
+}
+
+.fm-ribbon-mobile-menu-item.fm-ribbon-mobile-menu-item--with-disabled-reason {
+    align-items: flex-start;
+}
+
+.fm-ribbon-disabled-reason {
+    margin-top: .12rem;
+    font-size: .56rem;
+    line-height: 1.15;
+    font-weight: 500;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.fm-ribbon-btn.small .fm-ribbon-disabled-reason {
+    max-width: 11rem;
+}
+
+.fm-ribbon-btn.large .fm-ribbon-disabled-reason {
+    max-width: 8.5rem;
+    font-size: .54rem;
+}
+
+.fm-ribbon-btn--with-disabled-reason.large {
+    --rb-width: 9rem;
+}
+
 /* ---------------------------------------------------------------
    Fit-basierte Verdichtung (Issue #586):
    financeManager.ribbon misst das tatsaechliche Umbrechen der
@@ -181,6 +255,11 @@
 .fm-ribbon.fm-ribbon--hide-small-labels .fm-ribbon-btn .text-inline,
 .fm-ribbon.fm-ribbon--hide-labels .fm-ribbon-btn .text,
 .fm-ribbon.fm-ribbon--hide-labels .fm-ribbon-btn .text-inline {
+    display: none;
+}
+
+.fm-ribbon.fm-ribbon--hide-small-labels .fm-ribbon-btn.small .fm-ribbon-disabled-reason,
+.fm-ribbon.fm-ribbon--hide-labels .fm-ribbon-btn .fm-ribbon-disabled-reason {
     display: none;
 }
 
@@ -417,6 +496,12 @@
         padding: .45rem .6rem;
         border: 1px solid transparent;
         background: transparent;
+    }
+
+    .fm-ribbon-mobile-menu-item .fm-ribbon-disabled-reason {
+        font-size: .62rem;
+        line-height: 1.3;
+        font-weight: 400;
     }
 
     .ribbon-items-grid {

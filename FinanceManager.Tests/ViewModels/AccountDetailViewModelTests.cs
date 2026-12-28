@@ -43,7 +43,7 @@ public sealed class AccountDetailViewModelTests
         public IStringLocalizer WithCulture(System.Globalization.CultureInfo culture) => (IStringLocalizer)this;
     }
 
-    private static (FinanceManager.Web.ViewModels.Accounts.BankAccountCardViewModel vm, Mock<IApiClient> apiMock) CreateVm(Mock<IConfirmationService>? confirmationMock = null)
+    private static (FinanceManager.Web.ViewModels.Accounts.BankAccountCardViewModel vm, Mock<IApiClient> apiMock) CreateVm(Mock<IConfirmationService>? confirmationMock = null, bool usePagesLocalizer = false)
     {
         var services = new ServiceCollection();
         var currentUser = new TestCurrentUserService { IsAuthenticated = true };
@@ -55,7 +55,10 @@ public sealed class AccountDetailViewModelTests
             services.AddSingleton<IConfirmationService>(confirmationMock.Object);
         }
         // register a generic IStringLocalizer<Pages> required by BaseViewModel
-        services.AddSingleton(typeof(IStringLocalizer<>).MakeGenericType(typeof(FinanceManager.Web.Pages)), new DummyLocalizerGeneric<FinanceManager.Web.Pages>());
+        object pagesLocalizer = usePagesLocalizer
+            ? new PagesStringLocalizer()
+            : new DummyLocalizerGeneric<FinanceManager.Web.Pages>();
+        services.AddSingleton(typeof(IStringLocalizer<>).MakeGenericType(typeof(FinanceManager.Web.Pages)), pagesLocalizer);
         var sp = services.BuildServiceProvider();
         var vm = new FinanceManager.Web.ViewModels.Accounts.BankAccountCardViewModel(sp);
         return (vm, apiMock);
@@ -96,6 +99,44 @@ public sealed class AccountDetailViewModelTests
         Assert.Equal("DE00", vm.Account.Iban);
         Assert.Equal("My Account", vm.Title);
         Assert.NotNull(vm.CardRecord);
+    }
+
+    /// <summary>
+    /// A vanished account uses the localized not-found feedback instead of the raw server text.
+    /// </summary>
+    [Fact]
+    public async Task Initialize_MissingAccount_UsesLocalizedNotFoundError()
+    {
+        var accountId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm(usePagesLocalizer: true);
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((FinanceManager.Shared.Dtos.Accounts.AccountDto?)null);
+        apiMock.Setup(a => a.LastError).Returns("Account not found");
+
+        await vm.InitializeAsync(accountId);
+
+        Assert.Equal("Error_AccountNotFound", vm.LastErrorCode);
+        Assert.Equal(new PagesStringLocalizer()["Error_AccountNotFound"].Value, vm.LastError);
+        Assert.DoesNotContain("Account not found", vm.LastError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// An unexpected load failure falls back to the localized unhandled-error feedback instead of
+    /// exposing the transport or problem-details text.
+    /// </summary>
+    [Fact]
+    public async Task Initialize_UnhandledApiFailure_UsesLocalizedUnhandledError()
+    {
+        var accountId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm(usePagesLocalizer: true);
+        apiMock.Setup(a => a.GetAccountAsync(accountId, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("Response status code does not indicate success: 500 (Internal Server Error)."));
+
+        await vm.InitializeAsync(accountId);
+
+        Assert.Equal("Error_Unhandled", vm.LastErrorCode);
+        Assert.Equal(new PagesStringLocalizer()["Error_Unhandled"].Value, vm.LastError);
+        Assert.DoesNotContain("Response status code", vm.LastError, StringComparison.Ordinal);
     }
 
     /// <summary>

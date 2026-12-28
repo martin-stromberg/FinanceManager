@@ -41,19 +41,29 @@ public sealed class BudgetCategoryListViewModel : BaseListViewModel<BudgetCatego
     }
 
     /// <inheritdoc />
-    protected override async Task LoadPageAsync(bool resetPaging)
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
         try
         {
             var from = RangeFrom.HasValue ? DateOnly.FromDateTime(RangeFrom.Value) : (DateOnly?)null;
             var to = RangeTo.HasValue ? DateOnly.FromDateTime(RangeTo.Value) : (DateOnly?)null;
             var list = await _api.Budgets_ListCategoriesAsync(from, to);
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             Items.Clear();
             Items.AddRange(list.Select(c => new BudgetCategoryListItem(c.Id, c.Name ?? string.Empty, c.Budget, c.Actual, c.Delta, c.PurposeCount)));
             CanLoadMore = false;
         }
         catch (Exception ex)
         {
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             SetError(_api.LastErrorCode ?? null, _api.LastError ?? ex.Message);
             CanLoadMore = false;
         }

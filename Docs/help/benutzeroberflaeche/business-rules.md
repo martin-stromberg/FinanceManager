@@ -44,6 +44,38 @@
 
 > **Offene Ergänzungen:** In der Zielkonfiguration vorgesehene, heute noch nicht implementierte Aktionen (u. a. „Neu laden"/„Suche zurücksetzen" auf den Übersichten Sparplankategorie, Benutzer und KI-Zugänge, „Regeln → Neu" im Budgetzweck) werden nicht gestubbt; sie sind als GitHub-Issues #594–#609 erfasst und ergänzen das Menü, sobald sie implementiert sind. Die Aktion „Kategorie" im Wertpapierdetail ist seit Issue #597 umgesetzt.
 
+## Deaktivierte Ribbon-Aktionen erklären ihren Grund sichtbar
+
+**Beschreibung:** Ein deaktivierter Ribbon-Eintrag mit erklärendem Tooltip soll den Grund nicht nur bei Mouse-Over verstecken, sondern in Desktop- und mobiler Darstellung direkt am Eintrag zeigen.
+
+**Bedingungen:**
+- Der Eintrag ist deaktiviert und besitzt einen nicht leeren Tooltip.
+- Der Tooltip bleibt zugleich der zusammenfassende Titel des Elements.
+
+**Verhalten:**
+- Die Begründung steht als kleinerer zweiter Text unter der Aktionsbeschriftung und ist über `aria-describedby` mit der Schaltfläche verknüpft.
+- Die Deaktivierungs-Abschwächung wirkt auf Symbol und Aktionsbeschriftung, nicht auf die Begründung; der Grund bleibt lesbar.
+- Bei der platzbedingten Ribbon-Verdichtung kann die sichtbare Begründung zusammen mit den kompakten Beschriftungen ausgeblendet werden; der Tooltip bleibt erhalten.
+- Laufende Aktionen können ein rotierendes Ladesymbol verwenden; bei reduzierter Bewegung entfällt die Drehanimation.
+
+**Umsetzung:** `Ribbon.razor` (`fm-ribbon-disabled-reason`) und `wwwroot/css/ribbon.css`; fachliche Gründe werden weiterhin von den jeweiligen ViewModels als Tooltip geliefert.
+
+## Listenladefehler sind explizit und wiederholbar
+
+**Beschreibung:** Generische Listen dürfen einen fehlgeschlagenen ersten oder weiteren Ladevorgang nicht als leere Liste beziehungsweise als Listenende darstellen.
+
+**Bedingungen:**
+- Die Liste lädt die erste Seite oder einen Folgeabschnitt über `BaseListViewModel`.
+- Es kann gleichzeitig ein neuer Ladevorgang durch Suche, Filterwechsel oder vollständiges Neuladen starten.
+
+**Verhalten:**
+- Fehlschläge der ersten Seite setzen den Ladefehlerzustand und zeigen im Listenfuß „Die Liste konnte nicht geladen werden." mit „Erneut laden".
+- Fehlschläge beim Nachladen lassen bereits geladene Einträge unverändert und zeigen denselben wiederholbaren Fehler am Listenfuß; der Folgeabschnitt gilt nicht als nicht vorhanden und die Liste nicht als beendet.
+- Jeder neue vollständige Ladevorgang erhält eine neue Ladegeneration. Ergebnisse und Fehler eines überholten Vorgangs werden nicht mehr auf die sichtbare Liste angewendet; paralleles Nachladen ist gesperrt.
+- „Erneut laden" startet je nach fehlgeschlagenem Schritt die erste Seite beziehungsweise den noch fehlenden Folgeabschnitt erneut. Nach einem erfolgreichen Ladevorgang verschwindet der Fehlerzustand.
+
+**Umsetzung:** `BaseListViewModel` (`HasLoadError`, `HasLoadMoreError`, Ladegenerationen), `GenericListPage` und `fmInfinite.disconnect`/`observe` in `wwwroot/js/scroll.js`.
+
 ## „Zurücksetzen" auf Karten-Detailansichten verwirft ungespeicherte Änderungen
 
 **Beschreibung:** Mit Issue #593 erhielten die Karten-Detailansichten Kontakt, Sparplan, Sparplankategorie, Wertpapier, Wertpapierkategorie, Budgetzweck, Budgetzweckregel und KI-Zugang die Ribbon-Aktion „Zurücksetzen" in der Gruppe „Verwalten" direkt hinter „Speichern" (kleines Symbol, Undo-Icon); auf der Kontokarte existierte die Aktion bereits. Sie verwirft alle noch nicht gespeicherten Feldänderungen und stellt den zuletzt geladenen bzw. zuletzt erfolgreich gespeicherten Zustand wieder her — ohne den Datensatz erneut vom Server zu laden.

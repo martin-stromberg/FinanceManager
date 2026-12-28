@@ -107,7 +107,7 @@ public sealed class PostingReversalPlaywrightTests
     /// <summary>
     /// Link navigation: clicking <c>OpenStatementDraft</c> on the reversal posting navigates
     /// app-relatively to the statement-draft card of the server-created reversal draft; the draft
-    /// shown is the one persisted by the reversal process (<c>OriginalFileName</c> REVERSAL_…).
+    /// shown is the one persisted by the reversal process (<c>OriginalFileName</c> Storno…).
     /// </summary>
     [Fact]
     public async Task ReverseSecurityPosting_StatementDraftLink_NavigatesToCreatedDraft()
@@ -167,7 +167,7 @@ public sealed class PostingReversalPlaywrightTests
         TestAssert.WithContext("the linked draft exists and is the reversal-created one", () =>
         {
             Assert.NotNull(draft);
-            Assert.StartsWith("REVERSAL_", draft!.OriginalFileName, StringComparison.Ordinal);
+            Assert.StartsWith("Storno", draft!.OriginalFileName, StringComparison.Ordinal);
         });
     }
 

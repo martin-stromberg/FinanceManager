@@ -204,10 +204,10 @@ public partial class ApiClient
         if (resp.StatusCode == System.Net.HttpStatusCode.NoContent) return true;
         if (resp.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.BadRequest)
         {
-            LastError = await resp.Content.ReadAsStringAsync(ct);
+            await TrySetErrorFromResponseAsync(resp);
             return false;
         }
-        resp.EnsureSuccessStatusCode();
+        await EnsureSuccessOrSetErrorAsync(resp);
         return true;
     }
 
@@ -242,7 +242,7 @@ public partial class ApiClient
         var resp = await _http.PostAsJsonAsync($"api/savings-plans/{id}/actual-reports", req, ct);
         if (resp.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.BadRequest)
         {
-            LastError = await resp.Content.ReadAsStringAsync(ct);
+            await TrySetErrorFromResponseAsync(resp);
             return null;
         }
         await EnsureSuccessOrSetErrorAsync(resp);

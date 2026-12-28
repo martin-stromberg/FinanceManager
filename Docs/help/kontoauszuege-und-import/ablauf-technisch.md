@@ -119,10 +119,24 @@ Beteiligte Komponenten:
 
 Der Entwurf wird geprüft und in Buchungen geschrieben. Beim Buchen überträgt `CreateBankAndContactPostingAsync` die Postenart der Entwurfszeile auf den erzeugten `PostingKind.Bank`-Posting (`posting.SetPostingType(PostingTypeEvaluator.Resolve(e.PostingType, amount))` — ein `Unspecified`-Wert fällt auf die Vorzeichenlogik zurück); `BookSplitDraftGroupAsync` handhabt Split-Buchungen analog. Der `PostingKind.Contact`-Gegenposten bleibt `Unspecified`.
 
+#### Buchungswache und Transaktionsklammer
+
+`StatementDraftService.BookAsync` erfasst vor jeder Ausführung einen `UnitOfWorkSnapshot` des aktuellen Kontexts und beansprucht über `TryAcquireBookingGuardAsync` eine persistente Buchungssperre je `(OwnerUserId, DraftId)`. Die Sperre trägt ein zufälliges `LockToken` und eine zweiminütige Ablaufzeit; ein abgelaufener Eintrag wird bei relationalen Providern nur durch ein guardiertes `ExecuteUpdateAsync` übernommen, und `ReleaseBookingGuardAsync` entfernt ihn wiederum nur mit demselben Token. Dadurch kann ein parallel laufender oder ein nicht sauber beendeter Buchungslauf nicht versehentlich durch einen fremden Aufruf freigegeben werden.
+
+Bei relationalen Providern startet nach erfolgreicher Sperre eine Datenbanktransaktion; erst darin läuft `BookCoreAsync`. Die eigentliche Buchung erzeugt die Postings, aktualisiert über `UpsertAggregatesAsync` ihre Aggregate und passt den Saldo des Buchungskontos am selben getrackten `Account` an. Der äußere `CommitAsync` ist die letzte erfolgreiche Operation der Transaktionsklammer. Schlägt die fachliche Buchung fehl oder tritt vor dem Commit eine Ausnahme auf, führt `RollbackBookingTransactionAsync` das Datenbank-Rollback aus und stellt anschließend den EF-Tracker über `UnitOfWorkSnapshot.RestoreAfterRollback` wieder auf den Vorgängerzustand, damit ein wiederverwendeter Kontext keine verworfenen Änderungen weiterträgt. SQLite-Schreibkonflikte beim Sperrerwerb, Transaktionsstart oder in der Ausführung werden als wiederholbares `BOOKING_IN_PROGRESS` ausgegeben; bereits erfolgreich verarbeitete Ziele bleiben mit `BOOKING_ALREADY_PROCESSED` nicht wiederholbar. Der datenbankgestützte Portfolio-Analyse-Report-Cache wird bei sicherheitsrelevanter Buchung bereits innerhalb der Transaktion invalidiert; ein Fehler dort rollt die Buchung daher mit zurück. Security-spezifische Return-Analyse-Caches werden dagegen bewusst erst nach erfolgreichem Commit invalidiert, weil dieser Speicher nicht Teil der Datenbanktransaktion ist.
+
+#### Ersetzung vorläufiger Buchungen
+
+Ist der gebuchte Entwurf selbst nicht als vorläufig markiert, ruft `BookCoreAsync` vor dem Erzeugen der neuen Buchungen `ReversePreliminaryPostingsAsync` für dessen Konto auf. Die Methode sammelt zunächst alle noch nicht stornierten vorläufigen Bankpostings des Kontos und anschließend alle noch nicht stornierten Postings derselben Buchungsgruppen. Für jeden Originalposten entsteht ein nachvollziehbarer Marker mit denselben fachlichen Referenzen, Betrag `0`, leerer Menge und `REVERSAL:`-Betreff. Das Original speichert seinen früheren Betrag in `OriginalAmount`, wird auf Betrag `0` gesetzt und mit dem Marker bidirektional verknüpft.
+
+Bei relationalen Providern beansprucht `ClaimPreliminaryPostingForReplacementAsync` jeden Originalposten zusätzlich durch ein guardiertes `ExecuteUpdateAsync` mit der Bedingung `ReversedByPostingId == null`. Nur ein gleichzeitiger Ersetzungslauf kann denselben Posten gewinnen; ein verlorenes Rennen oder eine SQLite-Lock-Contention wirft `PreliminaryPostingClaimLostException`, die außen nach vollständigem Rollback als wiederholbares `BOOKING_IN_PROGRESS` klassifiziert wird. Der ursprüngliche Betrag wird genau einmal als negatives Delta über `IPostingAggregateService.ApplyAmountDeltaAsync` aus den Aggregaten entfernt; für Bankpostings wird dasselbe negative Delta über `AccountBalanceDeltaApplier.ApplyAsync` auf den Kontosaldo angewendet. Der Helfer nettet mehrere Deltas je Konto und führt pro Konto nur eine `AdjustBalance`-Mutation aus, ohne selbst `SaveChanges` aufzurufen. Betroffene Wertpapier-Ids werden außerdem gesammelt, damit ihre Return-Analyse-Caches nach dem erfolgreichen Commit auch dann invalidiert werden, wenn der echte Auszug dasselbe Wertpapier nicht erneut enthält.
+
 Beteiligte Komponenten:
 - `StatementDraftService.ValidateAsync`
-- `StatementDraftService.BookAsync`
-- `StatementDraftService.CommitAsync`
+- `StatementDraftService.BookAsync` / `TryAcquireBookingGuardAsync` / `RollbackBookingTransactionAsync` — Buchungswache, Transaktionsklammer und Tracker-Wiederherstellung
+- `StatementDraftService.BookCoreAsync` / `CommitAsync`
+- `StatementDraftService.ReversePreliminaryPostingsAsync` / `ClaimPreliminaryPostingForReplacementAsync` — atomare Ersetzung vorläufiger Postings
+- `AccountBalanceDeltaApplier` — Netting und genau-einmalige Saldenmutation je Konto innerhalb der bestehenden Transaktion
 - `StatementDraftService.CreateBankAndContactPostingAsync` / `BookSplitDraftGroupAsync` — `SetPostingType`-Übertrag auf den Bankposten
 - `PostingsQueryService` / `PostingsController` — `PostingType`-Projektion in `PostingServiceDto`
 

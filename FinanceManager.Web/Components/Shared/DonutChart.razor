@@ -24,7 +24,7 @@
                 }
             }
         </svg>
-        @if (!string.IsNullOrEmpty(CenterValue) || !string.IsNullOrEmpty(CenterLabel))
+        @if (!IsEmptyState && (!string.IsNullOrEmpty(CenterValue) || !string.IsNullOrEmpty(CenterLabel)))
         {
             <div class="donut-center">
                 @if (!string.IsNullOrEmpty(CenterValue))
@@ -37,7 +37,7 @@
                 }
             </div>
         }
-        @if (_entries.Count > 0 && _entries.All(e => e.Percent <= 0m) && !string.IsNullOrWhiteSpace(EmptyText))
+        @if (IsEmptyState)
         {
             <span class="donut-empty-text">@EmptyText</span>
         }
@@ -97,13 +97,15 @@
     /// <summary>Accessible label describing the chart for screen readers.</summary>
     [Parameter] public string AriaLabel { get; set; } = string.Empty;
 
-    /// <summary>Text shown when all slices have zero value.</summary>
+    /// <summary>Text shown instead of the center content when all slices have zero value.</summary>
     [Parameter] public string? EmptyText { get; set; }
 
     /// <summary>Controls whether the neutral track ring is rendered when no segment exists.</summary>
     [Parameter] public bool ShowTrackWhenEmpty { get; set; } = true;
 
     private List<Entry> _entries = new();
+
+    private bool IsEmptyState => _entries.Count > 0 && _entries.All(e => e.Percent <= 0m) && !string.IsNullOrWhiteSpace(EmptyText);
 
     /// <inheritdoc />
     protected override void OnParametersSet()

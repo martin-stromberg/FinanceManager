@@ -183,6 +183,12 @@
   <data name="List_Result_NoItems" xml:space="preserve">
     <value>Keine Einträge</value>
   </data>
+  <data name="List_LoadError" xml:space="preserve">
+    <value>Die Liste konnte nicht geladen werden.</value>
+  </data>
+  <data name="List_Retry" xml:space="preserve">
+    <value>Erneut laden</value>
+  </data>
   <data name="List_SearchFrom" xml:space="preserve">
     <value>Von</value>
   </data>
@@ -1218,6 +1224,21 @@
   <data name="Ribbon_Book" xml:space="preserve">
     <value>Buchen</value>
   </data>
+  <data name="Ribbon_Book_InProgress" xml:space="preserve">
+    <value>Buchung läuft</value>
+  </data>
+  <data name="Ribbon_Book_Tooltip_InProgress" xml:space="preserve">
+    <value>Die Buchung läuft bereits.</value>
+  </data>
+  <data name="Ribbon_Book_Tooltip_AlreadyProcessed" xml:space="preserve">
+    <value>Die Buchung wurde bereits verarbeitet.</value>
+  </data>
+  <data name="Ribbon_Book_Tooltip_SplitChild" xml:space="preserve">
+    <value>Dieser Kontoauszug wird zusammen mit dem zugeordneten Posten gebucht.</value>
+  </data>
+  <data name="Ribbon_Book_Tooltip_Announced" xml:space="preserve">
+    <value>Angekündigte Posten können erst gebucht werden, wenn die Bank sie ausgeführt hat.</value>
+  </data>
   <data name="Ribbon_Validate" xml:space="preserve">
     <value>Prüfen</value>
   </data>
@@ -1228,7 +1249,7 @@
     <value>Prüfergebnis</value>
   </data>
   <data name="Validation_Invalid" xml:space="preserve">
-    <value>Allgemeine Meldungen</value>
+    <value>Es liegen Prüfhinweise vor.</value>
   </data>
   <data name="MassBooking_Title" xml:space="preserve">
     <value>Stapelbuchung — Optionen</value>
@@ -1448,6 +1469,33 @@
   </data>
   <data name="Error_Unhandled" xml:space="preserve">
     <value>Ein unerwarteter Fehler ist aufgetreten.</value>
+  </data>
+  <data name="Error_AccountNotFound" xml:space="preserve">
+    <value>Das Konto wurde nicht gefunden.</value>
+  </data>
+  <data name="Error_StatementDraftAccountRequired" xml:space="preserve">
+    <value>Bitte wählen Sie ein Bankkonto aus der Trefferliste aus. Frei eingegebener Text wird nur übernommen, wenn er eindeutig einem Kontonamen oder einer IBAN entspricht.</value>
+  </data>
+  <data name="Error_StatementDraftCreateFailed" xml:space="preserve">
+    <value>Der Kontoauszug konnte nicht erstellt werden. Bitte versuchen Sie es erneut.</value>
+  </data>
+  <data name="Error_StatementDraftUploadFailed" xml:space="preserve">
+    <value>Die Kontoauszugsdatei konnte nicht hochgeladen werden. Bitte prüfen Sie die Datei und versuchen Sie es erneut.</value>
+  </data>
+  <data name="Error_StatementDraftAssignAccountFailed" xml:space="preserve">
+    <value>Das Bankkonto konnte nicht zugeordnet werden. Der Kontoauszug oder das Konto ist möglicherweise nicht mehr vorhanden.</value>
+  </data>
+  <data name="Error_StatementDraftSaveDescriptionFailed" xml:space="preserve">
+    <value>Die Beschreibung konnte nicht gespeichert werden. Der Kontoauszug ist möglicherweise nicht mehr vorhanden.</value>
+  </data>
+  <data name="Error_StatementDraftNotFound" xml:space="preserve">
+    <value>Der Kontoauszug ist nicht mehr vorhanden.</value>
+  </data>
+  <data name="Error_StatementDraftEntryNotFound" xml:space="preserve">
+    <value>Der Posten ist nicht mehr vorhanden.</value>
+  </data>
+  <data name="Error_PostingNotFound" xml:space="preserve">
+    <value>Die Buchung ist nicht mehr vorhanden.</value>
   </data>
   <data name="Error_Reload" xml:space="preserve">
     <value>Neu laden</value>
@@ -2319,6 +2367,9 @@
   <data name="Validation_Valid" xml:space="preserve">
     <value>Alle Einträge sind buchbar.</value>
   </data>
+  <data name="Validation_NoIssues" xml:space="preserve">
+    <value>Keine Probleme gefunden.</value>
+  </data>
   <data name="List_Th_BookingDate" xml:space="preserve">
     <value>Buchungsdatum</value>
   </data>
@@ -2884,13 +2935,28 @@
     <value>Kreditkarten-Abrechnungen müssen einer Eltern-Auszugszeile (Giro-Abbuchung) als Split zugeordnet werden und können nie eigenständig gebucht werden.</value>
   </data>
   <data name="Validation_SPLIT_CYCLE_DETECTED" xml:space="preserve">
-    <value>[Split] Zyklen in Split-Verknüpfungen erkannt.</value>
+    <value>Zyklen in Aufteilungen erkannt.</value>
   </data>
   <data name="Validation_SPLIT_DRAFT_HAS_ACCOUNT" xml:space="preserve">
     <value>Der zugeordnete Kontoauszug darf nur ohne Bankkonto oder mit einem Kreditkartenkonto verwendet werden. Entfernen Sie die Zuordnung oder wählen Sie einen passenden Kontoauszug.</value>
   </data>
   <data name="Validation_SPLIT_AMOUNT_MISMATCH" xml:space="preserve">
     <value>Summe der Aufteilung entspricht nicht dem Ursprungsbetrag.</value>
+  </data>
+  <data name="Validation_SplitPrefix" xml:space="preserve">
+    <value>Aufteilung</value>
+  </data>
+  <data name="Validation_BOOKING_SPLIT_CHILD_DIRECT" xml:space="preserve">
+    <value>Dieser Kontoauszug wird zusammen mit dem zugeordneten Posten gebucht und kann nicht direkt gebucht werden.</value>
+  </data>
+  <data name="Validation_SPLIT_CHILD_BOOKED_WITH_PARENT" xml:space="preserve">
+    <value>Dieser Kontoauszug wird zusammen mit dem zugeordneten Posten geprüft und gebucht.</value>
+  </data>
+  <data name="Validation_BOOKING_ENTRY_ANNOUNCED" xml:space="preserve">
+    <value>Angekündigte Posten können erst gebucht werden, wenn die Bank sie ausgeführt hat.</value>
+  </data>
+  <data name="Validation_DRAFT_NOT_FOUND" xml:space="preserve">
+    <value>Der Kontoauszug ist nicht mehr vorhanden.</value>
   </data>
   <data name="Validation_ENTRY_NO_CONTACT" xml:space="preserve">
     <value>Kein Kontakt zugeordnet.</value>
@@ -3540,6 +3606,9 @@
   <data name="Err_Mcp_ApprovalRequired" xml:space="preserve"><value>Diese Aktion erfordert Ihre Genehmigung.</value></data>
   <data name="Err_TargetGone" xml:space="preserve"><value>Das Ziel der Aktion existiert nicht mehr.</value></data>
   <data name="Err_AlreadyReversed" xml:space="preserve"><value>Die Buchung wurde bereits storniert.</value></data>
+  <data name="BOOKING_IN_PROGRESS" xml:space="preserve"><value>Eine Buchung läuft bereits. Warten Sie deren Abschluss ab und wiederholen Sie die Aktion erst danach.</value></data>
+  <data name="BOOKING_ALREADY_PROCESSED" xml:space="preserve"><value>Die Buchung wurde bereits verarbeitet und kann nicht erneut ausgelöst werden.</value></data>
+  <data name="Err_ConcurrencyConflict" xml:space="preserve"><value>Die Aktion stand in Konflikt mit einer gleichzeitigen Datenbankänderung und kann wiederholt werden.</value></data>
   <data name="Err_ValidationFailed" xml:space="preserve"><value>Die fachliche Prüfung ist fehlgeschlagen.</value></data>
   <data name="Err_RightsRevoked" xml:space="preserve"><value>Das erforderliche Recht wurde dem Zugang inzwischen entzogen.</value></data>
   <data name="Err_ExecutionTimeout" xml:space="preserve"><value>Die Ausführung hat das Zeitlimit überschritten.</value></data>
@@ -3555,6 +3624,8 @@
   <data name="LinkedAccounts_Remove_Button" xml:space="preserve"><value>Entfernen</value></data>
   <data name="LinkedAccounts_Select_Placeholder" xml:space="preserve"><value>Konto auswählen...</value></data>
   <data name="LinkedAccounts_None_Available" xml:space="preserve"><value>Kein Konto verfügbar</value></data>
+  <data name="LinkedAccounts_LoadFailed" xml:space="preserve"><value>Die verknüpften Konten konnten nicht geladen werden.</value></data>
+  <data name="LinkedAccounts_Retry_Button" xml:space="preserve"><value>Erneut laden</value></data>
   <data name="Ribbon_SavingsPlan_ActualReport" xml:space="preserve"><value>Istmeldung</value></data>
   <data name="ActualReport_Title" xml:space="preserve"><value>Istmeldung</value></data>
   <data name="ActualReport_Description" xml:space="preserve"><value>Geben Sie den realen Saldo des Sparplans ein. Die Differenz zum aktuellen Stand wird als Korrekturbuchung erfasst - es entsteht keine Kontobewegung.</value></data>
@@ -3562,11 +3633,16 @@
   <data name="ActualReport_Error_InvalidAmount" xml:space="preserve"><value>Bitte einen gültigen Betrag eingeben.</value></data>
   <data name="ActualReport_Error_Failed" xml:space="preserve"><value>Die Istmeldung konnte nicht erfasst werden.</value></data>
   <data name="ActualReport_Error_Linked" xml:space="preserve"><value>Istmeldungen sind nur für Pläne ohne verknüpfte Konten verfügbar.</value></data>
+  <data name="ActualReport_Disabled_NotSaved" xml:space="preserve"><value>Die Istmeldung ist erst nach dem Speichern des Sparplans verfügbar.</value></data>
   <data name="ActualReport_Disabled_Linked" xml:space="preserve"><value>Nicht verfügbar bei verknüpften Konten - der Kontostand ist die Ist-Quelle.</value></data>
+  <data name="ActualReport_Disabled_LinkStateUnavailable" xml:space="preserve"><value>Der Verknüpfungsstatus konnte nicht geladen werden. Die Istmeldung ist vorübergehend nicht verfügbar.</value></data>
+  <data name="Err_ActualReport_NotAllowed" xml:space="preserve"><value>Istmeldungen sind nur für Sparpläne ohne verknüpfte Konten zulässig.</value></data>
   <data name="List_Th_Postings_Marks" xml:space="preserve"><value>Merkmale</value></data>
   <data name="Posting_Flag_Informal" xml:space="preserve"><value>informell</value></data>
   <data name="Posting_Flag_ActualReport" xml:space="preserve"><value>Istmeldung</value></data>
   <data name="Card_Caption_Posting_Informal" xml:space="preserve"><value>Informell</value></data>
+  <data name="Card_Caption_Posting_IsReversal" xml:space="preserve"><value>Stornobuchung</value></data>
+  <data name="Card_Caption_Posting_IsReversed" xml:space="preserve"><value>Storniert</value></data>
   <data name="Card_Caption_Posting_SavingsPlanSubType" xml:space="preserve"><value>Plan-Buchungsart</value></data>
   <data name="EnumType_SavingsPlanPostingSubType_ActualReport" xml:space="preserve"><value>Istmeldung</value></data>
   <data name="Card_Caption_SavingsPlan_OwnAmount" xml:space="preserve"><value>Eigenanteil</value></data>
@@ -3686,5 +3762,41 @@
   </data>
   <data name="Validation_SPLIT_DRAFT_NOT_FOUND" xml:space="preserve">
     <value>Der zugeordnete Kontoauszug ist nicht mehr verfügbar. Entfernen Sie die Zuordnung oder wählen Sie einen verfügbaren Kontoauszug.</value>
+  </data>
+  <data name="Validation_EntrySpecificMessagesInList" xml:space="preserve">
+    <value>Die Prüfungshinweise werden an den markierten Posten in der Liste angezeigt.</value>
+  </data>
+  <data name="Validation_Severity_Information" xml:space="preserve">
+    <value>Information</value>
+  </data>
+  <data name="StatementDraftStatus_Draft" xml:space="preserve">
+    <value>Entwurf</value>
+  </data>
+  <data name="StatementDraftStatus_Committed" xml:space="preserve">
+    <value>Gebucht</value>
+  </data>
+  <data name="StatementDraftStatus_Expired" xml:space="preserve">
+    <value>Abgelaufen</value>
+  </data>
+  <data name="Err_Link_Duplicate" xml:space="preserve">
+    <value>Dieses Konto ist bereits mit dem Sparplan verknüpft.</value>
+  </data>
+  <data name="Err_Invalid_accountId" xml:space="preserve">
+    <value>Das ausgewählte Konto ist nicht mehr vorhanden oder kann nicht verknüpft werden.</value>
+  </data>
+  <data name="Err_Invalid_id" xml:space="preserve">
+    <value>Der Sparplan ist nicht mehr vorhanden.</value>
+  </data>
+  <data name="Err_Invalid_savingsPlanId" xml:space="preserve">
+    <value>Der Sparplan ist nicht mehr vorhanden.</value>
+  </data>
+  <data name="Err_Link_NotFound" xml:space="preserve">
+    <value>Die Verknüpfung ist nicht mehr vorhanden.</value>
+  </data>
+  <data name="Err_Invalid_File" xml:space="preserve">
+    <value>Eine nicht leere Datei ist erforderlich.</value>
+  </data>
+  <data name="Err_RequestEntityTooLarge" xml:space="preserve">
+    <value>Die ausgewählte Datei ist zu groß.</value>
   </data>
 </root>

@@ -162,6 +162,10 @@
     {
         if (spec == null) return;
         if (spec.Position != Position) return;
+        if (spec.ComponentType == typeof(ValidationResultPanel))
+        {
+            _specs.RemoveAll(s => s.ComponentType == spec.ComponentType && s.Position == spec.Position);
+        }
         // add spec as active
         _specs.Add(spec with { Visible = spec.Visible });
     }

@@ -88,6 +88,52 @@ public sealed class AccountsViewModelTests
     }
 
     /// <summary>
+    /// A failing first account load is reported as a list-load error without creating misleading account rows.
+    /// </summary>
+    [Fact]
+    public async Task Initialize_SetsLoadError_WhenAccountLoadFails()
+    {
+        var (vm, apiMock) = CreateVm(isAuthenticated: true);
+        apiMock.Setup(a => a.GetAccountsAsync(0, 50, null, null, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("list down"));
+        apiMock.Setup(a => a.GetAccountStatisticsAsync(null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AccountStatisticsDto.Empty);
+
+        await vm.InitializeAsync();
+
+        Assert.True(vm.HasLoadError);
+        Assert.NotNull(vm.LastError);
+        Assert.Empty(vm.Items);
+    }
+
+    /// <summary>
+    /// A successful retry clears both the generic load-error state and the previous error banner data.
+    /// </summary>
+    [Fact]
+    public async Task LoadAsync_AfterFailure_ClearsLoadError_WhenRetrySucceeds()
+    {
+        var (vm, apiMock) = CreateVm(isAuthenticated: true);
+        var accounts = new List<AccountDto>
+        {
+            new AccountDto(Guid.NewGuid(), "A", AccountType.Giro, "DE00", 10m, Guid.NewGuid(), null, SavingsPlanExpectation.Optional, true)
+        };
+        apiMock.SetupSequence(a => a.GetAccountsAsync(0, 50, null, null, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("list down"))
+            .ReturnsAsync(accounts);
+        apiMock.Setup(a => a.GetAccountStatisticsAsync(null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AccountStatisticsDto.Empty);
+
+        await vm.InitializeAsync();
+        Assert.True(vm.HasLoadError);
+
+        await vm.LoadAsync();
+
+        Assert.False(vm.HasLoadError);
+        Assert.Null(vm.LastError);
+        Assert.Single(vm.Items);
+    }
+
+    /// <summary>
     /// Verifies that an unauthenticated caller never reaches the accounts API: initialization raises
     /// <c>AuthenticationRequired</c> exactly once, leaves the view model unloaded, and skips the API call entirely.
     /// </summary>

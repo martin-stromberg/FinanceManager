@@ -1,6 +1,7 @@
 using FinanceManager.Application;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System;
 
@@ -10,22 +11,37 @@ namespace FinanceManager.Web.ViewModels.Common
     /// Non-generic base type for list view models. Allows other viewmodels (for example card viewmodels)
     /// to hold a reference to an embedded list without knowing the concrete item type parameter.
     /// </summary>
-    public abstract class BaseListViewModel : BaseViewModel
+    public abstract class BaseListViewModel : BaseViewModel, IListLoadErrorProvider
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="BaseListViewModel"/> class.
         /// </summary>
         /// <param name="serviceProvider">Service provider used to resolve dependencies.</param>
         protected BaseListViewModel(IServiceProvider serviceProvider) : base(serviceProvider) { }
+
+        /// <summary>
+        /// Indicates whether the most recent first-page load failed. Successful reloads clear this state.
+        /// </summary>
+        public bool HasLoadError { get; protected set; }
+
+        /// <summary>
+        /// Indicates whether loading a subsequent page failed while previously loaded items remain valid.
+        /// Successful reloads and successful subsequent-page loads clear this state.
+        /// </summary>
+        public bool HasLoadMoreError { get; protected set; }
     }
 
     /// <summary>
     /// Generic base class for list view models providing common paging, filtering and record building functionality.
-    /// Derived classes must implement page loading logic via <see cref="LoadPageAsync(bool)"/> and may override record building.
+    /// Derived classes must implement page loading logic via <see cref="LoadPageAsync(bool, long)"/> and may override record building.
     /// </summary>
     /// <typeparam name="TItem">Type of the items contained in the list.</typeparam>
     public abstract class BaseListViewModel<TItem> : BaseListViewModel, IListProvider
     {
+        private long _loadGeneration;
+        private long _activeFirstPageGeneration;
+        private int _loadMoreInProgress;
+
         /// <summary>
         /// Initializes a new instance of the <see cref="BaseListViewModel{TItem}"/> class.
         /// </summary>
@@ -121,41 +137,161 @@ namespace FinanceManager.Web.ViewModels.Common
 
         /// <summary>
         /// Loads the first page of items, clearing existing items and rebuilding records.
-        /// Any exceptions thrown by <see cref="LoadPageAsync(bool)"/> propagate to the caller.
+        /// Any exceptions thrown by <see cref="LoadPageAsync(bool, long)"/> propagate to the caller unless the load
+        /// has already been superseded by a newer load generation.
         /// </summary>
         /// <returns>A task that completes when loading has finished.</returns>
         public async Task LoadAsync()
         {
-            Loading = true; Loaded = false; RaiseStateChanged();
+            var loadGeneration = Interlocked.Increment(ref _loadGeneration);
+            Interlocked.Exchange(ref _activeFirstPageGeneration, loadGeneration);
+            Loading = true;
+            Loaded = false;
+            HasLoadError = false;
+            HasLoadMoreError = false;
+            SetError(null, null);
+            RaiseStateChanged();
             try
             {
                 Items.Clear();
                 CanLoadMore = false;
-                await LoadPageAsync(resetPaging: true);
+                try
+                {
+                    await LoadPageAsync(resetPaging: true, loadGeneration);
+                }
+                catch
+                {
+                    if (!IsCurrentLoadGeneration(loadGeneration))
+                    {
+                        return;
+                    }
+
+                    HasLoadError = true;
+                    throw;
+                }
+
+                if (!IsCurrentLoadGeneration(loadGeneration))
+                {
+                    return;
+                }
+
+                HasLoadError = !string.IsNullOrWhiteSpace(LastError) || !string.IsNullOrWhiteSpace(LastErrorCode);
                 BuildRecords();
             }
-            finally { Loading = false; Loaded = true; RaiseStateChanged(); }
+            finally
+            {
+                if (IsCurrentLoadGeneration(loadGeneration))
+                {
+                    Loading = false;
+                    Loaded = true;
+                    Interlocked.CompareExchange(ref _activeFirstPageGeneration, 0, loadGeneration);
+                }
+                RaiseStateChanged();
+            }
         }
 
         /// <summary>
         /// Loads the next page of items and appends them to <see cref="Items"/>. If no more pages are available this is a no-op.
+        /// A failed subsequent-page load remains retryable instead of being presented as the end of the list.
         /// </summary>
         /// <returns>A task that completes when the page load has finished.</returns>
         public async Task LoadMoreAsync()
         {
-            if (!CanLoadMore) return;
-            Loading = true; RaiseStateChanged();
-            try { await LoadPageAsync(resetPaging: false); BuildRecords(); }
-            finally { Loading = false; RaiseStateChanged(); }
+            if ((!CanLoadMore && !HasLoadMoreError) || Interlocked.Read(ref _activeFirstPageGeneration) != 0)
+            {
+                return;
+            }
+
+            if (Interlocked.CompareExchange(ref _loadMoreInProgress, 1, 0) != 0)
+            {
+                return;
+            }
+
+            var loadGeneration = Interlocked.Read(ref _loadGeneration);
+            Loading = true;
+            HasLoadMoreError = false;
+            SetError(null, null);
+            RaiseStateChanged();
+            try
+            {
+                try
+                {
+                    await LoadPageAsync(resetPaging: false, loadGeneration);
+                }
+                catch (Exception ex)
+                {
+                    if (!IsCurrentLoadGeneration(loadGeneration))
+                    {
+                        return;
+                    }
+
+                    SetError("Error_Unhandled", ex.Message);
+                }
+
+                if (!IsCurrentLoadGeneration(loadGeneration))
+                {
+                    return;
+                }
+
+                HasLoadMoreError = !string.IsNullOrWhiteSpace(LastError) || !string.IsNullOrWhiteSpace(LastErrorCode);
+                if (HasLoadMoreError)
+                {
+                    CanLoadMore = true;
+                }
+                BuildRecords();
+            }
+            finally
+            {
+                if (IsCurrentLoadGeneration(loadGeneration))
+                {
+                    Loading = false;
+                }
+                Interlocked.Exchange(ref _loadMoreInProgress, 0);
+                RaiseStateChanged();
+            }
+        }
+
+        /// <summary>
+        /// Determines whether a captured load generation is still the newest list-load generation.
+        /// </summary>
+        /// <param name="loadGeneration">Generation captured by the running load operation.</param>
+        /// <returns><c>true</c> while results of the operation may still be applied.</returns>
+        protected bool IsCurrentLoadGeneration(long loadGeneration)
+            => Interlocked.Read(ref _loadGeneration) == loadGeneration;
+
+        /// <summary>
+        /// Starts an independent full-list load outside the base-class first-page pipeline and invalidates older list loads.
+        /// This is intended for legacy public load methods that delegate their core logic back into paged list state.
+        /// </summary>
+        /// <returns>The generation that the independent load must pass to <see cref="IsCurrentLoadGeneration(long)"/>.</returns>
+        protected long BeginIndependentListLoad()
+        {
+            var generation = Interlocked.Increment(ref _loadGeneration);
+            Interlocked.Exchange(ref _activeFirstPageGeneration, generation);
+            return generation;
+        }
+
+        /// <summary>
+        /// Completes an independent full-list load started with <see cref="BeginIndependentListLoad"/>.
+        /// </summary>
+        /// <param name="loadGeneration">Generation returned by <see cref="BeginIndependentListLoad"/>.</param>
+        protected void CompleteIndependentListLoad(long loadGeneration)
+        {
+            if (IsCurrentLoadGeneration(loadGeneration))
+            {
+                Interlocked.CompareExchange(ref _activeFirstPageGeneration, 0, loadGeneration);
+            }
         }
 
         /// <summary>
         /// Loads a page of items from the underlying data source.
-        /// Implementations should append results to <see cref="Items"/> and set <see cref="CanLoadMore"/> accordingly.
+        /// Implementations should append results to <see cref="Items"/> and set <see cref="CanLoadMore"/> accordingly,
+        /// but only while <see cref="IsCurrentLoadGeneration(long)"/> still accepts the captured generation.
         /// </summary>
         /// <param name="resetPaging">When <c>true</c> the implementation should reset any paging offset and load from the first page; otherwise load the next page.</param>
+        /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
         /// <returns>A task that completes when the page load has completed.</returns>
-        protected abstract Task LoadPageAsync(bool resetPaging);
+        protected abstract Task LoadPageAsync(bool resetPaging, long loadGeneration);
 
         /// <summary>
         /// Builds <see cref="Columns"/> and <see cref="Records"/> from the current <see cref="Items"/>.

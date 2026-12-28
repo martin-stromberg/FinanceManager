@@ -25,6 +25,17 @@
 1. Laden Sie die Seite neu und starten Sie die Aktion erneut.
 2. Prüfen Sie, ob die Anwendung auf dem aktuellen Stand ist.
 
+## Liste konnte nicht geladen werden
+
+**Symptom:** Am Ende einer Liste steht „Die Liste konnte nicht geladen werden.“ mit der Schaltfläche „Erneut laden“. Dies kann auch mitten in einer bereits gefüllten Liste erscheinen, wenn das automatische Nachladen weiterer Einträge scheitert.
+
+**Ursache:** Der erste Ladevorgang oder ein Folgeabschnitt konnte nicht vollständig vom Server übernommen werden. Bereits angezeigte Einträge sind weiterhin gültig; ein fehlgeschlagener Folgeabschnitt bedeutet nicht, dass keine weiteren Einträge existieren.
+
+**Lösung:**
+1. Wählen Sie „Erneut laden“. Die Anwendung wiederholt nur den fehlgeschlagenen Ladevorgang beziehungsweise den fehlenden Folgeabschnitt.
+2. Tritt der Fehler weiterhin auf, laden Sie die Seite neu oder prüfen Sie die Verbindung zum Server.
+3. Besteht der Fehler danach fort, wenden Sie sich mit Zeitpunkt und geöffnetem Bereich an den Administrator beziehungsweise Betreiber.
+
 ## Wann Hilfe nötig ist
 
 - Der Bestätigungsdialog bleibt trotz aktueller Anwendungsversion verdeckt oder nicht bedienbar.

@@ -99,7 +99,7 @@ public sealed class PostingReversalServiceTests_RollbackReset
             Assert.Null(original.ReversedAtUtc);
 
             // No reversal statement draft of the failed operation may exist.
-            var draftCount = await verifyDb.StatementDrafts.CountAsync(d => d.OriginalFileName.StartsWith("REVERSAL_"), ct);
+            var draftCount = await verifyDb.StatementDrafts.CountAsync(d => d.OriginalFileName.StartsWith("Storno"), ct);
             Assert.Equal(0, draftCount);
         }
         finally
@@ -196,7 +196,7 @@ public sealed class PostingReversalServiceTests_RollbackReset
                 Assert.Null(posting.ReversedAtUtc);
             });
 
-            var draftCount = await verifyDb.StatementDrafts.CountAsync(d => d.OriginalFileName.StartsWith("REVERSAL_"), ct);
+            var draftCount = await verifyDb.StatementDrafts.CountAsync(d => d.OriginalFileName.StartsWith("Storno"), ct);
             Assert.Equal(0, draftCount);
 
             // The shared tracker must agree with the rolled-back database state: neither pending

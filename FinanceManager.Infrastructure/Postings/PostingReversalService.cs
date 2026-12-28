@@ -1,4 +1,5 @@
 using FinanceManager.Application.Aggregates;
+using FinanceManager.Application.Exceptions;
 using FinanceManager.Application.Portfolio;
 using FinanceManager.Application.Postings;
 using FinanceManager.Application.Securities.ReturnAnalysis;
@@ -6,7 +7,10 @@ using FinanceManager.Domain.Postings;
 using FinanceManager.Domain.Statements;
 using FinanceManager.Shared.Dtos.Postings;
 using FinanceManager.Shared.Dtos.Securities;
+using FinanceManager.Infrastructure.Accounts;
+using FinanceManager.Infrastructure.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using System.Data;
 
@@ -60,13 +64,13 @@ public sealed class PostingReversalService : IPostingReversalService
         // SaveChangesAsync of the shared scope (e.g. the MCP failure-state save) would persist
         // a partial, unaudited reversal. Every entity tracked before the operation is snapshotted
         // here — state plus original/current values — so the error path can reliably detach/reset
-        // everything the operation touched (see ResetUnitOfWorkAfterRollback). The value snapshot
+        // everything the operation touched (see UnitOfWorkSnapshot.RestoreAfterRollback). The value snapshot
         // is required because a completed first SaveChangesAsync accepts all changes: the mutated
         // reversal markings would otherwise become the new original values of the tracked originals
         // and could no longer be told apart from the pre-operation state. Entries staged by the
         // caller before the operation in state Added (e.g. the MCP audit record) predate this
         // snapshot and stay untouched — the caller owns their discard.
-        var preOperationSnapshots = SnapshotTrackedEntities();
+        var preOperationSnapshot = UnitOfWorkSnapshot.Capture(_context);
 
         // Ownership check ahead of validation: a consistently resolved owner differing from the caller
         // fails fast here. Existence and ownership deliberately share one failure representation — the
@@ -113,7 +117,7 @@ public sealed class PostingReversalService : IPostingReversalService
         // catch and misclassify the durable reversal as a transaction failure.
         ReversalResultDto result = null!;
         IReadOnlyCollection<Guid> affectedSecurityIds = Array.Empty<Guid>();
-        using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        using var transaction = await BeginTransactionWithConcurrencyClassificationAsync(postingId, ct);
         try
         {
             // Re-resolve the original posting within the transaction. Note: this is NOT a fresh
@@ -168,6 +172,11 @@ public sealed class PostingReversalService : IPostingReversalService
             }
 
             var reversals = reversalPairs.Select(p => p.Reversal).ToList();
+            var balanceDeltas = reversals
+                .Where(reversal => reversal.Kind == PostingKind.Bank && reversal.AccountId.HasValue)
+                .Select(reversal => new AccountBalanceDelta(reversal.AccountId!.Value, reversal.Amount))
+                .ToArray();
+            await AccountBalanceDeltaApplier.ApplyAsync(_context, balanceDeltas, ct);
             await _context.SaveChangesAsync(ct);
 
             // Create StatementDraft based on the bank posting of the group for reconciliation
@@ -223,7 +232,13 @@ public sealed class PostingReversalService : IPostingReversalService
                 // fachliche mutations of the failed operation must never survive in the shared
                 // scoped context, because the engine's failure-state save runs afterwards with a
                 // non-cancelled token on the same context.
-                ResetUnitOfWorkAfterRollback(preOperationSnapshots);
+                preOperationSnapshot.RestoreAfterRollback(_context);
+            }
+            if (SqliteLockContentionDetector.IsContention(ex))
+            {
+                throw new DatabaseConcurrencyConflictException(
+                    "The posting reversal conflicted with concurrent database work. Retry the reversal.",
+                    ex);
             }
             throw;
         }
@@ -247,80 +262,20 @@ public sealed class PostingReversalService : IPostingReversalService
         return result;
     }
 
-    /// <summary>
-    /// Snapshot of one pre-operation tracked entity: its state plus detached copies of its original
-    /// and current values, captured before the reversal mutates anything.
-    /// </summary>
-    /// <param name="State">The tracked entity state at snapshot time.</param>
-    /// <param name="OriginalValues">Detached copy of the original values, or <c>null</c> for entities in state <c>Added</c>.</param>
-    /// <param name="CurrentValues">Detached copy of the current values.</param>
-    /// <returns>The created snapshot instance.</returns>
-    private sealed record EntityStateSnapshot(
-        Microsoft.EntityFrameworkCore.EntityState State,
-        Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues? OriginalValues,
-        Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues CurrentValues);
-
-    /// <summary>
-    /// Captures the state and values of every entity tracked when the reversal starts. Entities in
-    /// state <c>Added</c> carry no original values — they are caller-owned pending inserts whose
-    /// reset is deliberately skipped later.
-    /// </summary>
-    /// <returns>The snapshot map keyed by entity instance.</returns>
-    private Dictionary<object, EntityStateSnapshot> SnapshotTrackedEntities()
+    private async Task<IDbContextTransaction> BeginTransactionWithConcurrencyClassificationAsync(Guid postingId, CancellationToken ct)
     {
-        var snapshots = new Dictionary<object, EntityStateSnapshot>();
-        foreach (var entry in _context.ChangeTracker.Entries())
+        try
         {
-            var originalValues = entry.State == Microsoft.EntityFrameworkCore.EntityState.Added
-                ? null
-                : entry.OriginalValues.Clone();
-            snapshots[entry.Entity] = new EntityStateSnapshot(entry.State, originalValues, entry.CurrentValues.Clone());
+            return await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         }
-        return snapshots;
-    }
-
-    /// <summary>
-    /// Synchronizes the change tracker with the rolled-back database state: entities the failed
-    /// operation started tracking (reversal postings, the reversal statement draft and its entries,
-    /// touched aggregate rows) are detached, and pre-existing entities are restored to the exact
-    /// state and values captured before the operation — including after a completed first
-    /// <c>SaveChangesAsync</c>, whose accept-all-changes pass would otherwise have turned the
-    /// rolled-back reversal markings into the new original values of the tracked originals.
-    /// Without this reset the shared scoped context would carry the supposedly rolled-back
-    /// mutations as pending changes, and a later <c>SaveChangesAsync</c> of the same scope — outside
-    /// any transaction and without the accompanying statement draft, aggregates and audit record —
-    /// would persist a partial reversal. Entries that already existed in the snapshot with pending
-    /// inserts of their own (e.g. the caller-staged audit record in state Added) are deliberately
-    /// not touched: they are the caller's unit-of-work responsibility.
-    /// </summary>
-    /// <param name="preOperationSnapshots">State and value snapshots captured when the reversal started.</param>
-    private void ResetUnitOfWorkAfterRollback(IReadOnlyDictionary<object, EntityStateSnapshot> preOperationSnapshots)
-    {
-        foreach (var entry in _context.ChangeTracker.Entries().ToList())
+        catch (Exception ex) when (SqliteLockContentionDetector.IsContention(ex))
         {
-            if (!preOperationSnapshots.TryGetValue(entry.Entity, out var snapshot))
-            {
-                // Tracked first during the failed operation: detaching is always safe —
-                // unmodified reference data loses nothing, pending inserts can never leak.
-                entry.State = Microsoft.EntityFrameworkCore.EntityState.Detached;
-                continue;
-            }
-
-            if (snapshot.State is Microsoft.EntityFrameworkCore.EntityState.Added or Microsoft.EntityFrameworkCore.EntityState.Detached)
-            {
-                // Caller-owned pending insert of the enclosing unit of work (e.g. the staged MCP
-                // audit record): its discard is the caller's responsibility — never touched here.
-                continue;
-            }
-
-            // Restore the pre-operation values first: current values undo the in-memory mutation,
-            // original values undo the accept-all-changes corruption of a completed inner save.
-            entry.CurrentValues.SetValues(snapshot.CurrentValues);
-            if (snapshot.OriginalValues != null)
-            {
-                entry.OriginalValues.SetValues(snapshot.OriginalValues);
-            }
-            entry.State = snapshot.State;
+            // No transaction exists in this branch, so there is nothing to roll back. The tracker is
+            // deliberately left untouched: it contains only pre-operation reads plus caller-owned state.
+            _logger.LogWarning(ex, "Reversal transaction could not start for posting {PostingId} because the database write lock is held", postingId);
+            throw new DatabaseConcurrencyConflictException(
+                "The posting reversal conflicted with concurrent database work. Retry the reversal.",
+                ex);
         }
     }
 
@@ -503,6 +458,43 @@ public sealed class PostingReversalService : IPostingReversalService
         return reversal;
     }
 
+    private static string? GetReversalBusinessText(Posting posting)
+    {
+        var subject = NormalizeReversalDisplayText(posting.Subject);
+        if (!string.IsNullOrWhiteSpace(subject))
+        {
+            return subject;
+        }
+
+        return NormalizeReversalDisplayText(posting.RecipientName);
+    }
+
+    private static string? NormalizeReversalDisplayText(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var normalized = value.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Trim();
+        while (normalized.Contains("  ", StringComparison.Ordinal))
+        {
+            normalized = normalized.Replace("  ", " ", StringComparison.Ordinal);
+        }
+        return normalized;
+    }
+
+    private static string TruncateReversalFileName(string value)
+    {
+        if (value.Length <= 255)
+        {
+            return value;
+        }
+
+        var truncated = value[..255];
+        return char.IsHighSurrogate(truncated[^1]) ? truncated[..^1] : truncated;
+    }
+
     /// <summary>
     /// Creates a statement draft mirroring the original posting for reconciliation purposes.
     /// The draft entry reflects the original booking (same amount, same subject) and carries
@@ -520,11 +512,20 @@ public sealed class PostingReversalService : IPostingReversalService
             throw new InvalidOperationException("Cannot create statement draft for posting without account");
         }
 
+        var bookingDate = draftSource.BookingDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var businessText = GetReversalBusinessText(draftSource);
+        var originalFileName = TruncateReversalFileName(businessText is null
+            ? $"Storno vom {bookingDate}"
+            : $"Storno {bookingDate} - {businessText}");
+        var description = businessText is null
+            ? $"Stornierung der Buchung vom {bookingDate}"
+            : $"Stornierung vom {bookingDate}: {businessText}";
+
         var draft = new StatementDraft(
             ownerUserId: userId,
-            originalFileName: $"REVERSAL_{draftSource.Id}",
+            originalFileName: originalFileName,
             accountNumber: null,
-            description: draftSource.Subject ?? $"Stornierung {draftSource.Id}");
+            description: description);
 
         draft.SetDetectedAccount(draftSource.AccountId.Value);
 
@@ -544,7 +545,7 @@ public sealed class PostingReversalService : IPostingReversalService
         var contactPosting = allPostings.FirstOrDefault(p => p.Kind == PostingKind.Contact && p.ContactId.HasValue);
         if (contactPosting != null)
         {
-            entry.AssignContactWithoutAccounting(contactPosting.ContactId!.Value);
+            entry.MarkAccounted(contactPosting.ContactId!.Value, manual: false);
         }
 
         // Derive savings plan assignment from related savings plan postings

@@ -1,6 +1,7 @@
 using FinanceManager.Application;
 using FinanceManager.Application.Attachments;
 using FinanceManager.Application.Common;
+using FinanceManager.Application.Exceptions;
 using FinanceManager.Application.Savings;
 using FinanceManager.Domain.Attachments;
 using FinanceManager.Shared.Dtos.Common;
@@ -340,10 +341,12 @@ public sealed class SavingsPlansController : ControllerBase
     /// <response code="200">The HTTP 200 response.</response>
     /// <response code="400">The HTTP 400 response.</response>
     /// <response code="404">The HTTP 404 response.</response>
+    /// <response code="409">A retryable database concurrency conflict occurred (ProblemDetails with <c>retryable=true</c>).</response>
     [HttpPost("{id:guid}/actual-reports")]
     [ProducesResponseType(typeof(SavingsPlanActualReportResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ReportActualBalanceAsync(Guid id, [FromBody] SavingsPlanActualReportRequest req, CancellationToken ct)
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
@@ -351,6 +354,12 @@ public sealed class SavingsPlansController : ControllerBase
         {
             var dto = await _service.ReportActualBalanceAsync(id, _current.UserId, req.ReportedBalance, ct);
             return Ok(dto);
+        }
+        catch (DatabaseConcurrencyConflictException ex)
+        {
+            // Retryable transient writer contention — deliberately separate from the non-retryable
+            // domain state rejection for plans with linked accounts below.
+            return ConcurrencyConflictProblemFactory.CreateResult(ex.Message, HttpContext?.TraceIdentifier);
         }
         catch (InvalidOperationException ex)
         {

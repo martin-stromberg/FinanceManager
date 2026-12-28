@@ -1,4 +1,5 @@
 using FinanceManager.Shared;
+using FinanceManager.Web.Services;
 using Microsoft.Extensions.Localization;
 using System.Globalization;
 using System.Linq;
@@ -513,7 +514,7 @@ internal sealed class StatementDraftEntriesListViewModel : BaseListViewModel<Sta
             yield return ("RecipientName", _localizer["QuickEdit_Validation_RecipientTooLong"].Value!);
     }
 
-    protected override async Task LoadPageAsync(bool resetPaging)
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
         if (resetPaging)
         {
@@ -524,6 +525,11 @@ internal sealed class StatementDraftEntriesListViewModel : BaseListViewModel<Sta
             try
             {
                 var draft = await _api.StatementDrafts_GetAsync(_draftId, headerOnly: false, ct: CancellationToken.None);
+                if (!IsCurrentLoadGeneration(loadGeneration))
+                {
+                    return;
+                }
+
                 if (draft?.Entries != null)
                 {
                     _allEntries = draft.Entries
@@ -555,6 +561,11 @@ internal sealed class StatementDraftEntriesListViewModel : BaseListViewModel<Sta
                         try
                         {
                             var contact = await _api.Contacts_GetAsync(_accountBankContactId.Value, CancellationToken.None);
+                            if (!IsCurrentLoadGeneration(loadGeneration))
+                            {
+                                return;
+                            }
+
                             if (contact != null)
                                 _bankContactName = contact.Name;
                         }
@@ -562,13 +573,24 @@ internal sealed class StatementDraftEntriesListViewModel : BaseListViewModel<Sta
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                if (!IsCurrentLoadGeneration(loadGeneration))
+                {
+                    return;
+                }
+
+                SetError(_api.LastErrorCode ?? "Error_Unhandled", _api.LastError ?? ex.Message);
                 _allEntries = new List<StatementDraftEntryDto>();
                 _accountBankContactId = null;
                 _selfContactId = null;
                 _bankContactName = null;
             }
+        }
+
+        if (!IsCurrentLoadGeneration(loadGeneration))
+        {
+            return;
         }
 
         // append next page from cached entries
@@ -792,108 +814,7 @@ internal sealed class StatementDraftEntriesListViewModel : BaseListViewModel<Sta
                         severityLocalized = m.Severity ?? string.Empty;
                     }
 
-                    // First check if the message is a direct translation key (e.g. "Validation_ENTRY_NO_CONTACT")
-                    string msgLocalized = string.Empty;
-                    if (!string.IsNullOrWhiteSpace(m.Message))
-                    {
-                        // Check if the message contains a pipe separator (indicating translation key with parameters)
-                        if (m.Message.Contains('|'))
-                        {
-                            var keyParts = m.Message.Split('|');
-                            var key = keyParts[0];
-                            var parameters = keyParts.Skip(1).ToArray();
-
-                            // Try to get the localized string
-                            try
-                            {
-                                var localizedString = L?[key];
-                                if (localizedString != null && !localizedString.ResourceNotFound && localizedString.Value != null)
-                                {
-                                    // Format the message with parameters
-                                    try
-                                    {
-                                        var formattedParams = new List<object>();
-                                        foreach (var p in parameters)
-                                        {
-                                            // Try to parse as DateTime for date formatting
-                                            if (DateTime.TryParse(p, out var dateValue))
-                                            {
-                                                formattedParams.Add(dateValue);
-                                            }
-                                            else
-                                            {
-                                                formattedParams.Add(p);
-                                            }
-                                        }
-
-                                        msgLocalized = string.Format(localizedString.Value, formattedParams.ToArray());
-                                    }
-                                    catch (FormatException)
-                                    {
-                                        // If formatting fails, use the key as fallback
-                                        msgLocalized = m.Message;
-                                    }
-                                }
-                            }
-                            catch (Exception)
-                            {
-                                // If localization fails, use the original message as fallback
-                                msgLocalized = m.Message;
-                            }
-                        }
-                        else
-                        {
-                            // Simple translation key without parameters
-                            try
-                            {
-                                var localizedString = L?[m.Message];
-                                if (localizedString != null && !localizedString.ResourceNotFound && localizedString.Value != null)
-                                {
-                                    msgLocalized = localizedString.Value;
-                                }
-                            }
-                            catch (Exception)
-                            {
-                                // If localization fails, use the original message as fallback
-                                msgLocalized = m.Message;
-                            }
-                        }
-                    }
-
-                    // If direct translation didn't work, try the old normalization approach
-                    if (string.IsNullOrWhiteSpace(msgLocalized))
-                    {
-                        try
-                        {
-                            string normalized = string.Empty;
-                            if (!string.IsNullOrWhiteSpace(m.Message))
-                            {
-                                var partsWords = m.Message.Split(new[] { ' ', '\t', '\r', '\n', '-', '_' }, StringSplitOptions.RemoveEmptyEntries);
-                                normalized = string.Concat(partsWords.Select(w => char.ToUpperInvariant(w[0]) + (w.Length > 1 ? w.Substring(1) : string.Empty)));
-                            }
-
-                            if (!string.IsNullOrWhiteSpace(normalized))
-                            {
-                                var msgKey = $"Validation_Message_{normalized}";
-                                var candidate = L?[msgKey]?.Value;
-                                if (!string.IsNullOrWhiteSpace(candidate) && candidate != msgKey)
-                                {
-                                    msgLocalized = candidate;
-                                }
-                            }
-                        }
-                        catch (Exception)
-                        {
-                            // If normalization fails, use the original message as fallback
-                            msgLocalized = m.Message ?? string.Empty;
-                        }
-                    }
-
-                    if (string.IsNullOrWhiteSpace(msgLocalized))
-                    {
-                        // fallback to original server-provided message
-                        msgLocalized = m.Message ?? string.Empty;
-                    }
+                    string msgLocalized = ValidationMessageDisplay.Localize(L, m.Message);
 
                     parts.Add($"[{severityLocalized}] {msgLocalized}");
                 }

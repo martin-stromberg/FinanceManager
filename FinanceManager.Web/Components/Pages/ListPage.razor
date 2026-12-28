@@ -36,7 +36,8 @@ else
     @* Background task status panel for viewmodel-specific task types *@
     <BackgroundTaskStatusPanel AllowedTypes="@((_provider as BaseViewModel)?.VisibleBackgroundTaskTypes)" />
 
-    <GenericListPage TItem="object"
+    <GenericListPage @ref="_genericListPage"
+                     TItem="object"
                      Provider="_provider"
                      Localizer="Localizer"
                      SearchPlaceholder="@Localizer["List_SearchPlaceholder"]"
@@ -101,6 +102,7 @@ else
     [Parameter, SupplyParameterFromQuery(Name = "back")] public string? Back { get; set; }
 
     private IListProvider? _provider;
+    private GenericListPage<object>? _genericListPage;
 
     // Overlay state
     private BaseViewModel.UiOverlaySpec? _overlaySpec;
@@ -247,6 +249,7 @@ else
                 if (_provider != null)
                 {
                     _provider.ResetAndSearch();
+                    _genericListPage?.ResetInfiniteScrollObserver();
                     await LoadingBar.RunAsync(() => _provider.LoadAsync());
                 }
                 break;
@@ -257,6 +260,7 @@ else
                     _provider.ClearSearch();
                     _provider.ClearRange();
                     _provider.ResetAndSearch();
+                    _genericListPage?.ResetInfiniteScrollObserver();
                     await LoadingBar.RunAsync(() => _provider.LoadAsync());
                 }
                 break;

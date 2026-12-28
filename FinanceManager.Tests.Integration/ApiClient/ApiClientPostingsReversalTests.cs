@@ -273,6 +273,15 @@ public sealed class ApiClientPostingsReversalTests : IClassFixture<TestWebApplic
         // Assert
         TestAssert.WithContext("reversing an already-reversed posting must result in 409 Conflict", () =>
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode));
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        using var problem = System.Text.Json.JsonDocument.Parse(body);
+        Assert.Equal("Err_AlreadyReversed", problem.RootElement.GetProperty("code").GetString());
+        Assert.False(problem.RootElement.GetProperty("retryable").GetBoolean());
+
+        var clientResult = await api.Postings_ReverseAsync(postingId, TestContext.Current.CancellationToken);
+        Assert.Null(clientResult);
+        Assert.Equal("Err_AlreadyReversed", api.LastErrorCode);
+        Assert.DoesNotContain("\"code\"", api.LastError ?? string.Empty, StringComparison.Ordinal);
     }
 
     /// <summary>

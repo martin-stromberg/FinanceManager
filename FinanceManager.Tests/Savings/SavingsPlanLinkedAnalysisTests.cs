@@ -2,6 +2,7 @@ using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Postings;
 using FinanceManager.Domain.Savings;
 using FinanceManager.Infrastructure;
+using FinanceManager.Infrastructure.Aggregates;
 using FinanceManager.Infrastructure.Savings;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,7 @@ public sealed class SavingsPlanLinkedAnalysisTests
         var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options;
         var db = new AppDbContext(options);
         db.Database.EnsureCreated();
-        var sut = new SavingsPlanService(db);
+        var sut = new SavingsPlanService(db, new PostingAggregateService(db));
         var links = new SavingsPlanAccountLinkService(db);
         return (sut, links, db, conn);
     }
