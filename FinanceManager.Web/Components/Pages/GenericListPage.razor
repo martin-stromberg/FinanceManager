@@ -3,6 +3,7 @@
 @using FinanceManager.Web.ViewModels
 @using FinanceManager.Web.ViewModels.Common
 @inject IJSRuntime JS
+@implements IAsyncDisposable
 
 @if (Provider == null)
 {
@@ -283,7 +284,21 @@ else
             }
         </div>
         <div class="generic-list-footer">
-            @if(Provider.CanLoadMore)
+            @if(HasLoadError())
+            {
+                <div class="card-error-banner list-load-error" role="alert">
+                    <span>@GetLocalizedText("List_LoadError")</span>
+                    <button type="button" class="btn btn-secondary list-load-retry" @onclick="RetryLoadAsync">@GetLocalizedText("List_Retry")</button>
+                </div>
+            }
+            else if(HasLoadMoreError())
+            {
+                <div class="card-error-banner list-load-error list-load-more-error" role="alert">
+                    <span>@GetLocalizedText("List_LoadError")</span>
+                    <button type="button" class="btn btn-secondary list-load-retry list-load-more-retry" @onclick="RetryLoadMoreAsync">@GetLocalizedText("List_Retry")</button>
+                </div>
+            }
+            else if(Provider.CanLoadMore)
             {
                 <div @ref="_sentinel" class="infinite-sentinel" aria-hidden="true"></div>
             }
@@ -320,24 +335,36 @@ else
     [Parameter] public Microsoft.Extensions.Localization.IStringLocalizer? Localizer { get; set; }
 
     private ElementReference _sentinel;
+    private ElementReference _observedSentinel;
     private DotNetObjectReference<GenericListPage<TItem>>? _selfRef;
-    private bool _observerAttached;
+    private IListProvider? _observedProvider;
+    private readonly SemaphoreSlim _observerSync = new(1, 1);
+    private bool _observerRegistered;
+    private bool _reattachRequested = true;
+    private bool _disposed;
     private DateTime? _from; private DateTime? _to;
     private IListProvider? _lastProvider;
 
     protected override void OnParametersSet()
     {
-        if (Provider != null)
+        if (!ReferenceEquals(_lastProvider, Provider))
         {
-            Provider.StateChanged -= OnProviderStateChanged;
-            Provider.StateChanged += OnProviderStateChanged;
+            if (_lastProvider != null)
+            {
+                _lastProvider.StateChanged -= OnProviderStateChanged;
+            }
+            if (Provider != null)
+            {
+                Provider.StateChanged += OnProviderStateChanged;
+            }
 
-            if (!ReferenceEquals(_lastProvider, Provider))
+            _lastProvider = Provider;
+            if (Provider != null)
             {
                 _from = Provider.RangeFrom;
                 _to = Provider.RangeTo;
-                _lastProvider = Provider;
             }
+            InvalidateObserverAttachment();
         }
     }
 
@@ -354,28 +381,188 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_observerAttached || !(Provider?.CanLoadMore ?? false) || (Provider?.Loading ?? false)) { return; }
-        if (_sentinel.Context is null) { return; }
+        if (_disposed) { return; }
+        if (!IsSentinelRendered())
+        {
+            await DisconnectInfiniteObserverAsync();
+            return;
+        }
+        if ((Provider?.Loading ?? true) || _sentinel.Context is null) { return; }
+
+        await _observerSync.WaitAsync();
         try
         {
-            _selfRef ??= DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("fmInfinite.observe", _sentinel, _selfRef, null);
-            _observerAttached = true;
+            if (_disposed) { return; }
+            if (!IsSentinelRendered())
+            {
+                await DisconnectInfiniteObserverCoreAsync();
+                return;
+            }
+            if ((Provider?.Loading ?? true) || _sentinel.Context is null) { return; }
+
+            var provider = Provider!;
+            var sentinel = _sentinel;
+            var attachedToCurrentSentinel = _observerRegistered
+                && !_reattachRequested
+                && ReferenceEquals(_observedProvider, provider)
+                && _observedSentinel.Equals(sentinel);
+            if (attachedToCurrentSentinel) { return; }
+
+            try
+            {
+                _selfRef ??= DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("fmInfinite.observe", sentinel, _selfRef, null);
+
+                // The observer exists in the browser as soon as the interop call succeeded, even if the
+                // sentinel disappeared or the component was disposed while the call was in flight. Register
+                // that fact before the validity checks so the disconnect path cannot miss it.
+                _observerRegistered = true;
+                if (_disposed)
+                {
+                    await DisconnectInfiniteObserverCoreAsync();
+                    return;
+                }
+                if (!ReferenceEquals(Provider, provider) || !IsSentinelRendered() || !_sentinel.Equals(sentinel))
+                {
+                    await DisconnectInfiniteObserverCoreAsync();
+                    return;
+                }
+
+                _observedProvider = provider;
+                _observedSentinel = sentinel;
+                _reattachRequested = false;
+            }
+            catch (JSException)
+            {
+                await Task.Yield();
+                StateHasChanged();
+            }
         }
-        catch (JSException)
+        finally
         {
-            await Task.Yield();
-            StateHasChanged();
+            _observerSync.Release();
         }
     }
 
     [JSInvokable]
     public async Task LoadMoreFromJs()
     {
+        if (_disposed || Provider == null) return;
+        var provider = Provider;
+        await provider.LoadMoreAsync();
+        if (_disposed || !ReferenceEquals(Provider, provider)) { return; }
+
+        if (provider.CanLoadMore && _observerRegistered)
+        {
+            await JS.InvokeVoidAsync("fmInfinite.refresh");
+        }
+        else
+        {
+            StateHasChanged();
+        }
+    }
+
+    private bool HasLoadError()
+        => Provider is IListLoadErrorProvider { HasLoadError: true } && !Provider.Loading;
+
+    private bool HasLoadMoreError()
+        => Provider is IListLoadErrorProvider { HasLoadMoreError: true } && !Provider.Loading;
+
+    internal void ResetInfiniteScrollObserver()
+    {
+        InvalidateObserverAttachment();
+    }
+
+    private void InvalidateObserverAttachment()
+    {
+        _reattachRequested = true;
+        _observedProvider = null;
+        _observedSentinel = default;
+    }
+
+    private bool IsSentinelRendered()
+        => Provider != null
+            && !HasLoadError()
+            && !HasLoadMoreError()
+            && Provider.CanLoadMore;
+
+    private async Task DisconnectInfiniteObserverAsync(bool force = false)
+    {
+        await _observerSync.WaitAsync();
+        try
+        {
+            if (!force && IsSentinelRendered()) { return; }
+            await DisconnectInfiniteObserverCoreAsync();
+        }
+        finally
+        {
+            _observerSync.Release();
+        }
+    }
+
+    private async Task DisconnectInfiniteObserverCoreAsync()
+    {
+        if (!_observerRegistered)
+        {
+            InvalidateObserverAttachment();
+            return;
+        }
+
+        _observerRegistered = false;
+        InvalidateObserverAttachment();
+        try
+        {
+            await JS.InvokeVoidAsync("fmInfinite.disconnect");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_lastProvider != null)
+        {
+            _lastProvider.StateChanged -= OnProviderStateChanged;
+            _lastProvider = null;
+        }
+
+        await DisconnectInfiniteObserverAsync(force: true);
+        _selfRef?.Dispose();
+        _selfRef = null;
+    }
+
+    private string GetLocalizedText(string key)
+    {
+        if (Localizer == null)
+        {
+            return string.Empty;
+        }
+
+        var localized = Localizer[key];
+        return localized.ResourceNotFound ? string.Empty : localized.Value;
+    }
+
+    private async Task RetryLoadAsync()
+    {
         if (Provider == null) return;
+        InvalidateObserverAttachment(); // reattach observer to the newly rendered sentinel after retry
+        await Provider.LoadAsync();
+    }
+
+    private async Task RetryLoadMoreAsync()
+    {
+        if (Provider == null) return;
+        InvalidateObserverAttachment(); // reattach observer to the newly rendered sentinel after retry
         await Provider.LoadMoreAsync();
-        if (Provider.CanLoadMore) { await JS.InvokeVoidAsync("fmInfinite.refresh"); }
-        else { StateHasChanged(); }
     }
 
     private async Task OnSearchInput(ChangeEventArgs e)
@@ -383,7 +570,7 @@ else
         if (Provider == null) return;
         Provider.SetSearch(e.Value?.ToString() ?? string.Empty);
         Provider.ResetAndSearch();
-        _observerAttached = false; // reattach observer after reload
+        InvalidateObserverAttachment(); // reattach observer after reload
         await Provider.LoadAsync();
     }
 
@@ -392,7 +579,7 @@ else
         if (Provider == null) return;
         Provider.SetRange(_from, _to);
         Provider.ResetAndSearch();
-        _observerAttached = false;
+        InvalidateObserverAttachment();
         await Provider.LoadAsync();
     }
 

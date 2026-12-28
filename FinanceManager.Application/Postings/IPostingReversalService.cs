@@ -1,3 +1,4 @@
+using FinanceManager.Application.Exceptions;
 using FinanceManager.Domain.Postings;
 using FinanceManager.Shared.Dtos.Postings;
 
@@ -33,6 +34,11 @@ public interface IPostingReversalService
     /// so the existence of foreign postings cannot be probed. Derives from
     /// <see cref="InvalidOperationException"/>; consumers that need the normalized existence
     /// representation must catch this specific type.
+    /// </exception>
+    /// <exception cref="DatabaseConcurrencyConflictException">
+    /// Thrown when SQLite write-lock contention prevents the reversal transaction from starting or
+    /// completing before commit. The unit of work was not committed, rollback and tracker restoration
+    /// have run where a transaction existed, and callers may retry the same reversal.
     /// </exception>
     Task<ReversalResultDto> ReversePostingAsync(Guid postingId, Guid userId, CancellationToken ct = default);
 

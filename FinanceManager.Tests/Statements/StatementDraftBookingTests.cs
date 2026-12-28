@@ -552,6 +552,66 @@ public sealed class StatementDraftBookingTests
     }
 
     /// <summary>
+    /// Direct booking of a draft that is assigned as another entry's split returns a machine-readable,
+    /// non-retryable validation error instead of a silent unsuccessful result.
+    /// </summary>
+    [Fact]
+    public async Task Booking_AccountlessSplitChildDirect_ReturnsMachineReadableValidationError()
+    {
+        var (sut, db, conn, owner) = Create();
+        var (parentAccount, _) = await AddAccountAsync(db, owner);
+        var parent = await CreateDraftAsync(db, owner, parentAccount.Id);
+        var child = await CreateDraftAsync(db, owner);
+
+        var recipient = new Contact(owner, "Alice", ContactType.Person, null, null);
+        db.Contacts.Add(recipient);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var parentEntry = parent.AddEntry(DateTime.Today, 30m, "Split Root", null, DateTime.Today, "EUR", null, false);
+        var childEntry = child.AddEntry(DateTime.Today, 30m, "Child A", recipient.Name, DateTime.Today, "EUR", null, false);
+        childEntry.MarkAccounted(recipient.Id);
+        db.Entry(parentEntry).State = EntityState.Added;
+        db.Entry(childEntry).State = EntityState.Added;
+        parentEntry.AssignSplitDraft(child.Id);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await sut.BookAsync(child.Id, null, owner, false, CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Equal("BOOKING_SPLIT_CHILD_DIRECT", result.ErrorCode);
+        Assert.Equal(false, result.Retryable);
+        var message = Assert.Single(result.Validation.Messages, m => m.Code == "BOOKING_SPLIT_CHILD_DIRECT");
+        Assert.Equal("Error", message.Severity);
+        Assert.Equal("Validation_BOOKING_SPLIT_CHILD_DIRECT", message.Message);
+        Assert.False(result.HasWarnings);
+
+        conn.Dispose();
+    }
+
+    /// <summary>
+    /// The split-child precheck must stay owner-scoped: a caller must not be able to probe another user's
+    /// draft id and receive a response that confirms its split-child classification.
+    /// </summary>
+    [Fact]
+    public async Task Booking_SplitChildDirect_ForOtherUsersDraft_DoesNotLeakChildClassification()
+    {
+        var (sut, db, conn, owner) = Create();
+        var child = await CreateDraftAsync(db, owner);
+        var parent = await CreateDraftAsync(db, owner);
+        var parentEntry = parent.AddEntry(DateTime.Today, 30m, "Split Root", null, DateTime.Today, "EUR", null, false);
+        db.Entry(parentEntry).State = EntityState.Added;
+        parentEntry.AssignSplitDraft(child.Id);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await sut.BookAsync(child.Id, null, Guid.NewGuid(), false, CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.NotEqual("BOOKING_SPLIT_CHILD_DIRECT", result.ErrorCode);
+
+        conn.Dispose();
+    }
+
+    /// <summary>
     /// If the child entries of a linked split draft have not been assigned contacts, booking the parent must fail
     /// with an "ENTRY_NO_CONTACT" message prefixed by "[Split]" (so the user can tell the failure originates in
     /// the split, not the parent entry itself) - and must not be misreported as a missing split
@@ -1382,6 +1442,40 @@ public sealed class StatementDraftBookingTests
     }
 
     /// <summary>
+    /// An expired guard row is a stale abandoned booking marker rather than an active concurrency signal: the next
+    /// booking must atomically take it over, complete normally and release the row again.
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_ShouldTakeOverAndReleaseGuard_WhenGuardIsExpired()
+    {
+        var (sut, db, conn, owner) = Create();
+        var (acc, _) = await AddAccountAsync(db, owner);
+        var draft = await CreateDraftAsync(db, owner, acc.Id);
+        var shop = new Contact(owner, "Expired Guard Recipient", ContactType.Organization, null, null, false);
+        db.Contacts.Add(shop);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var entry = draft.AddEntry(DateTime.Today, 15m, "Expired guard booking", shop.Name, DateTime.Today, "EUR", null, false);
+        entry.MarkAccounted(shop.Id);
+        db.Entry(entry).State = EntityState.Added;
+        db.StatementDraftBookingGuards.Add(new StatementDraftBookingGuard(
+            owner,
+            draft.Id,
+            Guid.NewGuid(),
+            DateTime.UtcNow.AddMinutes(-10),
+            DateTime.UtcNow.AddMinutes(-5)));
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await sut.BookAsync(draft.Id, null, owner, false, CancellationToken.None);
+
+        Assert.True(result.Success);
+        var guardCount = await db.StatementDraftBookingGuards.CountAsync(
+            g => g.OwnerUserId == owner && g.DraftId == draft.Id,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(0, guardCount);
+        conn.Dispose();
+    }
+
+    /// <summary>
     /// Ensures booking changes are rolled back when a late-stage exception occurs.
     /// </summary>
     [Fact]
@@ -1496,25 +1590,19 @@ public sealed class StatementDraftBookingTests
         Assert.True(gateEntered.Task.IsCompleted);
 
         BookingResult? secondResult = null;
-        var secondAttemptHitSqliteLock = false;
-        try
+        var secondException = await Record.ExceptionAsync(async () =>
         {
             secondResult = await sut2.BookAsync(draftId, null, ownerId, false, CancellationToken.None);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is SqliteException sqliteException && sqliteException.SqliteErrorCode == 6)
-        {
-            secondAttemptHitSqliteLock = true;
-        }
+        });
 
         gateRelease.TrySetResult(true);
         var firstResult = await firstTask;
         Assert.True(firstResult.Success);
-        Assert.True(
-            secondAttemptHitSqliteLock ||
-            (secondResult is not null &&
-             !secondResult.Success &&
-             string.Equals(secondResult.ErrorCode, "BOOKING_IN_PROGRESS", StringComparison.Ordinal) &&
-             secondResult.Retryable == true));
+        Assert.Null(secondException);
+        Assert.NotNull(secondResult);
+        Assert.False(secondResult!.Success);
+        Assert.Equal("BOOKING_IN_PROGRESS", secondResult.ErrorCode);
+        Assert.True(secondResult.Retryable);
 
         await using var verifyDb = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connectionString).Options);
         var persistedPostings = await verifyDb.Postings.CountAsync(p => p.SourceId == entryId, cancellationToken: TestContext.Current.CancellationToken);

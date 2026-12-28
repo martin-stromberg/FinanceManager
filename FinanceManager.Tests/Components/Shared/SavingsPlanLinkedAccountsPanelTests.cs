@@ -118,6 +118,41 @@ public sealed class SavingsPlanLinkedAccountsPanelTests : BunitContext
     }
 
     /// <summary>
+    /// A failed linked-account load explains the failure, hides the misleading empty state and selection,
+    /// and its retry action restores the normal linked-account rendering after a successful reload.
+    /// </summary>
+    [Fact]
+    public async Task LoadFailure_RendersRetry_RestoresNormalStateAfterSuccessfulReload()
+    {
+        var (vm, apiMock) = CreateVm();
+        var planId = Guid.NewGuid();
+        var account = NewAccount(Guid.NewGuid(), "bsv");
+        SetupLoad(apiMock, planId, Array.Empty<Guid>(), new[] { account });
+        apiMock.SetupSequence(a => a.SavingsPlans_GetLinkedAccountsAsync(planId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<Guid>?)null)
+            .ReturnsAsync(new[] { account.Id });
+        await vm.LoadAsync(planId);
+
+        var cut = Render<SavingsPlanLinkedAccountsPanel>(b => b
+            .Add(c => c.Vm, vm)
+            .Add(c => c.Localizer, new PassthroughLocalizer<FinanceManager.Web.Pages>()));
+
+        Assert.Contains("LinkedAccounts_LoadFailed", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("LinkedAccounts_Empty", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("select"));
+        Assert.DoesNotContain("LinkedAccounts_None_Available", cut.Markup, StringComparison.Ordinal);
+        var retry = Assert.Single(cut.FindAll("button.linked-accounts-retry"));
+        Assert.Contains("LinkedAccounts_Retry_Button", retry.TextContent, StringComparison.Ordinal);
+
+        await cut.InvokeAsync(() => retry.Click());
+
+        apiMock.Verify(a => a.SavingsPlans_GetLinkedAccountsAsync(planId, It.IsAny<CancellationToken>()), Times.Exactly(2));
+        Assert.Empty(cut.FindAll("button.linked-accounts-retry"));
+        Assert.Contains("bsv", cut.Markup, StringComparison.Ordinal);
+        Assert.NotEmpty(cut.FindAll("select"));
+    }
+
+    /// <summary>
     /// With several linked accounts each row keeps the balance column plus both icon buttons.
     /// </summary>
     [Fact]

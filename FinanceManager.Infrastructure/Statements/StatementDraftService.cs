@@ -10,12 +10,15 @@ using FinanceManager.Domain.Accounts; // added for Account type
 using FinanceManager.Domain.Attachments; // added
 using FinanceManager.Domain.Contacts;
 using FinanceManager.Domain.Statements;
+using FinanceManager.Infrastructure.Common;
 using FinanceManager.Infrastructure.Savings;
 using FinanceManager.Infrastructure.Statements.Files;
 using FinanceManager.Infrastructure.Statements.Parsers;
 using FinanceManager.Shared.Extensions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging; // added
 using Microsoft.Extensions.Logging.Abstractions; // added
 using System.Globalization;
@@ -43,6 +46,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
     private readonly IReturnAnalysisService? _returnAnalysisService;
     private readonly IBudgetImpactEvaluationService? _budgetImpactEvaluationService;
     private readonly IKnownContactCatalog? _knownContactCatalog;
+    private readonly IDbContextFactory<AppDbContext>? _dbContextFactory;
     // no-op
     private List<StatementDraftDto>? allDrafts = null;
     private List<FinanceManager.Domain.Securities.Security>? allSecurities = null;
@@ -109,6 +113,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
     /// <param name="knownContactCatalog">Optional catalog used to suggest known contacts during classification.</param>
     /// <param name="portfolioAnalysisReportCacheService">Optional portfolio analysis report cache invalidated when postings affecting a security are created.</param>
     /// <param name="returnAnalysisService">Optional return analysis service used to invalidate security-specific statistic caches after successful booking.</param>
+    /// <param name="dbContextFactory">Optional factory used to create short-lived contexts for the durable booking guard.</param>
     public StatementDraftService(
         AppDbContext db,
         IPostingAggregateService aggregateService,
@@ -121,7 +126,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
         IBudgetImpactEvaluationService? budgetImpactEvaluationService = null,
         IKnownContactCatalog? knownContactCatalog = null,
         IPortfolioAnalysisReportCacheService? portfolioAnalysisReportCacheService = null,
-        IReturnAnalysisService? returnAnalysisService = null)
+        IReturnAnalysisService? returnAnalysisService = null,
+        IDbContextFactory<AppDbContext>? dbContextFactory = null)
     {
         _db = db;
         _aggregateService = aggregateService;
@@ -134,6 +140,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         _returnAnalysisService = returnAnalysisService;
         _budgetImpactEvaluationService = budgetImpactEvaluationService;
         _knownContactCatalog = knownContactCatalog;
+        _dbContextFactory = dbContextFactory;
         // localization not required in constructor
         _statementFileParsers = (readers is not null && readers.ToList().Any()) ? readers.ToList() : new List<IStatementFileParser>
         {
@@ -1137,6 +1144,94 @@ public sealed partial class StatementDraftService : IStatementDraftService
         return Map(draft);
     }
 
+    private async Task<SplitParentReference?> FindSplitParentReferenceAsync(StatementDraft draft, Guid ownerUserId, CancellationToken ct)
+    {
+        var directReference = await (
+            from entry in _db.StatementDraftEntries.AsNoTracking()
+            join parent in _db.StatementDrafts.AsNoTracking() on entry.DraftId equals parent.Id
+            where entry.SplitDraftId == draft.Id && parent.OwnerUserId == ownerUserId
+            orderby parent.CreatedUtc
+            select new SplitParentReference(parent.Id, entry.Id, entry.Amount))
+            .FirstOrDefaultAsync(ct);
+        if (directReference != null)
+        {
+            return directReference;
+        }
+
+        if (draft.UploadGroupId == null || draft.Status != StatementDraftStatus.Draft)
+        {
+            return null;
+        }
+
+        return await (
+            from entry in _db.StatementDraftEntries.AsNoTracking()
+            join parent in _db.StatementDrafts.AsNoTracking() on entry.DraftId equals parent.Id
+            join assignedChild in _db.StatementDrafts.AsNoTracking() on entry.SplitDraftId equals (Guid?)assignedChild.Id
+            where entry.SplitDraftId != null
+                && parent.OwnerUserId == ownerUserId
+                && assignedChild.OwnerUserId == ownerUserId
+                && assignedChild.UploadGroupId == draft.UploadGroupId
+            orderby parent.CreatedUtc
+            select new SplitParentReference(parent.Id, entry.Id, entry.Amount))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    private async Task<Dictionary<Guid, SplitParentReference>> LoadSplitParentReferenceLookupAsync(IReadOnlyCollection<StatementDraft> drafts, Guid ownerUserId, CancellationToken ct)
+    {
+        var lookup = new Dictionary<Guid, SplitParentReference>();
+        if (drafts.Count == 0)
+        {
+            return lookup;
+        }
+
+        var splitLinks = await (
+            from entry in _db.StatementDraftEntries.AsNoTracking()
+            join parent in _db.StatementDrafts.AsNoTracking() on entry.DraftId equals parent.Id
+            join assignedChild in _db.StatementDrafts.AsNoTracking() on entry.SplitDraftId equals (Guid?)assignedChild.Id
+            where entry.SplitDraftId != null
+                && parent.OwnerUserId == ownerUserId
+                && assignedChild.OwnerUserId == ownerUserId
+            select new
+            {
+                ParentDraftId = parent.Id,
+                ParentCreatedUtc = parent.CreatedUtc,
+                ParentEntryId = entry.Id,
+                ParentEntryAmount = entry.Amount,
+                AssignedChildDraftId = assignedChild.Id,
+                AssignedChildUploadGroupId = assignedChild.UploadGroupId
+            })
+            .ToListAsync(ct);
+
+        foreach (var link in splitLinks
+            .OrderBy(l => l.ParentCreatedUtc)
+            .ThenBy(l => l.ParentDraftId)
+            .ThenBy(l => l.ParentEntryId))
+        {
+            lookup.TryAdd(link.AssignedChildDraftId, new SplitParentReference(link.ParentDraftId, link.ParentEntryId, link.ParentEntryAmount));
+        }
+
+        foreach (var draft in drafts)
+        {
+            if (draft.UploadGroupId == null || draft.Status != StatementDraftStatus.Draft || lookup.ContainsKey(draft.Id))
+            {
+                continue;
+            }
+
+            var groupLink = splitLinks
+                .Where(l => l.AssignedChildUploadGroupId == draft.UploadGroupId)
+                .OrderBy(l => l.ParentCreatedUtc)
+                .ThenBy(l => l.ParentDraftId)
+                .ThenBy(l => l.ParentEntryId)
+                .FirstOrDefault();
+            if (groupLink != null)
+            {
+                lookup[draft.Id] = new SplitParentReference(groupLink.ParentDraftId, groupLink.ParentEntryId, groupLink.ParentEntryAmount);
+            }
+        }
+
+        return lookup;
+    }
+
     /// <summary>
     /// Returns a list of open drafts for the specified owner, with derived metadata resolved in bulk for efficiency.
     /// </summary>
@@ -1154,14 +1249,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
             .ThenBy(d => d.Id)
             .ToListAsync(ct);
 
-        var splitLinks = await _db.StatementDraftEntries
-            .Where(e => e.SplitDraftId != null)
-            .Select(e => new { e.Id, e.DraftId, e.SplitDraftId, e.Amount })
-            .ToListAsync(ct);
-
-        var bySplitId = splitLinks
-            .GroupBy(x => x.SplitDraftId!.Value)
-            .ToDictionary(g => g.Key, g => (dynamic)g.First());
+        var bySplitId = await LoadSplitParentReferenceLookupAsync(drafts, ownerUserId, ct);
 
         // collect detected account ids to resolve bank contact and symbol attachments in batch
         var accountIds = drafts.Where(d => d.DetectedAccountId.HasValue).Select(d => d.DetectedAccountId!.Value).Distinct().ToList();
@@ -1182,11 +1270,10 @@ public sealed partial class StatementDraftService : IStatementDraftService
         var result = new List<StatementDraftDto>(drafts.Count);
         foreach (var draft in drafts)
         {
-            dynamic? refInfo = null;
-            bySplitId.TryGetValue(draft.Id, out refInfo);
-            Guid? parentDraftId = refInfo?.DraftId;
-            Guid? parentEntryId = refInfo?.Id;
-            decimal? parentEntryAmount = refInfo?.Amount;
+            bySplitId.TryGetValue(draft.Id, out var refInfo);
+            Guid? parentDraftId = refInfo?.ParentDraftId;
+            Guid? parentEntryId = refInfo?.ParentEntryId;
+            decimal? parentEntryAmount = refInfo?.ParentEntryAmount;
 
             Guid? detectedAccountBankContactId = null;
             Guid? attachmentSymbolId = null;
@@ -1290,15 +1377,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
 
         var drafts = await query.ToListAsync(ct);
 
-        var ids = drafts.Select(d => d.Id).ToList();
-        var splitLinks = await _db.StatementDraftEntries
-            .Where(e => e.SplitDraftId != null && ids.Contains(e.SplitDraftId.Value))
-            .Select(e => new { e.Id, e.DraftId, e.SplitDraftId, e.Amount })
-            .ToListAsync(ct);
-
-        var bySplitId = splitLinks
-            .GroupBy(x => x.SplitDraftId!.Value)
-            .ToDictionary(g => g.Key, g => (dynamic)g.First());
+        var bySplitId = await LoadSplitParentReferenceLookupAsync(drafts, ownerUserId, ct);
 
         return drafts.Select(d =>
         {
@@ -1336,17 +1415,13 @@ public sealed partial class StatementDraftService : IStatementDraftService
             .FirstOrDefaultAsync(d => d.Id == draftId && d.OwnerUserId == ownerUserId, ct);
         if (draft == null) { return null; }
 
-        var splitRef = await _db.StatementDraftEntries
-            .Where(e => e.SplitDraftId == draft.Id)
-            .Select(e => new { e.DraftId, e.Id, e.Amount })
-            .FirstOrDefaultAsync(ct);
-
+        var splitRef = await FindSplitParentReferenceAsync(draft, ownerUserId, ct);
         if (splitRef == null)
         {
             return Map(draft);
         }
 
-        var dict = new Dictionary<Guid, dynamic> { { draft.Id, (dynamic)splitRef } };
+        var dict = new Dictionary<Guid, SplitParentReference> { { draft.Id, splitRef } };
         return Map(draft, dict);
     }
 
@@ -1363,17 +1438,13 @@ public sealed partial class StatementDraftService : IStatementDraftService
             .FirstOrDefaultAsync(d => d.Id == draftId && d.OwnerUserId == ownerUserId, ct);
         if (draft == null) { return null; }
 
-        var splitRef = await _db.StatementDraftEntries
-            .Where(e => e.SplitDraftId == draft.Id)
-            .Select(e => new { e.DraftId, e.Id, e.Amount })
-            .FirstOrDefaultAsync(ct);
-
+        var splitRef = await FindSplitParentReferenceAsync(draft, ownerUserId, ct);
         if (splitRef == null)
         {
             return Map(draft);
         }
 
-        var dict = new Dictionary<Guid, dynamic> { { draft.Id, (dynamic)splitRef } };
+        var dict = new Dictionary<Guid, SplitParentReference> { { draft.Id, splitRef } };
         return Map(draft, dict);
     }
 
@@ -1990,17 +2061,44 @@ public sealed partial class StatementDraftService : IStatementDraftService
         var messages = new List<DraftValidationMessageDto>();
         if (draft == null)
         {
+            messages.Add(new DraftValidationMessageDto("DRAFT_NOT_FOUND", "Error", "Validation_DRAFT_NOT_FOUND", draftId, null));
             return new DraftValidationResultDto(draftId, false, messages);
         }
         // Ignore entries that are already booked in validation scope
         var scopedEntryQuery = _db.StatementDraftEntries.Where(e => e.DraftId == draftId && (entryId == null || entryId == e.Id))
-            .Where(e => e.Status != StatementDraftEntryStatus.AlreadyBooked && e.Status != StatementDraftEntryStatus.Announced);
+            .Where(e => !e.IsAnnounced && e.Status != StatementDraftEntryStatus.AlreadyBooked && e.Status != StatementDraftEntryStatus.Announced);
 
         var entries = await scopedEntryQuery.ToArrayAsync(ct);
 
-        void Add(string code, string sev, string msg, Guid? draftId, Guid? eId, string prefix = "") => messages.Add(new DraftValidationMessageDto(code, sev, prefix + msg, draftId ?? draft.Id, eId));
+        void Add(string code, string sev, string msg, Guid? draftId, Guid? eId, string prefix = "", string? relatedRecordKind = null, Guid? relatedRecordId = null)
+            => messages.Add(new DraftValidationMessageDto(code, sev, prefix + msg, draftId ?? draft.Id, eId, relatedRecordKind, relatedRecordId));
 
-        if (draft.DetectedAccountId == null)
+        if (entryId.HasValue)
+        {
+            var explicitEntry = await _db.StatementDraftEntries.AsNoTracking()
+                .FirstOrDefaultAsync(e => e.DraftId == draft.Id && e.Id == entryId.Value, ct);
+            if (explicitEntry != null)
+            {
+                if (explicitEntry.Status == StatementDraftEntryStatus.AlreadyBooked)
+                {
+                    Add("BOOKING_ALREADY_PROCESSED", "Error", "BOOKING_ALREADY_PROCESSED", null, explicitEntry.Id);
+                }
+                else if (explicitEntry.IsAnnounced || explicitEntry.Status == StatementDraftEntryStatus.Announced)
+                {
+                    Add("BOOKING_ENTRY_ANNOUNCED", "Error", "Validation_BOOKING_ENTRY_ANNOUNCED", null, explicitEntry.Id);
+                }
+            }
+        }
+
+        var ownerAssignedSplitParentReference = await FindSplitParentReferenceAsync(draft, ownerUserId, ct);
+        var ownerAssignedSplitParentDraftId = ownerAssignedSplitParentReference?.ParentDraftId ?? Guid.Empty;
+        var isOwnerAssignedSplitChild = ownerAssignedSplitParentReference != null;
+
+        if (isOwnerAssignedSplitChild)
+        {
+            Add("SPLIT_CHILD_BOOKED_WITH_PARENT", "Information", "Validation_SPLIT_CHILD_BOOKED_WITH_PARENT", null, null, relatedRecordKind: "statement-drafts", relatedRecordId: ownerAssignedSplitParentDraftId);
+        }
+        else if (draft.DetectedAccountId == null)
         {
             Add("NO_ACCOUNT", "Error", "Validation_NO_ACCOUNT", null, null);
         }
@@ -2017,7 +2115,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         // SPLIT_DRAFT_HAS_ACCOUNT exemption below); the presence of a parent
         // reference is derived the same way as IsSplitDraft on the DTO mapping.
         if (account?.Type == AccountType.CreditCard
-            && !await _db.StatementDraftEntries.AsNoTracking().AnyAsync(e => e.SplitDraftId == draft.Id, ct))
+            && !isOwnerAssignedSplitChild)
         {
             Add("CARD_REQUIRES_PARENT", "Error", "Validation_CARD_REQUIRES_PARENT", null, null);
         }
@@ -2094,7 +2192,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
                 // already active (re-traversed through a nested upload-group expansion), the Add
                 // fails and an unconditional Remove would corrupt the outer frame's active set.
                 var addedToActive = accountGraphActive.Add(member.Id);
-                foreach (var nested in member.Entries.Where(e => e.Status != StatementDraftEntryStatus.AlreadyBooked && e.Status != StatementDraftEntryStatus.Announced))
+                foreach (var nested in member.Entries.Where(e => !e.IsAnnounced && e.Status != StatementDraftEntryStatus.AlreadyBooked && e.Status != StatementDraftEntryStatus.Announced))
                 {
                     await ValidateSplitAccountsAsync(nested);
                 }
@@ -2124,12 +2222,15 @@ public sealed partial class StatementDraftService : IStatementDraftService
             var groupEntries = groupDrafts.SelectMany(d => d.Entries)
                 .Where(e => e.Status != StatementDraftEntryStatus.AlreadyBooked)
                 .ToList();
+            var bookableGroupEntries = groupEntries
+                .Where(e => !e.IsAnnounced && e.Status != StatementDraftEntryStatus.Announced)
+                .ToList();
             var sum = groupEntries.Sum(e => e.Amount);
             if (sum != parentEntry.Amount)
             {
-                Add("SPLIT_AMOUNT_MISMATCH", "Error", "Validation_SPLIT_AMOUNT_MISMATCH", draft.Id, parentEntry.Id, prefix);
+                Add("SPLIT_AMOUNT_MISMATCH", "Error", "Validation_SPLIT_AMOUNT_MISMATCH", parentEntry.DraftId, parentEntry.Id, prefix);
             }
-            foreach (var ce in groupEntries)
+            foreach (var ce in bookableGroupEntries)
             {
                 if (ce.ContactId == null)
                 {
@@ -2427,6 +2528,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
     {
         _logger.LogInformation("Starting statement booking for draft {DraftId}, entry {EntryId}, owner {OwnerUserId}, forceWarnings {ForceWarnings}", draftId, entryId, ownerUserId, forceWarnings);
 
+        var preOperationSnapshot = UnitOfWorkSnapshot.Capture(_db);
         var lockToken = await TryAcquireBookingGuardAsync(ownerUserId, draftId, ct);
         if (!lockToken.HasValue)
         {
@@ -2451,16 +2553,53 @@ public sealed partial class StatementDraftService : IStatementDraftService
                 return inMemoryResult;
             }
 
-            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+            await using var transaction = await TryBeginBookingTransactionAsync(draftId, entryId, ct);
+            if (transaction == null)
+            {
+                return CreateBookingFailureResult(
+                    draftId,
+                    entryId,
+                    "BOOKING_IN_PROGRESS",
+                    "The database is temporarily locked by a concurrent write. Retry the booking.",
+                    retryable: true);
+            }
+
             BookingResult result;
             try
             {
                 result = await BookCoreAsync(draftId, entryId, ownerUserId, forceWarnings, securityIdsToInvalidate, ct);
+                if (!result.Success)
+                {
+                    await RollbackBookingTransactionAsync(transaction, preOperationSnapshot, draftId, entryId);
+                    return result;
+                }
                 await transaction.CommitAsync(ct);
+            }
+            catch (Exception ex) when (SqliteLockContentionDetector.IsContention(ex))
+            {
+                await RollbackBookingTransactionAsync(transaction, preOperationSnapshot, draftId, entryId);
+                _logger.LogWarning(ex, "Statement booking hit SQLite lock contention and was rolled back for draft {DraftId}, entry {EntryId}", draftId, entryId);
+                return CreateBookingFailureResult(
+                    draftId,
+                    entryId,
+                    "BOOKING_IN_PROGRESS",
+                    "The database is temporarily locked by a concurrent write. Retry the booking.",
+                    retryable: true);
+            }
+            catch (PreliminaryPostingClaimLostException ex)
+            {
+                await RollbackBookingTransactionAsync(transaction, preOperationSnapshot, draftId, entryId);
+                _logger.LogWarning(ex, "Statement booking lost the atomic preliminary posting claim for draft {DraftId}, entry {EntryId}", draftId, entryId);
+                return CreateBookingFailureResult(
+                    draftId,
+                    entryId,
+                    "BOOKING_IN_PROGRESS",
+                    "A concurrent booking operation replaced the same preliminary posting. Retry the booking.",
+                    retryable: true);
             }
             catch (Exception ex)
             {
-                await transaction.RollbackAsync(ct);
+                await RollbackBookingTransactionAsync(transaction, preOperationSnapshot, draftId, entryId);
                 _logger.LogError(ex, "Statement booking failed and was rolled back for draft {DraftId}, entry {EntryId}", draftId, entryId);
                 throw;
             }
@@ -2476,7 +2615,36 @@ public sealed partial class StatementDraftService : IStatementDraftService
         }
         finally
         {
-            await ReleaseBookingGuardAsync(ownerUserId, draftId, lockToken.Value, ct);
+            await ReleaseBookingGuardSafelyAsync(ownerUserId, draftId, lockToken.Value);
+        }
+    }
+
+    private async Task<IDbContextTransaction?> TryBeginBookingTransactionAsync(Guid draftId, Guid? entryId, CancellationToken ct)
+    {
+        try
+        {
+            return await _db.Database.BeginTransactionAsync(ct);
+        }
+        catch (Exception ex) when (SqliteLockContentionDetector.IsContention(ex))
+        {
+            _logger.LogWarning(ex, "Statement booking could not start its SQLite write transaction for draft {DraftId}, entry {EntryId}", draftId, entryId);
+            return null;
+        }
+    }
+
+    private async Task RollbackBookingTransactionAsync(IDbContextTransaction transaction, UnitOfWorkSnapshot preOperationSnapshot, Guid draftId, Guid? entryId)
+    {
+        try
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+        }
+        catch (Exception rollbackEx)
+        {
+            _logger.LogError(rollbackEx, "Rollback of the statement booking failed for draft {DraftId}, entry {EntryId}", draftId, entryId);
+        }
+        finally
+        {
+            preOperationSnapshot.RestoreAfterRollback(_db);
         }
     }
 
@@ -2496,26 +2664,98 @@ public sealed partial class StatementDraftService : IStatementDraftService
         };
     }
 
+    private async Task<AppDbContext> CreateGuardDbContextAsync(CancellationToken ct)
+    {
+        if (_dbContextFactory != null)
+        {
+            return await _dbContextFactory.CreateDbContextAsync(ct);
+        }
+
+        if (_db.GetService<IDbContextOptions>() is not DbContextOptions<AppDbContext> options)
+        {
+            throw new InvalidOperationException("The booking guard requires a context factory or reusable AppDbContext options.");
+        }
+        return new AppDbContext(options);
+    }
+
     private async Task<Guid?> TryAcquireBookingGuardAsync(Guid ownerUserId, Guid draftId, CancellationToken ct)
     {
-        var nowUtc = DateTime.UtcNow;
         var lockToken = Guid.NewGuid();
-        var expiresUtc = nowUtc.AddMinutes(2);
-
-        var guard = new StatementDraftBookingGuard(ownerUserId, draftId, lockToken, nowUtc, expiresUtc);
-        _db.StatementDraftBookingGuards.Add(guard);
+        await using var guardDb = await CreateGuardDbContextAsync(ct);
 
         try
         {
-            await _db.SaveChangesAsync(ct);
-            return lockToken;
-        }
-        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
-        {
-            _db.Entry(guard).State = EntityState.Detached;
-        }
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var nowUtc = DateTime.UtcNow;
+                var expiresUtc = nowUtc.AddMinutes(2);
+                var existingGuard = await guardDb.StatementDraftBookingGuards
+                    .Where(g => g.OwnerUserId == ownerUserId && g.DraftId == draftId)
+                    .Select(g => new { g.ExpiresUtc })
+                    .FirstOrDefaultAsync(ct);
 
-        var existingGuard = await _db.StatementDraftBookingGuards
+                if (existingGuard != null)
+                {
+                    if (existingGuard.ExpiresUtc > nowUtc)
+                    {
+                        return null;
+                    }
+
+                    if (!guardDb.Database.IsRelational())
+                    {
+                        return await TryTakeOverExpiredGuardInMemoryAsync(guardDb, ownerUserId, draftId, lockToken, nowUtc, expiresUtc, ct);
+                    }
+
+                    var claimedRows = await guardDb.StatementDraftBookingGuards
+                        .Where(g => g.OwnerUserId == ownerUserId && g.DraftId == draftId && g.ExpiresUtc <= nowUtc)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(g => g.LockToken, lockToken)
+                            .SetProperty(g => g.AcquiredUtc, nowUtc)
+                            .SetProperty(g => g.ExpiresUtc, expiresUtc), ct);
+                    if (claimedRows == 1)
+                    {
+                        return lockToken;
+                    }
+
+                    // Another caller won the expired-guard claim. Re-read the row on the next attempt
+                    // instead of inferring its state from the lost conditional update.
+                    continue;
+                }
+
+                var guard = new StatementDraftBookingGuard(ownerUserId, draftId, lockToken, nowUtc, expiresUtc);
+                guardDb.StatementDraftBookingGuards.Add(guard);
+                try
+                {
+                    await guardDb.SaveChangesAsync(ct);
+                    return lockToken;
+                }
+                catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+                {
+                    guardDb.Entry(guard).State = EntityState.Detached;
+                }
+            }
+
+            return null;
+        }
+        catch (Exception ex) when (SqliteLockContentionDetector.IsContention(ex))
+        {
+            // A booking transaction uses SQLite's immediate write transaction. A competing guard write can
+            // therefore hit SQLITE_BUSY/SQLITE_LOCKED before it can even inspect the committed guard row.
+            // That is a retryable concurrency outcome of the booking API, not a technical persistence failure.
+            return null;
+        }
+    }
+
+    private static async Task<Guid?> TryTakeOverExpiredGuardInMemoryAsync(
+        AppDbContext guardDb,
+        Guid ownerUserId,
+        Guid draftId,
+        Guid lockToken,
+        DateTime nowUtc,
+        DateTime expiresUtc,
+        CancellationToken ct)
+    {
+        var existingGuard = await guardDb.StatementDraftBookingGuards
             .FirstOrDefaultAsync(g => g.OwnerUserId == ownerUserId && g.DraftId == draftId, ct);
         if (existingGuard == null || existingGuard.ExpiresUtc > nowUtc)
         {
@@ -2525,7 +2765,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
         existingGuard.LockToken = lockToken;
         existingGuard.AcquiredUtc = nowUtc;
         existingGuard.ExpiresUtc = expiresUtc;
-        await _db.SaveChangesAsync(ct);
+        await guardDb.SaveChangesAsync(ct);
         return lockToken;
     }
 
@@ -2536,20 +2776,80 @@ public sealed partial class StatementDraftService : IStatementDraftService
 
     private async Task ReleaseBookingGuardAsync(Guid ownerUserId, Guid draftId, Guid lockToken, CancellationToken ct)
     {
-        var guards = await _db.StatementDraftBookingGuards
-            .Where(g => g.OwnerUserId == ownerUserId && g.DraftId == draftId && g.LockToken == lockToken)
-            .ToListAsync(ct);
-        if (guards.Count == 0)
+        await using var guardDb = await CreateGuardDbContextAsync(ct);
+        if (guardDb.Database.IsRelational())
         {
+            await guardDb.StatementDraftBookingGuards
+                .Where(g => g.OwnerUserId == ownerUserId && g.DraftId == draftId && g.LockToken == lockToken)
+                .ExecuteDeleteAsync(ct);
             return;
         }
 
-        _db.StatementDraftBookingGuards.RemoveRange(guards);
-        await _db.SaveChangesAsync(ct);
+        var guards = await guardDb.StatementDraftBookingGuards
+            .Where(g => g.OwnerUserId == ownerUserId && g.DraftId == draftId && g.LockToken == lockToken)
+            .ToListAsync(ct);
+        guardDb.StatementDraftBookingGuards.RemoveRange(guards);
+        await guardDb.SaveChangesAsync(ct);
+    }
+
+    private async Task ReleaseBookingGuardSafelyAsync(Guid ownerUserId, Guid draftId, Guid lockToken)
+    {
+        try
+        {
+            await ReleaseBookingGuardAsync(ownerUserId, draftId, lockToken, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Releasing the statement booking guard failed for draft {DraftId}, owner {OwnerUserId}", draftId, ownerUserId);
+        }
     }
 
     private async Task<BookingResult> BookCoreAsync(Guid draftId, Guid? entryId, Guid ownerUserId, bool forceWarnings, HashSet<Guid> securityIdsToInvalidate, CancellationToken ct)
     {
+        // Disallow booking a child draft directly. This check intentionally precedes the regular
+        // validation: account-less split children are valid as children and must not be reported
+        // as a generic missing-account validation failure when a user tries to book them directly.
+        var draft = await _db.StatementDrafts.FirstOrDefaultAsync(d => d.Id == draftId && d.OwnerUserId == ownerUserId, ct);
+        var splitParentReference = draft == null
+            ? null
+            : await FindSplitParentReferenceAsync(draft, ownerUserId, ct);
+        if (splitParentReference != null)
+        {
+            return CreateBookingFailureResult(
+                draftId,
+                entryId,
+                "BOOKING_SPLIT_CHILD_DIRECT",
+                "Validation_BOOKING_SPLIT_CHILD_DIRECT",
+                retryable: false);
+        }
+
+        if (draft != null && entryId.HasValue)
+        {
+            var requestedEntry = await _db.StatementDraftEntries.AsNoTracking()
+                .FirstOrDefaultAsync(e => e.DraftId == draft.Id && e.Id == entryId.Value, ct);
+            if (requestedEntry != null)
+            {
+                if (requestedEntry.Status == StatementDraftEntryStatus.AlreadyBooked)
+                {
+                    return CreateBookingFailureResult(
+                        draftId,
+                        entryId,
+                        "BOOKING_ALREADY_PROCESSED",
+                        "BOOKING_ALREADY_PROCESSED",
+                        retryable: false);
+                }
+                if (requestedEntry.IsAnnounced || requestedEntry.Status == StatementDraftEntryStatus.Announced)
+                {
+                    return CreateBookingFailureResult(
+                        draftId,
+                        entryId,
+                        "BOOKING_ENTRY_ANNOUNCED",
+                        "Validation_BOOKING_ENTRY_ANNOUNCED",
+                        retryable: false);
+                }
+            }
+        }
+
         var validation = await ValidateCoreAsync(draftId, entryId, ownerUserId, includeBudgetImpact: false, ct);
         var hasErrors = validation.Messages.Any(m => m.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase));
         var hasWarnings = validation.Messages.Any(m => m.Severity.Equals("Warning", StringComparison.OrdinalIgnoreCase));
@@ -2562,7 +2862,6 @@ public sealed partial class StatementDraftService : IStatementDraftService
             return new BookingResult(false, true, validation, null, null, null);
         }
 
-        var draft = await _db.StatementDrafts.FirstOrDefaultAsync(d => d.Id == draftId && d.OwnerUserId == ownerUserId, ct);
         if (draft == null || draft.DetectedAccountId == null)
         {
             return new BookingResult(false, false, validation, null, null, null);
@@ -2573,15 +2872,8 @@ public sealed partial class StatementDraftService : IStatementDraftService
                 draftId,
                 entryId,
                 "BOOKING_ALREADY_PROCESSED",
-                "The statement draft has already been booked.",
+                "BOOKING_ALREADY_PROCESSED",
                 retryable: false);
-        }
-
-        // Disallow booking a child draft directly
-        bool isChild = await _db.StatementDraftEntries.AsNoTracking().AnyAsync(e => e.SplitDraftId == draft.Id, ct);
-        if (isChild)
-        {
-            return new BookingResult(false, hasWarnings, validation, null, null, null);
         }
 
         var account = await _db.Accounts.FirstAsync(a => a.Id == draft.DetectedAccountId, ct);
@@ -2601,7 +2893,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
                     draftId,
                     entryId,
                     "BOOKING_ALREADY_PROCESSED",
-                    "The statement draft entry has already been booked.",
+                    "BOOKING_ALREADY_PROCESSED",
                     retryable: false);
             }
         }
@@ -2613,7 +2905,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
 
         // ignore entries already booked
         var toBook = (entryId == null ? allEntriesScope : allEntriesScope.Where(e => e.Id == entryId.Value))
-            .Where(e => e.Status != StatementDraftEntryStatus.AlreadyBooked && e.Status != StatementDraftEntryStatus.Announced)
+            .Where(e => !e.IsAnnounced && e.Status != StatementDraftEntryStatus.AlreadyBooked && e.Status != StatementDraftEntryStatus.Announced)
             .ToList();
 
         var budgetImpactSummary = _budgetImpactEvaluationService == null
@@ -2975,6 +3267,7 @@ public sealed partial class StatementDraftService : IStatementDraftService
             var draft = childDraft;
             foreach (var ce in childDraft.Entries)
             {
+                if (ce.IsAnnounced || ce.Status == StatementDraftEntryStatus.AlreadyBooked || ce.Status == StatementDraftEntryStatus.Announced) { continue; }
                 if (ce.ContactId == null) { continue; }
                 var contact = await _db.Contacts.FirstOrDefaultAsync(x => x.Id == ce.ContactId && x.OwnerUserId == ownerUserId, ct);
                 if (contact == null) { continue; }

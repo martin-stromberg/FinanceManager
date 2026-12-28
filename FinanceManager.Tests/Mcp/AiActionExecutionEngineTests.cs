@@ -228,6 +228,32 @@ public sealed class AiActionExecutionEngineTests
         Assert.Contains(f.Writes, w => w.EventType == "ApprovalFailed" && w.Result == "Failed");
     }
 
+
+    /// <summary>ExecuteDue ShouldStoreRetryableErrorDetail WhenToolThrowsRetryableConcurrencyConflict.</summary>
+    [Fact]
+    public async Task ExecuteDueRequestsAsync_ShouldStoreRetryableErrorDetail_WhenToolThrowsRetryableConcurrencyConflict()
+    {
+        var f = new Fixture();
+        f.Invoke = (_, _) => throw new McpToolException(
+            "Err_ConcurrencyConflict",
+            "The operation conflicted with concurrent database work. Retry the request.",
+            retryable: true);
+        var access = NewAccess(Guid.NewGuid());
+        f.Db.McpAccesses.Add(access);
+        f.Db.AiActionRequests.Add(ApprovedRequest(access));
+        await f.Db.SaveChangesAsync(CancellationToken.None);
+
+        var done = await f.Engine.ExecuteDueRequestsAsync(10, CancellationToken.None);
+
+        Assert.Equal(1, done);
+        var reloaded = await f.Db.AiActionRequests.AsNoTracking().FirstAsync(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal("Err_ConcurrencyConflict", reloaded.FailureReason);
+        using var doc = JsonDocument.Parse(reloaded.ExecutionResult!);
+        var error = doc.RootElement.GetProperty("error");
+        Assert.Equal("Err_ConcurrencyConflict", error.GetProperty("code").GetString());
+        Assert.True(error.GetProperty("retryable").GetBoolean());
+    }
+
     /// <summary>ExecuteDue DomainValidationFailure ShouldStoreErrorCodeAndMessage.</summary>
     [Fact]
     public async Task ExecuteDue_DomainValidationFailure_ShouldStoreErrorCodeAndMessage()

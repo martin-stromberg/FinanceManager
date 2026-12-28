@@ -18,7 +18,14 @@ Die Antwort enthält alle eigenen Entwürfe im Status `Draft`, außer dem Eltern
 
 ### `POST /api/statement-drafts/upload`
 
-**Beschreibung:** Upload einer Datei und Erzeugung eines Entwurfs.
+**Beschreibung:** Upload einer Datei und Erzeugung eines Entwurfs. Die Anfrage ist auf 10 MB begrenzt.
+
+**Fehler:**
+
+| Status | Ursache |
+|--------|---------|
+| `400 Bad Request` | Fehlende oder leere Datei (`Err_Invalid_File`) |
+| `413 Payload Too Large` | Die Datei überschreitet die Upload-Begrenzung; die Oberfläche zeigt dafür „Die ausgewählte Datei ist zu groß." |
 
 ### `POST /api/statement-drafts/mass-import`
 
@@ -60,6 +67,7 @@ Die Antwort enthält alle eigenen Entwürfe im Status `Draft`, außer dem Eltern
 | `contactCandidates[].description` | `string?` | Kontaktbeschreibung |
 | `contactCandidates[].matchedByName` / `matchedByAlias` | `bool` | Treffer über Kontaktname bzw. Alias-Muster |
 | `contactCandidates[].matchedPatterns` | `string[]?` | Gematchte Alias-Muster; beim service-seitigen Ergebnis leer statt `null`, das optionale DTO-Feld bleibt aus Kompatibilitätsgründen optional |
+| `isSplitDraft` | `bool` | `true`, wenn der enthaltende Entwurf selbst einer Entwurfszeile als Aufteilung zugeordnet ist; solche Kind-Entwürfe sind nicht direkt buchbar. Das Feld ist additiv und wird bei älteren Serialisierungsständen als `false` gelesen |
 
 `contactCandidates` ist nur bei den Entscheidungsarten `AmbiguousRecipient` und `AmbiguousPaymentIntermediarySubject` gefüllt. Bei einem eindeutigen Treffer, keinem Treffer, fehlendem Entwurf, einer fehlenden Zeile oder fehlendem Self-Kontakt liefert die Service-Methode eine leere Liste; der Controller beantwortet eine fehlende oder fremde Zeile selbst weiterhin mit `404`.
 
@@ -83,11 +91,23 @@ Die Antwort enthält alle eigenen Entwürfe im Status `Draft`, außer dem Eltern
 
 ### `POST /api/statement-drafts/{draftId}/book`
 
-**Beschreibung:** Verbucht den Entwurf.
+**Beschreibung:** Verbucht den Entwurf. Die erzeugten Buchungen, die Kontosaldofortschreibung, die Aggregatfortschreibung und eine eventuelle Ersetzung vorläufiger Buchungen desselben Kontos werden in einer gemeinsamen Alles-oder-nichts-Ausführung persistiert.
+
+**Fehler:**
+
+| Status | Ursache |
+|--------|---------|
+| `400 Bad Request` | Fachliche Prüffehler verhindern die Buchung; `forceWarnings` hebt nur Warnungen, keine Fehler auf |
+| `409 Conflict` | Bereits verarbeitet (`code = "BOOKING_ALREADY_PROCESSED"`, `retryable = false`) oder gleichzeitige Buchung beziehungsweise vorübergehender Datenbank-Schreibkonflikt (`code = "BOOKING_IN_PROGRESS"`, `retryable = true`); beide Antworten sind ProblemDetails und tragen zusätzlich `traceId` |
+| `428 Precondition Required` | Warnungen erfordern eine erneute Ausführung mit `forceWarnings=true` |
+
+Die reguläre Antwort ist `BookingResult`. Die additiven Felder `errorCode` und `retryable` kennzeichnen maschinenlesbare Buchungsfehler im Antwortkörper — insbesondere `BOOKING_ENTRY_ANNOUNCED` und `BOOKING_SPLIT_CHILD_DIRECT` jeweils mit `retryable = false`. `BOOKING_IN_PROGRESS` und `BOOKING_ALREADY_PROCESSED` werden dagegen nicht als regulärer `400`-Körper ausgeliefert, sondern als oben beschriebene `409`-ProblemDetails normalisiert.
 
 ### `POST /api/statement-drafts/{draftId}/entries/{entryId}/book`
 
 **Beschreibung:** Verbucht eine einzelne Entwurfszeile. Die Postenart der Zeile wird dabei auf den erzeugten Bankposten übertragen; ist keine bestimmt, entscheidet das Betragsvorzeichen.
+
+**Fehler:** Wie bei der Buchung des gesamten Entwurfs. Bereits gebuchte Zeilen melden `BOOKING_ALREADY_PROCESSED` nicht wiederholbar; angekündigte Zeilen bleiben fachlich blockiert, bis die Bank sie ausgeführt hat; ein als Aufteilung zugeordneter Kind-Entwurf kann weder als Ganzes noch zeilenweise direkt gebucht werden.
 
 ### `POST /api/statement-drafts/{draftId}/entries/{entryId}/save-all`
 

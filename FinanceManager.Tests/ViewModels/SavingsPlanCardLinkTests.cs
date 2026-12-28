@@ -27,7 +27,15 @@ public sealed class SavingsPlanCardLinkTests
 
     private sealed class PassthroughLocalizer<T> : IStringLocalizer<T>
     {
-        public LocalizedString this[string name] => new(name, name);
+        public LocalizedString this[string name] => new(name, name switch
+        {
+            "Err_Link_Duplicate" => "Dieses Konto ist bereits mit dem Sparplan verknüpft.",
+            "Err_Invalid_accountId" => "Das ausgewählte Konto ist nicht mehr vorhanden oder kann nicht verknüpft werden.",
+            "Err_Link_NotFound" => "Die Verknüpfung ist nicht mehr vorhanden.",
+            "Err_Invalid_id" => "Der Sparplan ist nicht mehr vorhanden.",
+            "Err_Invalid_savingsPlanId" => "Der Sparplan ist nicht mehr vorhanden.",
+            _ => name
+        });
         public LocalizedString this[string name, params object[] arguments] => new(name, string.Format(name, arguments));
         public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) { yield break; }
     }
@@ -172,6 +180,205 @@ public sealed class SavingsPlanCardLinkTests
     }
 
     /// <summary>
+    /// A duplicate-link rejection surfaces the localized business explanation instead of the API transport payload.
+    /// </summary>
+    [Fact]
+    public async Task AddAccountLinkAsync_ShouldShowLocalizedDuplicateError_WhenApiRejectsDuplicateLink()
+    {
+        // Arrange
+        var (vm, apiMock) = CreateVm();
+        var planId = Guid.NewGuid();
+        var account = NewAccount(Guid.NewGuid());
+        SetupLoad(apiMock, planId, Array.Empty<Guid>(), new[] { account });
+        await vm.LoadAsync(planId);
+        vm.NewLinkedAccountId = account.Id;
+        apiMock.Setup(a => a.SavingsPlans_AddAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        apiMock.SetupGet(a => a.LastErrorCode).Returns("Err_Link_Duplicate");
+        apiMock.SetupGet(a => a.LastError).Returns("Account already linked to this savings plan");
+
+        // Act
+        var ok = await vm.AddAccountLinkAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.False(ok);
+        Assert.Equal("Err_Link_Duplicate", vm.LastErrorCode);
+        Assert.Equal("Dieses Konto ist bereits mit dem Sparplan verknüpft.", vm.LastError);
+        Assert.DoesNotContain("{\"code\"", vm.LastError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// An invalid or concurrently deleted account surfaces the localized business explanation instead
+    /// of the server's raw argument error text.
+    /// </summary>
+    [Fact]
+    public async Task AddAccountLinkAsync_ShouldShowLocalizedInvalidAccountError_WhenApiRejectsAccount()
+    {
+        var (vm, apiMock) = CreateVm();
+        var planId = Guid.NewGuid();
+        var account = NewAccount(Guid.NewGuid());
+        SetupLoad(apiMock, planId, Array.Empty<Guid>(), new[] { account });
+        await vm.LoadAsync(planId);
+        vm.NewLinkedAccountId = account.Id;
+        apiMock.Setup(a => a.SavingsPlans_AddAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        apiMock.SetupGet(a => a.LastErrorCode).Returns("Err_Invalid_accountId");
+        apiMock.SetupGet(a => a.LastError).Returns("Account not found (Parameter 'accountId')");
+
+        var ok = await vm.AddAccountLinkAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(ok);
+        Assert.Equal("Err_Invalid_accountId", vm.LastErrorCode);
+        Assert.Equal("Das ausgewählte Konto ist nicht mehr vorhanden oder kann nicht verknüpft werden.", vm.LastError);
+    }
+
+    /// <summary>
+    /// A concurrently deleted savings plan surfaces the localized business explanation instead of
+    /// the server's raw argument error text.
+    /// </summary>
+    [Fact]
+    public async Task AddAccountLinkAsync_ShouldShowLocalizedInvalidSavingsPlanError_WhenApiRejectsSavingsPlan()
+    {
+        var (vm, apiMock) = CreateVm();
+        var planId = Guid.NewGuid();
+        var account = NewAccount(Guid.NewGuid());
+        SetupLoad(apiMock, planId, Array.Empty<Guid>(), new[] { account });
+        await vm.LoadAsync(planId);
+        vm.NewLinkedAccountId = account.Id;
+        apiMock.Setup(a => a.SavingsPlans_AddAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        apiMock.SetupGet(a => a.LastErrorCode).Returns("Err_Invalid_savingsPlanId");
+        apiMock.SetupGet(a => a.LastError).Returns("Savings plan not found (Parameter 'savingsPlanId')");
+
+        var ok = await vm.AddAccountLinkAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(ok);
+        Assert.Equal("Err_Invalid_savingsPlanId", vm.LastErrorCode);
+        Assert.Equal("Der Sparplan ist nicht mehr vorhanden.", vm.LastError);
+        Assert.DoesNotContain("savingsPlanId", vm.LastError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Unexpected link-endpoint failures fall back to the localized unhandled-error resource instead
+    /// of exposing raw HTTP exception text.
+    /// </summary>
+    [Fact]
+    public async Task AddAccountLinkAsync_UnhandledApiException_UsesUnhandledErrorCode()
+    {
+        var (vm, apiMock) = CreateVm();
+        var planId = Guid.NewGuid();
+        var account = NewAccount(Guid.NewGuid());
+        SetupLoad(apiMock, planId, Array.Empty<Guid>(), new[] { account });
+        await vm.LoadAsync(planId);
+        vm.NewLinkedAccountId = account.Id;
+        apiMock.Setup(a => a.SavingsPlans_AddAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("Response status code does not indicate success: 500 (Internal Server Error)."));
+
+        var ok = await vm.AddAccountLinkAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(ok);
+        Assert.Equal("Error_Unhandled", vm.LastErrorCode);
+        Assert.Equal("Error_Unhandled", vm.LastError);
+        Assert.False(vm.LastError?.Contains("Response status code", StringComparison.Ordinal) == true);
+    }
+
+    /// <summary>
+    /// A rejected duplicate-link request reloads the authoritative link state, so the already
+    /// linked account no longer remains selectable as if it were unlinked.
+    /// </summary>
+    [Fact]
+    public async Task AddAccountLinkAsync_RejectedDuplicate_ReloadsLinkedState()
+    {
+        var (vm, apiMock) = CreateVm();
+        var planId = Guid.NewGuid();
+        var account = NewAccount(Guid.NewGuid());
+        SetupLoad(apiMock, planId, Array.Empty<Guid>(), new[] { account });
+        await vm.LoadAsync(planId);
+        vm.NewLinkedAccountId = account.Id;
+        apiMock.Setup(a => a.SavingsPlans_AddAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        apiMock.SetupGet(a => a.LastErrorCode).Returns("Err_Link_Duplicate");
+        apiMock.SetupGet(a => a.LastError).Returns("Account already linked to this savings plan");
+        apiMock.Setup(a => a.SavingsPlans_GetLinkedAccountsAsync(planId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { account.Id });
+
+        var ok = await vm.AddAccountLinkAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(ok);
+        Assert.True(vm.HasLinkedAccounts);
+        Assert.DoesNotContain(vm.LinkableAccounts, a => a.Id == account.Id);
+        apiMock.Verify(a => a.SavingsPlans_GetLinkedAccountsAsync(planId, It.IsAny<CancellationToken>()), Times.Exactly(2));
+        apiMock.Verify(a => a.SavingsPlans_AnalyzeAsync(planId, It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    /// <summary>
+    /// A successful retry after a rejected link request clears the previous error banner.
+    /// </summary>
+    [Fact]
+    public async Task AddAccountLinkAsync_SuccessfulRetry_ClearsPreviousError()
+    {
+        var (vm, apiMock) = CreateVm();
+        var planId = Guid.NewGuid();
+        var account = NewAccount(Guid.NewGuid());
+        SetupLoad(apiMock, planId, Array.Empty<Guid>(), new[] { account });
+        await vm.LoadAsync(planId);
+        vm.NewLinkedAccountId = account.Id;
+        apiMock.Setup(a => a.SavingsPlans_AddAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        apiMock.SetupGet(a => a.LastErrorCode).Returns("Err_Link_Duplicate");
+        apiMock.SetupGet(a => a.LastError).Returns("Account already linked to this savings plan");
+        apiMock.Setup(a => a.SavingsPlans_GetLinkedAccountsAsync(planId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { account.Id });
+
+        var rejected = await vm.AddAccountLinkAsync(TestContext.Current.CancellationToken);
+        Assert.False(rejected);
+        Assert.False(string.IsNullOrEmpty(vm.LastError));
+
+        apiMock.Setup(a => a.SavingsPlans_AddAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var ok = await vm.AddAccountLinkAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(ok);
+        Assert.Null(vm.LastError);
+        Assert.Null(vm.LastErrorCode);
+    }
+
+    /// <summary>
+    /// A successful unlink after an earlier link error clears the stale error banner.
+    /// </summary>
+    [Fact]
+    public async Task RemoveAccountLinkAsync_Success_ClearsPreviousError()
+    {
+        var (vm, apiMock) = CreateVm();
+        var planId = Guid.NewGuid();
+        var account = NewAccount(Guid.NewGuid());
+        SetupLoad(apiMock, planId, Array.Empty<Guid>(), new[] { account });
+        await vm.LoadAsync(planId);
+        vm.NewLinkedAccountId = account.Id;
+        apiMock.Setup(a => a.SavingsPlans_AddAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        apiMock.SetupGet(a => a.LastErrorCode).Returns("Err_Link_Duplicate");
+        apiMock.SetupGet(a => a.LastError).Returns("Account already linked to this savings plan");
+        apiMock.Setup(a => a.SavingsPlans_GetLinkedAccountsAsync(planId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { account.Id });
+
+        var rejected = await vm.AddAccountLinkAsync(TestContext.Current.CancellationToken);
+        Assert.False(rejected);
+        Assert.False(string.IsNullOrEmpty(vm.LastError));
+
+        apiMock.Setup(a => a.SavingsPlans_RemoveAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        apiMock.Setup(a => a.SavingsPlans_GetLinkedAccountsAsync(planId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<Guid>());
+
+        await vm.RemoveAccountLinkAsync(account.Id, TestContext.Current.CancellationToken);
+
+        Assert.Null(vm.LastError);
+        Assert.Null(vm.LastErrorCode);
+    }
+
+    /// <summary>
     /// Removing a link calls the unlink endpoint; once the last link is gone the
     /// actual-balance report becomes available again.
     /// </summary>
@@ -195,6 +402,32 @@ public sealed class SavingsPlanCardLinkTests
         apiMock.Verify(a => a.SavingsPlans_RemoveAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()), Times.Once);
         Assert.False(vm.HasLinkedAccounts);
         Assert.True(vm.CanReportActualBalance);
+    }
+
+    /// <summary>
+    /// A concurrently removed link is explained as already missing; the card reloads links and analysis
+    /// so the stale entry disappears instead of remaining visibly attached.
+    /// </summary>
+    [Fact]
+    public async Task RemoveAccountLinkAsync_StaleLink_ShowsNotFoundAndReloadsState()
+    {
+        var (vm, apiMock) = CreateVm();
+        var planId = Guid.NewGuid();
+        var account = NewAccount(Guid.NewGuid());
+        SetupLoad(apiMock, planId, new[] { account.Id }, new[] { account });
+        await vm.LoadAsync(planId);
+        apiMock.Setup(a => a.SavingsPlans_RemoveAccountLinkAsync(planId, account.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        apiMock.Setup(a => a.SavingsPlans_GetLinkedAccountsAsync(planId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<Guid>());
+
+        await vm.RemoveAccountLinkAsync(account.Id, TestContext.Current.CancellationToken);
+
+        Assert.Equal("Err_Link_NotFound", vm.LastErrorCode);
+        Assert.Equal("Die Verknüpfung ist nicht mehr vorhanden.", vm.LastError);
+        Assert.False(vm.HasLinkedAccounts);
+        apiMock.Verify(a => a.SavingsPlans_GetLinkedAccountsAsync(planId, It.IsAny<CancellationToken>()), Times.Exactly(2));
+        apiMock.Verify(a => a.SavingsPlans_AnalyzeAsync(planId, It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     /// <summary>
@@ -299,6 +532,54 @@ public sealed class SavingsPlanCardLinkTests
         apiMock.Verify(a => a.SavingsPlans_ReportActualBalanceAsync(
             planId, It.IsAny<SavingsPlanActualReportRequest>(), It.IsAny<CancellationToken>()), Times.Once);
         apiMock.Verify(a => a.SavingsPlans_GetAsync(planId, It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    /// <summary>
+    /// A concurrently deleted savings plan uses the localized not-found explanation for the
+    /// server-supplied <c>Err_Invalid_id</c> code instead of the raw argument error text.
+    /// </summary>
+    [Fact]
+    public async Task ReportActualBalanceAsync_MissingPlan_UsesLocalizedInvalidIdError()
+    {
+        var (vm, apiMock) = CreateVm();
+        var planId = Guid.NewGuid();
+        SetupLoad(apiMock, planId, Array.Empty<Guid>(), Array.Empty<AccountDto>());
+        await vm.LoadAsync(planId);
+        apiMock.Setup(a => a.SavingsPlans_ReportActualBalanceAsync(
+                planId, It.IsAny<SavingsPlanActualReportRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((SavingsPlanActualReportResponse?)null);
+        apiMock.SetupGet(a => a.LastErrorCode).Returns("Err_Invalid_id");
+        apiMock.SetupGet(a => a.LastError).Returns("Savings plan not found (Parameter 'id')");
+
+        var ok = await vm.ReportActualBalanceAsync(50m, TestContext.Current.CancellationToken);
+
+        Assert.False(ok);
+        Assert.Equal("Err_Invalid_id", vm.LastErrorCode);
+        Assert.Equal("Der Sparplan ist nicht mehr vorhanden.", vm.LastError);
+        Assert.DoesNotContain("Parameter 'id'", vm.LastError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A transport failure of the actual-balance report falls back to the localized unhandled-error
+    /// feedback instead of exposing the technical exception text.
+    /// </summary>
+    [Fact]
+    public async Task ReportActualBalanceAsync_UnhandledApiException_UsesUnhandledErrorCode()
+    {
+        var (vm, apiMock) = CreateVm();
+        var planId = Guid.NewGuid();
+        SetupLoad(apiMock, planId, Array.Empty<Guid>(), Array.Empty<AccountDto>());
+        await vm.LoadAsync(planId);
+        apiMock.Setup(a => a.SavingsPlans_ReportActualBalanceAsync(
+                planId, It.IsAny<SavingsPlanActualReportRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("The connection was closed before the response was received."));
+
+        var ok = await vm.ReportActualBalanceAsync(50m, TestContext.Current.CancellationToken);
+
+        Assert.False(ok);
+        Assert.Equal("Error_Unhandled", vm.LastErrorCode);
+        Assert.Equal("Error_Unhandled", vm.LastError);
+        Assert.DoesNotContain("connection was closed", vm.LastError, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -497,4 +778,57 @@ public sealed class SavingsPlanCardLinkTests
         apiMock.Verify(a => a.SavingsPlans_GetAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         apiMock.Verify(a => a.SavingsPlans_CreateAsync(It.IsAny<SavingsPlanCreateRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+    /// <summary>
+    /// The overlay spec passes the localized caption through the parameter actually consumed by
+    /// <c>SavingsPlanActualReportPanel</c> and does not use an unknown dynamic-component parameter.
+    /// </summary>
+    [Fact]
+    public async Task RequestActualReport_ShouldPassOverlayTitle_WhenOpeningOverlay()
+    {
+        // Arrange
+        var planId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+        SetupLoad(apiMock, planId, Array.Empty<Guid>(), Array.Empty<AccountDto>());
+        await vm.LoadAsync(planId);
+        var events = new List<BaseViewModel.UiActionEventArgs>();
+        vm.UiActionRequested += (_, e) => events.Add(e);
+
+        // Act
+        vm.RequestActualReport();
+
+        // Assert
+        var action = Assert.Single(events, e => e.Action == "OpenActualReport");
+        var spec = Assert.IsType<BaseViewModel.UiOverlaySpec>(action.PayloadObject);
+        Assert.True(spec.Parameters!.ContainsKey("OverlayTitle"));
+        Assert.False(spec.Parameters.ContainsKey("Title"));
+        Assert.Same(vm, spec.Parameters["Vm"]);
+    }
+
+    /// <summary>
+    /// If the linked-account state cannot be loaded, the actual-report action is disabled with a
+    /// localized state-dependent reason instead of appearing safely available.
+    /// </summary>
+    [Fact]
+    public async Task LoadLinkedAccountsAsync_ShouldDisableActualReport_WhenLinkedStateUnavailable()
+    {
+        // Arrange
+        var planId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+        SetupLoad(apiMock, planId, Array.Empty<Guid>(), Array.Empty<AccountDto>());
+        await vm.LoadAsync(planId);
+        apiMock.Setup(x => x.SavingsPlans_GetLinkedAccountsAsync(planId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<Guid>?)null);
+
+        // Act
+        await vm.LoadLinkedAccountsAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.True(vm.LinkedAccountsLoadFailed);
+        Assert.False(vm.CanReportActualBalance);
+        var action = FindActualReportAction(vm);
+        Assert.NotNull(action);
+        Assert.True(action!.Disabled);
+        Assert.Equal("ActualReport_Disabled_LinkStateUnavailable", action.Tooltip);
+    }
+
 }

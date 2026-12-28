@@ -164,4 +164,7 @@
 	<data name="API_StatementDraft_SAVINGSPLAN_ACCOUNT_LINKED" xml:space="preserve">
 		<value>Ein Sparplan kann nicht zugeordnet werden, da das erkannte Konto mit einem Sparplan verknüpft ist. Seine Buchungen werden bereits über den Kontostand erfasst.</value>
 	</data>
+	<data name="API_StatementDraft_Err_Invalid_File" xml:space="preserve">
+		<value>Eine nicht leere Kontoauszugsdatei ist erforderlich.</value>
+	</data>
 </root>

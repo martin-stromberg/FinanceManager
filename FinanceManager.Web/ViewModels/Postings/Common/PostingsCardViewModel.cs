@@ -71,7 +71,7 @@ public sealed class PostingsCardViewModel : BaseCardViewModel<(string Key, strin
             Posting = await api.Postings_GetByIdAsync(id);
             if (Posting == null)
             {
-                SetError(api.LastErrorCode ?? null, api.LastError ?? "Posting not found");
+                SetError(api.LastErrorCode ?? "Error_PostingNotFound", api.LastError ?? string.Empty);
                 CardRecord = new CardRecord(new List<CardField>());
                 return;
             }
@@ -80,7 +80,7 @@ public sealed class PostingsCardViewModel : BaseCardViewModel<(string Key, strin
         }
         catch (Exception ex)
         {
-            SetError(null, ex.Message);
+            SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? ex.Message);
             CardRecord = new CardRecord(new List<CardField>());
         }
         finally
@@ -112,6 +112,14 @@ public sealed class PostingsCardViewModel : BaseCardViewModel<(string Key, strin
         if (p.Informal)
         {
             fields.Add(new CardField("Card_Caption_Posting_Informal", CardFieldKind.Boolean, boolValue: true));
+        }
+        if (p.IsReversal)
+        {
+            fields.Add(new CardField("Card_Caption_Posting_IsReversal", CardFieldKind.Boolean, boolValue: true));
+        }
+        if (p.IsReversed)
+        {
+            fields.Add(new CardField("Card_Caption_Posting_IsReversed", CardFieldKind.Boolean, boolValue: true));
         }
         if (p.SavingsPlanSubType.HasValue)
         {
@@ -288,7 +296,7 @@ public sealed class PostingsCardViewModel : BaseCardViewModel<(string Key, strin
             var result = await api.Postings_ReverseAsync(Id);
             if (result == null)
             {
-                SetError(api.LastErrorCode, api.LastError ?? "Reversal failed");
+                SetError(api.LastErrorCode ?? "Error_ReverseNotPossible_Generic", api.LastError ?? string.Empty);
                 return;
             }
             // Navigate to the first created reversal posting, carrying the statement draft
@@ -305,7 +313,7 @@ public sealed class PostingsCardViewModel : BaseCardViewModel<(string Key, strin
         }
         catch (Exception ex)
         {
-            SetError(null, ex.Message);
+            SetError("Error_Unhandled", api.LastError ?? ex.Message);
         }
         finally
         {

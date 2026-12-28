@@ -60,7 +60,8 @@
 
 **Verhalten:**
 - Der Entwurf übernimmt Konto, Betrag, Buchungsdatum, Valutadatum, Betreff, Empfänger und Beschreibung dieser Bankbuchung.
-- Kontakt-, Sparplan- und Wertpapierzuordnungen werden weiterhin aus allen Originalposten der Gruppe abgeleitet; bei Wertpapieren werden die absoluten Gebühren- und Steuersummen der `Fee`-/`Tax`-Posten übernommen.
+- Titel und Beschreibung des Entwurfs sind anwenderlesbare Storno-Texte aus dem Buchungsdatum sowie — wenn vorhanden — dem fachlichen Text der Originalbuchung (Betreff, sonst Empfänger). Die frühere technische Kennung der Buchung wird dafür nicht mehr angezeigt.
+- Kontakt-, Sparplan- und Wertpapierzuordnungen werden weiterhin aus allen Originalposten der Gruppe abgeleitet; bei Wertpapieren werden die absoluten Gebühren- und Steuersummen der `Fee`-/`Tax`-Posten übernommen. Eine aus einem Kontaktposten abgeleitete Kontaktzuordnung markiert die Entwurfszeile automatisch als kontiert, ohne sie als manuell geschützte Zuordnung zu kennzeichnen.
 - Enthält die Gruppe keine Bankbuchung mit Konto — typischerweise eine ungroupierte Sparplan-Istmeldung — ist die Stornierung nicht zulässig (`NoBankDraftSource`) und es entsteht kein Teilstorno.
 
 **Umsetzung:** `PostingReversalService.ResolveReversalStatementDraftSource` und `CreateReversalStatementDraftAsync`.
@@ -92,6 +93,8 @@
 - Für jedes Original wird in deterministischer ID-Reihenfolge `ExecuteUpdateAsync` mit der Bedingung `ReversedByPostingId == null` ausgeführt. Nur die Transaktion, die genau eine noch nicht stornierte Zeile aktualisiert, darf fortfahren.
 - Liefert das Update keine Zeile, wirft `ClaimOriginalPostingForReversalAsync` eine `PostingAlreadyReversedException`; die gesamte Transaktion wird zurückgerollt.
 - Vor dem Commit werden die Aggregate der Gegenbuchungen aktualisiert; bei betroffenen Wertpapierposten wird der Portfolio-Analyse-Cache des Ausführers ebenfalls **vor** dem Commit als Teil derselben Transaktion invalidiert — ein Cache-Fehler rollt damit die gesamte Stornierung zurück, statt ein dauerhaftes Storno mit Fehlerstatus zu hinterlassen.
+- Die Beträge der Bank-Gegenbuchungen werden in derselben Transaktion auf die betroffenen Kontosalden angewendet. Dadurch können Buchungsbestand, Kontosaldo und aggregierte Auswertungssummen nicht voneinander abweichen: Entweder werden alle Teile gemeinsam dauerhaft oder die Transaktion verwirft alle Teile vollständig.
+- Ein Schreibkonflikt mit einer gleichzeitigen Datenbankänderung ist keine fachliche Endlage. Nach dem vollständigen Rollback wird er als wiederholbarer Konflikt (`Err_ConcurrencyConflict`, REST-ProblemDetails mit `retryable = true`) gemeldet; der Aufrufer darf die Stornierung später erneut versuchen. Ein bereits storniertes Ziel bleibt dagegen nicht wiederholbar (`Err_AlreadyReversed`, `retryable = false`).
 
 **Umsetzung:** `PostingReversalService.ClaimOriginalPostingForReversalAsync` sowie die Transaktionsklammer in `ReversePostingAsync`.
 

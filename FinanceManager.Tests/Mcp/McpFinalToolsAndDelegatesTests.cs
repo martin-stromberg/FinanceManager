@@ -171,6 +171,69 @@ public sealed class McpFinalToolsAndDelegatesTests
         Assert.Equal("Err_TargetGone", ex.Code);
     }
 
+    /// <summary>A retryable in-progress booking conflict is classified as retryable concurrency conflict.</summary>
+    [Fact]
+    public async Task InvokeAsync_ShouldThrowRetryableConcurrencyConflict_WhenApprovedBookingIsInProgress()
+    {
+        var owner = Guid.NewGuid(); var draftId = Guid.NewGuid();
+        var drafts = new Mock<IStatementDraftService>();
+        drafts.Setup(d => d.GetDraftHeaderAsync(draftId, owner, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StatementDraftDto(draftId, "a.pdf", null, null, null, null,
+                StatementDraftStatus.Draft, 100m, false, null, null, null, null,
+                new List<StatementDraftEntryDto>()));
+        var validation = new DraftValidationResultDto(draftId, false,
+            new List<DraftValidationMessageDto>
+            {
+                new("BOOKING_IN_PROGRESS", "Error", "A booking operation is already running for this draft.", draftId, null)
+            });
+        drafts.Setup(d => d.BookAsync(draftId, null, owner, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new BookingResult(false, false, validation, null, null, null)
+            {
+                ErrorCode = "BOOKING_IN_PROGRESS",
+                Retryable = true
+            });
+        var handler = new FmStatementDraftBookHandler(drafts.Object,
+            new Mock<IAccountService>().Object, new Mock<IBackgroundTaskManager>().Object, NullAudit().Object);
+
+        var ex = await Assert.ThrowsAsync<McpToolException>(() => handler.InvokeAsync(
+            Args($"{{\"draftId\":\"{draftId}\"}}"), Ctx(owner, approved: true), CancellationToken.None));
+
+        Assert.Equal("Err_ConcurrencyConflict", ex.Code);
+        Assert.True(ex.Retryable);
+        Assert.Equal("A booking operation is already running for this draft.", ex.Message);
+    }
+
+    /// <summary>An already processed booking remains a non-retryable validation failure.</summary>
+    [Fact]
+    public async Task InvokeAsync_ShouldThrowNonRetryableValidationFailure_WhenApprovedBookingWasAlreadyProcessed()
+    {
+        var owner = Guid.NewGuid(); var draftId = Guid.NewGuid();
+        var drafts = new Mock<IStatementDraftService>();
+        drafts.Setup(d => d.GetDraftHeaderAsync(draftId, owner, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StatementDraftDto(draftId, "a.pdf", null, null, null, null,
+                StatementDraftStatus.Draft, 100m, false, null, null, null, null,
+                new List<StatementDraftEntryDto>()));
+        var validation = new DraftValidationResultDto(draftId, false,
+            new List<DraftValidationMessageDto>
+            {
+                new("BOOKING_ALREADY_PROCESSED", "Error", "This draft was already booked.", draftId, null)
+            });
+        drafts.Setup(d => d.BookAsync(draftId, null, owner, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new BookingResult(false, false, validation, null, null, null)
+            {
+                ErrorCode = "BOOKING_ALREADY_PROCESSED",
+                Retryable = false
+            });
+        var handler = new FmStatementDraftBookHandler(drafts.Object,
+            new Mock<IAccountService>().Object, new Mock<IBackgroundTaskManager>().Object, NullAudit().Object);
+
+        var ex = await Assert.ThrowsAsync<McpToolException>(() => handler.InvokeAsync(
+            Args($"{{\"draftId\":\"{draftId}\"}}"), Ctx(owner, approved: true), CancellationToken.None));
+
+        Assert.Equal("Err_ValidationFailed", ex.Code);
+        Assert.False(ex.Retryable);
+    }
+
     /// <summary>A standalone CreditCard-bound draft is never booked directly.</summary>
     [Fact]
     public async Task Book_ApprovedExecution_CreditCardStandalone_Rejected()

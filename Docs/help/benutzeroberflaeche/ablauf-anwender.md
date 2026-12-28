@@ -28,6 +28,8 @@ Auch beim Absenden eines Formulars oder bei länger laufenden Aktionen innerhalb
 Nach dem Seitenwechsel stehen Listen, Karten und Berichte in mobiler Darstellung bereit.  
 Datentabellen in Listen-Übersichten passen sich der verfügbaren Breite vollständig an und erzeugen in der Desktop-Ansicht keine horizontale Scrollleiste. Zu breite Zellinhalte werden einzeilig mit „…“ gekürzt; der vollständige Inhalt erscheint als Mouse-Over-Text der Zelle.
 
+Steht am Listenende „Die Liste konnte nicht geladen werden.“, wählen Sie „Erneut laden“. Bereits sichtbare Einträge bleiben dabei erhalten; bei einem Fehler beim automatischen Nachladen wiederholt die Anwendung nur den noch fehlenden nächsten Abschnitt. Ein solcher Fehler bedeutet nicht, dass die Liste zu Ende ist.
+
 > **Hinweis:** Auf sehr schmalen Displays werden Inhalte spaltenreicher Tabellen mit „…“ gekürzt — der Volltext bleibt per Mouse-Over abrufbar. Eingabetabellen (z. B. die Schnellerfassung von Kontoauszugsposten) können weiterhin horizontales Scrollen innerhalb des Tabellencontainers erfordern.
 
 ### 4. Aktionen ausführen

@@ -34,9 +34,7 @@ Die Schnittstelle liegt in `SavingsPlansController` und `SavingsPlanCategoriesCo
 
 ### `POST /api/savings-plans/{id}/linked-accounts/{accountId}`
 
-**Beschreibung:** Verknüpft ein eigenes Konto mit dem Plan. Es sind ausschließlich Konten vom Typ `Savings` zulässig; andere Kontotypen werden mit 400 abgewiesen.
-
-**Beschreibung:** Verknüpft ein eigenes Konto mit dem Plan (Owner-Scoped; Duplikate und fremde Konten werden mit 400 abgewiesen).
+**Beschreibung:** Verknüpft ein eigenes Konto mit dem Plan. Es sind ausschließlich Konten vom Typ `Savings` zulässig; andere Kontotypen, Duplikate und fremde oder fehlende Konten werden mit 400 abgewiesen.
 
 ### `DELETE /api/savings-plans/{id}/linked-accounts/{accountId}`
 
@@ -44,7 +42,17 @@ Die Schnittstelle liegt in `SavingsPlansController` und `SavingsPlanCategoriesCo
 
 ### `POST /api/savings-plans/{id}/actual-reports`
 
-**Beschreibung:** Erfasst eine Istmeldung (`{ reportedBalance }`): bucht die Differenz zum aktuellen `accumulated` als Korrekturposting (`SavingsPlanSubType = ActualReport`) ohne Kontobewegung. Bei verknüpften Konten mit 400 abgewiesen.
+**Beschreibung:** Erfasst eine Istmeldung (`{ reportedBalance }`): bucht die Differenz zum aktuellen `accumulated` als Korrekturposting (`SavingsPlanSubType = ActualReport`) ohne Kontobewegung. Die Buchung und ihre Auswertungsaggregate werden in derselben Alles-oder-nichts-Ausführung persistiert. Bei verknüpften Konten mit 400 abgewiesen.
+
+**Antwort:** `200 OK` mit `postingId`, `differenceAmount` und `accumulatedAmount` (der neu fortgeschriebene Endbestand).
+
+**Fehler:**
+
+| Status | Ursache |
+|--------|---------|
+| `400 Bad Request` | Ungültige Anfrage oder Istmeldung für einen Plan mit verknüpften Konten (`Err_ActualReport_NotAllowed`); dieser fachliche Zustand ist nicht durch Wiederholung behebbar |
+| `404 Not Found` | Plan fehlt oder gehört nicht zum Aufrufer |
+| `409 Conflict` | Vorübergehender Schreibkonflikt mit einer gleichzeitigen Datenbankänderung. ProblemDetails tragen `code = "Err_ConcurrencyConflict"`, `retryable = true` und `traceId`; es wurde nichts teilweise gespeichert und die Meldung kann später wiederholt werden |
 
 ### `GET /api/savings-plan-categories`
 

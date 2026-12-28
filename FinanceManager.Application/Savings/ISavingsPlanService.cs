@@ -1,3 +1,5 @@
+using FinanceManager.Application.Exceptions;
+
 namespace FinanceManager.Application.Savings;
 
 /// <summary>
@@ -120,5 +122,10 @@ public interface ISavingsPlanService
     /// <returns>A <see cref="SavingsPlanActualReportResponse"/> describing the created correction posting.</returns>
     /// <exception cref="ArgumentException">Thrown when the savings plan does not exist or does not belong to the owner.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the plan has linked accounts - then the account balance is the single source of truth.</exception>
+    /// <exception cref="DatabaseConcurrencyConflictException">
+    /// Thrown when SQLite write-lock contention prevents the report transaction from starting or
+    /// completing before commit. The unit of work was not committed, rollback and tracker restoration
+    /// have run where a transaction existed, and callers may retry the same report.
+    /// </exception>
     Task<SavingsPlanActualReportResponse> ReportActualBalanceAsync(Guid id, Guid ownerUserId, decimal reportedBalance, CancellationToken ct);
 }

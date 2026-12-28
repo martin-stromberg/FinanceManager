@@ -15,6 +15,16 @@ public interface IPostingAggregateService
     Task UpsertForPostingAsync(Posting posting, CancellationToken ct);
 
     /// <summary>
+    /// Applies a positive or negative amount delta of an already existing posting to all relevant period aggregates.
+    /// The same period, booking/valuta and dimension keys are used as for the upsert; a zero delta is a no-op.
+    /// Implementations must not call SaveChanges themselves.
+    /// </summary>
+    /// <param name="posting">The existing posting whose aggregates should be adjusted.</param>
+    /// <param name="amountDelta">Signed amount delta to add to the aggregates (negative values reduce them).</param>
+    /// <param name="ct">Cancellation token.</param>
+    Task ApplyAmountDeltaAsync(Posting posting, decimal amountDelta, CancellationToken ct);
+
+    /// <summary>
     /// Rebuilds all posting aggregates for the given user and invokes a progress callback while processing.
     /// </summary>
     /// <param name="userId">User identifier whose aggregates should be rebuilt.</param>

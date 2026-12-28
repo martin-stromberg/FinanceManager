@@ -2,6 +2,7 @@ using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Attachments;
 using FinanceManager.Domain.Contacts;
 using FinanceManager.Infrastructure;
+using FinanceManager.Infrastructure.Aggregates;
 using FinanceManager.Infrastructure.Accounts;
 using FinanceManager.Infrastructure.Contacts;
 using FinanceManager.Infrastructure.Savings;
@@ -147,7 +148,7 @@ public sealed class AttachmentCleanupTests
     public async Task DeleteSavingsPlan_ShouldRemovePlanAttachments()
     {
         var (db, conn, owner) = CreateDb();
-        var svc = new SavingsPlanService(db);
+        var svc = new SavingsPlanService(db, new PostingAggregateService(db));
         var dto = await svc.CreateAsync(owner, "Plan A", SavingsPlanType.OneTime, null, null, null, null, null, CancellationToken.None);
         // archive then add attachment and delete
         var archived = await svc.ArchiveAsync(dto.Id, owner, CancellationToken.None);

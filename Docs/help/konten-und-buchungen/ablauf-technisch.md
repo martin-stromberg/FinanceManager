@@ -100,7 +100,9 @@ Der Storno-Pfad wird über die Ribbon-Aktion `Reverse`/`Stornieren` in `Postings
 4. Für jedes Original erzeugt `CreateReversalPosting` eine Gegenbuchung mit negiertem `Amount`, negierter `Quantity`, denselben Referenzen und `REVERSAL:`-Betreff. Alle Gegenbuchungen teilen eine neue `GroupId` und werden über `SetReversalFor` mit ihrem Original verbunden.
 5. `ClaimOriginalPostingForReversalAsync` markiert die Originalposten in deterministischer ID-Reihenfolge. Bei relationalen Providern führt es zusätzlich ein guardiertes `ExecuteUpdateAsync` mit `ReversedByPostingId == null` aus. Nur die Transaktion, die die Zeile zuerst von „nicht storniert“ auf „storniert“ ändert, erhält eine aktualisierte Zeile; der Verlierer eines gleichzeitigen Rennens löst `PostingAlreadyReversedException` aus und wird vollständig zurückgerollt.
 6. `ResolveReversalStatementDraftSource` wählt danach die Bankbuchung der Originalgruppe. `CreateReversalStatementDraftAsync` spiegelt deren Konto, Betrag, Datum, Betreff, Empfänger und Beschreibung und übernimmt gruppenbasiert Contact-, SavingsPlan- und Security-Zuordnungen inklusive absoluter Fee-/Tax-Summen.
-7. Die Aggregate jeder Gegenbuchung werden über `IPostingAggregateService.UpsertForPostingAsync` aktualisiert. Bei mindestens einem Security-Posting invalidiert der Service anschließend den Portfolio-Analyse-Cache des Ausführers über `IPortfolioAnalysisReportCacheService.InvalidateCacheAsync` **vor** dem Commit innerhalb derselben Transaktion — ein Cache-Fehler oder Abbruch rollt damit die gesamte Storno-Transaktion zurück, statt ein dauerhaftes Storno mit Fehlerstatus zu hinterlassen. Der Commit ist bewusst die letzte Operation des Transaktionsblocks.
+7. Aus den Bank-Gegenbuchungen bildet der Service signed `AccountBalanceDelta`-Einträge und wendet sie über `AccountBalanceDeltaApplier.ApplyAsync` auf die betroffenen Konten an. Der Helfer nettet mehrere Buchungen desselben Kontos, lädt alle nicht-null verbleibenden Konten zunächst vollständig und führt erst danach je Konto genau eine `AdjustBalance`-Mutation aus; fehlt ein Konto, schlägt der Vorgang vor jeder Saldenänderung fehl. Danach folgen `SaveChangesAsync`, Abstimmungsentwurf und die Aggregatfortschreibung jeder Gegenbuchung über `IPostingAggregateService.UpsertForPostingAsync` sowie ein weiteres `SaveChangesAsync` — alles weiterhin innerhalb derselben Transaktion.
+8. Bei mindestens einem Security-Posting invalidiert der Service anschließend den datenbankgestützten Portfolio-Analyse-Cache des Ausführers über `IPortfolioAnalysisReportCacheService.InvalidateCacheAsync` **vor** dem Commit innerhalb derselben Transaktion — ein Cache-Fehler oder Abbruch rollt damit die gesamte Storno-Transaktion zurück, statt ein dauerhaftes Storno mit Fehlerstatus zu hinterlassen. Der Commit ist bewusst die letzte Operation des Transaktionsblocks.
+9. Vor der Transaktion wurde ein `UnitOfWorkSnapshot` des Kontexts erfasst. Jeder Fehler im Transaktionsblock führt zum Datenbank-Rollback ohne Abbruchtoken und danach garantiert zu `RestoreAfterRollback`, damit verworfene Posting-, Salden-, Entwurfs- oder Aggregatmutationen nicht im geteilten scoped EF-Kontext verbleiben. SQLite-Lock-Contention beim Transaktionsstart oder in der Ausführung wird danach als `DatabaseConcurrencyConflictException` weitergegeben. Der speicherbasierte Return-Analysis-Cache betroffener Wertpapiere ist kein Teil der Datenbanktransaktion und wird erst nach erfolgreichem Commit invalidiert.
 
 ```mermaid
 flowchart TD
@@ -115,8 +117,10 @@ flowchart TD
     H --> I[Guardierte Original-Claims]
     I --> J{Alle Claims erfolgreich?}
     J -- Nein --> K[Rollback als AlreadyReversed]
-    J -- Ja --> L[Draft und Aggregate schreiben]
+    J -- Ja --> L[Salden-Deltas, Draft und Aggregate schreiben]
     L --> M[Cache invalidieren, dann Commit — beides in derselben Transaktion]
+    M -.Fehler.-> N[Rollback plus Tracker-Reset]
+    M -.Commit ok.-> O[Return-Cache nach Commit invalidieren]
 ```
 
 #### 6.4 REST- und MCP-Abbildung

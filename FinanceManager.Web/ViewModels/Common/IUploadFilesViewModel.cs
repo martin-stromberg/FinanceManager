@@ -69,6 +69,12 @@ namespace FinanceManager.Web.ViewModels.Common
 
         /// <summary>
         /// Last human-readable error message produced by the most recent upload operation, or <c>null</c> when no error occurred.
+        /// Unlike generic view-model errors, this state belongs to the upload and survives a subsequent list reload.
+        /// </summary>
+        string? UploadError { get; }
+
+        /// <summary>
+        /// Last human-readable error message produced by the view model, or <c>null</c> when no error occurred.
         /// </summary>
         string? LastError { get; }
     }

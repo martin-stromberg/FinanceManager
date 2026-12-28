@@ -47,9 +47,25 @@ public sealed class PostingAggregateService : IPostingAggregateService
     /// <param name="posting">The posting for which aggregates should be adjusted. Postings with <c>Amount == 0</c> are ignored.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task that completes when the aggregates have been adjusted in memory. Changes are not automatically saved outside the calling transaction; callers are responsible for SaveChanges if needed.</returns>
-    public async Task UpsertForPostingAsync(Posting posting, CancellationToken ct)
+    public Task UpsertForPostingAsync(Posting posting, CancellationToken ct)
     {
-        if (posting.Amount == 0m) { return; }
+        return ApplyAmountDeltaAsync(posting, posting.Amount, ct);
+    }
+
+    /// <summary>
+    /// Applies a positive or negative amount delta of an already existing posting to all relevant period
+    /// aggregates (month, quarter, half-year, year) for both the booking and the effective valuta date.
+    /// A zero delta is a no-op. Negative deltas reduce existing aggregates or create negative aggregate rows.
+    /// The valuta fallback for <see cref="DateTime.MinValue"/> follows the established upsert semantics.
+    /// This method does not call SaveChanges; the surrounding unit of work stays in charge of persistence.
+    /// </summary>
+    /// <param name="posting">The existing posting whose aggregates should be adjusted.</param>
+    /// <param name="amountDelta">Signed amount delta to add to the aggregates (negative values reduce them).</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task that completes when the aggregates have been adjusted in memory.</returns>
+    public async Task ApplyAmountDeltaAsync(Posting posting, decimal amountDelta, CancellationToken ct)
+    {
+        if (amountDelta == 0m) { return; }
         if (posting.ValutaDate == DateTime.MinValue)
             posting.SetValutaDate(posting.BookingDate);
         var periods = new[] { AggregatePeriod.Month, AggregatePeriod.Quarter, AggregatePeriod.HalfYear, AggregatePeriod.Year };
@@ -89,7 +105,7 @@ public sealed class PostingAggregateService : IPostingAggregateService
                     agg = new PostingAggregate(posting.Kind, accountId, contactId, savingsPlanId, securityId, periodStart, p, securitySubType, dateKind);
                     _db.PostingAggregates.Add(agg);
                 }
-                agg.Add(posting.Amount);
+                agg.Add(amountDelta);
             }
 
             switch (posting.Kind)
@@ -133,7 +149,7 @@ public sealed class PostingAggregateService : IPostingAggregateService
         var savingsPlanIds = await _db.SavingsPlans.AsNoTracking().Where(s => s.OwnerUserId == userId).Select(s => s.Id).ToListAsync(ct);
         var securityIds = await _db.Securities.AsNoTracking().Where(s => s.OwnerUserId == userId).Select(s => s.Id).ToListAsync(ct);
 
-        // 2) Bestehende Aggregatzeilen für diesen Scope set-basiert löschen (schnell)
+        // 2) Bestehende Aggregatzeilen fÃ¼r diesen Scope set-basiert lÃ¶schen (schnell)
         await _db.PostingAggregates
             .Where(p => (p.AccountId != null && accountIds.Contains(p.AccountId.Value))
                      || (p.ContactId != null && contactIds.Contains(p.ContactId.Value))
@@ -185,7 +201,7 @@ public sealed class PostingAggregateService : IPostingAggregateService
             }
         }
 
-        // 5) Aggregatzeilen in Batches einfügen
+        // 5) Aggregatzeilen in Batches einfÃ¼gen
         var total = sums.Count;
         var processed = 0;
         const int batchSize = 500;

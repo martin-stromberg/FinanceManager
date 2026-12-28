@@ -62,14 +62,40 @@ namespace FinanceManager.Web.ViewModels.Postings.Common
         /// Loads a page of postings from the configured query and appends them to the item collection.
         /// </summary>
         /// <param name="resetPaging">When <c>true</c> the paging offset is reset and items cleared before loading.</param>
+        /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
         /// <returns>A task that completes when the page load has finished.</returns>
         /// <exception cref="System.Exception">Propagates exceptions thrown by the underlying API client or query implementation.</exception>
-        protected override async Task LoadPageAsync(bool resetPaging)
+        protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
         {
             if (resetPaging) { ResetPaging(); Items.Clear(); }
 
             var api = ServiceProvider.GetRequiredService<IApiClient>();
-            var list = await QueryPageAsync(api, _skip, _take, Search, RangeFrom, RangeTo);
+            IReadOnlyList<PostingServiceDto>? list;
+            try
+            {
+                list = await QueryPageAsync(api, _skip, _take, Search, RangeFrom, RangeTo);
+            }
+            catch (Exception ex)
+            {
+                if (!IsCurrentLoadGeneration(loadGeneration))
+                {
+                    return;
+                }
+
+                SetError(api.LastErrorCode ?? "Error_Unhandled", api.LastError ?? ex.Message);
+                CanLoadMore = false;
+                return;
+            }
+
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
+            if (list == null)
+            {
+                SetError(api.LastErrorCode ?? "Error_Unhandled", api.LastError);
+            }
             if (resetPaging)
             {
                 Items.Clear();

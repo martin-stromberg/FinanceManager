@@ -791,7 +791,7 @@ public sealed class PostingReversalServiceTests
     /// the reversal draft entry must therefore remain non-manual and reclassifiable.
     /// </summary>
     [Fact]
-    public async Task PostingReversal_DerivedContact_IsAutomatic()
+    public async Task ReversePostingAsync_ShouldMarkDerivedContactAutomaticAndAccounted_WhenContactPostingExists()
     {
         await using var context = CreateContext();
         var account = CreateAccount(OwnerId);
@@ -819,6 +819,7 @@ public sealed class PostingReversalServiceTests
         var entry = draft.Entries.Single();
         Assert.Equal(contactId, entry.ContactId);
         Assert.False(entry.IsContactManual);
+        Assert.Equal(FinanceManager.Shared.Dtos.Statements.StatementDraftEntryStatus.Accounted, entry.Status);
     }
 
     /// <summary>

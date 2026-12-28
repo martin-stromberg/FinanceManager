@@ -40,7 +40,7 @@ public sealed class BudgetPurposeListViewModel : BaseListViewModel<BudgetPurpose
     }
 
     /// <inheritdoc />
-    protected override async Task LoadPageAsync(bool resetPaging)
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
         if (resetPaging)
         {
@@ -57,6 +57,11 @@ public sealed class BudgetPurposeListViewModel : BaseListViewModel<BudgetPurpose
                 string.IsNullOrWhiteSpace(Search) ? null : Search,
                 range.From,
                 range.To);
+
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
 
             var items = (list ?? Array.Empty<BudgetPurposeOverviewDto>())
                 .Select(p =>
@@ -82,6 +87,11 @@ public sealed class BudgetPurposeListViewModel : BaseListViewModel<BudgetPurpose
         }
         catch (Exception ex)
         {
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             SetError(_api.LastErrorCode ?? null, _api.LastError ?? ex.Message);
             CanLoadMore = false;
         }

@@ -65,16 +65,18 @@
                        var mobileOpen = _openMobileGroupId == mobileGroupId;
                        <div class="fm-ribbon-group fm-ribbon-group-desktop" role="group" aria-labelledby="@groupLabelId">
                            <div class="fm-ribbon-group-body ribbon-items-grid">
-                               @foreach (var item in g.Items)
+                               @foreach (var (item, itemIndex) in g.Items.Select((item, index) => (item, index)))
                                {
+                                   var desktopReasonId = GetDisabledReasonId("desktop", activeIndex, gIndex, itemIndex);
                                    <button id="@item.Id" disabled="@item.Disabled"
                                            aria-disabled="@(item.Disabled ? "true" : null)"
                                            aria-label="@item.Label"
+                                           aria-describedby="@(HasVisibleDisabledReason(item) ? desktopReasonId : null)"
                                            title="@GetItemTitle(item)"
                                            type="button"
-                                           class="@("fm-ribbon-btn " + (item.Size==RibbonItemSize.Large?"large":"small") + (item.FileCallback != null ? " fm-ribbon-filehost" : null))"
+                                           class="@("fm-ribbon-btn " + (item.Size==RibbonItemSize.Large?"large":"small") + (HasVisibleDisabledReason(item) ? " fm-ribbon-btn--with-disabled-reason" : null) + (item.FileCallback != null ? " fm-ribbon-filehost" : null))"
                                            @onclick="(()=>OnItemClick(item))">
-                                       @RenderRibbonItemContent(item, mobileLayout: false)
+                                       @RenderRibbonItemContent(item, mobileLayout: false, disabledReasonId: desktopReasonId)
                                    </button>
                                }
                            </div>
@@ -123,17 +125,19 @@
                                </button>
                            </div>
                            <div id="@mobileMenuId" class="fm-ribbon-mobile-menu @(mobileOpen ? "open" : null)">
-                               @foreach (var item in g.Items)
+                               @foreach (var (item, itemIndex) in g.Items.Select((item, index) => (item, index)))
                                {
+                                   var mobileReasonId = GetDisabledReasonId("mobile", activeIndex, gIndex, itemIndex);
                                    <button id="@(item.Id is null ? null : $"{item.Id}-mobile")"
                                            disabled="@item.Disabled"
                                            aria-disabled="@(item.Disabled ? "true" : null)"
                                            aria-label="@item.Label"
+                                           aria-describedby="@(HasVisibleDisabledReason(item) ? mobileReasonId : null)"
                                            title="@GetItemTitle(item)"
                                            type="button"
-                                           class="@("fm-ribbon-mobile-menu-item" + (item.FileCallback != null ? " fm-ribbon-filehost" : null))"
+                                           class="@("fm-ribbon-mobile-menu-item" + (HasVisibleDisabledReason(item) ? " fm-ribbon-mobile-menu-item--with-disabled-reason" : null) + (item.FileCallback != null ? " fm-ribbon-filehost" : null))"
                                            @onclick="(()=>OnMobileItemClick(item))">
-                                       @RenderRibbonItemContent(item, mobileLayout: true)
+                                       @RenderRibbonItemContent(item, mobileLayout: true, disabledReasonId: mobileReasonId)
                                    </button>
                                }
                            </div>
@@ -327,16 +331,27 @@
 
     private static string GetItemTitle(RibbonItem item) => !string.IsNullOrWhiteSpace(item.Tooltip) ? item.Tooltip : item.Label;
 
-    private RenderFragment RenderRibbonItemContent(RibbonItem item, bool mobileLayout) => @<text>
+    private static bool HasVisibleDisabledReason(RibbonItem item) => item.Disabled && !string.IsNullOrWhiteSpace(item.Tooltip);
+
+    private static string GetDisabledReasonId(string layout, int tabIndex, int groupIndex, int itemIndex) =>
+        $"ribbon-{layout}-disabled-reason-{tabIndex}-{groupIndex}-{itemIndex}";
+
+    private RenderFragment RenderRibbonItemContent(RibbonItem item, bool mobileLayout, string disabledReasonId) => @<text>
         <span class="icon" aria-hidden="true">@((MarkupString)item.IconSvg)</span>
-        @if (!mobileLayout && item.Size == RibbonItemSize.Large)
-        {
-            <span class="text">@item.Label</span>
-        }
-        else
-        {
-            <span class="text-inline">@item.Label</span>
-        }
+        <span class="fm-ribbon-item-text">
+            @if (!mobileLayout && item.Size == RibbonItemSize.Large)
+            {
+                <span class="text">@item.Label</span>
+            }
+            else
+            {
+                <span class="text-inline">@item.Label</span>
+            }
+            @if (HasVisibleDisabledReason(item))
+            {
+                <span id="@disabledReasonId" class="fm-ribbon-disabled-reason">@item.Tooltip</span>
+            }
+        </span>
         @if (item.FileCallback != null)
         {
             <InputFile OnChange="@(async (e) => { await item.FileCallback(e); })" multiple class="fm-ribbon-file-input" />

@@ -24,7 +24,9 @@ Wenn eine Datei nicht automatisch zugeordnet werden kann, erscheint der Dialog �
 
 ### 2. Entwurf prüfen
 
-Kontrollieren Sie die vorgeschlagenen Zuordnungen (Kontakt, Sparplan, Wertpapier, Kostenneutralität).
+Kontrollieren Sie die vorgeschlagenen Zuordnungen (Kontakt, Sparplan, Wertpapier, Kostenneutralität). Die Ribbon-Aktion „Prüfen" zeigt das Ergebnis in einem Panel unterhalb des Menübands: bei einem fehlerfreien Entwurf „Keine Probleme gefunden.", sonst die Hinweise unter „Es liegen Prüfhinweise vor.". Hinweise zu einzelnen Entwurfszeilen desselben Entwurfs werden direkt an den markierten Zeilen der Liste beziehungsweise auf der Karte der jeweiligen Zeile angezeigt; Hinweise zu einem zugeordneten Split-Entwurf können im Panel mit „Datensatz öffnen" erscheinen.
+
+Muss das Bankkonto eines Entwurfs manuell zugeordnet werden, wählen Sie es möglichst direkt aus der Trefferliste des Kontofeldes. Frei eingetippter Text wird beim Speichern nur übernommen, wenn er eindeutig einem Kontonamen oder einer IBAN entspricht; IBANs dürfen dabei mit oder ohne Leerzeichen eingegeben werden. Bei mehrdeutigem oder nicht passendem Text erscheint „Bitte wählen Sie ein Bankkonto aus der Trefferliste aus. Frei eingegebener Text wird nur übernommen, wenn er eindeutig einem Kontonamen oder einer IBAN entspricht.“
 
 Prüfen Sie außerdem die automatisch ermittelte Postenart in der gleichnamigen Spalte der Eintragsliste. Sie wird aus den Kontierungsregeln des Bankkontos oder — ohne Regeltreffer — aus dem Betragsvorzeichen bestimmt. Die Kontierungsregeln pflegen Sie auf der Karte des Bankkontos über die Ribbon-Aktion „Kontierungsregeln" in der Gruppe „Buchungen", die einen Dialog über dem Karteninhalt öffnet. Weicht die Postenart ab, öffnen Sie die Karte der Entwurfszeile und wählen Sie im Feld „Postenart" die passende Art (Eingang, Ausgang, Zinsen oder Steuer).
 
@@ -92,8 +94,14 @@ Auf mobilen Geräten erscheinen die Kontoauszugseinträge als Karten. Prüfen Si
 
 ### 8. Verbuchen
 
-Starten Sie die Verbuchung für den gesamten Entwurf oder einzelne Zeilen.
+Starten Sie die Verbuchung für den gesamten Entwurf oder einzelne Zeilen. Während der Aktion zeigt das Menüband „Buchung läuft" mit Ladesymbol und sperrt eine erneute Auslösung.
+
+- Nach der Buchung des gesamten Entwurfs öffnet die Anwendung den nächsten offenen Entwurf desselben Uploads; ist keiner mehr vorhanden, kehrt sie zurück.
+- Nach der Buchung einer einzelnen Zeile öffnet sie bevorzugt die nächste offene Zeile, sonst die nächste oder vorherige vorhandene Zeile; ohne weitere Zeile kehrt sie zurück.
+- Angekündigte Zeilen bleiben ausgeschlossen, bis die Bank sie ausgeführt hat. Ein als Aufteilung zugeordneter Kind-Entwurf wird nicht direkt, sondern zusammen mit dem zugeordneten Posten gebucht.
+- Erscheint ein Prüfpanel mit Warnungen, entscheiden Sie bewusst: „Schließen" lässt alles unverändert; „Fortfahren" gibt die Warnungen frei und wiederholt die Buchung. Bei Fehlern steht kein „Fortfahren" zur Verfügung.
+- Erscheint „Eine Buchung läuft bereits. Warten Sie deren Abschluss ab und wiederholen Sie die Aktion erst danach.“, wurde keine Teilbuchung ausgeführt. Warten Sie den Abschluss ab und starten Sie die Aktion erneut. „Die Buchung wurde bereits verarbeitet und kann nicht erneut ausgelöst werden.“ bedeutet dagegen, dass der Vorgang bereits verarbeitet ist und nicht wiederholt werden darf.
 
 ## Ergebnis
 
-Die importierten Zeilen werden als reguläre Buchungen im Konto und in den abhängigen Auswertungen sichtbar.
+Die importierten Zeilen werden als reguläre Buchungen im Konto und in den abhängigen Auswertungen sichtbar. Kontosalden und Auswertungssummen werden gemeinsam mit den Buchungen fortgeschrieben; bei einem abgebrochenen Buchungsversuch bleiben sie ebenfalls gemeinsam unverändert.

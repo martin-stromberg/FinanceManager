@@ -289,6 +289,13 @@ td.fm-row-hint,
     font-size: .75rem;
 }
 
+.list-load-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
 /* Deterministic end-of-list note inside the generic list footer;
    identical values to the former inline style. */
 .generic-list-footer .end-of-list {

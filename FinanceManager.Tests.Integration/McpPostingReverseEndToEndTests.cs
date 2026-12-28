@@ -4,6 +4,7 @@ using FinanceManager.Domain.Mcp;
 using FinanceManager.Domain.Postings;
 using FinanceManager.Domain.Securities;
 using FinanceManager.Infrastructure;
+using FinanceManager.Infrastructure.Aggregates;
 using FinanceManager.Shared.Dtos.Contacts;
 using FinanceManager.Shared.Dtos.Postings;
 using FinanceManager.Shared.Dtos.Securities;
@@ -38,7 +39,8 @@ public sealed class McpPostingReverseEndToEndTests : McpIntegrationTestBase
     /// <summary>
     /// Seeds a production-shaped security booking group for the user: an owner-carrying security,
     /// a bank posting with account plus security/fee/tax postings with <c>accountId: null</c> in one
-    /// shared group, with signed amounts as produced by the statement booking pipeline.
+    /// shared group, with signed amounts as produced by the statement booking pipeline. The account
+    /// balance and all posting aggregates are maintained production-equivalently in the same save.
     /// </summary>
     /// <param name="username">The registered user owning the data.</param>
     /// <returns>The security buy posting id, the bank posting id, the group id and the account id.</returns>
@@ -69,57 +71,50 @@ public sealed class McpPostingReverseEndToEndTests : McpIntegrationTestBase
             new DateTime(2025, 5, 1), -20m, "Kapitalertragsteuer", null, null, SecurityPostingSubType.Tax);
         taxPosting.SetGroup(groupId);
         db.Postings.AddRange(bankPosting, securityPosting, feePosting, taxPosting);
+
+        account.AdjustBalance(bankPosting.Amount);
+        var aggregateService = new PostingAggregateService(db);
+        foreach (var posting in new[] { bankPosting, securityPosting, feePosting, taxPosting })
+        {
+            await aggregateService.UpsertForPostingAsync(posting, TestContext.Current.CancellationToken);
+        }
+
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         return (securityPosting.Id, bankPosting.Id, groupId, account.Id);
     }
 
-    /// <summary>
-    /// Full approval flow over real protocol calls: enqueue pre-check passes, the request is persistently
-    /// pending, approval plus queue execution reverse the whole production-shaped group.
-    /// </summary>
-    [Fact]
-    public async Task FmPostingReverse_ToolsCall_SecurityPostingWithoutAccount_CompletesApprovalAndReversesGroup()
+    private async Task<Guid> EnqueuePostingReverseAsync(HttpClient mcpClient, Guid postingId)
     {
-        // Arrange – register the user and seed the production-shaped security reversal group
-        var username = $"mcp_rev_{Guid.NewGuid():N}";
-        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var api = CreateApiClient();
-        await api.Auth_RegisterAsync(new RegisterRequest(username, "Secret123", PreferredLanguage: null, TimeZoneId: null), TestContext.Current.CancellationToken);
-        var (securityPostingId, bankPostingId, groupId, accountId) = await SeedSecurityReversalGroupAsync(username);
-
-        // PAT with PerAction approval mode at the highest standard level (Buchhalter = 3, PerAction = 0)
-        var pat = await CreateAccessTokenAsync(client, username, level: 3, approvalMode: 0);
-        using var mcpClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        mcpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", pat);
-
-        // Act 1 – tools/call fm_posting_reverse: the enqueue pre-check passes and yields a task reference
         var callResult = await CallToolAsync(mcpClient, "fm_posting_reverse",
-            new { postingId = securityPostingId.ToString() }, id: 1);
+            new { postingId = postingId.ToString() }, id: 1);
         var structured = callResult.GetProperty("structuredContent");
         Assert.True(structured.GetProperty("queued").GetBoolean());
         var requestId = structured.GetProperty("requestId").GetGuid();
 
-        // Assert – the request is persistently pending in the approval queue
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var request = await db.AiActionRequests.SingleAsync(r => r.Id == requestId, TestContext.Current.CancellationToken);
-            Assert.Equal(AiActionRequestStatus.Pending, (AiActionRequestStatus)request.Status);
-        }
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var request = await db.AiActionRequests.SingleAsync(r => r.Id == requestId, TestContext.Current.CancellationToken);
+        Assert.Equal(AiActionRequestStatus.Pending, (AiActionRequestStatus)request.Status);
+        return requestId;
+    }
 
-        // Act 2 – approve the request through the approval API (JWT-authenticated)
+    private async Task ApprovePostingReverseAsync(string username, Guid requestId)
+    {
         var jwt = TestJwtTokens.Create(_factory.Services, JwtKey, username: username);
         using var approveClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         approveClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
         var approveResponse = await approveClient.PostAsJsonAsync($"api/mcp-approvals/{requestId}/approve",
             new { decisionComment = (string?)null }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, approveResponse.StatusCode);
+    }
 
-        // Act 3 – the hosted queue dispatcher resumes and executes the request. The status transition is
-        // awaited on the database (read-only, no audit-chain writes): concurrent fm_task_status polls write
-        // their own ToolCall audit records for the same owner chain and would race the execution-time audit
-        // staging on the single-writer sequence. The protocol-level status proof follows after completion.
+    private async Task AwaitPostingReverseExecutionAsync(Guid requestId)
+    {
+        // The status transition is awaited on the database (read-only, no audit-chain writes): concurrent
+        // fm_task_status polls write their own ToolCall audit records for the same owner chain and would
+        // race the execution-time audit staging on the single-writer sequence. The protocol-level status
+        // proof follows after completion.
         var deadline = DateTime.UtcNow.AddSeconds(60);
         AiActionRequestStatus terminalStatus = AiActionRequestStatus.Pending;
         while (DateTime.UtcNow < deadline)
@@ -141,8 +136,10 @@ public sealed class McpPostingReverseEndToEndTests : McpIntegrationTestBase
             await Task.Delay(500, TestContext.Current.CancellationToken);
         }
         Assert.True(terminalStatus == AiActionRequestStatus.Executed, $"request did not reach Executed in time; last state: {terminalStatus}");
+    }
 
-        // Assert – fm_task_status over a real tools/call reports the successful end state incl. applied=true
+    private async Task AssertPostingReverseTaskStatusAsync(HttpClient mcpClient, Guid requestId)
+    {
         var statusResult = await CallToolAsync(mcpClient, "fm_task_status",
             new { requestId = requestId.ToString() }, id: 2);
         var requests = statusResult.GetProperty("structuredContent").GetProperty("requests");
@@ -150,6 +147,37 @@ public sealed class McpPostingReverseEndToEndTests : McpIntegrationTestBase
         var detail = requests[0];
         Assert.Equal("Executed", detail.GetProperty("status").GetString());
         Assert.Contains("\"applied\":true", detail.GetRawText());
+    }
+
+    private async Task RunPostingReverseApprovalFlowAsync(HttpClient mcpClient, string username, Guid postingId)
+    {
+        var requestId = await EnqueuePostingReverseAsync(mcpClient, postingId);
+        await ApprovePostingReverseAsync(username, requestId);
+        await AwaitPostingReverseExecutionAsync(requestId);
+        await AssertPostingReverseTaskStatusAsync(mcpClient, requestId);
+    }
+
+    /// <summary>
+    /// Full approval flow over real protocol calls: enqueue pre-check passes, the request is persistently
+    /// pending, approval plus queue execution reverse the whole production-shaped group.
+    /// </summary>
+    [Fact]
+    public async Task FmPostingReverse_ShouldCompleteApprovalAndReverseGroup_WhenSecurityPostingHasNoAccount()
+    {
+        // Arrange – register the user and seed the production-shaped security reversal group
+        var username = $"mcp_rev_{Guid.NewGuid():N}";
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var api = CreateApiClient();
+        await api.Auth_RegisterAsync(new RegisterRequest(username, "Secret123", PreferredLanguage: null, TimeZoneId: null), TestContext.Current.CancellationToken);
+        var (securityPostingId, bankPostingId, groupId, accountId) = await SeedSecurityReversalGroupAsync(username);
+
+        // PAT with PerAction approval mode at the highest standard level (Buchhalter = 3, PerAction = 0)
+        var pat = await CreateAccessTokenAsync(client, username, level: 3, approvalMode: 0);
+        using var mcpClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        mcpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", pat);
+
+        // Act – enqueue, approve and execute the reversal over the real protocol and queue flow
+        await RunPostingReverseApprovalFlowAsync(mcpClient, username, securityPostingId);
 
         // Assert – final persistent group reversal verified directly on the database
         using (var scope = _factory.Services.CreateScope())
@@ -170,9 +198,63 @@ public sealed class McpPostingReverseEndToEndTests : McpIntegrationTestBase
             var reversalBank = reversals.Single(r => r.Kind == PostingKind.Bank);
             Assert.Equal(accountId, reversalBank.AccountId);
             var draft = await db.StatementDrafts
-                .FirstOrDefaultAsync(d => d.DetectedAccountId == accountId && d.OriginalFileName.StartsWith("REVERSAL_"),
+                .FirstOrDefaultAsync(d => d.DetectedAccountId == accountId,
                     TestContext.Current.CancellationToken);
             Assert.NotNull(draft);
+            Assert.StartsWith("Storno", draft.OriginalFileName, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// After the completed approval/queue reversal flow, the real <c>fm_accounts_overview</c> protocol
+    /// call exposes exactly the persistent raw bank posting sum without any aggregate rebuild.
+    /// </summary>
+    [Fact]
+    public async Task FmPostingReverse_ShouldShowRawBankSumInAccountsOverview_WhenReversalCompletes()
+    {
+        // Arrange – unique user, production-equivalent seed and PAT as in the reversal acceptance flow
+        var username = $"mcp_rev_bal_{Guid.NewGuid():N}";
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var api = CreateApiClient();
+        await api.Auth_RegisterAsync(new RegisterRequest(username, "Secret123", PreferredLanguage: null, TimeZoneId: null), TestContext.Current.CancellationToken);
+        var (securityPostingId, _, _, accountId) = await SeedSecurityReversalGroupAsync(username);
+
+        var pat = await CreateAccessTokenAsync(client, username, level: 3, approvalMode: 0);
+        using var mcpClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        mcpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", pat);
+
+        // Act – complete the real enqueue/approval/queue reversal flow
+        await RunPostingReverseApprovalFlowAsync(mcpClient, username, securityPostingId);
+
+        decimal rawBankSum;
+        decimal persistedBalance;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            rawBankSum = await db.Postings
+                .Where(p => p.Kind == PostingKind.Bank && p.AccountId == accountId)
+                .SumAsync(p => p.Amount, TestContext.Current.CancellationToken);
+            persistedBalance = await db.Accounts
+                .Where(a => a.Id == accountId)
+                .Select(a => a.CurrentBalance)
+                .SingleAsync(TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(0m, rawBankSum);
+        Assert.Equal(rawBankSum, persistedBalance);
+
+        // Act – read the same account through the real MCP tools/call endpoint
+        var overview = await CallToolAsync(mcpClient, "fm_accounts_overview",
+            new { accountId = accountId.ToString(), includeLinkedIbans = false }, id: 3);
+
+        // Assert – MCP, persistent account balance and raw bank posting sum are exactly identical
+        var accounts = overview.GetProperty("structuredContent").GetProperty("accounts");
+        Assert.Equal(1, accounts.GetArrayLength());
+        var overviewAccount = accounts[0];
+        Assert.Equal(accountId, overviewAccount.GetProperty("id").GetGuid());
+        var overviewBalance = overviewAccount.GetProperty("currentBalance").GetDecimal();
+        Assert.Equal(rawBankSum, overviewBalance);
+        Assert.Equal(persistedBalance, overviewBalance);
+        Assert.Equal(0m, overviewBalance);
     }
 }

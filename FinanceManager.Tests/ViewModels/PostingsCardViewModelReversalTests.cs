@@ -369,6 +369,57 @@ public sealed class PostingsCardViewModelReversalTests
     }
 
     /// <summary>
+    /// A rejection without a machine-readable error code falls back to the generic localized reversal
+    /// feedback instead of exposing the raw problem-details text.
+    /// </summary>
+    [Fact]
+    public async Task ReverseAsync_RejectionWithoutErrorCode_UsesGenericLocalizedFeedback()
+    {
+        var (vm, apiMock) = CreateVm(CreateConfirmedConfirmationMock());
+        var postingId = Guid.NewGuid();
+        var postingDto = BuildPostingDto(id: postingId);
+        apiMock.Setup(a => a.Postings_GetByIdAsync(postingId, It.IsAny<CancellationToken>()))
+               .ReturnsAsync(postingDto);
+        apiMock.Setup(a => a.Postings_ReverseAsync(postingId, It.IsAny<CancellationToken>()))
+               .ReturnsAsync((ReversalResultDto?)null);
+        apiMock.Setup(a => a.LastError).Returns("Not Found: The posting was not found.");
+
+        await vm.InitializeAsync(postingId);
+        var reverseAction = FindReverseAction(vm);
+        Assert.NotNull(reverseAction);
+        await reverseAction!.Callback!();
+
+        Assert.Equal("Error_ReverseNotPossible_Generic", vm.LastErrorCode);
+        Assert.Equal(Resolve("Error_ReverseNotPossible_Generic"), vm.LastError);
+        Assert.DoesNotContain("Not Found", vm.LastError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A transport failure of the confirmed reversal falls back to the localized unhandled-error
+    /// feedback instead of exposing the technical exception text.
+    /// </summary>
+    [Fact]
+    public async Task ReverseAsync_ReverseCallThrows_UsesUnhandledLocalizedFeedback()
+    {
+        var (vm, apiMock) = CreateVm(CreateConfirmedConfirmationMock());
+        var postingId = Guid.NewGuid();
+        var postingDto = BuildPostingDto(id: postingId);
+        apiMock.Setup(a => a.Postings_GetByIdAsync(postingId, It.IsAny<CancellationToken>()))
+               .ReturnsAsync(postingDto);
+        apiMock.Setup(a => a.Postings_ReverseAsync(postingId, It.IsAny<CancellationToken>()))
+               .ThrowsAsync(new HttpRequestException("The connection was closed before the response was received."));
+
+        await vm.InitializeAsync(postingId);
+        var reverseAction = FindReverseAction(vm);
+        Assert.NotNull(reverseAction);
+        await reverseAction!.Callback!();
+
+        Assert.Equal("Error_Unhandled", vm.LastErrorCode);
+        Assert.Equal(Resolve("Error_Unhandled"), vm.LastError);
+        Assert.DoesNotContain("connection was closed", vm.LastError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Regression test for the missing confirmation: when the user cancels the central confirmation
     /// dialog (<see cref="FinanceManager.Web.Services.IConfirmationService.ConfirmAsync"/> returns false),
     /// the reversal API must never be called, no navigation is raised and no error state is set.

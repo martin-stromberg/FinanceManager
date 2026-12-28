@@ -81,7 +81,7 @@ public sealed class StatementDraftCardViewModelTests
             null);
     }
 
-    private static StatementDraftDetailDto Draft(Guid draftId, IReadOnlyList<StatementDraftEntryDto> entries, Guid? detectedAccountId = null)
+    private static StatementDraftDetailDto Draft(Guid draftId, IReadOnlyList<StatementDraftEntryDto> entries, Guid? detectedAccountId = null, bool isSplitDraft = false)
         => new(
             draftId,
             "statement.csv",
@@ -89,7 +89,7 @@ public sealed class StatementDraftCardViewModelTests
             detectedAccountId,
             StatementDraftStatus.Draft,
             entries.Sum(e => e.Amount),
-            false,
+            isSplitDraft,
             null,
             null,
             null,
@@ -157,6 +157,71 @@ public sealed class StatementDraftCardViewModelTests
         var vm = new StatementDraftEntryCardViewModel(services.BuildServiceProvider());
         await vm.LoadAsync(entry.Id);
         return vm;
+    }
+
+    /// <summary>
+    /// Verifies that the draft status on the card is resolved through the shared localization resource
+    /// rather than rendering the raw enum name. The dummy localizer returns the resource key, so a
+    /// resource lookup is distinguishable from the untranslated enum text.
+    /// </summary>
+    [Fact]
+    public async Task LoadedCard_StatusFieldUsesLocalizedResource()
+    {
+        var vm = await CreateLoadedCardAsync(Array.Empty<StatementDraftEntryDto>());
+
+        var statusField = Assert.Single(vm.CardRecord!.Fields, f => f.LabelKey == "Card_Caption_StatementDrafts_Status");
+        Assert.Equal("StatementDraftStatus_Draft", statusField.Text);
+    }
+
+    /// <summary>
+    /// An unexpected transport or server failure while loading the draft card uses the structured
+    /// unhandled-error resource instead of exposing the raw HTTP exception text.
+    /// </summary>
+    [Fact]
+    public async Task LoadAsync_UnhandledApiFailure_UsesUnhandledErrorCode()
+    {
+        var draftId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+        apiMock
+            .Setup(x => x.StatementDrafts_GetAsync(draftId, false, null, null, null, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("Response status code does not indicate success: 500 (Internal Server Error)."));
+
+        await vm.LoadAsync(draftId);
+
+        Assert.Equal("Error_Unhandled", vm.LastErrorCode);
+        Assert.Equal("Error_Unhandled", vm.LastError);
+        Assert.False(vm.LastError?.Contains("Response status code", StringComparison.Ordinal) == true);
+    }
+
+    /// <summary>
+    /// A vanished draft is shown through the localized not-found error instead of a raw English fallback,
+    /// and the card still offers Back so the user is not trapped on the empty detail view.
+    /// </summary>
+    [Fact]
+    public async Task LoadAsync_MissingDraft_UsesLocalizedNotFoundErrorAndKeepsBackEnabled()
+    {
+        var draftId = Guid.NewGuid();
+        var services = new ServiceCollection();
+        services.AddSingleton<IStringLocalizer<FinanceManager.Web.Pages>>(new FinanceManager.Web.Services.PagesStringLocalizer());
+        var apiMock = new Mock<IApiClient>();
+        apiMock
+            .Setup(x => x.StatementDrafts_GetAsync(draftId, false, null, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((StatementDraftDetailDto?)null);
+        services.AddSingleton(apiMock.Object);
+        var vm = new StatementDraftCardViewModel(services.BuildServiceProvider());
+
+        await vm.LoadAsync(draftId);
+
+        var expected = new FinanceManager.Web.Services.PagesStringLocalizer()["Error_StatementDraftNotFound"];
+        Assert.False(expected.ResourceNotFound);
+        Assert.Equal("Error_StatementDraftNotFound", vm.LastErrorCode);
+        Assert.Equal(expected.Value, vm.LastError);
+        Assert.DoesNotContain("Draft not found", vm.LastError, StringComparison.Ordinal);
+        var backAction = vm.GetRibbonRegisters(new DummyLocalizer())!
+            .SelectMany(r => r.Tabs ?? Enumerable.Empty<UiRibbonTab>())
+            .SelectMany(t => t.Items ?? Enumerable.Empty<UiRibbonAction>())
+            .Single(a => a.Id == "Back");
+        Assert.False(backAction.Disabled);
     }
 
     /// <summary>
@@ -656,5 +721,199 @@ public sealed class StatementDraftCardViewModelTests
 
         var withAccount = await CreateLoadedCardAsync(Array.Empty<StatementDraftEntryDto>(), detectedAccountId: Guid.NewGuid());
         Assert.False(RibbonActions(withAccount).Single(a => a.Action == "OpenAccountDetails").Disabled);
+    }
+
+    /// <summary>
+    /// A split-child draft cannot be booked directly from its own card; the disabled booking action explains
+    /// that it is booked together with the assigned entry.
+    /// </summary>
+    [Fact]
+    public async Task Ribbon_SplitChildDraft_DisablesBookActionWithExplanatoryTooltip()
+    {
+        var draftId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+        apiMock
+            .Setup(x => x.StatementDrafts_GetAsync(draftId, false, null, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Draft(draftId, new[] { Entry(Guid.NewGuid()) }, isSplitDraft: true));
+        await vm.LoadAsync(draftId);
+
+        var action = RibbonActions(vm).Single(a => a.Action == "Book");
+
+        Assert.True(action.Disabled);
+        Assert.Equal("Ribbon_Book_Tooltip_SplitChild", action.Tooltip);
+    }
+
+    /// <summary>
+    /// Validation failures without a structured API error code use the localized unhandled-error resource
+    /// instead of exposing the raw HTTP exception text.
+    /// </summary>
+    [Fact]
+    public async Task ValidateAsync_UnhandledApiFailure_UsesUnhandledErrorCode()
+    {
+        var draftId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+        apiMock
+            .Setup(x => x.StatementDrafts_GetAsync(draftId, false, null, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Draft(draftId, new[] { Entry(Guid.NewGuid()) }));
+        await vm.LoadAsync(draftId);
+        apiMock
+            .Setup(x => x.StatementDrafts_ValidateAsync(draftId, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("Response status code does not indicate success: 500 (Internal Server Error)."));
+
+        await vm.ValidateAsync();
+
+        Assert.Equal("Error_Unhandled", vm.LastErrorCode);
+        Assert.Equal("Error_Unhandled", vm.LastError);
+        Assert.False(vm.LastError?.Contains("Response status code", StringComparison.Ordinal) == true);
+    }
+
+    /// <summary>
+    /// Booking failures without a structured API error code use the localized unhandled-error resource
+    /// instead of exposing the raw HTTP exception text.
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_UnhandledApiFailure_UsesUnhandledErrorCode()
+    {
+        var draftId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+        apiMock
+            .Setup(x => x.StatementDrafts_GetAsync(draftId, false, null, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Draft(draftId, new[] { Entry(Guid.NewGuid()) }));
+        await vm.LoadAsync(draftId);
+        apiMock
+            .Setup(x => x.StatementDrafts_BookAsync(draftId, false, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("Response status code does not indicate success: 500 (Internal Server Error)."));
+
+        await vm.BookAsync();
+
+        Assert.Equal("Error_Unhandled", vm.LastErrorCode);
+        Assert.Equal("Error_Unhandled", vm.LastError);
+        Assert.False(vm.LastError?.Contains("Response status code", StringComparison.Ordinal) == true);
+    }
+
+    /// <summary>
+    /// A second booking invocation while the first API request is still pending must be inert, and the
+    /// ribbon must expose the transient state as a disabled spinner action before the request completes.
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_ConcurrentInvocation_UsesSingleApiCallAndShowsInProgressRibbon()
+    {
+        var draftId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+        apiMock
+            .Setup(x => x.StatementDrafts_GetAsync(draftId, false, null, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Draft(draftId, new[] { Entry(Guid.NewGuid()) }));
+        var completion = new TaskCompletionSource<BookingResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        apiMock
+            .Setup(x => x.StatementDrafts_BookAsync(draftId, false, It.IsAny<CancellationToken>()))
+            .Returns(completion.Task);
+        await vm.LoadAsync(draftId);
+
+        var stateChanges = 0;
+        vm.StateChanged += (_, _) => stateChanges++;
+        var first = vm.BookAsync();
+        await vm.BookAsync();
+
+        apiMock.Verify(x => x.StatementDrafts_BookAsync(draftId, false, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.True(stateChanges > 0);
+        var stateChangesBeforeCompletion = stateChanges;
+        var inProgressAction = RibbonActions(vm).Single(a => a.Action == "Book");
+        Assert.True(inProgressAction.Disabled);
+        Assert.Equal("Ribbon_Book_InProgress", inProgressAction.Label);
+        Assert.Equal("Ribbon_Book_Tooltip_InProgress", inProgressAction.Tooltip);
+        Assert.Contains("spinner", inProgressAction.IconSvg);
+
+        completion.SetResult(new BookingResult(
+            true,
+            false,
+            new DraftValidationResultDto(draftId, true, Array.Empty<DraftValidationMessageDto>()),
+            null,
+            1,
+            null));
+        await first;
+
+        var completedAction = RibbonActions(vm).Single(a => a.Action == "Book");
+        Assert.True(stateChanges > stateChangesBeforeCompletion);
+        Assert.Equal("Ribbon_Book", completedAction.Label);
+        Assert.True(completedAction.Disabled);
+        Assert.Equal("Ribbon_Book_Tooltip_AlreadyProcessed", completedAction.Tooltip);
+    }
+
+    /// <summary>
+    /// A draft already committed in its persisted state neither offers an enabled booking action nor
+    /// reaches the booking API when the method is invoked directly.
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_CommittedDraft_IsDisabledAndDoesNotCallApi()
+    {
+        var draftId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+        apiMock
+            .Setup(x => x.StatementDrafts_GetAsync(draftId, false, null, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Draft(draftId, new[] { Entry(Guid.NewGuid()) }) with { Status = StatementDraftStatus.Committed });
+        await vm.LoadAsync(draftId);
+
+        var action = RibbonActions(vm).Single(a => a.Action == "Book");
+        Assert.True(action.Disabled);
+        Assert.Equal("Ribbon_Book_Tooltip_AlreadyProcessed", action.Tooltip);
+
+        await vm.BookAsync();
+
+        apiMock.Verify(x => x.StatementDrafts_BookAsync(It.IsAny<Guid>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// A conflicted booking request surfaces the API-provided machine-readable error code instead of the
+    /// raw HTTP exception text, allowing the central resource lookup to localize the conflict.
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_ApiConflict_UsesApiErrorCodeInsteadOfRawHttpError()
+    {
+        var draftId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+        apiMock
+            .Setup(x => x.StatementDrafts_GetAsync(draftId, false, null, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Draft(draftId, new[] { Entry(Guid.NewGuid()) }));
+        await vm.LoadAsync(draftId);
+        apiMock.SetupGet(x => x.LastErrorCode).Returns("BOOKING_IN_PROGRESS");
+        apiMock.SetupGet(x => x.LastError).Returns("Booking is already running: A booking operation is already running for this draft.");
+        apiMock
+            .Setup(x => x.StatementDrafts_BookAsync(draftId, false, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("Response status code does not indicate success: 409 (Conflict)."));
+
+        await vm.BookAsync();
+
+        Assert.Equal("BOOKING_IN_PROGRESS", vm.LastErrorCode);
+        Assert.Equal("BOOKING_IN_PROGRESS", vm.LastError);
+        Assert.False(vm.LastError?.Contains("Response status code", StringComparison.Ordinal) == true);
+    }
+
+    /// <summary>
+    /// An already-processed conflict marks the loaded draft as committed locally, so the booking action
+    /// does not become seemingly effective again after the failed concurrent request.
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_AlreadyProcessedConflict_DisablesBookAction()
+    {
+        var draftId = Guid.NewGuid();
+        var (vm, apiMock) = CreateVm();
+        apiMock
+            .Setup(x => x.StatementDrafts_GetAsync(draftId, false, null, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Draft(draftId, new[] { Entry(Guid.NewGuid()) }));
+        await vm.LoadAsync(draftId);
+        apiMock.SetupGet(x => x.LastErrorCode).Returns("BOOKING_ALREADY_PROCESSED");
+        apiMock.SetupGet(x => x.LastError).Returns("Booking already processed: The statement draft has already been booked.");
+        apiMock
+            .Setup(x => x.StatementDrafts_BookAsync(draftId, false, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("Response status code does not indicate success: 409 (Conflict)."));
+
+        await vm.BookAsync();
+
+        Assert.Equal(StatementDraftStatus.Committed, vm.Draft!.Status);
+        var statusField = Assert.Single(vm.CardRecord!.Fields, f => f.LabelKey == "Card_Caption_StatementDrafts_Status");
+        Assert.Equal("StatementDraftStatus_Committed", statusField.Text);
+        var action = RibbonActions(vm).Single(a => a.Action == "Book");
+        Assert.True(action.Disabled);
+        Assert.Equal("Ribbon_Book_Tooltip_AlreadyProcessed", action.Tooltip);
     }
 }

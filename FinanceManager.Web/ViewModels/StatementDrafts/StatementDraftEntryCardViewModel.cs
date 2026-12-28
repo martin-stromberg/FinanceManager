@@ -25,7 +25,18 @@ namespace FinanceManager.Web.ViewModels.StatementDrafts;
 [FinanceManager.Web.ViewModels.Common.CardRoute("statement-drafts", "entries")]
 public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string Key, string Value)>
 {
+    private enum EntryOperationKind
+    {
+        None = 0,
+        Validation = 1,
+        Booking = 2
+    }
+
     private StatementDraftEntryDetailDto? _entryDetail;
+    private int _entryOperationInProgress;
+    private bool _bookingAlreadyProcessed;
+    private Guid? _validationPanelEntryId;
+    private long _loadGeneration;
 
     // Mode: when false core fields are read-only; when true core fields editable
     private bool _isEditMode = false;
@@ -277,7 +288,22 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
     /// <returns>A task that completes when loading has finished.</returns>
     public override async Task LoadAsync(Guid id)
     {
-        EntryId = id;
+        var loadGeneration = Interlocked.Increment(ref _loadGeneration);
+        var requestedEntryId = id;
+        _validationPanelEntryId = null;
+        RaiseUiActionRequested("ClearEmbeddedPanel");
+        EntryId = requestedEntryId;
+        Entry = null;
+        _entryDetail = null;
+        _bookingAlreadyProcessed = false;
+        _contactName = string.Empty;
+        _savingsPlanName = string.Empty;
+        _securityName = string.Empty;
+        _contactIsSelf = false;
+        _contactIsPaymentIntermediary = false;
+        _accountAllowsSavings = true;
+        _accountAllowsSecurity = true;
+        _accountLinkedToSavingsPlan = false;
         Loading = true; SetError(null, null); RaiseStateChanged();
         try
         {
@@ -292,7 +318,7 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
             }
             catch { /* ignore */ }
 
-            if (EntryId == Guid.Empty)
+            if (requestedEntryId == Guid.Empty)
             {
                 // New entry mode for a given draft: show editable fields to create an entry
                 Entry = null;
@@ -324,10 +350,12 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
                 return;
             }
 
-            var dto = await ApiClient.StatementDrafts_GetEntryAsync(DraftId, EntryId, CancellationToken.None);
+            var requestDraftId = DraftId;
+            var dto = await ApiClient.StatementDrafts_GetEntryAsync(requestDraftId, requestedEntryId, CancellationToken.None);
+            if (!IsCurrentEntryLoad(loadGeneration, requestedEntryId)) return;
             if (dto == null)
             {
-                SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? "Entry not found");
+                SetError(ApiClient.LastErrorCode ?? "Error_StatementDraftEntryNotFound", ApiClient.LastError ?? string.Empty);
                 Entry = null;
                 CardRecord = new CardRecord(new List<CardField>());
                 return;
@@ -345,27 +373,34 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
                 try
                 {
                     var contactDto = await ApiClient.Contacts_GetAsync(Entry.ContactId.Value, CancellationToken.None);
+                    if (!IsCurrentEntryLoad(loadGeneration, requestedEntryId)) return;
                     _contactName = contactDto?.Name ?? string.Empty;
                     _contactIsSelf = contactDto?.Type == ContactType.Self;
                     _contactIsPaymentIntermediary = contactDto?.IsPaymentIntermediary == true;
                 }
-                catch { _contactName = string.Empty; }
+                catch
+                {
+                    if (!IsCurrentEntryLoad(loadGeneration, requestedEntryId)) return;
+                    _contactName = string.Empty;
+                }
             }
 
             // Try to detect account settings via draft header
-            _accountLinkedToSavingsPlan = false;
             try
             {
                 var draftHeader = await ApiClient.StatementDrafts_GetAsync(DraftId, headerOnly: true, src: null, fromEntryDraftId: null, fromEntryId: null, CancellationToken.None);
+                if (!IsCurrentEntryLoad(loadGeneration, requestedEntryId)) return;
                 if (draftHeader?.DetectedAccountId is Guid acctId)
                 {
                     var detectedAccount = await ApiClient.GetAccountAsync(acctId, CancellationToken.None);
+                    if (!IsCurrentEntryLoad(loadGeneration, requestedEntryId)) return;
                     if (detectedAccount != null)
                     {
                         _accountAllowsSavings = detectedAccount.SavingsPlanExpectation != SavingsPlanExpectation.None;
                         _accountAllowsSecurity = detectedAccount.SecurityProcessingEnabled;
                     }
                     var linkedPlanIds = await ApiClient.GetSavingsPlanLinksAsync(acctId, CancellationToken.None);
+                    if (!IsCurrentEntryLoad(loadGeneration, requestedEntryId)) return;
                     _accountLinkedToSavingsPlan = linkedPlanIds is { Count: > 0 };
                 }
             }
@@ -376,9 +411,14 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
                 try
                 {
                     var sp = await ApiClient.SavingsPlans_GetAsync(Entry.SavingsPlanId.Value, CancellationToken.None);
+                    if (!IsCurrentEntryLoad(loadGeneration, requestedEntryId)) return;
                     _savingsPlanName = sp?.Name ?? string.Empty;
                 }
-                catch { _savingsPlanName = string.Empty; }
+                catch
+                {
+                    if (!IsCurrentEntryLoad(loadGeneration, requestedEntryId)) return;
+                    _savingsPlanName = string.Empty;
+                }
             }
 
             if (Entry.SecurityId.HasValue)
@@ -386,10 +426,17 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
                 try
                 {
                     var sx = await ApiClient.Securities_GetAsync(Entry.SecurityId.Value, CancellationToken.None);
+                    if (!IsCurrentEntryLoad(loadGeneration, requestedEntryId)) return;
                     _securityName = sx?.Name ?? string.Empty;
                 }
-                catch { _securityName = string.Empty; }
+                catch
+                {
+                    if (!IsCurrentEntryLoad(loadGeneration, requestedEntryId)) return;
+                    _securityName = string.Empty;
+                }
             }
+
+            if (!IsCurrentEntryLoad(loadGeneration, requestedEntryId)) return;
 
             // Build card fields: many are editable/lookups and will be persisted by SaveAsync
             var fields = BuildFields();
@@ -399,14 +446,22 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
         }
         catch (Exception ex)
         {
-            SetError(null, ex.Message);
+            if (!IsCurrentEntryLoad(loadGeneration, requestedEntryId)) return;
+            SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? ex.Message);
             CardRecord = new CardRecord(new List<CardField>());
         }
         finally
         {
-            Loading = false; RaiseStateChanged();
+            if (IsCurrentEntryLoad(loadGeneration, requestedEntryId))
+            {
+                Loading = false;
+            }
+            RaiseStateChanged();
         }
     }
+
+    private bool IsCurrentEntryLoad(long loadGeneration, Guid requestedEntryId)
+        => loadGeneration == Interlocked.Read(ref _loadGeneration) && EntryId == requestedEntryId;
 
     /// <summary>
     /// Saves pending changes for the current entry. Supports both creation of new entries and updating existing entries.
@@ -908,21 +963,93 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
     /// <returns>A <see cref="DraftValidationResultDto"/> when validation could be performed; otherwise <c>null</c>.</returns>
     public async Task<DraftValidationResultDto?> ValidateAsync()
     {
-        if (EntryId == Guid.Empty || DraftId == Guid.Empty) return null;
+        if (EntryId == Guid.Empty || DraftId == Guid.Empty || Entry == null) return null;
+        if (Interlocked.CompareExchange(ref _entryOperationInProgress, (int)EntryOperationKind.Validation, (int)EntryOperationKind.None) != (int)EntryOperationKind.None) return null;
+        var requestEntryId = EntryId;
+        var requestDraftId = DraftId;
+        RaiseUiActionRequested("ClearEmbeddedPanel");
         Loading = true; SetError(null, null); RaiseStateChanged();
         try
         {
-            var res = await ApiClient.StatementDrafts_ValidateEntryAsync(DraftId, EntryId, CancellationToken.None);
+            var res = await ApiClient.StatementDrafts_ValidateEntryAsync(requestDraftId, requestEntryId, CancellationToken.None);
+            if (EntryId != requestEntryId)
+            {
+                return res;
+            }
+            if (res == null)
+            {
+                SetError(ApiClient.LastErrorCode, ApiClient.LastError ?? Localizer?["Error_Unhandled"]?.Value);
+                return null;
+            }
+
+            ShowValidationResultPanel(res, allowProceed: false, requestEntryId);
             return res;
         }
         catch (Exception ex)
         {
-            SetError(null, ex.Message);
+            if (EntryId == requestEntryId)
+            {
+                SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? ex.Message);
+            }
             return null;
         }
         finally
         {
-            Loading = false; RaiseStateChanged();
+            Interlocked.Exchange(ref _entryOperationInProgress, (int)EntryOperationKind.None);
+            if (EntryId == requestEntryId)
+            {
+                Loading = false;
+            }
+            RaiseStateChanged();
+        }
+    }
+
+    private void ShowValidationResultPanel(DraftValidationResultDto validationResult, bool allowProceed, Guid requestEntryId)
+    {
+        if (EntryId != requestEntryId)
+        {
+            return;
+        }
+
+        var hasErrors = validationResult.Messages.Any(m => string.Equals(m.Severity, "Error", StringComparison.OrdinalIgnoreCase));
+        var parameters = new Dictionary<string, object?>
+        {
+            ["ValidationResult"] = validationResult,
+            ["AllowProceed"] = allowProceed && !hasErrors,
+            ["ShowEntryMessages"] = true
+        };
+        var spec = new BaseViewModel.EmbeddedPanelSpec(typeof(FinanceManager.Web.Components.Shared.ValidationResultPanel), parameters, EmbeddedPanelPosition.AfterRibbon, true);
+        _validationPanelEntryId = requestEntryId;
+        RaiseUiEmbeddedPanelRequested(spec);
+    }
+
+    /// <summary>
+    /// Handles completion of the embedded validation panel. A confirmed warning-only result retries
+    /// the entry booking with warnings forced; the base implementation remains active for page-level observers.
+    /// </summary>
+    /// <param name="payloadObject">Optional payload provided by the embedded panel.</param>
+    public override void EmbeddedPanelFinished(object? payloadObject)
+    {
+        base.EmbeddedPanelFinished(payloadObject);
+        var confirm = false;
+        if (payloadObject is System.Collections.IDictionary dictionary)
+        {
+            confirm = dictionary.Contains("Confirm") && dictionary["Confirm"] is bool dictionaryConfirm && dictionaryConfirm;
+        }
+        else
+        {
+            var property = payloadObject?.GetType().GetProperty("Confirm");
+            if (property?.PropertyType == typeof(bool))
+            {
+                confirm = (bool)(property.GetValue(payloadObject) ?? false);
+            }
+        }
+
+        var validationPanelEntryId = _validationPanelEntryId;
+        _validationPanelEntryId = null;
+        if (confirm && validationPanelEntryId.HasValue && validationPanelEntryId.Value == EntryId)
+        {
+            _ = BookEntryAsync(forceWarnings: true);
         }
     }
 
@@ -935,51 +1062,83 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
     public async Task<BookingResult?> BookEntryAsync(bool forceWarnings = false)
     {
         if (EntryId == Guid.Empty || DraftId == Guid.Empty) return null;
-        Loading = true; SetError(null, null); RaiseStateChanged();
+        if (_bookingAlreadyProcessed
+            || Entry?.Status == StatementDraftEntryStatus.AlreadyBooked
+            || Entry?.IsAnnounced == true
+            || Entry?.Status == StatementDraftEntryStatus.Announced) return null;
+        if (Interlocked.CompareExchange(ref _entryOperationInProgress, (int)EntryOperationKind.Booking, (int)EntryOperationKind.None) != (int)EntryOperationKind.None) return null;
+        var requestEntryId = EntryId;
+
         try
         {
-            var res = await ApiClient.StatementDrafts_BookEntryAsync(DraftId, EntryId, forceWarnings, CancellationToken.None);
-
-            // If booking succeeded (and wasn't withheld due to warnings), navigate to next/previous entry.
-            // Use neighbor information from the currently loaded entry detail (_entryDetail) which was populated when the entry was loaded.
-            if (res != null && res.Success && !res.HasWarnings)
+            RaiseStateChanged();
+            RaiseUiActionRequested("ClearEmbeddedPanel");
+            Loading = true; SetError(null, null); RaiseStateChanged();
+            try
             {
-                try
+                var res = await ApiClient.StatementDrafts_BookEntryAsync(DraftId, requestEntryId, forceWarnings, CancellationToken.None);
+                if (EntryId != requestEntryId)
                 {
-                    // Prefer next open entry if present, then next entry, otherwise fall back to previous entry.
-                    var nextId = _entryDetail?.NextOpenEntryId ?? _entryDetail?.NextEntryId;
-                    if (nextId.HasValue && nextId != Guid.Empty)
-                    {
-                        // Load next entry
-                        await LoadAsync(nextId.Value);
-                    }
-                    else if (_entryDetail?.PrevEntryId.HasValue == true && _entryDetail.PrevEntryId != Guid.Empty)
-                    {
-                        // No next -> load previous (now last in list)
-                        await LoadAsync(_entryDetail.PrevEntryId.Value);
-                    }
-                    else
-                    {
-                        // No neighbors: navigate back to parent draft card
-                        RaiseUiActionRequested("Back", $"card,{DraftId}");
-                    }
+                    return res;
                 }
-                catch
+                if (res is { Success: false })
                 {
-                    // Ignore navigation/load failures; return result to caller
+                    ShowValidationResultPanel(res.Validation, allowProceed: true, requestEntryId);
                 }
-            }
 
-            return res;
-        }
-        catch (Exception ex)
-        {
-            SetError(null, ex.Message);
-            return null;
+                // If booking succeeded (and wasn't withheld due to warnings), navigate to next/previous entry.
+                // Use neighbor information from the currently loaded entry detail (_entryDetail) which was populated when the entry was loaded.
+                if (res != null && res.Success && !res.HasWarnings)
+                {
+                    try
+                    {
+                        // Prefer next open entry if present, then next entry, otherwise fall back to previous entry.
+                        var nextId = _entryDetail?.NextOpenEntryId ?? _entryDetail?.NextEntryId;
+                        if (nextId.HasValue && nextId != Guid.Empty)
+                        {
+                            // Load next entry
+                            await LoadAsync(nextId.Value);
+                        }
+                        else if (_entryDetail?.PrevEntryId.HasValue == true && _entryDetail.PrevEntryId != Guid.Empty)
+                        {
+                            // No next -> load previous (now last in list)
+                            await LoadAsync(_entryDetail.PrevEntryId.Value);
+                        }
+                        else
+                        {
+                            // No neighbors: navigate back to parent draft card
+                            RaiseUiActionRequested("Back", $"card,{DraftId}");
+                        }
+                    }
+                    catch
+                    {
+                        // Ignore navigation/load failures; return result to caller
+                    }
+                }
+
+                return res;
+            }
+            catch (Exception ex)
+            {
+                if (EntryId == requestEntryId)
+                {
+                    if (string.Equals(ApiClient.LastErrorCode, "BOOKING_ALREADY_PROCESSED", StringComparison.Ordinal))
+                    {
+                        _bookingAlreadyProcessed = true;
+                    }
+                    SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? ex.Message);
+                }
+                return null;
+            }
         }
         finally
         {
-            Loading = false; RaiseStateChanged();
+            if (EntryId == requestEntryId)
+            {
+                Loading = false;
+            }
+            Interlocked.Exchange(ref _entryOperationInProgress, (int)EntryOperationKind.None);
+            RaiseStateChanged();
         }
     }
 
@@ -1001,11 +1160,36 @@ public sealed class StatementDraftEntryCardViewModel : BaseCardViewModel<(string
         };
         tabs.Add(new UiRibbonTab(localizer["Ribbon_Group_Navigation"].Value, navItems));
 
+        var bookingInProgress = _entryOperationInProgress == (int)EntryOperationKind.Booking;
+        var entryOperationInProgress = _entryOperationInProgress != (int)EntryOperationKind.None;
+        var entryAlreadyProcessed = _bookingAlreadyProcessed || Entry?.Status == StatementDraftEntryStatus.AlreadyBooked;
+        var entryAnnounced = Entry?.IsAnnounced == true || Entry?.Status == StatementDraftEntryStatus.Announced;
+        var containingDraftIsSplitChild = _entryDetail?.IsSplitDraft == true;
+        var bookEntryDisabled = Entry == null || entryOperationInProgress || entryAlreadyProcessed || entryAnnounced || containingDraftIsSplitChild;
+        var bookEntryLabel = localizer[bookingInProgress ? "Ribbon_Book_InProgress" : "Ribbon_Book"].Value;
+        var bookEntryIcon = bookingInProgress ? "<svg class='spin'><use href='icons/sprite.svg#spinner'/></svg>" : "<svg><use href='icons/sprite.svg#postings'/></svg>";
+        string? bookEntryTooltip = null;
+        if (bookingInProgress)
+        {
+            bookEntryTooltip = localizer["Ribbon_Book_Tooltip_InProgress"].Value;
+        }
+        else if (entryAlreadyProcessed)
+        {
+            bookEntryTooltip = localizer["Ribbon_Book_Tooltip_AlreadyProcessed"].Value;
+        }
+        else if (entryAnnounced)
+        {
+            bookEntryTooltip = localizer["Ribbon_Book_Tooltip_Announced"].Value;
+        }
+        else if (containingDraftIsSplitChild)
+        {
+            bookEntryTooltip = localizer["Ribbon_Book_Tooltip_SplitChild"].Value;
+        }
         var actions = new List<UiRibbonAction>
         {
             new UiRibbonAction("Save", localizer["Ribbon_Save"].Value, "<svg><use href='icons/sprite.svg#save'/></svg>", UiRibbonItemSize.Small, (Entry == null && EntryId != Guid.Empty), null, new Func<Task>(async () => { await SaveAsync(); })) { MobileShortcut = true },
-            new UiRibbonAction("Validate", localizer["Ribbon_Validate"].Value, "<svg><use href='icons/sprite.svg#check'/></svg>", UiRibbonItemSize.Small, Entry == null, null, new Func<Task>(async () => { await ValidateAsync(); })),
-            new UiRibbonAction("BookEntry", localizer["Ribbon_Book"].Value, "<svg><use href='icons/sprite.svg#postings'/></svg>", UiRibbonItemSize.Small, Entry == null, null, new Func<Task>(async () => { await BookEntryAsync(false); }))
+            new UiRibbonAction("Validate", localizer["Ribbon_Validate"].Value, "<svg><use href='icons/sprite.svg#check'/></svg>", UiRibbonItemSize.Small, Entry == null || entryOperationInProgress, null, new Func<Task>(async () => { await ValidateAsync(); })),
+            new UiRibbonAction("BookEntry", bookEntryLabel, bookEntryIcon, UiRibbonItemSize.Small, bookEntryDisabled, bookEntryTooltip, new Func<Task>(async () => { await BookEntryAsync(false); }))
         };
         tabs.Add(new UiRibbonTab(localizer["Ribbon_Group_Actions"].Value, actions));
 

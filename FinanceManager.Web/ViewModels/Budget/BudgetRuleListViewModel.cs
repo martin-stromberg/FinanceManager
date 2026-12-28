@@ -69,7 +69,8 @@ public sealed class BudgetRuleListViewModel : BaseListViewModel<BudgetRuleListIt
     /// Loads the list content.
     /// </summary>
     /// <param name="resetPaging">Ignored for this embedded list (no paging).</param>
-    protected override async Task LoadPageAsync(bool resetPaging)
+    /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
         // No paging for embedded list right now.
         CanLoadMore = false;
@@ -93,6 +94,11 @@ public sealed class BudgetRuleListViewModel : BaseListViewModel<BudgetRuleListIt
                 list = await _api.Budgets_ListRulesByCategoryAsync(BudgetCategoryId.GetValueOrDefault());
             }
 
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             Items.Clear();
 
             foreach (var r in list ?? Array.Empty<BudgetRuleDto>())
@@ -108,6 +114,11 @@ public sealed class BudgetRuleListViewModel : BaseListViewModel<BudgetRuleListIt
         }
         catch (Exception ex)
         {
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             SetError(_api.LastErrorCode ?? null, _api.LastError ?? ex.Message);
         }
         finally

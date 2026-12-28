@@ -11,12 +11,12 @@ Issue: `#745`
 - [x] Anforderung
 - [x] Bestandsaufnahme
 - [x] Projektplan
-- [ ] Offene Punkte
-- [ ] Planprüfung
-- [ ] Planungscommit
-- [ ] Entwicklungsschritte-Tracking
+- [x] Offene Punkte
+- [x] Planprüfung
+- [x] Planungscommit
+- [x] Entwicklungsschritte-Tracking
 - [x] Integrationsziel/Upstream-Abgleich
-- [ ] Verifikationsregister
+- [x] Verifikationsregister
 - [ ] Entwicklungsschleife
 - [ ] Projektarchiv
 - [ ] Aufräumen
@@ -47,3 +47,7 @@ Issue: `#745`
 - 2026-12-26: Entwicklungsschritt 1 im zweiten Abnahmedurchlauf vollständig erfüllt, in den Projekt-Basisbranch gemergt und Schritt-Branch gelöscht. Integrationsbuild `dotnet build FinanceManager.sln --no-restore`: Exit 0, 0 Fehler, 150 Warnungen.
 
 - 2026-12-26: Entwicklungsschritt 2 als nächster abhängigkeitsfreier Schritt auf `In Arbeit` gesetzt; Schritt-Branch wird vorbereitet.
+- 2026-12-28: Entwicklungsschritt 2 lifecycle-seitig abgeschlossen; Abschlusscommit `5d870002` auf dem Schritt-Branch. Der erste unabhängige Abnahmelauf wurde wegen ausbleibenden Artefaktfortschritts als gestört eingestuft; ein frischer Ersatzlauf erstellte `acceptance-schritt-2.md` mit Status `Anforderung erfüllt – externe Verifikation ausstehend`; der verspätet zurückgekehrte Erstlauf lieferte anschließend eine breitere eigene Nachweislage mit demselben Status und wurde dokumentiert abgeglichen.
+
+- 2026-12-28: Projektleiter-Entscheidung zur Fortsetzung trotz ausstehender Verifikation: Alle vier lokal prüfbaren Schritt-2-Akzeptanzkriterien sind erfüllt; die einzige benannte externe Verifikation ist das CI-Coverage-Gate beim ersten Push/PR. Sie war bereits als `offen` in `pending-verification.md` registriert und bleibt ausdrücklich unbewiesen. Daher wird Schritt 2 mit `Verifikation=ausstehend` integriert, ohne dies als abgeschlossene Verifikation darzustellen.
+- 2026-12-28: Abgleich der beiden Abnahmeläufe abgeschlossen: Ersatzlauf und verspäteter Erstlauf kommen für HEAD `5d870002` zum selben Status. Die Endfassung von `acceptance-schritt-2.md` nutzt den breiteren eigenen Nachweisumfang des Erstlaufs und dokumentiert die Projektleiter-Entscheidung zum UI-/Listen-Härtungsumfang transparent im Bericht.

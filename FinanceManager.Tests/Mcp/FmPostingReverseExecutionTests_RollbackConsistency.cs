@@ -157,7 +157,7 @@ public sealed class FmPostingReverseExecutionTests_RollbackConsistency
             Assert.Equal(winnerMarker, original.ReversedByPostingId);
 
             // No reversal statement draft of the failed operation may exist.
-            var draftCount = await verifyDb.StatementDrafts.CountAsync(d => d.OriginalFileName.StartsWith("REVERSAL_"), ct);
+            var draftCount = await verifyDb.StatementDrafts.CountAsync(ct);
             Assert.Equal(0, draftCount);
 
             // The request itself reached its classified terminal failure state.
@@ -286,7 +286,7 @@ public sealed class FmPostingReverseExecutionTests_RollbackConsistency
             Assert.Equal(2, originals.Count);
             Assert.All(originals, posting => Assert.Null(posting.ReversedByPostingId));
 
-            var draftCount = await verifyDb.StatementDrafts.CountAsync(d => d.OriginalFileName.StartsWith("REVERSAL_"), ct);
+            var draftCount = await verifyDb.StatementDrafts.CountAsync(ct);
             Assert.Equal(0, draftCount);
 
             var reloaded = await verifyDb.AiActionRequests.AsNoTracking().FirstAsync(r => r.Id == request.Id, ct);

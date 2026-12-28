@@ -1,10 +1,12 @@
 using System.Data.Common;
 using FinanceManager.Application.Aggregates;
+using FinanceManager.Application.Exceptions;
 using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Postings;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Postings;
 using FinanceManager.Shared.Dtos.Postings;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -104,6 +106,121 @@ public sealed class PostingReversalServiceTests_Concurrency
             if (File.Exists(path))
             {
                 File.Delete(path);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A real externally held SQLite write lock blocks the reversal at <c>BEGIN IMMEDIATE</c> after the
+    /// pre-transaction validation reads. The failure is retryable, leaves no partial reversal and the same
+    /// service context can execute the operation after the lock is released.
+    /// </summary>
+    [Fact]
+    public async Task ReversePostingAsync_ShouldThrowRetryableConcurrencyConflict_WhenTransactionBeginIsLocked()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), $"posting-reversal-begin-lock-{Guid.NewGuid():N}.db");
+        var connectionString = $"Data Source={dbPath};Pooling=False;Default Timeout=1";
+        try
+        {
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(connectionString)
+                .Options;
+            Guid postingId;
+            await using (var seedDb = new AppDbContext(options))
+            {
+                await seedDb.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+                var account = new Account(OwnerId, AccountType.Giro, "Begin Lock Account", null, Guid.NewGuid());
+                seedDb.Accounts.Add(account);
+                var posting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
+                    new DateTime(2025, 1, 15), 100m, "Begin lock reversal", null, null, null);
+                posting.SetGroup(Guid.NewGuid());
+                seedDb.Postings.Add(posting);
+                await seedDb.SaveChangesAsync(TestContext.Current.CancellationToken);
+                postingId = posting.Id;
+            }
+
+            await using var serviceDb = new AppDbContext(options);
+            var service = CreateService(serviceDb, Mock.Of<IPostingAggregateService>());
+            await using (await SqliteWriteLock.AcquireAsync(dbPath, TestContext.Current.CancellationToken))
+            {
+                var ex = await Assert.ThrowsAsync<DatabaseConcurrencyConflictException>(() =>
+                    service.ReversePostingAsync(postingId, OwnerId, TestContext.Current.CancellationToken));
+                Assert.IsType<SqliteException>(ex.InnerException);
+                Assert.Equal(0, await serviceDb.Postings.CountAsync(p => p.ReversalForPostingId == postingId, TestContext.Current.CancellationToken));
+            }
+
+            var retryResult = await service.ReversePostingAsync(postingId, OwnerId, TestContext.Current.CancellationToken);
+            Assert.Contains(postingId, retryResult.ReversedPostingIds);
+            Assert.Equal(1, await serviceDb.Postings.CountAsync(p => p.ReversalForPostingId == postingId, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            foreach (var path in new[] { dbPath, $"{dbPath}-wal", $"{dbPath}-shm" })
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Commit-time SQLITE_BUSY is simulated because a competing writer cannot take the database lock after
+    /// this transaction's own <c>BEGIN IMMEDIATE</c>. The provider-shaped failure proves that rollback and
+    /// tracker restoration still make the same operation retryable.
+    /// </summary>
+    [Fact]
+    public async Task ReversePostingAsync_ShouldThrowRetryableConcurrencyConflict_WhenCommitEncountersLockContention()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), $"posting-reversal-commit-lock-{Guid.NewGuid():N}.db");
+        var connectionString = $"Data Source={dbPath};Pooling=False;Default Timeout=1";
+        try
+        {
+            var plainOptions = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(connectionString)
+                .Options;
+            Guid postingId;
+            await using (var seedDb = new AppDbContext(plainOptions))
+            {
+                await seedDb.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+                var account = new Account(OwnerId, AccountType.Giro, "Commit Lock Account", null, Guid.NewGuid());
+                seedDb.Accounts.Add(account);
+                var posting = new Posting(Guid.NewGuid(), PostingKind.Bank, account.Id, null, null, null,
+                    new DateTime(2025, 1, 15), 100m, "Commit lock reversal", null, null, null);
+                posting.SetGroup(Guid.NewGuid());
+                seedDb.Postings.Add(posting);
+                await seedDb.SaveChangesAsync(TestContext.Current.CancellationToken);
+                postingId = posting.Id;
+            }
+
+            var commitInterceptor = new SimulatedSqliteBusyCommitInterceptor(commitNumberToFail: 1);
+            var serviceOptions = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(connectionString)
+                .AddInterceptors(commitInterceptor)
+                .Options;
+            await using var serviceDb = new AppDbContext(serviceOptions);
+            var service = CreateService(serviceDb, Mock.Of<IPostingAggregateService>());
+
+            var ex = await Assert.ThrowsAsync<DatabaseConcurrencyConflictException>(() =>
+                service.ReversePostingAsync(postingId, OwnerId, TestContext.Current.CancellationToken));
+
+            Assert.True(commitInterceptor.Fired);
+            Assert.IsType<SqliteException>(ex.InnerException);
+            Assert.Equal(0, await serviceDb.Postings.CountAsync(p => p.ReversalForPostingId == postingId, TestContext.Current.CancellationToken));
+
+            var retryResult = await service.ReversePostingAsync(postingId, OwnerId, TestContext.Current.CancellationToken);
+            Assert.Contains(postingId, retryResult.ReversedPostingIds);
+            Assert.Equal(1, await serviceDb.Postings.CountAsync(p => p.ReversalForPostingId == postingId, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            foreach (var path in new[] { dbPath, $"{dbPath}-wal", $"{dbPath}-shm" })
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
             }
         }
     }

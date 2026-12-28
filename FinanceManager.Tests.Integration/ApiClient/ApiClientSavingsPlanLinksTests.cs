@@ -167,9 +167,69 @@ public class ApiClientSavingsPlanLinksTests : IClassFixture<TestWebApplicationFa
         Assert.True((await api.SavingsPlans_AddAccountLinkAsync(plan.Id, account.Id, TestContext.Current.CancellationToken)));
         // duplicate link rejected
         Assert.False((await api.SavingsPlans_AddAccountLinkAsync(plan.Id, account.Id, TestContext.Current.CancellationToken)));
+        Assert.Equal("Err_Link_Duplicate", api.LastErrorCode);
         Assert.False(string.IsNullOrEmpty(api.LastError));
+        Assert.DoesNotContain("\"code\"", api.LastError, StringComparison.Ordinal);
 
         // removing a non-existing link yields false
         Assert.False((await api.SavingsPlans_RemoveAccountLinkAsync(plan.Id, Guid.NewGuid(), TestContext.Current.CancellationToken)));
     }
+    /// <summary>
+    /// A server-rejected actual-balance report exposes the machine-readable domain error code
+    /// without leaking the raw ProblemDetails JSON payload as the user-facing error text.
+    /// </summary>
+    [Fact]
+    public async Task SavingsPlans_ReportActualBalanceAsync_ShouldExposeStructuredError_WhenPlanHasLinkedAccount()
+    {
+        // Arrange
+        var api = CreateClient();
+        await EnsureAuthenticatedAsync(api);
+        var ct = TestContext.Current.CancellationToken;
+        var plan = await api.SavingsPlans_CreateAsync(
+            new FinanceManager.Shared.Dtos.SavingsPlans.SavingsPlanCreateRequest("Plan", FinanceManager.Shared.Dtos.SavingsPlans.SavingsPlanType.Open, null, null, null, null, null),
+            ct);
+        var account = await api.CreateAccountAsync(
+            new AccountCreateRequest("Vertragskonto", AccountType.Savings, null, null, "Bank", null, SavingsPlanExpectation.None),
+            ct);
+        Assert.True(await api.SavingsPlans_AddAccountLinkAsync(plan.Id, account.Id, ct));
+
+        // Act
+        var rejected = await api.SavingsPlans_ReportActualBalanceAsync(
+            plan.Id,
+            new FinanceManager.Shared.Dtos.SavingsPlans.SavingsPlanActualReportRequest(50m),
+            ct);
+
+        // Assert
+        Assert.Null(rejected);
+        Assert.Equal("Err_ActualReport_NotAllowed", api.LastErrorCode);
+        Assert.False(string.IsNullOrWhiteSpace(api.LastError));
+        Assert.DoesNotContain("\"code\"", api.LastError, StringComparison.Ordinal);
+        Assert.DoesNotContain("traceId", api.LastError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A missing plan on the actual-balance report endpoint is read through the same structured
+    /// error extraction as domain rejections instead of surfacing the response body as raw JSON.
+    /// </summary>
+    [Fact]
+    public async Task SavingsPlans_ReportActualBalanceAsync_ShouldExposeStructuredError_WhenPlanIsMissing()
+    {
+        // Arrange
+        var api = CreateClient();
+        await EnsureAuthenticatedAsync(api);
+
+        // Act
+        var rejected = await api.SavingsPlans_ReportActualBalanceAsync(
+            Guid.NewGuid(),
+            new FinanceManager.Shared.Dtos.SavingsPlans.SavingsPlanActualReportRequest(50m),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Null(rejected);
+        Assert.Equal("Err_Invalid_id", api.LastErrorCode);
+        Assert.False(string.IsNullOrWhiteSpace(api.LastError));
+        Assert.DoesNotContain("\"code\"", api.LastError, StringComparison.Ordinal);
+        Assert.DoesNotContain("traceId", api.LastError, StringComparison.Ordinal);
+    }
+
 }

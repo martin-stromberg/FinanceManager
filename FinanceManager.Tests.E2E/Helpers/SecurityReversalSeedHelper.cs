@@ -3,6 +3,7 @@ using FinanceManager.Domain.Contacts;
 using FinanceManager.Domain.Postings;
 using FinanceManager.Domain.Securities;
 using FinanceManager.Infrastructure;
+using FinanceManager.Infrastructure.Aggregates;
 using FinanceManager.Shared.Dtos.Postings;
 using FinanceManager.Shared.Dtos.Securities;
 using Microsoft.EntityFrameworkCore;
@@ -94,6 +95,13 @@ public sealed class SecurityReversalSeedHelper
             date, -20m, "Kapitalertragsteuer", null, null, SecurityPostingSubType.Tax);
         taxPosting.SetGroup(groupId);
         db.Postings.AddRange(bankPosting, securityPosting, feePosting, taxPosting);
+
+        account.AdjustBalance(bankPosting.Amount);
+        var aggregateService = new PostingAggregateService(db);
+        await aggregateService.UpsertForPostingAsync(bankPosting, CancellationToken.None);
+        await aggregateService.UpsertForPostingAsync(securityPosting, CancellationToken.None);
+        await aggregateService.UpsertForPostingAsync(feePosting, CancellationToken.None);
+        await aggregateService.UpsertForPostingAsync(taxPosting, CancellationToken.None);
 
         await db.SaveChangesAsync();
 
@@ -280,6 +288,11 @@ public sealed class SecurityReversalSeedHelper
             bookingDate, amount, "Preliminary ETF Kauf", null, null, SecurityPostingSubType.Buy, quantity);
         buyPosting.SetGroup(groupId).SetIsPreliminary(true);
         db.Postings.AddRange(bankPosting, buyPosting);
+
+        account.AdjustBalance(bankPosting.Amount);
+        var aggregateService = new PostingAggregateService(db);
+        await aggregateService.UpsertForPostingAsync(bankPosting, CancellationToken.None);
+        await aggregateService.UpsertForPostingAsync(buyPosting, CancellationToken.None);
 
         await db.SaveChangesAsync();
 

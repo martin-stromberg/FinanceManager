@@ -47,30 +47,40 @@ public sealed class SavingsPlansListViewModel : BaseListViewModel<SavingsPlanLis
     /// This method is invoked by the list lifecycle; when <paramref name="resetPaging"/> is true the paging state is reset.
     /// </summary>
     /// <param name="resetPaging">When true reset the paging state and clear previously loaded items.</param>
+    /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
     /// <returns>A task that completes when the page has been loaded and records were built.</returns>
     /// <exception cref="Exception">Propagates unexpected exceptions thrown by the API client.</exception>
-    protected override async Task LoadPageAsync(bool resetPaging)
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
+        List<SavingsPlanListItem> items;
         try
         {
             if (resetPaging) { _skip = 0; }
             var list = await _api.SavingsPlans_ListAsync(OnlyActive, CancellationToken.None);
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
 
             // load categories to map names
-            var categories = (await _api.SavingsPlanCategories_ListAsync(CancellationToken.None)).ToDictionary(c => c.Id, c => c.Name ?? string.Empty);
+            var categoryList = await _api.SavingsPlanCategories_ListAsync(CancellationToken.None);
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
+            var categories = categoryList.ToDictionary(c => c.Id, c => c.Name ?? string.Empty);
 
             // apply search + date range filters before projecting items so the analysis calls (N+1)
             // and the caches below only run for visible plans
             list = list.Where(p => MatchesSearch(p, categories) && MatchesRange(p)).ToList();
 
-            // capture interval + type info for later rendering
-            _intervalByPlan.Clear();
-            _typeByPlan.Clear();
-
-            var items = list.Select(p =>
+            var intervalByPlan = new Dictionary<Guid, SavingsPlanInterval?>();
+            var typeByPlan = new Dictionary<Guid, SavingsPlanType>();
+            items = list.Select(p =>
             {
-                _intervalByPlan[p.Id] = p.Interval;
-                _typeByPlan[p.Id] = p.Type;
+                intervalByPlan[p.Id] = p.Interval;
+                typeByPlan[p.Id] = p.Type;
                 return new SavingsPlanListItem(
                     p.Id,
                     p.Name ?? string.Empty,
@@ -78,38 +88,78 @@ public sealed class SavingsPlansListViewModel : BaseListViewModel<SavingsPlanLis
                     p.CategoryId.HasValue && categories.TryGetValue(p.CategoryId.Value, out var catName) ? catName : null,
                     p.SymbolAttachmentId
                 );
-            });
+            }).ToList();
+
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
+            // capture interval + type info for later rendering
+            _intervalByPlan.Clear();
+            foreach (var pair in intervalByPlan)
+            {
+                _intervalByPlan[pair.Key] = pair.Value;
+            }
+            _typeByPlan.Clear();
+            foreach (var pair in typeByPlan)
+            {
+                _typeByPlan[pair.Key] = pair.Value;
+            }
 
             if (resetPaging) Items.Clear();
             Items.AddRange(items);
 
             _skip += PageSize;
             CanLoadMore = false; // API returns full list for now
+
+            _displaySymbolByPlan.Clear();
+            foreach (var it in Items)
+            {
+                _displaySymbolByPlan[it.Id] = it.SymbolId;
+            }
         }
-        catch
+        catch (Exception ex)
         {
-            Items.Clear();
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             CanLoadMore = false;
+            SetError(_api.LastErrorCode ?? "Error_Unhandled", _api.LastError ?? ex.Message);
+            return;
         }
 
-        _displaySymbolByPlan.Clear();
-        foreach (var it in Items)
-        {
-            _displaySymbolByPlan[it.Id] = it.SymbolId;
-        }
-
-        // load analyses in parallel (best-effort)
-        _analysisByPlan.Clear();
-        var analysisTasks = Items.Select(async i =>
+        // load analyses in parallel (best-effort); results are buffered locally so a superseded load
+        // cannot overwrite the caches of a newer list load
+        var itemsSnapshot = Items.ToList();
+        var analysisTasks = itemsSnapshot.Select(async i =>
         {
             try
             {
                 var dto = await _api.SavingsPlans_AnalyzeAsync(i.Id, CancellationToken.None);
-                if (dto != null) _analysisByPlan[i.Id] = dto;
+                return (i.Id, Dto: dto);
             }
-            catch { }
+            catch
+            {
+                return (i.Id, Dto: (SavingsPlanAnalysisDto?)null);
+            }
         }).ToList();
-        try { await Task.WhenAll(analysisTasks); } catch { }
+        var analyses = await Task.WhenAll(analysisTasks);
+        if (!IsCurrentLoadGeneration(loadGeneration))
+        {
+            return;
+        }
+
+        _analysisByPlan.Clear();
+        foreach (var (id, dto) in analyses)
+        {
+            if (dto != null)
+            {
+                _analysisByPlan[id] = dto;
+            }
+        }
 
         // build visual records
         BuildRecords();

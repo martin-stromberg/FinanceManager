@@ -22,6 +22,7 @@ using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using System.Globalization;
 using System.Text;
 using FinanceManager.Tests.TestHelpers;
 
@@ -56,7 +57,7 @@ public sealed class StatementDraftsControllerTests
         services.AddScoped<IAttachmentService, AttachmentService>();
         services.AddSingleton(db);
         services.AddLogging();
-        services.AddLocalization();
+        services.AddLocalization(options => options.ResourcesPath = "Resources");
         services.AddScoped<IStatementFileParser, ING_CSV_StatementFileParser>();
         services.AddScoped<IStatementFileParser, ING_PDF_StatementFileParser>();
         services.AddScoped<IStatementFileParser, Barclays_PDF_StatementFileParser>();
@@ -223,6 +224,33 @@ public sealed class StatementDraftsControllerTests
     }
 
     /// <summary>
+    /// The entry-detail response marks entries whose containing draft is assigned as another entry's split,
+    /// so the card can disable direct booking with an explanation.
+    /// </summary>
+    [Fact]
+    public async Task GetEntryAsync_ShouldReturnIsSplitDraft_WhenContainingDraftIsAssignedAsSplit()
+    {
+        var (controller, db, user) = Create();
+        var parent = new FinanceManager.Domain.Statements.StatementDraft(user, "parent.csv", null, null);
+        var child = new FinanceManager.Domain.Statements.StatementDraft(user, "child.csv", null, null);
+        db.StatementDrafts.AddRange(parent, child);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var parentEntry = parent.AddEntry(DateTime.Today, 30m, "Split Root", null, DateTime.Today, "EUR", null, false);
+        var childEntry = child.AddEntry(DateTime.Today, 30m, "Child", null, DateTime.Today, "EUR", null, false);
+        db.Entry(parentEntry).State = EntityState.Added;
+        db.Entry(childEntry).State = EntityState.Added;
+        parentEntry.AssignSplitDraft(child.Id);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var actionResult = await controller.GetEntryAsync(child.Id, childEntry.Id, CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(actionResult);
+        var dto = Assert.IsType<StatementDraftEntryDetailDto>(ok.Value);
+        Assert.True(dto.IsSplitDraft);
+    }
+
+    /// <summary>
     /// Verifies the conflict problem contract for in-progress draft booking requests.
     /// </summary>
     [Fact]
@@ -318,6 +346,83 @@ public sealed class StatementDraftsControllerTests
         Assert.Equal("BOOKING_ALREADY_PROCESSED", problem.Extensions["code"]);
         Assert.Equal(false, problem.Extensions["retryable"]);
         Assert.Equal("trace-entry-already-booked", problem.Extensions["traceId"]);
+    }
+
+    /// <summary>
+    /// A direct booking attempt for a split child is an ordinary validation error with HTTP 400,
+    /// not a concurrency-style 409 problem response.
+    /// </summary>
+    [Fact]
+    public async Task BookAsync_ShouldReturnBadRequest_WhenSplitChildIsBookedDirectly()
+    {
+        var (controller, db, user) = Create();
+
+        var parentBank = new Contact(user, "Parent Bank", ContactType.Bank, null, null);
+        var cardBank = new Contact(user, "Card Bank", ContactType.Bank, null, null);
+        db.Contacts.AddRange(parentBank, cardBank);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var parentAccount = new Account(user, AccountType.Giro, "Giro", "DE00", parentBank.Id);
+        var creditAccount = new Account(user, AccountType.CreditCard, "Card", "DE01", cardBank.Id);
+        db.Accounts.AddRange(parentAccount, creditAccount);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var parent = new FinanceManager.Domain.Statements.StatementDraft(user, "parent.csv", null, null);
+        parent.SetDetectedAccount(parentAccount.Id);
+        var child = new FinanceManager.Domain.Statements.StatementDraft(user, "child.csv", null, null);
+        child.SetDetectedAccount(creditAccount.Id);
+        db.StatementDrafts.AddRange(parent, child);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var recipient = new Contact(user, "Recipient", ContactType.Person, null, null);
+        db.Contacts.Add(recipient);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var parentEntry = parent.AddEntry(DateTime.Today, 30m, "Split Root", null, DateTime.Today, "EUR", null, false);
+        var childEntry = child.AddEntry(DateTime.Today, 30m, "Child", recipient.Name, DateTime.Today, "EUR", null, false);
+        childEntry.MarkAccounted(recipient.Id);
+        db.Entry(parentEntry).State = EntityState.Added;
+        db.Entry(childEntry).State = EntityState.Added;
+        parentEntry.AssignSplitDraft(child.Id);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var actionResult = await controller.BookAsync(child.Id, false, CancellationToken.None);
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(actionResult);
+        var booking = Assert.IsType<BookingResult>(badRequest.Value);
+        Assert.Equal("BOOKING_SPLIT_CHILD_DIRECT", booking.ErrorCode);
+        Assert.False(booking.Success);
+        Assert.Contains(booking.Validation.Messages, m => m.Code == "BOOKING_SPLIT_CHILD_DIRECT" && m.Severity == "Error");
+    }
+
+
+    /// <summary>
+    /// A missing upload file is rejected with the real culture-specific controller resource instead of the
+    /// former untranslated fallback text.
+    /// </summary>
+    /// <param name="culture">The UI culture active during the upload.</param>
+    /// <param name="expectedMessage">The expected localized error message for that culture.</param>
+    [Theory]
+    [InlineData("de-DE", "Eine nicht leere Kontoauszugsdatei ist erforderlich.")]
+    [InlineData("en-US", "A non-empty statement file is required.")]
+    public async Task UploadAsync_MissingFile_ReturnsLocalizedInvalidFileError(string culture, string expectedMessage)
+    {
+        var previousCulture = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = new CultureInfo(culture);
+        try
+        {
+            var (controller, _, _) = Create();
+
+            var action = await controller.UploadAsync(null, CancellationToken.None);
+
+            var badRequest = Assert.IsType<BadRequestObjectResult>(action);
+            var error = Assert.IsType<ApiErrorDto>(badRequest.Value);
+            Assert.Equal("Err_Invalid_File", error.code);
+            Assert.Equal(expectedMessage, error.message);
+            Assert.NotEqual("File required", error.message);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
     }
 
     /// <summary>

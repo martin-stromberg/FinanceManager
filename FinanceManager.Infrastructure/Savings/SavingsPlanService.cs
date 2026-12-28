@@ -1,10 +1,15 @@
 using System.Linq;
 using FinanceManager.Application.Aggregates;
+using FinanceManager.Application.Exceptions;
 using FinanceManager.Application.Savings;
 using FinanceManager.Domain.Attachments;
 using FinanceManager.Domain.Postings;
 using FinanceManager.Domain.Savings;
+using FinanceManager.Infrastructure.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanceManager.Infrastructure.Savings;
 
@@ -13,15 +18,24 @@ namespace FinanceManager.Infrastructure.Savings;
 /// </summary>
 public sealed class SavingsPlanService : ISavingsPlanService
 {
+    private const string RollbackExceptionDataKey = "RollbackException";
+
     private readonly AppDbContext _db;
-    private readonly IPostingAggregateService? _aggregateService;
+    private readonly IPostingAggregateService _aggregateService;
+    private readonly ILogger<SavingsPlanService> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SavingsPlanService"/> class.
     /// </summary>
     /// <param name="db">The application's <see cref="AppDbContext"/> used to query and persist savings plans and related entities.</param>
-    /// <param name="aggregateService">Optional aggregate service used to feed posting aggregates when the service creates postings itself (actual-balance reports).</param>
-    public SavingsPlanService(AppDbContext db, IPostingAggregateService? aggregateService = null) { _db = db; _aggregateService = aggregateService; }
+    /// <param name="aggregateService">Aggregate service used to feed posting aggregates when the service creates postings itself (actual-balance reports).</param>
+    /// <param name="logger">Optional logger used for rollback cleanup diagnostics.</param>
+    public SavingsPlanService(AppDbContext db, IPostingAggregateService aggregateService, ILogger<SavingsPlanService>? logger = null)
+    {
+        _db = db ?? throw new ArgumentNullException(nameof(db));
+        _aggregateService = aggregateService ?? throw new ArgumentNullException(nameof(aggregateService));
+        _logger = logger ?? NullLogger<SavingsPlanService>.Instance;
+    }
 
     /// <summary>
     /// Lists savings plans for a user, optionally filtering to only active plans.
@@ -624,6 +638,85 @@ public sealed class SavingsPlanService : ISavingsPlanService
     /// <exception cref="InvalidOperationException">Thrown when the plan has linked accounts.</exception>
     public async Task<SavingsPlanActualReportResponse> ReportActualBalanceAsync(Guid id, Guid ownerUserId, decimal reportedBalance, CancellationToken ct)
     {
+        var preOperationSnapshot = UnitOfWorkSnapshot.Capture(_db);
+        Posting posting = null!;
+        decimal difference = 0m;
+        decimal accumulated = 0m;
+
+        if (_db.Database.IsRelational())
+        {
+            // Microsoft.Data.Sqlite maps EF Core transactions to BEGIN IMMEDIATE. The write lock is therefore
+            // acquired before the validation and before the accumulated amount is read. A concurrent report waits
+            // at BeginTransactionAsync and only then calculates its own difference against the committed result
+            // of the first report; both runs cannot derive the same correction from the same stale balance.
+            await using var transaction = await BeginActualReportTransactionWithConcurrencyClassificationAsync(id, ct);
+            try
+            {
+                (posting, difference, accumulated) = await CreateActualReportPostingAsync(id, ownerUserId, reportedBalance, ct);
+                await PersistActualReportAsync(posting, ct);
+                await transaction.CommitAsync(ct);
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                }
+                catch (Exception rollbackEx)
+                {
+                    _logger.LogError(rollbackEx, "Rollback of the actual-balance report failed for savings plan {SavingsPlanId}", id);
+                    ex.Data[RollbackExceptionDataKey] = rollbackEx;
+                }
+                finally
+                {
+                    preOperationSnapshot.RestoreAfterRollback(_db);
+                }
+                if (SqliteLockContentionDetector.IsContention(ex))
+                {
+                    var conflict = new DatabaseConcurrencyConflictException(
+                        "The actual-balance report conflicted with concurrent database work. Retry the report.",
+                        ex);
+                    if (ex.Data.Contains(RollbackExceptionDataKey))
+                    {
+                        conflict.Data[RollbackExceptionDataKey] = ex.Data[RollbackExceptionDataKey];
+                    }
+                    throw conflict;
+                }
+                throw;
+            }
+        }
+        else
+        {
+            (posting, difference, accumulated) = await CreateActualReportPostingAsync(id, ownerUserId, reportedBalance, ct);
+            await PersistActualReportAsync(posting, ct);
+        }
+
+        return new SavingsPlanActualReportResponse(posting.Id, difference, accumulated + difference);
+    }
+
+    private async Task<IDbContextTransaction> BeginActualReportTransactionWithConcurrencyClassificationAsync(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            return await _db.Database.BeginTransactionAsync(ct);
+        }
+        catch (Exception ex) when (SqliteLockContentionDetector.IsContention(ex))
+        {
+            // No transaction exists in this branch, so there is nothing to roll back. The tracker is
+            // deliberately left untouched: it contains only caller-owned state and pre-operation reads.
+            _logger.LogWarning(ex, "Actual-balance report transaction could not start for savings plan {SavingsPlanId} because the database write lock is held", id);
+            throw new DatabaseConcurrencyConflictException(
+                "The actual-balance report conflicted with concurrent database work. Retry the report.",
+                ex);
+        }
+    }
+
+    private async Task<(Posting Posting, decimal DifferenceAmount, decimal AccumulatedAmount)> CreateActualReportPostingAsync(
+        Guid id,
+        Guid ownerUserId,
+        decimal reportedBalance,
+        CancellationToken ct)
+    {
         var plan = await _db.SavingsPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id && p.OwnerUserId == ownerUserId, ct);
         if (plan == null) { throw new ArgumentException("Savings plan not found", nameof(id)); }
 
@@ -659,15 +752,14 @@ public sealed class SavingsPlanService : ISavingsPlanService
             null,
             null)
             .SetSavingsPlanSubType(SavingsPlanPostingSubType.ActualReport);
+
+        return (posting, difference, accumulated);
+    }
+
+    private async Task PersistActualReportAsync(Posting posting, CancellationToken ct)
+    {
         _db.Postings.Add(posting);
+        await _aggregateService.UpsertForPostingAsync(posting, ct);
         await _db.SaveChangesAsync(ct);
-
-        if (_aggregateService != null)
-        {
-            await _aggregateService.UpsertForPostingAsync(posting, ct);
-            await _db.SaveChangesAsync(ct);
-        }
-
-        return new SavingsPlanActualReportResponse(posting.Id, difference, accumulated + difference);
     }
 }
