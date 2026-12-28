@@ -11,3 +11,11 @@
 | 2026-12-26 | Ausgangszustand vor erstem Entwicklungsschritt | Projekt-Basisbranch, `staging` und `origin/staging` stehen auf demselben Commit `e1dc59c596a4419472272feb6abf91e4a270330e`; kein Upstream-Nachzug erforderlich. | `git rev-list --left-right --count origin/staging...HEAD` → `0 0` |
 | 2026-12-26 | Nach Merge von Schritt 1: `git fetch origin --prune`, Vergleich `HEAD...origin/staging` | `origin/staging` ist nicht fortgeschritten; Projekt-Basisbranch ist um 11 Commits voraus, Upstream-Differenz 0. Kein Merge erforderlich. | `git rev-list --left-right --count HEAD...origin/staging` → `11 0`; `origin/staging` weiterhin `e1dc59c5` |
 | 2026-12-28 | Nach Merge von Schritt 2: `git fetch origin --prune`, Vergleich `HEAD...origin/staging` | `origin/staging` ist nicht fortgeschritten; Projekt-Basisbranch ist um 17 Commits voraus, Upstream-Differenz 0. Kein Merge erforderlich. | `git rev-list --left-right --count HEAD...origin/staging` → `17 0`; `origin/staging` weiterhin `e1dc59c5` |
+
+## Gemeinsamer Draft-PR
+
+- PR: [#756](https://github.com/martin-stromberg/FinanceManager/pull/756)
+- Head: `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a`
+- Zielbranch: `staging`
+- Zweck: ein gemeinsamer, ausdrücklich als Draft geführter PR zur frühen CI-, Coverage- und Integrationsprüfung des Meta-Projekts. Der PR wird nach jedem erfolgreich integrierten Entwicklungsschritt erneut aktualisiert; es werden keine Einzel-PRs pro Entwicklungsschritt erzeugt. Er ist nicht als Ready zu markieren und nicht zu mergen, solange diese Projektregel gilt. Der Body verlinkt Einzelissues nur referenzierend und enthält keine Closing-Keywords.
+- Erstellt: 2026-12-28, verifiziert als offener Draft mit Ziel `staging`.
