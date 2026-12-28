@@ -393,6 +393,7 @@ public sealed class SavingsPlanServiceActualReportTests
             InterceptionResult result,
             CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             throw new InvalidOperationException("Controlled rollback failure");
         }
     }
@@ -424,10 +425,16 @@ public sealed class SavingsPlanServiceActualReportTests
         }
 
         public Task ApplyAmountDeltaAsync(Posting posting, decimal amountDelta, CancellationToken ct)
-            => throw new InvalidOperationException("Controlled aggregate failure");
+        {
+            ct.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("Controlled aggregate failure");
+        }
 
         public Task RebuildForUserAsync(Guid userId, Action<int, int> progressCallback, CancellationToken ct)
-            => throw new NotSupportedException();
+        {
+            ct.ThrowIfCancellationRequested();
+            throw new NotSupportedException();
+        }
     }
 
     /// <summary>Reports are rejected for plans with linked accounts - the balance is the single truth there.</summary>

@@ -51,7 +51,10 @@ public sealed class StatementDraftsListViewModelUploadErrorTests
         public string ContentType => "application/octet-stream";
 
         public Stream OpenReadStream(long maxAllowedSize = 512000, CancellationToken cancellationToken = default)
-            => throw new IOException("simulated client file-open failure");
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new IOException("simulated client file-open failure");
+        }
     }
 
     private static StatementDraftsListViewModel CreateViewModel(Mock<IApiClient> apiMock)

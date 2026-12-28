@@ -466,9 +466,15 @@ public sealed class PostingReversalServiceTests_BalanceConsistency
         }
 
         public Task ApplyAmountDeltaAsync(Posting posting, decimal amountDelta, CancellationToken ct)
-            => throw new NotSupportedException();
+        {
+            ct.ThrowIfCancellationRequested();
+            throw new NotSupportedException();
+        }
 
         public Task RebuildForUserAsync(Guid userId, Action<int, int> progressCallback, CancellationToken ct)
-            => throw new NotSupportedException();
+        {
+            ct.ThrowIfCancellationRequested();
+            throw new NotSupportedException();
+        }
     }
 }
