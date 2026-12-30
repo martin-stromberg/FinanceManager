@@ -547,14 +547,14 @@ public sealed class AccountReconciliationService : IAccountReconciliationService
                         ("$id", SqliteAccountRawReader.GuidText(deviation.RowId.Value))).ConfigureAwait(false);
                     break;
                 case AggregateDeviationKind.Missing:
-                {
-                    var aggregate = new PostingAggregate(
-                        PostingKind.Bank, accountId, null, null, null,
-                        deviation.PeriodStart, deviation.Period, null, deviation.DateKind);
-                    aggregate.Add(deviation.NewAmount);
-                    db.PostingAggregates.Add(aggregate);
-                    break;
-                }
+                    {
+                        var aggregate = new PostingAggregate(
+                            PostingKind.Bank, accountId, null, null, null,
+                            deviation.PeriodStart, deviation.Period, null, deviation.DateKind);
+                        aggregate.Add(deviation.NewAmount);
+                        db.PostingAggregates.Add(aggregate);
+                        break;
+                    }
                 default:
                     break;
             }
