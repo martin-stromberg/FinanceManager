@@ -61,7 +61,7 @@ public sealed class StatementDraftAssignmentE2ETests
         await CaptureAsync(page, "saved-assignment");
         await page.GotoAsync($"/card/statement-drafts/{seed.ParentId}");
         await page.Locator("button#Validate").ClickAsync();
-        await Assertions.Expect(page.Locator(".validation-result-status")).ToContainTextAsync(new System.Text.RegularExpressions.Regex("No errors|Alle Einträge sind buchbar", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+        await Assertions.Expect(page.Locator(".validation-result-status")).ToContainTextAsync(new System.Text.RegularExpressions.Regex("All entries are bookable|Alle Einträge sind buchbar", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
         await page.Locator("button#Book").ClickAsync();
         await page.WaitForURLAsync(url => !url.Contains(seed.ParentId.ToString()), new() { Timeout = 15000 });
         await Assertions.Expect(page.Locator(".list-page-title")).ToBeVisibleAsync();
