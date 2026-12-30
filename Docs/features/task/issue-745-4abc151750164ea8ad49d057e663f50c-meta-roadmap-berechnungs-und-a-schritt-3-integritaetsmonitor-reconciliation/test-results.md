@@ -31,8 +31,8 @@ _Betriebsvertragliche Nachweisvervollständigung, 2026-12-30._
 - **Langzeitverhalten:** Speicher-/Handle-Entwicklung, Benachrichtigungsaufkommen über Tage und das Verhalten über Zeitumstellungen hinweg sind unbekannt. Beleg: `plan.md`, „Trotz Gatter unbewiesen“.
 - **Nicht provozierte Infrastrukturausfälle:** Wirt-Neustart, Stromverlust, Netzverlust des Wirtes und vollständiger Datenbank-/Dateisystemausfall außerhalb der dokumentierten SQLite-Sperr- und Prozessende-Injektionen sind unbekannt. Beleg: `plan.md`, Fehler-Injektionen und Tabelle „Nicht anwendbar / nicht ausgeführt“.
 
-Datum: 2026-12-30  
-Branch: `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a-schritt-3-integritaetsmonitor-reconciliation`  
+Datum: 2026-12-30
+Branch: `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a-schritt-3-integritaetsmonitor-reconciliation`
 Geprüfte Stände: Erstabnahme R1 auf HEAD `368e76b71867aab1cdefb88249f753a4bd430df5` plus dem damaligen uncommitted Arbeitsstand; erneute Abnahmerunde R2 auf HEAD `c1fbea055304e4f098938d0df7d96ea32f9787e9` plus dem damaligen uncommitted Arbeitsstand; erneute Abnahmerunde R3 auf HEAD `e7157f9d029c306333cbba4feb179bfbee82b892` plus dem damaligen uncommitted Arbeitsstand; erneute Abnahmerunde R4 auf HEAD `afc0c8fc6430bca1ee7df4b099ad6c5c68cd6031` plus dem finalen uncommitted Arbeitsstand; die nachfolgenden Runden R5/R6 auf dem jeweils in den Abschnitten dokumentierten uncommitted Arbeitsstand; Kalenderzeit-Gatter R7 auf HEAD `ce60d332736f47c20ba84262446bc54ec913a041` plus dem finalen uncommitted Produktstand
 
 **Aktueller Abnahmestand:** Maßgeblich ist die datierte Evidenzprüfung am Ende dieser Datei gegen den korrigierten Plan: Task 180 erledigt und Task 181 **bestanden**; die ursprüngliche negative formale Gatterbewertung bleibt als Verlauf korrekt dokumentiert. Die Tasks 175/176/177/178/179 sind von den Runden R5/R6 her bestanden. Die Abschnitte R1–R7 und die Implementierungsiterationen bleiben als Verlauf erhalten.
