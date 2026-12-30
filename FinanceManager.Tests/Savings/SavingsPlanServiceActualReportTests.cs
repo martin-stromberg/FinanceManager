@@ -91,7 +91,11 @@ public sealed class SavingsPlanServiceActualReportTests
     {
         var ct = TestContext.Current.CancellationToken;
         var databasePath = Path.Combine(Path.GetTempPath(), $"fm-savings-actual-race-{Guid.NewGuid():N}.db");
-        var connectionString = $"Data Source={databasePath};Pooling=False;Default Timeout=1";
+        // Busy timeout deliberately matches the production default of 30 seconds: the test asserts the
+        // serialization guarantee (the second report waits at BEGIN IMMEDIATE and only then computes its
+        // difference), not timeout behavior. A one-second budget made the overlap depend on sub-second
+        // thread-pool scheduling and failed on saturated CI runners without any product defect.
+        var connectionString = $"Data Source={databasePath};Pooling=False;Default Timeout=30";
         try
         {
             var owner = Guid.NewGuid();
