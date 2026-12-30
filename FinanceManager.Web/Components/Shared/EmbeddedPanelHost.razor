@@ -2,6 +2,7 @@
 @using FinanceManager.Web.ViewModels
 @using FinanceManager.Web.Extensions
 @using FinanceManager.Web.Components.Pages
+@using FinanceManager.Web.Components.Accounts
 @inject NavigationManager NavigationManager
 @inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> PanelLocalizer
 @typeparam TKeyValue
@@ -66,7 +67,9 @@
         typeof(McpApprovalsPanel),
         typeof(McpAuditPanel),
         typeof(McpSecurityOverviewPanel),
-        typeof(SavingsPlanActualReportPanel)
+        typeof(SavingsPlanActualReportPanel),
+        typeof(AccountReconciliationSummary),
+        typeof(AccountReconciliationEntryContext)
     ];
 
     private BaseViewModel? _subscribed;
