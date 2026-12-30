@@ -67,17 +67,17 @@ public sealed class ReverseProxyForwarderInterruptionTests
         var publicBase = await forwarder.StartAsync();
         using var client = CreateClient();
 
-        var before = await client.GetStringAsync($"{publicBase}/echo");
+        var before = await client.GetStringAsync($"{publicBase}/echo", TestContext.Current.CancellationToken);
         Assert.Equal("ok", before);
         Assert.False(forwarder.IsInterrupted);
 
         await forwarder.InterruptAsync();
         Assert.True(forwarder.IsInterrupted);
-        await Assert.ThrowsAnyAsync<HttpRequestException>(() => client.GetStringAsync($"{publicBase}/echo"));
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => client.GetStringAsync($"{publicBase}/echo", TestContext.Current.CancellationToken));
 
         forwarder.Resume();
         Assert.False(forwarder.IsInterrupted);
-        var after = await client.GetStringAsync($"{publicBase}/echo");
+        var after = await client.GetStringAsync($"{publicBase}/echo", TestContext.Current.CancellationToken);
         Assert.Equal("ok", after);
     }
 
@@ -96,18 +96,18 @@ public sealed class ReverseProxyForwarderInterruptionTests
         var publicBase = await forwarder.StartAsync();
         using var client = CreateClient();
 
-        var inFlight = client.GetStringAsync($"{publicBase}/slow");
+        var inFlight = client.GetStringAsync($"{publicBase}/slow", TestContext.Current.CancellationToken);
 
         // Give the request a moment to actually reach the backend through the forwarder; the
         // assertion below is timing-robust either way, because a not-yet-started forward would be
         // refused by the same interruption.
-        await Task.Delay(500);
+        await Task.Delay(500, TestContext.Current.CancellationToken);
 
         await forwarder.InterruptAsync();
 
         // The in-flight request must fail fast after the interruption - not after the backend's
         // 30-second delay and never with a successful response.
-        var completed = await Task.WhenAny(inFlight, Task.Delay(TimeSpan.FromSeconds(10)));
+        var completed = await Task.WhenAny(inFlight, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         Assert.Same(inFlight, completed);
         await Assert.ThrowsAnyAsync<Exception>(() => inFlight);
     }

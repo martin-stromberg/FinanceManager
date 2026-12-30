@@ -58,8 +58,8 @@ public sealed class ReconciliationUpgradeFixtureSmokeTests : IClassFixture<Recon
 
         // (6) With the server stopped: fully migrate, install the correction rejection trigger and
         // prove it rejects the correction write of protocol entries while removal restores it.
-        await _fixture.MigrateToCurrentAndInstallCorrectionRejectionTriggerAsync();
-        Assert.True(await _fixture.CorrectionRejectionTriggerExistsAsync());
+        await _fixture.MigrateToCurrentAndInstallCorrectionRejectionTriggerAsync(TestContext.Current.CancellationToken);
+        Assert.True(await _fixture.CorrectionRejectionTriggerExistsAsync(TestContext.Current.CancellationToken));
 
         var entryId = await ScalarTextAsync("SELECT hex(Id) FROM AccountReconciliationEntries LIMIT 1");
         Assert.False(string.IsNullOrWhiteSpace(entryId), "Expected at least one protocol entry for the trigger proof.");
@@ -68,40 +68,40 @@ public sealed class ReconciliationUpgradeFixtureSmokeTests : IClassFixture<Recon
             await using var rejected = connection.CreateCommand();
             rejected.CommandText = "UPDATE AccountReconciliationEntries SET RunId = RunId WHERE hex(Id) = $id";
             rejected.Parameters.AddWithValue("$id", entryId);
-            var exception = await Assert.ThrowsAnyAsync<SqliteException>(() => rejected.ExecuteNonQueryAsync());
+            var exception = await Assert.ThrowsAnyAsync<SqliteException>(() => rejected.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
             Assert.Contains("e2e: protocol correction rejected", exception.Message);
         }
 
         // Conditional failure injection: disabling the tiny control row must make legitimate protocol
         // status transitions possible again while the trigger object remains installed. Enabling it
         // again restores the rejection. This is the property the F12 restart scenario relies on.
-        await _fixture.SetCorrectionRejectionEnabledAsync(false);
-        Assert.False(await _fixture.CorrectionRejectionEnabledAsync());
+        await _fixture.SetCorrectionRejectionEnabledAsync(false, TestContext.Current.CancellationToken);
+        Assert.False(await _fixture.CorrectionRejectionEnabledAsync(TestContext.Current.CancellationToken));
         await using (var connection = await OpenAsync())
         {
             await using var acceptedWhileInstalled = connection.CreateCommand();
             acceptedWhileInstalled.CommandText = "UPDATE AccountReconciliationEntries SET RunId = RunId WHERE hex(Id) = $id";
             acceptedWhileInstalled.Parameters.AddWithValue("$id", entryId);
-            await acceptedWhileInstalled.ExecuteNonQueryAsync();
+            await acceptedWhileInstalled.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         }
-        await _fixture.SetCorrectionRejectionEnabledAsync(true);
-        Assert.True(await _fixture.CorrectionRejectionEnabledAsync());
+        await _fixture.SetCorrectionRejectionEnabledAsync(true, TestContext.Current.CancellationToken);
+        Assert.True(await _fixture.CorrectionRejectionEnabledAsync(TestContext.Current.CancellationToken));
         await using (var connection = await OpenAsync())
         {
             await using var rejectedAgain = connection.CreateCommand();
             rejectedAgain.CommandText = "UPDATE AccountReconciliationEntries SET RunId = RunId WHERE hex(Id) = $id";
             rejectedAgain.Parameters.AddWithValue("$id", entryId);
-            await Assert.ThrowsAnyAsync<SqliteException>(() => rejectedAgain.ExecuteNonQueryAsync());
+            await Assert.ThrowsAnyAsync<SqliteException>(() => rejectedAgain.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
         }
 
-        await _fixture.RemoveCorrectionRejectionTriggerAsync();
-        Assert.False(await _fixture.CorrectionRejectionTriggerExistsAsync());
+        await _fixture.RemoveCorrectionRejectionTriggerAsync(TestContext.Current.CancellationToken);
+        Assert.False(await _fixture.CorrectionRejectionTriggerExistsAsync(TestContext.Current.CancellationToken));
         await using (var connection = await OpenAsync())
         {
             await using var accepted = connection.CreateCommand();
             accepted.CommandText = "UPDATE AccountReconciliationEntries SET RunId = RunId WHERE hex(Id) = $id";
             accepted.Parameters.AddWithValue("$id", entryId);
-            await accepted.ExecuteNonQueryAsync();
+            await accepted.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         }
 
         // (7) Restart with the same database and a selectable environment: the monitor is enabled

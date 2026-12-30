@@ -349,10 +349,12 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
             InitializationGate.Wait();
             try
             {
+                SqliteConnection? anchorConnection = null;
                 if (!useFileMode)
                 {
-                    _connection = new SqliteConnection(connectionString);
-                    _connection.Open();
+                    anchorConnection = new SqliteConnection(connectionString);
+                    anchorConnection.Open();
+                    _connection = anchorConnection;
                 }
 
                 services.AddDbContext<AppDbContext>(options =>
@@ -395,7 +397,7 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
                         // SQLite's shared-cache database-name registration between opening the anchor connection and a
                         // second, separately-opened connection resolved via DI reaching the same named database -
                         // schema creation happens on the exact connection instance kept open for the factory's lifetime.
-                        var migrationOptions = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options;
+                        var migrationOptions = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(anchorConnection!).Options;
                         using (var migrationDb = new AppDbContext(migrationOptions))
                         {
                             migrationDb.Database.EnsureDeleted();

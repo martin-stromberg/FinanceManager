@@ -76,7 +76,7 @@ public sealed class AccountIntegrityMonitorStallTests
             aggregate.Add(10.00m);
             db.Add(aggregate);
             await db.SaveChangesAsync(ct);
-            await db.Database.ExecuteSqlInterpolatedAsync(
+            await db.Database.ExecuteSqlAsync(
                 $"UPDATE PostingAggregates SET Amount = {"unlesbar"} WHERE Id = {aggregate.Id.ToString().ToUpperInvariant()}",
                 ct);
         }

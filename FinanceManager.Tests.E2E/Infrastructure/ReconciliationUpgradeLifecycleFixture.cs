@@ -168,7 +168,7 @@ public sealed class ReconciliationUpgradeLifecycleFixture : ReconciliationUpgrad
         // Persist the valid aggregate first, then damage exactly its amount representation directly in
         // SQLite. This produces the intentionally corrupt legacy value the reader must evidence as raw text.
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
-        await db.Database.ExecuteSqlInterpolatedAsync(
+        await db.Database.ExecuteSqlAsync(
             $"UPDATE PostingAggregates SET Amount = {"not-a-number"} WHERE Id = {unreadable.Id.ToString().ToUpperInvariant()}",
             ct).ConfigureAwait(false);
     }

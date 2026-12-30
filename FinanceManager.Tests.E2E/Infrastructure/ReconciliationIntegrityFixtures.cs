@@ -293,10 +293,10 @@ public sealed class ReconciliationUnreadableValuesFixture : ReconciliationUpgrad
         db.Add(corruptPosting);
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
-        await db.Database.ExecuteSqlInterpolatedAsync(
+        await db.Database.ExecuteSqlAsync(
             $"UPDATE PostingAggregates SET Amount = {CorruptAggregateText} WHERE Id = {corruptAggregate.Id.ToString().ToUpperInvariant()}",
             ct).ConfigureAwait(false);
-        await db.Database.ExecuteSqlInterpolatedAsync(
+        await db.Database.ExecuteSqlAsync(
             $"UPDATE Postings SET Amount = {CorruptPostingText} WHERE Id = {corruptPosting.Id.ToString().ToUpperInvariant()}",
             ct).ConfigureAwait(false);
     }

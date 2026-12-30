@@ -56,7 +56,7 @@ public sealed class FileDatabaseFactoryTests
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Database.ExecuteSqlRawAsync(
             "CREATE TABLE IF NOT EXISTS write_probe (id INTEGER NOT NULL PRIMARY KEY);", ct);
-        await db.Database.ExecuteSqlRawAsync(
+        await db.Database.ExecuteSqlAsync(
             $"INSERT OR REPLACE INTO write_probe (id) VALUES ({id});", ct);
     }
 
