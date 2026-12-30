@@ -181,7 +181,11 @@ public sealed class BlazorServerSyncBrowserFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _playwright = await Microsoft.Playwright.Playwright.CreateAsync();
-        _browser = await BrowserLaunchHelper.LaunchBrowserAsync(_playwright, PlaywrightBrowserEngine.Chromium, headless: true, channel: null);
+        // The controlled DOM tests are app- and engine-independent, so they follow the configurable
+        // default engine (PLAYWRIGHT_BROWSER_ENGINE) instead of pinning Chromium - on hosts with a
+        // broken Chromium frame pipeline the sync-helper evidence stays producible through Firefox.
+        var options = new PlaywrightTestOptions();
+        _browser = await BrowserLaunchHelper.LaunchBrowserAsync(_playwright, options.DefaultEngine, headless: true, channel: null);
     }
 
     /// <inheritdoc/>

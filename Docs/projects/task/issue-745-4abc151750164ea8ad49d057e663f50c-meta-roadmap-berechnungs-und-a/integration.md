@@ -19,3 +19,9 @@
 - Zielbranch: `staging`
 - Zweck: ein gemeinsamer, ausdrücklich als Draft geführter PR zur frühen CI-, Coverage- und Integrationsprüfung des Meta-Projekts. Der PR wird nach jedem erfolgreich integrierten Entwicklungsschritt erneut aktualisiert; es werden keine Einzel-PRs pro Entwicklungsschritt erzeugt. Er ist nicht als Ready zu markieren und nicht zu mergen, solange diese Projektregel gilt. Der Body verlinkt Einzelissues nur referenzierend und enthält keine Closing-Keywords.
 - Erstellt: 2026-12-28, verifiziert als offener Draft mit Ziel `staging`.
+
+## Draft-PR-Prüfläufe
+
+| Datum | Lauf | Ergebnis | Befund und nächste Aktion |
+|-------|------|----------|---------------------------|
+| 2026-12-28 | `52378719328` für PR #756 auf `627c30ba` | erfolgreich | Alle PR-Checks erfolgreich; Coverage-Gate 88,9 % gegen 70 %. Damit ist die registrierte Schritt-2-Coverage-Verifikation erfüllt. Der best-effort-E2E-Schritt enthielt einen nicht projektverursachten sprachabhängigen Einzelfehler (340/341); kein neuer Fehler in den blockierenden Checks. Keine weitere Aktion vor Schritt 3 erforderlich. |

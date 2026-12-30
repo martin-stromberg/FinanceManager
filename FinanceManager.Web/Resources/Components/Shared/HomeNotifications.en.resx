@@ -67,4 +67,22 @@
   <data name="Dismiss" xml:space="preserve">
     <value>Dismiss</value>
   </data>
+  <data name="ReportedOn" xml:space="preserve">
+    <value>Reported on</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Open_Setup" xml:space="preserve">
+    <value>Open settings</value>
+  </data>
+  <data name="Open_Security" xml:space="preserve">
+    <value>Open security</value>
+  </data>
+  <data name="Open_ReconciliationProtocol" xml:space="preserve">
+    <value>Open reconciliation protocol</value>
+  </data>
+  <data name="Open_Account" xml:space="preserve">
+    <value>Review account</value>
+  </data>
 </root>

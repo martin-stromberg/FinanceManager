@@ -67,18 +67,25 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
     };
 
     private readonly PlaywrightTestOptions _options = new();
+    private readonly List<IReadOnlyDictionary<string, string>> _restartEnvironments = new();
     private IPlaywright? _playwright;
     private readonly Dictionary<PlaywrightBrowserEngine, IBrowser> _browsers = new();
     private Process? _server;
+    private bool _serverStopRequested;
     private string? _baseUrl;
     private string? _directBaseUrl;
+    private int _port;
     private int _httpPort;
+    private string? _webDll;
     private string? _dbPath;
     private string? _updatesSourceDir;
     private string? _updatesWorkingDir;
     private string? _accountStatisticsFaultFile;
+    private static readonly object ReleaseMetadataGate = new();
+    private static int _activeReleaseMetadataSeeds;
+    private static string? _sharedOriginalReleaseMetadata;
     private string? _releaseMetadataPath;
-    private string? _originalReleaseMetadata;
+    private bool _releaseMetadataSeedAcquired;
     private EventHandler? _processExitHandler;
     // Single ordered capture for stdout AND stderr (iteration 2 review, log-windowing fix): both
     // streams are appended to the same builder under one lock in arrival order. Separate per-stream
@@ -112,7 +119,14 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
     /// </summary>
     public virtual async ValueTask InitializeAsync()
     {
-        var port = GetFreePort();
+        // The port pair is reserved with both probe listeners held open until the server process is
+        // actually started (see StartServerAndWaitWithBindRetryAsync). The previous probe-close-then-
+        // use-later pattern lost ports constantly under parallel fixture startup, because another
+        // fixture probing in the window between close and bind was handed the same "free" port by the
+        // operating system - the dominant cause of the repeated `address already in use` failures.
+        _portReservation = ReservePortPair();
+        var port = _portReservation.Port;
+        _port = port;
         _httpPort = port + 1;
         _directBaseUrl = GetDirectBaseUrl(port, _httpPort);
         _baseUrl = _directBaseUrl;
@@ -121,15 +135,142 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
         _updatesWorkingDir = Path.Combine(Path.GetTempPath(), $"financemanager-e2e-update-working-{Guid.NewGuid():N}");
         _accountStatisticsFaultFile = Path.Combine(Path.GetTempPath(), $"financemanager-e2e-account-statistics-fault-{Guid.NewGuid():N}.flag");
 
-        var webDll = ResolveWebDllPath();
+        _webDll = ResolveWebDllPath();
         PrepareUpdateSource(_updatesSourceDir);
         PrepareInstalledReleaseMetadata();
         _processExitHandler = (_, _) => RestoreInstalledReleaseMetadata();
         AppDomain.CurrentDomain.ProcessExit += _processExitHandler;
-        StartServer(port, webDll, _dbPath);
-        await WaitForServerAsync();
+        await PrepareDatabaseAsync(_dbPath, CancellationToken.None);
+        await StartServerAndWaitWithBindRetryAsync(port, _webDll, _dbPath, allowPortReprobe: true);
 
         _playwright = await Microsoft.Playwright.Playwright.CreateAsync();
+    }
+
+    /// <summary>
+    /// Hook for specialized fixtures to prepare the database file before the server starts for the
+    /// first time - e.g. to place a legacy database at a pre-feature migration state. Runs after the
+    /// database path is assigned and before the server process is launched; the default implementation
+    /// does nothing, so the server creates and migrates a fresh database itself.
+    /// </summary>
+    /// <param name="databasePath">The database file path the server will use (<see cref="DatabasePath"/>).</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task that completes when the preparation is done.</returns>
+    protected virtual Task PrepareDatabaseAsync(string databasePath, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>Whether a server process currently exists under this fixture (running or starting).</summary>
+    protected bool IsServerProcessActive => _server is not null;
+
+    /// <summary>
+    /// Ends the server process and waits for its exit, deliberately keeping the database file and its
+    /// <c>-wal</c>/<c>-shm</c> companions on disk so a later <see cref="RestartServerAsync"/> continues
+    /// on exactly the same persistent state. The harness has no graceful in-process shutdown channel:
+    /// the process tree is killed, which is exactly the hard process end the process-level
+    /// reconciliation scenarios require - SQLite WAL recovery on the next start is part of the
+    /// fidelity of those scenarios.
+    /// </summary>
+    /// <returns>A task that completes when the process has exited.</returns>
+    public async Task StopServerAsync()
+    {
+        if (_server is null)
+        {
+            return;
+        }
+
+        _serverStopRequested = true;
+        try
+        {
+            if (!_server.HasExited)
+            {
+                _server.Kill(entireProcessTree: true);
+                await _server.WaitForExitAsync();
+            }
+        }
+        finally
+        {
+            _server.Dispose();
+            _server = null;
+        }
+    }
+
+    /// <summary>
+    /// Restarts the server process against the same database file and the same loopback ports after a
+    /// <see cref="StopServerAsync"/>, so the public base URL (and with it browser cookies and storage
+    /// keyed to the origin) survives the restart. Optional environment overrides are applied on top of
+    /// the constructor-supplied environment and persist for subsequent restarts, so tests can boot the
+    /// same database with a deliberately different configuration (e.g. enable the integrity monitor
+    /// with shortened intervals).
+    /// </summary>
+    /// <param name="environmentOverrides">Additional environment variables for this and subsequent restarts, or <see langword="null"/>.</param>
+    /// <returns>A task that completes when the restarted server answers the readiness probe.</returns>
+    public async Task RestartServerAsync(IReadOnlyDictionary<string, string>? environmentOverrides = null)
+    {
+        if (_server is not null)
+        {
+            throw new InvalidOperationException("The server is still running; call StopServerAsync before restarting it.");
+        }
+
+        if (_webDll is null || string.IsNullOrWhiteSpace(_dbPath))
+        {
+            throw new InvalidOperationException("The Playwright server is not initialized.");
+        }
+
+        if (environmentOverrides is not null)
+        {
+            _restartEnvironments.Add(environmentOverrides);
+        }
+
+        await StartServerAndWaitWithBindRetryAsync(_port, _webDll, _dbPath);
+    }
+
+    /// <summary>
+    /// Starts the server process and waits for readiness, retrying when the process dies immediately because
+    /// the loopback port is still occupied. A hard-killed predecessor releases its sockets asynchronously in
+    /// the kernel even after <see cref="Process.WaitForExitAsync"/> has returned, and fixtures running in
+    /// parallel probe-free ports in the same ephemeral range - both transient conflicts that clear within a
+    /// second or two, unlike a genuinely occupied port which surfaces after the retries as before.
+    /// </summary>
+    /// <param name="port">Gewünschter Loopback-Port des Testservers.</param>
+    /// <param name="webDll">Pfad der kompilierten Webanwendungs-DLL.</param>
+    /// <param name="dbPath">Pfad der SQLite-Datenbank für den zu startenden Webprozess.</param>
+    /// <param name="allowPortReprobe">Erlaubt eine erneute Portwahl, wenn der ursprünglich freie Port zwischenzeitlich belegt wurde.</param>
+    private async Task StartServerAndWaitWithBindRetryAsync(int port, string webDll, string dbPath, bool allowPortReprobe = false)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            // The held-open probe reservation is released only at the last possible moment before the
+            // child process starts, shrinking the close-to-bind race window to a few milliseconds.
+            // Any competitor still winning that window is absorbed by the re-probe below (initial
+            // start) or the timed retry (restart, where the port must stay stable for the origin).
+            _portReservation?.Dispose();
+            _portReservation = null;
+
+            StartServer(port, webDll, dbPath);
+            try
+            {
+                await WaitForServerAsync();
+                return;
+            }
+            catch (InvalidOperationException ex) when (attempt < 5
+                && ex.Message.Contains("address already in use", StringComparison.OrdinalIgnoreCase))
+            {
+                await StopServerAsync();
+                await Task.Delay(1000 + (attempt * 500));
+
+                if (allowPortReprobe)
+                {
+                    // Initial start only: no browser origin is keyed to the port yet, so instead of
+                    // hammering the same contested port the fixture re-reserves a fresh pair. Retrying
+                    // the identical port was useless whenever a parallel fixture genuinely occupied it
+                    // for the whole server lifetime - the dominant parallel-run failure mode.
+                    _portReservation = ReservePortPair();
+                    port = _portReservation.Port;
+                    _port = port;
+                    _httpPort = port + 1;
+                    _directBaseUrl = GetDirectBaseUrl(port, _httpPort);
+                    _baseUrl = _directBaseUrl;
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -139,6 +280,9 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
     /// </summary>
     public virtual async ValueTask DisposeAsync()
     {
+        _portReservation?.Dispose();
+        _portReservation = null;
+
         foreach (var browser in _browsers.Values)
         {
             try
@@ -159,38 +303,39 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
         {
             try
             {
-                if (!_server.HasExited)
-                {
-                    _server.Kill(entireProcessTree: true);
-                    await _server.WaitForExitAsync();
-                }
+                await StopServerAsync();
             }
             catch
             {
                 // Best-effort cleanup only.
             }
-
-            _server.Dispose();
-            _server = null;
         }
 
-        if (!string.IsNullOrWhiteSpace(_dbPath) && File.Exists(_dbPath))
+        // The database file and its WAL companions are deleted only here, at the final cleanup -
+        // restarts within the test session must find them untouched.
+        var dbArtifacts = string.IsNullOrWhiteSpace(_dbPath)
+            ? Array.Empty<string>()
+            : new[] { _dbPath, _dbPath + "-wal", _dbPath + "-shm" };
+        foreach (var dbArtifact in dbArtifacts)
         {
-            for (var attempt = 0; attempt < 5; attempt++)
+            if (File.Exists(dbArtifact))
             {
-                try
+                for (var attempt = 0; attempt < 5; attempt++)
                 {
-                    File.Delete(_dbPath);
-                    break;
-                }
-                catch (IOException) when (attempt < 4)
-                {
-                    await Task.Delay(200);
-                }
-                catch
-                {
-                    // Best-effort cleanup only.
-                    break;
+                    try
+                    {
+                        File.Delete(dbArtifact);
+                        break;
+                    }
+                    catch (IOException) when (attempt < 4)
+                    {
+                        await Task.Delay(200);
+                    }
+                    catch
+                    {
+                        // Best-effort cleanup only.
+                        break;
+                    }
                 }
             }
         }
@@ -215,7 +360,7 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
     /// <param name="options">Optional per-session context overrides such as viewport size or mobile emulation, or <see langword="null"/> to use Playwright's defaults.</param>
     /// <returns>A task that resolves to the new <see cref="PlaywrightBrowserSession"/>.</returns>
     public async Task<PlaywrightBrowserSession> CreateSessionAsync(PlaywrightSessionOptions? options = null)
-        => await CreateSessionAsync(PlaywrightBrowserEngine.Chromium, options);
+        => await CreateSessionAsync(_options.DefaultEngine, options);
 
     /// <summary>
     /// Creates a new isolated browser context and page in the requested browser engine.
@@ -225,10 +370,11 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
     /// <returns>A task that resolves to the new <see cref="PlaywrightBrowserSession"/>.</returns>
     public async Task<PlaywrightBrowserSession> CreateSessionAsync(PlaywrightBrowserEngine engine, PlaywrightSessionOptions? options = null)
     {
-        if (_playwright == null)
-        {
-            throw new InvalidOperationException("Playwright is not initialized.");
-        }
+        // Process-end scenarios can intentionally kill the very first server start before the
+        // readiness probe (and therefore before the normal Playwright initialization line) has
+        // completed. After the controlled restart a browser is still required, so initialize it
+        // lazily here as well; DisposeAsync already treats a null instance as not started.
+        _playwright ??= await Microsoft.Playwright.Playwright.CreateAsync();
 
         ResetAccountStatisticsFault();
         var browser = await GetOrCreateBrowserAsync(engine);
@@ -266,7 +412,7 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
         {
             ResetAccountStatisticsFault();
             return ValueTask.CompletedTask;
-        });
+        }, engine);
     }
 
     /// <summary>
@@ -317,6 +463,7 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
 
     private void StartServer(int port, string webDll, string dbPath)
     {
+        _serverStopRequested = false;
         var startInfo = new ProcessStartInfo
         {
             FileName = "dotnet",
@@ -353,6 +500,12 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
         startInfo.Environment["ConnectionStrings__Default"] = $"Data Source={dbPath}";
         startInfo.Environment["BackgroundTasks__Enabled"] = "true";
         startInfo.Environment["Workers__SecurityPriceWorker__Enabled"] = "false";
+        // The integrity monitor is disabled by default in the E2E harness: monitor and watchdog read
+        // Enabled only when they start, so this environment value is effective. Tests that exercise
+        // the monitor enable it explicitly through constructor-supplied or restart environments -
+        // both are applied after this default - otherwise deliberately inconsistent seeded data of
+        // unrelated scenarios would produce unexpected integrity notifications.
+        startInfo.Environment["Workers__AccountIntegrityMonitor__Enabled"] = "false";
         startInfo.Environment["FileLogging__Enabled"] = "false";
         startInfo.Environment["DetailedErrors"] = "true";
         startInfo.Environment["Updates__Enabled"] = "true";
@@ -364,6 +517,16 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
         foreach (var setting in _serverEnvironment)
         {
             startInfo.Environment[setting.Key] = setting.Value;
+        }
+
+        // Restart-scoped overrides (see RestartServerAsync) apply on top of the constructor-supplied
+        // environment, in the order they were added.
+        foreach (var restartEnvironment in _restartEnvironments)
+        {
+            foreach (var setting in restartEnvironment)
+            {
+                startInfo.Environment[setting.Key] = setting.Value;
+            }
         }
 
         ConfigureServerEnvironment(startInfo, webDll);
@@ -443,6 +606,10 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
             if (_server is { HasExited: true })
             {
                 throw new InvalidOperationException($"The Playwright test server exited early: {GetServerLogs()}");
+            }
+            if (_server is null && _serverStopRequested)
+            {
+                throw new InvalidOperationException($"The Playwright test server was stopped while the readiness probe was waiting: {GetServerLogs()}");
             }
 
             try
@@ -589,13 +756,74 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
         return path;
     }
 
-    private static int GetFreePort()
+    /// <summary>
+    /// Holds both probe listeners of a reserved port pair open, so no parallel fixture can be handed
+    /// the same ports by the operating system while this fixture prepares its database and update
+    /// source. The reservation is released at the last possible moment before the server process
+    /// starts (or earlier on fixture disposal).
+    /// </summary>
+    private sealed class PortPairReservation : IDisposable
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
+        /// <summary>The probe listener holding the primary (HTTPS) port.</summary>
+        public required TcpListener Primary { get; init; }
+
+        /// <summary>The probe listener holding the successor (plain-HTTP) port.</summary>
+        public required TcpListener Successor { get; init; }
+
+        /// <summary>The reserved primary port; the plain-HTTP successor is <c>Port + 1</c>.</summary>
+        public int Port { get; init; }
+
+        /// <inheritdoc />
+        public void Dispose()
+        {
+            try
+            {
+                Primary.Stop();
+            }
+            catch
+            {
+                // Best-effort cleanup only.
+            }
+
+            try
+            {
+                Successor.Stop();
+            }
+            catch
+            {
+                // Best-effort cleanup only.
+            }
+        }
+    }
+
+    private PortPairReservation? _portReservation;
+
+    private static PortPairReservation ReservePortPair()
+    {
+        // The fixture uses the returned port plus its direct successor (port + 1) as the plain-HTTP listener.
+        // Probing only the first port collides constantly when many fixtures start in parallel, because one
+        // fixture's successor port overlaps another fixture's freshly probed main port. Both listeners are
+        // kept open in the returned reservation, so the probe result stays true until the server starts.
+        for (var attempt = 0; attempt < 25; attempt++)
+        {
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+            try
+            {
+                var successor = new TcpListener(IPAddress.Loopback, port + 1);
+                successor.Start();
+                return new PortPairReservation { Primary = listener, Successor = successor, Port = port };
+            }
+            catch (SocketException)
+            {
+                listener.Stop();
+                // Successor port is taken - probe a fresh candidate.
+            }
+        }
+
+        throw new InvalidOperationException("Unable to reserve a free port pair for the Playwright test server.");
     }
 
     /// <summary>
@@ -676,6 +904,44 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
     }
 
     /// <summary>
+    /// Writes a file with retries on <see cref="IOException"/>, because multiple fixture instances running in
+    /// parallel seed the same shared <c>release-metadata.json</c> (with identical content) and a concurrent
+    /// writer momentarily holds the file without sharing. The content converges, so a brief wait is sufficient.
+    /// </summary>
+    /// <param name="path">Pfad der betroffenen Datei.</param>
+    /// <param name="contents">Vollständiger zu schreibender Dateiinhalt.</param>
+    private static void WriteAllTextWithRetry(string path, string contents)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.WriteAllText(path, contents);
+                return;
+            }
+            catch (IOException) when (attempt < 20)
+            {
+                Thread.Sleep(50 + (attempt * 25));
+            }
+        }
+    }
+
+    private static string ReadAllTextWithRetry(string path)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(path);
+            }
+            catch (IOException) when (attempt < 20)
+            {
+                Thread.Sleep(50 + (attempt * 25));
+            }
+        }
+    }
+
+    /// <summary>
     /// Seeds <c>release-metadata.json</c> next to the server's content root so <c>ReleaseMetadataInstalledVersionProvider</c>
     /// picks it up. This cannot be redirected to a temporary directory: the server process is started with
     /// <see cref="StartServer"/>'s <c>WorkingDirectory</c> set to the source <c>FinanceManager.Web</c> folder (its
@@ -689,7 +955,28 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
     private void PrepareInstalledReleaseMetadata()
     {
         _releaseMetadataPath = Path.Combine(GetRepoRoot(), "FinanceManager.Web", "release-metadata.json");
-        _originalReleaseMetadata = File.Exists(_releaseMetadataPath) ? File.ReadAllText(_releaseMetadataPath) : null;
+
+        // All fixtures of this test process seed the same shared file with identical content. Reference-count
+        // the seeding in-process: only the first fixture captures the pre-test original and writes the seeded
+        // content. Without this, parallel fixtures capture each other's seeded content as their "original" and
+        // the last restore leaves the seeded file behind in the working tree.
+        var writeSeededContent = false;
+        lock (ReleaseMetadataGate)
+        {
+            if (_activeReleaseMetadataSeeds == 0)
+            {
+                _sharedOriginalReleaseMetadata = File.Exists(_releaseMetadataPath) ? ReadAllTextWithRetry(_releaseMetadataPath) : null;
+                writeSeededContent = true;
+            }
+
+            _activeReleaseMetadataSeeds++;
+            _releaseMetadataSeedAcquired = true;
+        }
+
+        if (!writeSeededContent)
+        {
+            return;
+        }
 
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true };
         var metadata = new
@@ -700,7 +987,7 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
             repository = "FinanceManager",
             runtimeIdentifier = OperatingSystem.IsWindows() ? "win-x64" : "linux-x64"
         };
-        File.WriteAllText(_releaseMetadataPath, JsonSerializer.Serialize(metadata, options));
+        WriteAllTextWithRetry(_releaseMetadataPath, JsonSerializer.Serialize(metadata, options));
     }
 
     private void RestoreInstalledReleaseMetadata()
@@ -710,16 +997,34 @@ public class PlaywrightWebAppFixture : IAsyncLifetime
             return;
         }
 
+        var restoreNow = false;
+        lock (ReleaseMetadataGate)
+        {
+            if (_releaseMetadataSeedAcquired)
+            {
+                _releaseMetadataSeedAcquired = false;
+                _activeReleaseMetadataSeeds--;
+                restoreNow = _activeReleaseMetadataSeeds == 0;
+            }
+        }
+
+        if (!restoreNow)
+        {
+            return;
+        }
+
         try
         {
-            if (_originalReleaseMetadata is null)
+            if (_sharedOriginalReleaseMetadata is null)
             {
                 File.Delete(_releaseMetadataPath);
             }
             else
             {
-                File.WriteAllText(_releaseMetadataPath, _originalReleaseMetadata);
+                WriteAllTextWithRetry(_releaseMetadataPath, _sharedOriginalReleaseMetadata);
             }
+
+            _sharedOriginalReleaseMetadata = null;
         }
         catch
         {

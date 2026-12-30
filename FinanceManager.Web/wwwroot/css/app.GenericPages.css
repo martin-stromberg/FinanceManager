@@ -227,6 +227,32 @@ td.fm-row-hint,
     color: var(--muted);
 }
 
+/* Evidence rows carry unreadable or diverging values the user must read and act on.
+   They are deliberately NOT dimmed like disabled rows but highlighted with a subtle
+   warning tint at full opacity (usability review of the reconciliation protocol). */
+.generic-list-table-wrap .fm-table tr.evidence-row,
+.generic-list-table-wrap .fm-table tr.evidence-row td {
+    opacity: 1;
+    background: color-mix(in srgb, var(--warning, #f0b429) 12%, transparent);
+    /* Evidence cells wrap instead of ellipsizing: the raw database content shown in parentheses
+       after "unreadable (stored value: ...)" is the proof the explanation text promises, so cutting
+       it off with the generic nowrap/ellipsis default would hide exactly the evidence the row
+       exists for. overflow-wrap:anywhere keeps even long unbroken numeric strings inside the column. */
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.generic-list-table-wrap .fm-table tr.evidence-row:hover,
+.generic-list-table-wrap .fm-table tr.evidence-row:hover td {
+    background: color-mix(in srgb, var(--warning, #f0b429) 20%, transparent);
+}
+
+.generic-list-mobile-card.evidence-row {
+    opacity: 1;
+    border-left: 3px solid var(--warning, #f0b429);
+    background: color-mix(in srgb, var(--warning, #f0b429) 10%, transparent);
+}
+
 .cell-symbol {
     display: flex;
     align-items: center;

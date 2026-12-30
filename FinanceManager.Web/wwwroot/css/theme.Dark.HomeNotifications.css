@@ -30,6 +30,27 @@
     fill: var(--warning);
 }
 
-.notif-dismiss .ico {
-    fill: var(--warning);
+/* The close symbol of the sprite draws with stroke="currentColor" and fill="none", so the
+   glyph color is controlled exclusively through the button color. Without an own color the
+   button inherits the global dark accent-contrast tone of the generic button rule, which is
+   practically invisible on the dark info and warn surfaces (usability finding N1). */
+.notif-dismiss {
+    color: var(--text);
+}
+
+.notif-item.warn .notif-dismiss {
+    color: var(--warning);
+}
+
+/* The generic button hover would paint a bright accent rectangle behind the transparent
+   icon button; the dismiss keeps its transparent surface and feeds the hover back through
+   the glyph color instead, matching the icon-button design language. */
+.notif-dismiss:hover:not(:disabled) {
+    background: transparent;
+    color: var(--accent);
+}
+
+.notif-dismiss:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
 }

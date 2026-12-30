@@ -161,6 +161,20 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<FinanceManager.Application.Common.IParentAssignmentService, FinanceManager.Infrastructure.Common.ParentAssignmentService>();
 
+        // Account reconciliation and integrity: per-user maintenance serialization is a
+        // process-wide singleton shared by reconciliation, restore, rebuild and the monitor.
+        services.AddSingleton<FinanceManager.Application.IUserMaintenanceGate, FinanceManager.Infrastructure.Common.UserMaintenanceGate>();
+        // Registered through a factory because the implementation carries a second public
+        // constructor (shared caller-owned context for rebuild/restore) with the same parameter
+        // count, which the container cannot disambiguate. The productive constructor is the
+        // context-factory one; the shared-context constructor is only used by direct callers.
+        services.AddScoped<FinanceManager.Application.Accounts.IAccountReconciliationBaselineService>(sp =>
+            new FinanceManager.Infrastructure.Accounts.AccountReconciliationBaselineService(
+                sp.GetRequiredService<IDbContextFactory<AppDbContext>>(),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<FinanceManager.Infrastructure.Accounts.AccountReconciliationBaselineService>>()));
+        services.AddScoped<FinanceManager.Application.Accounts.IAccountReconciliationService, FinanceManager.Infrastructure.Accounts.AccountReconciliationService>();
+        services.AddScoped<FinanceManager.Application.Accounts.IAccountIntegrityCheckService, FinanceManager.Infrastructure.Accounts.AccountIntegrityCheckService>();
+
         // Register Identity RoleStore for Guid-based roles (RoleManager is registered by AddIdentity in Program.cs)
         services.AddScoped<IRoleStore<IdentityRole<Guid>>, RoleStore<IdentityRole<Guid>, AppDbContext, Guid>>();
         services.AddScoped<ISecurityReportService, SecurityReportService>();

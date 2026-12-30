@@ -31,12 +31,11 @@ public sealed class NotificationService : INotificationService
     /// <returns>A list of <see cref="NotificationDto"/> matching the criteria.</returns>
     public async Task<IReadOnlyList<NotificationDto>> ListActiveAsync(Guid ownerUserId, DateTime asOfUtc, CancellationToken ct)
     {
-        var nowDateUtc = asOfUtc.Date;
         var items = await _db.Notifications.AsNoTracking()
             .Where(n => (n.OwnerUserId == ownerUserId || n.OwnerUserId == null)
                         && n.IsEnabled
                         && !n.IsDismissed
-                        && n.ScheduledDateUtc <= nowDateUtc)
+                        && n.ScheduledDateUtc <= asOfUtc)
             .OrderByDescending(n => n.ScheduledDateUtc)
             .ThenByDescending(n => n.CreatedUtc)
             .Select(n => new NotificationDto(n.Id, n.Title, n.Message, (int)n.Type, (int)n.Target, n.ScheduledDateUtc, n.IsDismissed, n.CreatedUtc, n.TriggerEventKey))

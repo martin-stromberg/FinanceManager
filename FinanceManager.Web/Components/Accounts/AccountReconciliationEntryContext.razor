@@ -1,0 +1,116 @@
+@using System.Globalization
+@using FinanceManager.Shared.Dtos.Accounts
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Pages> Localizer
+
+@*
+    Account context header of the reconciliation period-value detail view. It names the owning
+    account, the run status of the entry, old/new balance and difference as well as the deviation
+    counts, and explains in plain text why the period values matter and what special states mean
+    (usability review findings 2 and 4).
+*@
+@if (Entry != null)
+{
+    <section class="account-reconciliation-entry-context" aria-label="@Localizer["Reconciliation_EntryContext_Title"]">
+        <h4>@Localizer["Reconciliation_EntryContext_Title"]: @DisplayAccountName()</h4>
+
+        <dl class="account-reconciliation-summary-values">
+            <div>
+                <dt>@Localizer["List_Th_Reconciliation_Account"]</dt>
+                <dd>@DisplayAccountName()</dd>
+            </div>
+            <div>
+                <dt>@Localizer["List_Th_Reconciliation_Status"]</dt>
+                <dd>@Localizer[$"EnumType_AccountReconciliationEntryStatus_{Entry.Status}"]</dd>
+            </div>
+            <div>
+                <dt>@Localizer["List_Th_Reconciliation_Source"]</dt>
+                <dd>@Localizer[$"EnumType_AccountReconciliationBaselineSource_{Entry.BaselineSource}"]</dd>
+            </div>
+            <div>
+                <dt>@Localizer["List_Th_Reconciliation_PreviousBalance"]</dt>
+                <dd>@FormatPreviousBalance()</dd>
+            </div>
+            <div>
+                <dt>@Localizer["List_Th_Reconciliation_NewBalance"]</dt>
+                <dd>@FormatNewBalance()</dd>
+            </div>
+            <div>
+                <dt>@Localizer["List_Th_Reconciliation_Difference"]</dt>
+                <dd>@FormatDifference()</dd>
+            </div>
+            <div>
+                <dt>@Localizer["List_Th_Reconciliation_WrongAggregates"]</dt>
+                <dd>@Entry.WrongAggregateCount.ToString(CultureInfo.CurrentCulture)</dd>
+            </div>
+            <div>
+                <dt>@Localizer["List_Th_Reconciliation_MissingAggregates"]</dt>
+                <dd>@Entry.MissingAggregateCount.ToString(CultureInfo.CurrentCulture)</dd>
+            </div>
+            <div>
+                <dt>@Localizer["List_Th_Reconciliation_SurplusAggregates"]</dt>
+                <dd>@Entry.SurplusAggregateCount.ToString(CultureInfo.CurrentCulture)</dd>
+            </div>
+            <div>
+                <dt>@Localizer["List_Th_Reconciliation_UnreadableAggregates"]</dt>
+                <dd>@Entry.UnreadableAggregateCount.ToString(CultureInfo.CurrentCulture)</dd>
+            </div>
+        </dl>
+
+        <p>@Localizer["Reconciliation_EntryContext_Intro"]</p>
+
+        @if (HasUnreadableValues())
+        {
+            <p role="note" class="account-reconciliation-explanation">@Localizer["Reconciliation_Explanation_Unreadable"]</p>
+        }
+        @if (!Entry.NewBalance.HasValue)
+        {
+            <p role="note" class="account-reconciliation-explanation">@Localizer["Reconciliation_Explanation_NotComputable"]</p>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>
+    /// Protocol entry of the owning account.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public AccountReconciliationEntryDto? Entry { get; set; }
+
+    private string DisplayAccountName()
+        => string.IsNullOrWhiteSpace(Entry?.AccountName) ? Localizer["Reconciliation_UnnamedAccount"].Value : Entry!.AccountName;
+
+    private bool HasUnreadableValues()
+        => Entry != null && (Entry.PreviousBalanceRaw != null || Entry.UnreadableAggregateCount > 0);
+
+    private string FormatPreviousBalance()
+    {
+        if (Entry!.PreviousBalance.HasValue)
+        {
+            return Entry.PreviousBalance.Value.ToString("C", CultureInfo.CurrentCulture);
+        }
+
+        if (!string.IsNullOrWhiteSpace(Entry.PreviousBalanceRaw))
+        {
+            return Localizer["Reconciliation_Value_UnreadableWithRaw", Entry.PreviousBalanceRaw].Value;
+        }
+
+        return Localizer["Reconciliation_Value_Unreadable"].Value;
+    }
+
+    private string FormatNewBalance()
+        => Entry!.NewBalance.HasValue
+            ? Entry.NewBalance.Value.ToString("C", CultureInfo.CurrentCulture)
+            : Localizer["Reconciliation_Value_NotComputable"].Value;
+
+    private string FormatDifference()
+    {
+        if (Entry!.Difference.HasValue)
+        {
+            return Entry.Difference.Value.ToString("C", CultureInfo.CurrentCulture);
+        }
+
+        return Entry.NewBalance.HasValue || !string.IsNullOrWhiteSpace(Entry.PreviousBalanceRaw)
+            ? Localizer["Reconciliation_Value_Unreadable"].Value
+            : Localizer["Reconciliation_Value_NotComputable"].Value;
+    }
+}

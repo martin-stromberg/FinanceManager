@@ -1,0 +1,124 @@
+@using System.Globalization
+@using FinanceManager.Shared.Dtos.Accounts
+@using FinanceManager.Web.ViewModels.Accounts
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Pages> Localizer
+
+<section class="account-reconciliation-summary" aria-label="@Localizer["Reconciliation_Summary_Title"]">
+    <h4>@Localizer["Reconciliation_Summary_Title"]</h4>
+
+    @if (Run == null)
+    {
+        <p>@Localizer["Reconciliation_Summary_NoRun"]</p>
+    }
+    else
+    {
+        var run = Run;
+        <dl class="account-reconciliation-summary-values">
+            <div>
+                <dt>@Localizer["Reconciliation_Summary_Status"]</dt>
+                <dd>@Localizer[$"EnumType_AccountReconciliationStatus_{run.Status}"]</dd>
+            </div>
+            <div>
+                <dt>@Localizer["Reconciliation_Summary_AccountCount"]</dt>
+                <dd>@run.AccountCount.ToString(CultureInfo.CurrentCulture)</dd>
+            </div>
+            <div>
+                <dt>@Localizer["Reconciliation_Summary_BalanceDeviationCount"]</dt>
+                <dd>@run.BalanceDeviationCount.ToString(CultureInfo.CurrentCulture)</dd>
+            </div>
+            <div>
+                <dt>@Localizer["Reconciliation_Summary_AggregateDeviationCount"]</dt>
+                <dd>@run.AggregateDeviationCount.ToString(CultureInfo.CurrentCulture)</dd>
+            </div>
+            <div>
+                <dt>@Localizer["Reconciliation_Summary_UnresolvedAccountCount"]</dt>
+                <dd>@run.UnresolvedAccountCount.ToString(CultureInfo.CurrentCulture)</dd>
+            </div>
+            @if (run.StartedUtc.HasValue)
+            {
+                <div>
+                    <dt>@Localizer["Reconciliation_Summary_StartedUtc"]</dt>
+                    <dd>@run.StartedUtc.Value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</dd>
+                </div>
+            }
+            @if (run.FinishedUtc.HasValue)
+            {
+                <div>
+                    <dt>@Localizer["Reconciliation_Summary_FinishedUtc"]</dt>
+                    <dd>@run.FinishedUtc.Value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</dd>
+                </div>
+            }
+        </dl>
+
+        <p>@Localizer["Reconciliation_Summary_CaptureTimeHint"]</p>
+
+        @if (run.AccountCount == 0)
+        {
+            <p>@Localizer["Reconciliation_Summary_NoAccounts"]</p>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(run.LastErrorCode))
+        {
+            <p role="alert">@Localizer["Reconciliation_Summary_LastError", run.LastErrorCode]</p>
+            @if (run.LastErrorCode == FinanceManager.Application.Accounts.AccountReconciliationErrorCodes.TargetUnreadable)
+            {
+                <p role="note" class="account-reconciliation-explanation">@Localizer["Reconciliation_Failed_BackupHint"]</p>
+            }
+        }
+
+        @if (Entries.Any(i => i.PreviousBalanceRaw != null || i.UnreadableAggregateCount > 0))
+        {
+            <p role="note" class="account-reconciliation-explanation">@Localizer["Reconciliation_Explanation_Unreadable"]</p>
+        }
+
+        var unresolved = Entries
+            .Where(i => !i.NewBalance.HasValue && i.Status == AccountReconciliationEntryStatus.Captured)
+            .Select(i => string.IsNullOrWhiteSpace(i.AccountName) ? Localizer["Reconciliation_UnnamedAccount"].Value : i.AccountName)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        @if (run.UnresolvedAccountCount > 0)
+        {
+            <div class="account-reconciliation-summary-unresolved">
+                <h5>@Localizer["Reconciliation_Summary_UnresolvedAccounts"]</h5>
+                <p role="note" class="account-reconciliation-explanation">@Localizer["Reconciliation_Explanation_NotComputable"]</p>
+                @if (unresolved.Count > 0)
+                {
+                    <ul>
+                        @foreach (var accountName in unresolved)
+                        {
+                            <li>@accountName</li>
+                        }
+                    </ul>
+                    @if (run.UnresolvedAccountCount > unresolved.Count)
+                    {
+                        <p>@Localizer["Reconciliation_Summary_UnresolvedMore", run.UnresolvedAccountCount - unresolved.Count]</p>
+                    }
+                }
+                else
+                {
+                    <p>@Localizer["Reconciliation_Summary_UnresolvedNotLoaded", run.UnresolvedAccountCount]</p>
+                }
+            </div>
+        }
+
+        @if (run.RestoreStartedUtc.HasValue || Entries.Any(i => i.BaselineSource == AccountReconciliationBaselineSource.InterruptedRestore))
+        {
+            <p class="account-reconciliation-summary-restore">@Localizer["Reconciliation_Summary_InterruptedRestore"]</p>
+        }
+    }
+</section>
+
+@code {
+    /// <summary>
+    /// Run header of the reconciliation protocol, or null when no reconciliation was required.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public AccountReconciliationRunDto? Run { get; set; }
+
+    /// <summary>
+    /// Snapshot of the currently loaded protocol entries. The snapshot is passed as a new reference
+    /// whenever the list reloads so Blazor change detection cannot miss mutations of the owning list.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AccountReconciliationListItem> Entries { get; set; } = Array.Empty<AccountReconciliationListItem>();
+}

@@ -23,7 +23,7 @@ code { overflow-wrap: anywhere; }
 </head>
 <body>
 <h1>Meta: Roadmap Berechnungs- und Aggregationsarchitektur</h1>
-<div class="meta">Projektstatus – erzeugt 2026-12-28 20:43:55 +0100<br>
+<div class="meta">Projektstatus – erzeugt 2026-12-28 21:29:02 +0100<br>
 Basisbranch: <code>task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a</code><br>
 Integrationsziel: <code>staging</code></div>
 
@@ -44,12 +44,14 @@ Integrationsziel: <code>staging</code></div>
 <table>
 <thead><tr><th>Zeit</th><th>Projektschritt</th><th>Phase</th><th>Zustand</th><th>Beleg oder Artefakt</th></tr></thead>
 <tbody>
-<tr><td>2026-12-28 20:19:49 +0100</td><td>Projekt</td><td>Push CI-Fehlerbehebung</td><td>abgeschlossen</td><td>Commit `d5e61072` wurde nach `origin` gepusht; dadurch wird PR #756 mit korrigiertem Teststand synchronisiert und der vorherige PR-CI-Lauf durch GitHub-Concurrency ersetzt.</td></tr>
-<tr><td>2026-12-28 20:19:49 +0100</td><td>Projekt</td><td>PR-Checks nach CI-Fehlerbehebung</td><td>gestartet</td><td>Erneute Checks für PR #756 werden fail-fast überwacht; Ergebnis noch offen.</td></tr>
-<tr><td>2026-12-28 20:43:55 +0100</td><td>Projekt</td><td>Upstream-Abgleich vor Schritt 3</td><td>abgeschlossen</td><td>`origin/staging` ist gegenüber dem Projekt-Basisbranch nicht fortgeschritten (`HEAD...origin/staging` → `22 0`); kein Upstream-Merge erforderlich.</td></tr>
-<tr><td>2026-12-28 20:43:55 +0100</td><td>Projekt</td><td>PR-Checks nach CI-Fehlerbehebung</td><td>wartend/laufend</td><td>`static checks` erfolgreich (5m32s), Integration erfolgreich (12m12s); E2E-Tests laufen seit 19:41:40Z, Coverage-Gate noch nicht erreicht.</td></tr>
-<tr><td>2026-12-28 20:43:55 +0100</td><td>3</td><td>Projektschritt ausgewählt</td><td>abgeschlossen</td><td>Schritt 3 „Integritätsmonitor und nicht blockierenden Reconciliationslauf einführen“ gemäß Nutzerpräferenz gewählt; Abhängigkeit Schritt 2 ist `Fertig`.</td></tr>
-<tr><td>2026-12-28 20:43:55 +0100</td><td>3</td><td>Schritt-Branch vorbereitet</td><td>gestartet</td><td>Schritt 3 wird auf `In Arbeit` gesetzt und der dokumentierte Schritt-Branch wird vom aktuellen Projekt-Basisbranch erzeugt.</td></tr>
+<tr><td>2026-12-30 20:45:28 +0100</td><td>3</td><td>Betriebsabnahme</td><td>Unabhaengige fachliche Abnahme Schritt 3 gestartet/delegiert</td><td>Gemaess Projektprozess 6.3 prueft ein frischer Pruefagent die urspruengliche Schrittanforderung gegen den Gesamtdiff und die realen Nachweise — Ergebnis acceptance-schritt-3.md. Voraussetzung fuer den Merge auf den Basisbranch.</td></tr>
+<tr><td>2026-12-30 20:45:28 +0100</td><td>3</td><td>Implementierung</td><td>FINALER COMMIT der gesamten Implementierung: `ec07276b`</td><td>Tasks 182-184 erledigt (Kettenmatrix/Snapshots bestaetigt, P3/P4-Restluecken ehrlich ausgewiesen, AK4 in pending-verification.md an Projektschritt 7 uebergeben inkl. Watchdog-Dauerbetrieb-Pruefumfang). Pre-Commit-Hook hatte XML-Dokumentationsluecken in 42 Dateien gefunden — vollstaendig geschlossen (301 Tags, Hook OK, Build 0 Fehler). Finaler Commit enthaelt die gesamte Implementierung, Tests und Feature-/Projektbelege; Arbeitsverzeichnis sauber.</td></tr>
+<tr><td>2026-12-30 20:15:54 +0100</td><td>3</td><td>Betriebsabnahme</td><td>Abschliessendes Code-Review des Gesamtdiffs gestartet/delegiert</td><td>Unteragent `aee4f49e` prueft den endgueltigen uncommitted Gesamtstand inkl. Struktureinbettung, Delta seit letztem gruenem Review, versehentliche Aenderungen/Debug-Reste und Commitbereitschaft. Danach finaler Commit der gesamten Implementierung.</td></tr>
+<tr><td>2026-12-30 20:15:54 +0100</td><td>3</td><td>Betriebsabnahme</td><td>Betriebsvertragliche Nachweise vervollstaendigt</td><td>test-results.md: unbewiesen/kaputt/unbekannt-Bilanz (ehrlich: 8 unbewiesene Restluecken inkl. externer Verifikation in Projektschritt 7), Kettenmatrix Ist-Stand (19 bewiesen, 2 unbewiesen/Projektschritt 7, 0 n/a), Stabilitaetsbilanz mit Interferenznachweis, 5 Umgebungssnapshots mit Nachweiszuordnung, Fehler-Injektions-Bilanz (17/19 voll, 2 teilweise, 1 nicht ausgefuehrt, 3 n/a).</td></tr>
+<tr><td>2026-12-30 20:15:54 +0100</td><td>3</td><td>Dokumentation</td><td>Anwenderhilfe, README, Release Notes fertig; Hilfekatalog eingebunden</td><td>Neues Hilfethema `Docs/help/kontenintegritaet/` (Beschreibung/Ablauf/Fehlerbehebung) inkl. HelpContentCatalog-Einbindung (Guard 29/29 gruen, Suchindex-Eintrag belegt). README-Featureuebersicht, RELEASE_NOTES de/en und changes.log ergaenzt.</td></tr>
+<tr><td>2026-12-30 19:41:18 +0100</td><td>3</td><td>Betriebsabnahme</td><td>Task 181 BESTANDEN — Evidenzpruefung gegen korrigierten Plan positiv</td><td>Unteragent `90e7d785`, Urteil (b): Evidenz ausreichend, kein neues Gatter erforderlich. Aufbau-Abweichung entfaellt — Instanz 2 lief nachweislich mit BackgroundTasks__Enabled=false, die Aufschuebe stammen von produkteigenen Bootstrap-Laeufen (identischer Codepath, nicht nur aequivalent). Watchdog-Alarm Minute 139,92 innerhalb Planfenster 137-142, nur Admin. Alle Gatter-Ereignisse und Messhygiene erfuellt. Einschraenkungen dokumentiert (probenfreie Spanne 9:47 min &lt; 10-min-Schwelle; nachtraeglich legitimierte verlaengerte Beobachtung). test-results.md und Tasks-Datei aktualisiert.</td></tr>
+<tr><td>2026-12-30 19:26:48 +0100</td><td>3</td><td>Betriebsabnahme</td><td>Plankorrektur abgeschlossen, Evidenzpruefung gestartet/delegiert</td><td>Unteragent `f37263f1`: plan.md konsistent korrigiert — Claim (b) schaerft Frist ab letztem erfolgreichem Durchlauf, Gatter-Ereignistabelle an Aufschub-Semantik angeglichen (unlesbarer Wert = Besitzerbefund ohne Durchlaufscheitern; dritter Aufschub in Folge unsuccessful; Watchdog-Alarm erwartet Minute ~137-142, harte Obergrenze 150), transparenter Korrektur-Block mit Anwenderentscheidung Variante 1, Zeitlogik gegen reale R7-Beobachtung verifiziert. Unteragent `90e7d785` prueft jetzt unabhaengig, ob die R7-Evidenz die korrigierte Erwartung erfuellt oder ein Nachgatter noetig ist.</td></tr>
+<tr><td>2026-12-30 19:18:22 +0100</td><td>3</td><td>Betriebsabnahme</td><td>Anwenderentscheidung Variante 1: Plankorrektur gestartet/delegiert</td><td>Anwender bestaetigt: implementierte Semantik ist fachlich richtig (unlesbarer Wert = Datenproblem/Besitzerbefund; Watchdog dem Betriebsversagen vorbehalten). Unteragent `f37263f1` korrigiert die Gatter-Erwartung in plan.md transparent mit Entscheidungsvermerk, ohne Produktcode zu aendern. Danach unabhaengige Evidenzpruefung, ob die vorhandenen Messbelege die korrigierte Erwartung erfuellen.</td></tr>
 </tbody>
 </table>
 
@@ -76,6 +78,6 @@ Integrationsziel: <code>staging</code></div>
 </table>
 
 <h2>Ausstehende externe Verifikationen</h2>
-<p>Die verbindliche Detailtabelle liegt in <code>pending-verification.md</code>. Aktuell sind 15 externe Verifikationen offen; keine ist erfüllt oder freigegeben.</p>
+<p>Die verbindliche Detailtabelle liegt in <code>pending-verification.md</code>. Aktuell sind 14 externe Verifikationen offen; keine ist erfüllt oder freigegeben.</p>
 </body>
 </html>

@@ -135,6 +135,12 @@
 	<data name="API_Backup_Err_Conflict_DuplicateFileName" xml:space="preserve">
 		<value>A backup with that filename already exists.</value>
 	</data>
+	<data name="API_Backup_Err_Backup_RestoreAbortedBeforeChanges" xml:space="preserve">
+		<value>The restore was aborted before any financial or derived evaluation data was changed because concurrent write operations prevented the complete evidence of the initial values. At most internal reconciliation evidence entries were added. Please start the restore again once the concurrent operations have finished.</value>
+	</data>
+	<data name="API_Backup_Err_Backup_RestoreInterruptedAfterImport" xml:space="preserve">
+		<value>The restore was interrupted before the final rebuild of the derived data because concurrent write operations prevented the complete evidence of the initial values. The backup data already applied remains in place; the derived aggregate data has not been built yet. The open account reconciliation continues automatically. Please start the restore again once no concurrent write operations are running.</value>
+	</data>
 	<data name="API_Contacts_Err_Conflict_ParentAssignment" xml:space="preserve">
 		<value>Contact creation could not be completed because assignment to the selected statement entry failed.</value>
 	</data>

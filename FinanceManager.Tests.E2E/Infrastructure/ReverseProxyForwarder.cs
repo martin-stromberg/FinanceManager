@@ -38,7 +38,12 @@ public sealed class ReverseProxyForwarder : IAsyncDisposable
 
     private readonly Uri _backendBase;
     private readonly HttpMessageInvoker _client;
+    private readonly object _interruptGate = new();
     private WebApplication? _app;
+    private CancellationTokenSource _interruptCts = new();
+    private TaskCompletionSource _drainCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _activeOperations;
+    private bool _interrupted;
 
     /// <summary>Creates a forwarder targeting the given plain-HTTP backend base address.</summary>
     /// <param name="backendBase">The backend application's loopback base address (e.g. <c>http://127.0.0.1:5000/</c>).</param>
@@ -57,6 +62,102 @@ public sealed class ReverseProxyForwarder : IAsyncDisposable
 
     /// <summary>The public HTTPS base address the forwarder listens on (available after <see cref="StartAsync"/>).</summary>
     public string PublicBaseUrl { get; private set; } = string.Empty;
+
+    /// <summary>Whether the forwarder currently drops connections (see <see cref="InterruptAsync"/>).</summary>
+    public bool IsInterrupted
+    {
+        get
+        {
+            lock (_interruptGate)
+            {
+                return _interrupted;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Emulates a network interruption between client and server: all currently open HTTP and
+    /// WebSocket connections are terminated (connection reset, no clean shutdown handshake) and new
+    /// requests are refused by resetting their connection without any response. The browser-side
+    /// offline emulation cannot replace this, because it does not reliably tear down established
+    /// WebSockets. The task completes when the interrupted connections have actually ended.
+    /// </summary>
+    /// <returns>A task that completes when all connections open at the moment of the interruption have ended.</returns>
+    public async Task InterruptAsync()
+    {
+        TaskCompletionSource drain;
+        CancellationTokenSource cts;
+        lock (_interruptGate)
+        {
+            if (_interrupted)
+            {
+                drain = _drainCompletion;
+                cts = _interruptCts;
+            }
+            else
+            {
+                _interrupted = true;
+                _drainCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                if (_activeOperations == 0)
+                {
+                    _drainCompletion.TrySetResult();
+                }
+
+                drain = _drainCompletion;
+                cts = _interruptCts;
+            }
+        }
+
+        // Cancellation must run outside the gate: cancellation callbacks execute synchronously on
+        // the cancelling thread and the terminating operations re-enter the gate in EndOperation.
+        cts.Cancel();
+        await drain.Task.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Ends the emulated network interruption: new connections are forwarded again. Connections
+    /// killed during the interruption stay dead - clients observe exactly the reconnect behavior a
+    /// real network interruption produces.
+    /// </summary>
+    public void Resume()
+    {
+        lock (_interruptGate)
+        {
+            _interrupted = false;
+            // The cancelled source is deliberately not disposed: operations torn down by the
+            // interruption may still hold registrations against it, and the harness lifetime is bounded.
+            _interruptCts = new CancellationTokenSource();
+            _drainCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+    }
+
+    private bool TryBeginOperation(out CancellationToken interruptToken)
+    {
+        lock (_interruptGate)
+        {
+            if (_interrupted)
+            {
+                interruptToken = CancellationToken.None;
+                return false;
+            }
+
+            _activeOperations++;
+            interruptToken = _interruptCts.Token;
+            return true;
+        }
+    }
+
+    private void EndOperation()
+    {
+        lock (_interruptGate)
+        {
+            _activeOperations--;
+            if (_interrupted && _activeOperations == 0)
+            {
+                _drainCompletion.TrySetResult();
+            }
+        }
+    }
 
     /// <summary>Starts the forwarder on a free loopback HTTPS port.</summary>
     /// <returns>The public base URL browsers should use.</returns>
@@ -99,11 +200,34 @@ public sealed class ReverseProxyForwarder : IAsyncDisposable
 
     private async Task ForwardAsync(HttpContext context)
     {
+        if (!TryBeginOperation(out var interruptToken))
+        {
+            // Interrupted network: the connection dies without any response, exactly like a reset
+            // between client and edge proxy.
+            context.Abort();
+            return;
+        }
+
+        try
+        {
+            await ForwardCoreAsync(context, interruptToken);
+        }
+        finally
+        {
+            EndOperation();
+        }
+    }
+
+    private async Task ForwardCoreAsync(HttpContext context, CancellationToken interruptToken)
+    {
         var targetUri = new Uri(_backendBase, (context.Request.Path.Value ?? string.Empty).TrimStart('/') + context.Request.QueryString.Value);
+
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, interruptToken);
+        var forwardToken = linkedCts.Token;
 
         if (context.WebSockets.IsWebSocketRequest)
         {
-            await TunnelWebSocketAsync(context, targetUri);
+            await TunnelWebSocketAsync(context, targetUri, forwardToken, interruptToken);
             return;
         }
 
@@ -158,7 +282,7 @@ public sealed class ReverseProxyForwarder : IAsyncDisposable
 
         try
         {
-            using var response = await _client.SendAsync(requestMessage, context.RequestAborted);
+            using var response = await _client.SendAsync(requestMessage, forwardToken);
             context.Response.StatusCode = (int)response.StatusCode;
 
             foreach (var header in response.Headers)
@@ -177,8 +301,14 @@ public sealed class ReverseProxyForwarder : IAsyncDisposable
                 }
             }
 
-            await using var stream = await response.Content.ReadAsStreamAsync(context.RequestAborted);
-            await stream.CopyToAsync(context.Response.Body, context.RequestAborted);
+            await using var stream = await response.Content.ReadAsStreamAsync(forwardToken);
+            await stream.CopyToAsync(context.Response.Body, forwardToken);
+        }
+        catch (OperationCanceledException) when (interruptToken.IsCancellationRequested)
+        {
+            // Interrupted network: reset the client connection instead of completing the response,
+            // so the client observes a dropped connection rather than a truncated clean answer.
+            context.Abort();
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
@@ -186,7 +316,7 @@ public sealed class ReverseProxyForwarder : IAsyncDisposable
         }
     }
 
-    private async Task TunnelWebSocketAsync(HttpContext context, Uri targetUri)
+    private async Task TunnelWebSocketAsync(HttpContext context, Uri targetUri, CancellationToken forwardToken, CancellationToken interruptToken)
     {
         using var clientSocket = new ClientWebSocket();
         foreach (var protocol in context.WebSockets.WebSocketRequestedProtocols)
@@ -214,13 +344,38 @@ public sealed class ReverseProxyForwarder : IAsyncDisposable
         }
 
         var backendUri = new UriBuilder(targetUri) { Scheme = Uri.UriSchemeWs, Port = targetUri.Port }.Uri;
-        await clientSocket.ConnectAsync(backendUri, context.RequestAborted);
+        try
+        {
+            await clientSocket.ConnectAsync(backendUri, forwardToken);
+        }
+        catch (OperationCanceledException) when (interruptToken.IsCancellationRequested)
+        {
+            context.Abort();
+            return;
+        }
 
         using var serverSocket = await context.WebSockets.AcceptWebSocketAsync(clientSocket.SubProtocol);
 
-        var clientToServer = PumpAsync(serverSocket, clientSocket, context.RequestAborted);
-        var serverToClient = PumpAsync(clientSocket, serverSocket, context.RequestAborted);
+        var clientToServer = PumpAsync(serverSocket, clientSocket, forwardToken);
+        var serverToClient = PumpAsync(clientSocket, serverSocket, forwardToken);
         await Task.WhenAny(clientToServer, serverToClient);
+
+        if (interruptToken.IsCancellationRequested)
+        {
+            // Interrupted network: reset the tunnel endpoints instead of a clean close handshake, so
+            // the client circuit observes a dropped WebSocket and switches to its reconnect behavior.
+            context.Abort();
+            try
+            {
+                clientSocket.Abort();
+            }
+            catch
+            {
+                // Best-effort teardown only.
+            }
+
+            return;
+        }
 
         await CloseQuietlyAsync(serverSocket);
         await CloseQuietlyAsync(clientSocket);

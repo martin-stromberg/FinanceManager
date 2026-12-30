@@ -1,0 +1,12 @@
+Ausführen von Tests von D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\FinanceManager.Tests.E2E\bin\Debug\net11.0\FinanceManager.Tests.E2E.dll (net11.0|x64)
+D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\FinanceManager.Tests.E2E\bin\Debug\net11.0\FinanceManager.Tests.E2E.dll (net11.0|x64) erfolgreich [+341/x0/?0] (36m 25s 439ms)
+
+  In Bearbeitung Dateiartefakte erstellt:
+    - D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\FinanceManager.Tests.E2E\TestResults\test-results-e2e-tests.trx
+
+Testlaufzusammenfassung: Bestanden!
+  gesamt: 341
+  fehlgeschlagen: 0
+  erfolgreich: 341
+  übersprungen: 0
+  Dauer: 36m 27s 040ms

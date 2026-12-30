@@ -20,6 +20,8 @@ namespace FinanceManager.Shared.Dtos.Admin
         /// <summary>Generate demo data for a newly registered first user.</summary>
         CreateDemoData,
         /// <summary>Re-evaluate the posting types of all bank postings of one account.</summary>
-        ReevaluatePostingTypes
+        ReevaluatePostingTypes,
+        /// <summary>One-time reconciliation of account balances and account-related posting aggregates.</summary>
+        AccountReconciliation
     }
 }

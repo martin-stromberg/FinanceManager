@@ -1,0 +1,32 @@
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Pages> Localizer
+@inject NavigationManager Nav
+
+@*
+    Contextual integrity notice of the account card. Shown when the card is opened from an
+    account-integrity notification: it explains in plain text what the early warning compares,
+    that no data was changed, and offers the concrete next step (reviewing the postings of the
+    account) instead of ending in a dead end on the plain editing card (usability review finding 6).
+*@
+<div class="account-integrity-hint" role="alert">
+    <h4 class="account-integrity-hint-title">@Localizer["AccountIntegrity_Hint_Title"]</h4>
+    <p class="account-integrity-hint-message">@Localizer["AccountIntegrity_Hint_Message"]</p>
+    @if (AccountId != Guid.Empty)
+    {
+        <button type="button" class="account-integrity-hint-action" @onclick="OpenPostings">
+            @Localizer["AccountIntegrity_Hint_OpenPostings"]
+        </button>
+    }
+</div>
+
+@code {
+    /// <summary>
+    /// Identifier of the account whose postings are the recommended next step.
+    /// </summary>
+    [Parameter]
+    public Guid AccountId { get; set; }
+
+    private void OpenPostings()
+    {
+        Nav.NavigateTo($"list/postings/account/{AccountId}?back={Uri.EscapeDataString(Nav.Uri)}");
+    }
+}

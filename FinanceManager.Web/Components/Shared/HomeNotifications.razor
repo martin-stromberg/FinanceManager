@@ -2,7 +2,7 @@
 @inject HttpClient Http
 @inject FinanceManager.Shared.IApiClient Api
 @inject FinanceManager.Application.ICurrentUserService CurrentUser
-@inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> L
+@inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Components.Shared.HomeNotifications> L
 @inject NavigationManager Nav
 
 @if (CurrentUser.IsAuthenticated && _items.Count > 0)
@@ -12,6 +12,7 @@
         @foreach (var n in _items)
         {
             var kind = GetKindClass(n.Type);
+            var target = TryGetEventTarget(n.TriggerEventKey, Nav.Uri, out var eventTarget, out var targetKind) ? eventTarget : null;
             <div class="notif-item @kind">
                 <div class="notif-body">
                     <div class="notif-icon"><svg><use href="icons/sprite.svg#info" /></svg></div>
@@ -21,18 +22,28 @@
                             <div class="notif-head">@n.Title</div>
                         }
                         <div class="notif-text">@n.Message</div>
-                        <div class="notif-meta">@L["ScheduledOn"]: @n.ScheduledDateUtc.ToLocalTime().ToString("d")</div>
-                        @if (!string.IsNullOrWhiteSpace(n.TriggerEventKey))
+                        @if (n.Type == 0 /* MonthlyReminder: the scheduled date is the due date */)
                         {
+                            <div class="notif-meta">@L["ScheduledOn"]: @n.ScheduledDateUtc.ToLocalTime().ToString("d")</div>
+                        }
+                        else
+                        {
+                            <div class="notif-meta">@L["ReportedOn"]: @n.CreatedUtc.ToLocalTime().ToString("g")</div>
+                        }
+                        @if (target != null)
+                        {
+                            var openLabel = GetOpenLabel(targetKind);
+                            var openAriaLabel = string.IsNullOrWhiteSpace(n.Title) ? openLabel : $"{openLabel}: {n.Title}";
                             <div class="notif-actions">
-                                <button class="icon-btn" @onclick="(() => NavigateToEventAsync(n.TriggerEventKey!))" title="@L["Open"]">
-                                    <svg class="icon"><use href="icons/sprite.svg#external" /></svg>
+                                <button class="notif-open" @onclick="(() => NavigateToEventAsync(n.TriggerEventKey!))" title="@openLabel" aria-label="@openAriaLabel">
+                                    <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#external" /></svg>
+                                    <span>@openLabel</span>
                                 </button>
                             </div>
                         }
                     </div>
                 </div>
-                <button class="notif-dismiss" title="@L["Dismiss"]" @onclick="(() => DismissAsync(n.Id))">
+                <button class="notif-dismiss" title="@L["Dismiss"]" aria-label="@L["Dismiss"]" @onclick="(() => DismissAsync(n.Id))">
                     <svg class="ico"><use href="icons/sprite.svg#close" /></svg>
                 </button>
             </div>
@@ -42,6 +53,23 @@
 
 @code {
     private List<NotificationDto> _items = new();
+
+    /// <summary>
+    /// Kind of a known notification target; decides the visible, target-specific label of the open action.
+    /// </summary>
+    internal enum NotificationTargetKind
+    {
+        /// <summary>Fallback label for known targets without a more specific meaning.</summary>
+        Generic,
+        /// <summary>The setup card.</summary>
+        Setup,
+        /// <summary>A security card.</summary>
+        Security,
+        /// <summary>The reconciliation protocol list.</summary>
+        ReconciliationProtocol,
+        /// <summary>An account card opened in the integrity-review context.</summary>
+        AccountIntegrity
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -76,6 +104,19 @@
         StateHasChanged();
     }
 
+    private string GetOpenLabel(NotificationTargetKind targetKind)
+    {
+        var key = targetKind switch
+        {
+            NotificationTargetKind.Setup => "Open_Setup",
+            NotificationTargetKind.Security => "Open_Security",
+            NotificationTargetKind.ReconciliationProtocol => "Open_ReconciliationProtocol",
+            NotificationTargetKind.AccountIntegrity => "Open_Account",
+            _ => "Open"
+        };
+        return L[key].Value;
+    }
+
     private static string GetKindClass(int type)
         => type switch
         {
@@ -85,27 +126,64 @@
 
     private Task NavigateToEventAsync(string key)
     {
+        if (TryGetEventTarget(key, Nav.Uri, out var target, out _))
+        {
+            Nav.NavigateTo(target);
+        }
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Resolves the relative navigation target of a notification trigger key. Keys without a known
+    /// mapping deliberately have no target so the UI does not offer a dead open button.
+    /// </summary>
+    /// <param name="key">Trigger event key of the notification.</param>
+    /// <param name="currentUri">Current absolute URI used as back target.</param>
+    /// <param name="target">Resolved relative target when the key is known.</param>
+    /// <returns>True when the key has a known navigation target.</returns>
+    internal static bool TryGetEventTarget(string? key, string currentUri, out string target)
+        => TryGetEventTarget(key, currentUri, out target, out _);
+
+    /// <summary>
+    /// Resolves the relative navigation target and the target kind of a notification trigger key.
+    /// </summary>
+    /// <param name="key">Trigger event key of the notification.</param>
+    /// <param name="currentUri">Current absolute URI used as back target.</param>
+    /// <param name="target">Resolved relative target when the key is known.</param>
+    /// <param name="targetKind">Kind of the resolved target for the visible open-action label.</param>
+    /// <returns>True when the key has a known navigation target.</returns>
+    internal static bool TryGetEventTarget(string? key, string currentUri, out string target, out NotificationTargetKind targetKind)
+    {
+        target = string.Empty;
+        targetKind = NotificationTargetKind.Generic;
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return false;
+        }
+
+        var back = Uri.EscapeDataString(currentUri);
+
         // setup:<section>[?q=...]
         if (key.StartsWith("setup:", StringComparison.OrdinalIgnoreCase))
         {
             var rest = key["setup:".Length..];
             var sep = rest.IndexOf('?');
-            var section = sep > 0 ? rest[..sep] : rest;
             var query = sep > 0 ? rest[sep..] : string.Empty;
-            Nav.NavigateTo($"setup{query}");
-            return Task.CompletedTask;
+            target = $"card/setup{query}";
+            targetKind = NotificationTargetKind.Setup;
+            return true;
         }
 
-        // security:error:<securityId> -> öffnet die Wertpapier-Detailseite
         if (key.StartsWith("security:golden-cross:", StringComparison.OrdinalIgnoreCase))
         {
             var idPart = key["security:golden-cross:".Length..];
             if (Guid.TryParse(idPart, out var securityId))
             {
-                var back = Uri.EscapeDataString(Nav.Uri);
-                Nav.NavigateTo($"card/securities/{securityId}?back={back}");
+                target = $"card/securities/{securityId}?back={back}";
+                targetKind = NotificationTargetKind.Security;
+                return true;
             }
-            return Task.CompletedTask;
+            return false;
         }
 
         if (key.StartsWith("security:error:", StringComparison.OrdinalIgnoreCase))
@@ -113,12 +191,41 @@
             var idPart = key["security:error:".Length..];
             if (Guid.TryParse(idPart, out var securityId))
             {
-                var back = Uri.EscapeDataString(Nav.Uri);
-                Nav.NavigateTo($"card/securities/{securityId}?back={back}");
+                target = $"card/securities/{securityId}?back={back}";
+                targetKind = NotificationTargetKind.Security;
+                return true;
             }
-            return Task.CompletedTask;
+            return false;
         }
 
-        return Task.CompletedTask;
+        if (key.StartsWith("account-reconciliation:", StringComparison.OrdinalIgnoreCase))
+        {
+            target = $"list/accounts/reconciliation?back={back}";
+            targetKind = NotificationTargetKind.ReconciliationProtocol;
+            return true;
+        }
+
+        if (key.StartsWith("account-integrity:", StringComparison.OrdinalIgnoreCase))
+        {
+            var rest = key["account-integrity:".Length..];
+            var separator = rest.IndexOf(':');
+            if (separator <= 0)
+            {
+                return false;
+            }
+
+            var idPart = rest[..separator];
+            if (Guid.TryParse(idPart, out var accountId))
+            {
+                // the integrity query flag lets the account card show the contextual integrity
+                // notice with the explanation and the recommended next step instead of ending
+                // in a dead end on the plain editing card (plan target card/accounts/{id} kept)
+                target = $"card/accounts/{accountId}?back={back}&integrity=1";
+                targetKind = NotificationTargetKind.AccountIntegrity;
+                return true;
+            }
+        }
+
+        return false;
     }
 }

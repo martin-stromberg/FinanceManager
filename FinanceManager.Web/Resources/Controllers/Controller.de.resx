@@ -131,6 +131,12 @@
 	<data name="API_Backup_Err_Conflict_DuplicateFileName" xml:space="preserve">
 		<value>Ein Backup mit diesem Dateinamen existiert bereits.</value>
 	</data>
+	<data name="API_Backup_Err_Backup_RestoreAbortedBeforeChanges" xml:space="preserve">
+		<value>Die Wiederherstellung wurde abgebrochen, bevor Finanz- oder abgeleitete Auswertungsdaten verändert wurden, weil parallel laufende Schreibvorgänge den vollständigen Nachweis der Ausgangswerte verhindert haben. Allenfalls interne Abgleichsnachweise wurden ergänzt. Bitte starten Sie die Wiederherstellung erneut, sobald die parallelen Vorgänge abgeschlossen sind.</value>
+	</data>
+	<data name="API_Backup_Err_Backup_RestoreInterruptedAfterImport" xml:space="preserve">
+		<value>Die Wiederherstellung wurde vor dem abschließenden Aufbau der Auswertungsdaten unterbrochen, weil parallel laufende Schreibvorgänge den vollständigen Nachweis der Ausgangswerte verhindert haben. Die bereits übernommenen Daten der Sicherung bleiben erhalten; die abgeleiteten Auswertungsdaten wurden noch nicht aufgebaut. Der offene Kontoabgleich wird automatisch fortgesetzt. Bitte starten Sie die Wiederherstellung erneut, sobald keine parallelen Schreibvorgänge mehr laufen.</value>
+	</data>
 	<data name="API_Contacts_Err_Conflict_ParentAssignment" xml:space="preserve">
 		<value>Der Kontakt konnte nicht abgeschlossen erstellt werden, da die Zuordnung zum ausgewählten Kontoauszugseintrag fehlgeschlagen ist.</value>
 	</data>

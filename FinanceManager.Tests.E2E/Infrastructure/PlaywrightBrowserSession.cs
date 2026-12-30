@@ -29,8 +29,10 @@ public sealed class PlaywrightBrowserSession : IAsyncDisposable
     /// <param name="artifactCaptureEnabled">Whether to capture a screenshot, HTML snapshot, and browser console/error log on disposal.</param>
     /// <param name="traceEnabled">Whether to stop and save a Playwright trace on disposal.</param>
     /// <param name="onDispose">Optional cleanup callback invoked when the session is disposed.</param>
-    public PlaywrightBrowserSession(IBrowserContext context, IPage page, string? artifactPrefix, bool artifactCaptureEnabled, bool traceEnabled, Func<ValueTask>? onDispose = null)
+    /// <param name="engine">The browser engine backing this session, recorded so engine-aware evidence (screenshots, load measurements) can never be misread as a different engine's result.</param>
+    public PlaywrightBrowserSession(IBrowserContext context, IPage page, string? artifactPrefix, bool artifactCaptureEnabled, bool traceEnabled, Func<ValueTask>? onDispose = null, PlaywrightBrowserEngine engine = PlaywrightBrowserEngine.Chromium)
     {
+        Engine = engine;
         _context = context;
         _artifactPrefix = artifactPrefix;
         _artifactCaptureEnabled = artifactCaptureEnabled;
@@ -46,6 +48,12 @@ public sealed class PlaywrightBrowserSession : IAsyncDisposable
     /// The Playwright page this session drives.
     /// </summary>
     public IPage Page { get; }
+
+    /// <summary>
+    /// The browser engine backing this session. Evidence producers (screenshots, load measurements)
+    /// must record this value so results are never misattributed to a different engine.
+    /// </summary>
+    public PlaywrightBrowserEngine Engine { get; }
 
     /// <summary>
     /// Browser console messages and uncaught page errors captured since session creation. Each read

@@ -189,6 +189,28 @@ public sealed class AccountsViewModelTests
     }
 
     /// <summary>
+    /// Verifies that the reconciliation protocol is offered as linked information of the account list,
+    /// in the linked-info register after the account-management actions as required for overview pages.
+    /// </summary>
+    [Fact]
+    public void GetRibbon_ContainsReconciliationProtocolInLinkedInfo()
+    {
+        var (vm, _) = CreateVm();
+        var loc = new DummyLocalizer();
+
+        var groups = vm.GetRibbon(loc)!;
+
+        var linkedRegister = Assert.Single(groups, g => g.Kind == FinanceManager.Web.ViewModels.Common.UiRibbonRegisterKind.LinkedInfo);
+        var linkedTab = Assert.Single(linkedRegister.Tabs!);
+        Assert.Equal("Ribbon_Group_Linked", linkedTab.Title);
+        Assert.Equal(40, linkedTab.Sort);
+        var action = Assert.Single(linkedTab.Items);
+        Assert.Equal("OpenReconciliationProtocol", action.Id);
+        Assert.Equal("Ribbon_AccountReconciliationProtocol", action.Label);
+        Assert.Equal(FinanceManager.Web.ViewModels.Common.UiRibbonItemSize.Large, action.Size);
+    }
+
+    /// <summary>
     /// Verifies that grid records render the account type as its localization key (e.g. "EnumType_AccountType_Giro")
     /// rather than the raw enum value, so the UI layer can resolve it through the localizer.
     /// </summary>

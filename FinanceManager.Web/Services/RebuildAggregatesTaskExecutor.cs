@@ -18,6 +18,7 @@ namespace FinanceManager.Web.Services
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<RebuildAggregatesTaskExecutor> _logger;
         private readonly IStringLocalizer _localizer;
+        private readonly IUserMaintenanceGate _maintenanceGate;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="RebuildAggregatesTaskExecutor"/> class.
@@ -25,11 +26,13 @@ namespace FinanceManager.Web.Services
         /// <param name="scopeFactory">Factory used to create a scoped service provider for the execution run.</param>
         /// <param name="logger">Logger used to record errors and diagnostics.</param>
         /// <param name="localizer">Localizer used to provide localized progress messages.</param>
-        public RebuildAggregatesTaskExecutor(IServiceScopeFactory scopeFactory, ILogger<RebuildAggregatesTaskExecutor> logger, IStringLocalizer<Pages> localizer)
+        /// <param name="maintenanceGate">Process-wide per-user maintenance gate used to serialize the rebuild with reconciliation runs and restores.</param>
+        public RebuildAggregatesTaskExecutor(IServiceScopeFactory scopeFactory, ILogger<RebuildAggregatesTaskExecutor> logger, IStringLocalizer<Pages> localizer, IUserMaintenanceGate maintenanceGate)
         {
             _scopeFactory = scopeFactory;
             _logger = logger;
             _localizer = localizer;
+            _maintenanceGate = maintenanceGate;
         }
 
         /// <summary>
@@ -43,6 +46,8 @@ namespace FinanceManager.Web.Services
         /// <exception cref="Exception">Propagates unexpected exceptions that occur during the rebuild; the exception is logged and rethrown by the caller.</exception>
         public async Task ExecuteAsync(BackgroundTaskContext context, CancellationToken ct)
         {
+            // serialize with reconciliation runs, restores and other rebuilds of the same user
+            await using var lease = await _maintenanceGate.AcquireAsync(context.UserId, ct).ConfigureAwait(false);
             using var scope = _scopeFactory.CreateScope();
             var agg = scope.ServiceProvider.GetRequiredService<IPostingAggregateService>();
             var taskMgr = scope.ServiceProvider.GetRequiredService<IBackgroundTaskManager>();
@@ -66,6 +71,17 @@ namespace FinanceManager.Web.Services
             {
                 context.ReportProgress(0, 1, _localizer["RB_Canceled"], 0, 0);
                 throw;
+            }
+            catch (FinanceManager.Application.Accounts.AccountBaselineCaptureIncompleteException ex)
+            {
+                // The capture-incomplete abort always happens before the first rebuild mutation, so
+                // the localized message may state truthfully that no data was changed; the technical
+                // diagnostic text stays in the log and must not reach the user.
+                _logger.LogError(ex, "Rebuild aggregates aborted: baseline capture incomplete");
+                var entry = _localizer["Err_Rebuild_AbortedBeforeChanges"];
+                var message = entry.ResourceNotFound ? ex.Message : entry.Value;
+                context.ReportProgress(0, 1, message, 0, 1);
+                throw new InvalidOperationException(message, ex);
             }
             catch (Exception ex)
             {

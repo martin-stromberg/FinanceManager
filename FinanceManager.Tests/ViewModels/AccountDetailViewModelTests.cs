@@ -50,6 +50,7 @@ public sealed class AccountDetailViewModelTests
         services.AddSingleton<ICurrentUserService>(currentUser);
         var apiMock = new Mock<IApiClient>();
         services.AddSingleton(apiMock.Object);
+        services.AddSingleton(new HttpClient());
         if (confirmationMock != null)
         {
             services.AddSingleton<IConfirmationService>(confirmationMock.Object);
@@ -526,6 +527,8 @@ public sealed class AccountDetailViewModelTests
         Assert.Contains("400", kv.InfoText);
         Assert.Equal(InfoValueTone.Positive, kv.InfoTextTone);
         Assert.Equal(2, kv.Entries.Count);
+        Assert.True(vm.ChartViewModel!.HasLoadedData);
+        Assert.Equal(12, vm.ChartViewModel.Data.Count);
     }
 
     /// <summary>
@@ -914,6 +917,7 @@ public sealed class AccountDetailViewModelTests
         var chart = vm.ChartViewModel;
 
         Assert.NotNull(chart);
+        Assert.Same(chart, vm.ChartViewModel);
         Assert.Equal(ChartDataKind.SingleSeriesFromSplit, chart!.DataKind);
         Assert.True(chart.RenderAsPanel);
         Assert.Equal("chart", chart.TitleIcon);

@@ -99,11 +99,13 @@ public sealed class RibbonConfigTests
         var tabs = GetTabs(vm);
 
         Assert.DoesNotContain(tabs, t => t.Title == "Ribbon_Group_Navigation");
-        Assert.Equal(2, tabs.Count);
+        Assert.Equal(3, tabs.Count);
         Assert.Equal("Ribbon_Group_Manage", tabs[0].Title);
         Assert.Equal(10, tabs[0].Sort);
         Assert.Equal("Ribbon_Group_Filter", tabs[1].Title);
         Assert.Equal(30, tabs[1].Sort);
+        Assert.Equal("Ribbon_Group_Linked", tabs[2].Title);
+        Assert.Equal(40, tabs[2].Sort);
     }
 
     /// <summary>

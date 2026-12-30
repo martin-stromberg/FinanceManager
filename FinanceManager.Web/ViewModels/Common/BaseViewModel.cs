@@ -45,7 +45,13 @@ namespace FinanceManager.Web.ViewModels.Common
         /// <summary>
         /// Render the embedded panel after the main list content area.
         /// </summary>
-        AfterList
+        AfterList,
+
+        /// <summary>
+        /// Render the embedded panel before the main list content area, for example a context
+        /// header that explains the account or run the list entries belong to.
+        /// </summary>
+        BeforeList
     }
 
     /// <summary>

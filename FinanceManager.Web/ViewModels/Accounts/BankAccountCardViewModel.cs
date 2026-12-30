@@ -29,6 +29,10 @@ namespace FinanceManager.Web.ViewModels.Accounts
         /// </summary>
         public Guid Id { get; private set; }
 
+        private AggregateBarChartViewModel? _chartViewModel;
+        private Guid _chartViewModelAccountId;
+        private bool _chartViewModelInitialized;
+
         /// <summary>
         /// DTO representing the currently loaded account or <c>null</c> when none is loaded.
         /// </summary>
@@ -139,6 +143,13 @@ namespace FinanceManager.Web.ViewModels.Accounts
                 {
                     // split data is optional — the key-figure box renders defined empty states
                 }
+                if (split != null)
+                {
+                    // The key figures and the chart consume the same canonical split response.
+                    // Sharing it halves the number of full posting scans for this page without
+                    // changing either result.
+                    GetOrCreateChartViewModel().SetSingleSeriesFromSplitData(split);
+                }
                 InfoBoxes = BuildInfoBoxes(Account, split);
                 CardRecord = await BuildCardRecordsAsync(Account);
             }
@@ -187,9 +198,35 @@ namespace FinanceManager.Web.ViewModels.Accounts
         {
             get
             {
+                // During the initial card load the split response is still being fetched for the key
+                // figures. Rendering the chart already at that point would start the identical endpoint
+                // request concurrently; once a data set exists the chart may stay visible through later
+                // busy phases (for example save) without a reload.
+                if (Loading && _chartViewModel?.HasLoadedData != true)
+                {
+                    return null;
+                }
+
+                return GetOrCreateChartViewModel();
+            }
+        }
+
+        /// <summary>
+        /// Returns the stable chart instance for the current account, creating it on first use.
+        /// Internal load code uses this direct path because the public chart is intentionally hidden
+        /// while the first split response is still in flight.
+        /// </summary>
+        /// <returns>The stable chart view model.</returns>
+        private AggregateBarChartViewModel GetOrCreateChartViewModel()
+        {
+            // The chart view model must be stable across renders. Recreating it in the getter
+            // resets HasLoadedData and makes the component repeat its expensive aggregate request
+            // after every parent render.
+            if (!_chartViewModelInitialized || _chartViewModelAccountId != Id)
+            {
                 var title = Localizer?["Chart_Title_Account_Aggregates"] ?? "Account";
                 var endpoint = $"api/accounts/{Id}/aggregates/split";
-                return new AggregateBarChartViewModel(ServiceProvider, endpoint, title, take: 36)
+                _chartViewModel = new AggregateBarChartViewModel(ServiceProvider, endpoint, title, take: 36)
                 {
                     DataKind = ChartDataKind.SingleSeriesFromSplit,
                     HideIntervalSelector = true,
@@ -200,7 +237,10 @@ namespace FinanceManager.Web.ViewModels.Accounts
                     PositiveColor = "#34d399",
                     NegativeColor = "#f87171"
                 };
+                _chartViewModelAccountId = Id;
+                _chartViewModelInitialized = true;
             }
+            return _chartViewModel!;
         }
 
         /// <summary>

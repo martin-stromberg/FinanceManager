@@ -36,6 +36,8 @@ else
     @* Background task status panel for viewmodel-specific task types *@
     <BackgroundTaskStatusPanel AllowedTypes="@((_provider as BaseViewModel)?.VisibleBackgroundTaskTypes)" />
 
+    <EmbeddedPanelHost TKeyValue="object" Provider="@(_provider as BaseViewModel)" Position="EmbeddedPanelPosition.BeforeList" />
+
     <GenericListPage @ref="_genericListPage"
                      TItem="object"
                      Provider="_provider"
@@ -128,6 +130,12 @@ else
         {
             return Localizer["General_Title_Budget_Categories"];
         }
+        if (kind == "accounts" && sub == "reconciliation")
+        {
+            return Guid.TryParse(Id, out _)
+                ? Localizer["General_Title_AccountReconciliationDetails"]
+                : Localizer["General_Title_AccountReconciliation"];
+        }
         return kind switch
         {
             "accounts" => Localizer["General_Title_Account"],
@@ -205,6 +213,9 @@ else
                 var subKindNorm = string.IsNullOrWhiteSpace(SubKind) ? null : (SubKind ?? string.Empty).Trim().ToLowerInvariant();
                 Nav.NavigateToModelCreate(kindNorm, subKindNorm);
                 break;
+            case "OpenReconciliationProtocol":
+                Nav.NavigateTo("list/accounts/reconciliation?back=" + Uri.EscapeDataString(Nav.Uri));
+                break;
             case "OpenCategories":
                 Nav.NavigateToModelCategories(Kind);
                 break;
@@ -222,6 +233,13 @@ else
                 if (Nav.IsSameOriginUri(Back))
                 {
                     Nav.NavigateTo(Back!, forceLoad: Nav.IsHelpSurfaceUri(Back));
+                    break;
+                }
+                if ((Kind ?? string.Empty).Trim().ToLowerInvariant() == "accounts"
+                    && (SubKind ?? string.Empty).Trim().ToLowerInvariant() == "reconciliation"
+                    && Guid.TryParse(Id, out _))
+                {
+                    Nav.NavigateTo("list/accounts/reconciliation");
                     break;
                 }
                 // For postings lists, navigate back to card of calling dataset

@@ -238,6 +238,81 @@ public static class LegacySqliteDatabaseRecovery
         return candidate;
     }
 
+    private static string ComputeLegacyFileName(string databasePath)
+    {
+        var directory = Path.GetDirectoryName(Path.GetFullPath(databasePath))!;
+        var nameWithoutExtension = Path.GetFileNameWithoutExtension(databasePath);
+        var extension = Path.GetExtension(databasePath);
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+
+        var candidate = Path.Combine(directory, $"{nameWithoutExtension}.legacy-{timestamp}{extension}");
+        var counter = 1;
+        while (File.Exists(candidate))
+        {
+            candidate = Path.Combine(directory, $"{nameWithoutExtension}.legacy-{timestamp}-{counter}{extension}");
+            counter++;
+        }
+        return candidate;
+    }
+
+    private static string GetStateFilePath(string databasePath) => databasePath + ".recovery-state";
+
+    /// <summary>
+    /// Writes the recovery state file atomically: temporary file, flush, rename. The state file
+    /// contains the absolute path of the renamed legacy file and proves that an interruption
+    /// happened between rename and completed copy.
+    /// </summary>
+    /// <param name="databasePath">Pfad zur SQLite-Datenbankdatei.</param>
+    /// <param name="legacyPath">Zielpfad der umbenannten Legacy-Datenbankdatei.</param>
+    private static void WriteStateFile(string databasePath, string legacyPath)
+    {
+        var statePath = GetStateFilePath(databasePath);
+        var tempPath = statePath + ".tmp";
+        File.WriteAllText(tempPath, legacyPath);
+        if (File.Exists(statePath))
+        {
+            File.Delete(statePath);
+        }
+        File.Move(tempPath, statePath);
+    }
+
+    private static void DeleteStateFile(string databasePath, ILogger logger)
+    {
+        var statePath = GetStateFilePath(databasePath);
+        if (!File.Exists(statePath))
+        {
+            return;
+        }
+        try
+        {
+            File.Delete(statePath);
+        }
+        catch (Exception ex)
+        {
+            // a remaining state file is cleaned up by the next start (resume logic); not fatal
+            logger.LogWarning(ex, "Deleting the recovery state file {StateFilePath} failed; the next start will reconcile it", statePath);
+        }
+    }
+
+    /// <summary>
+    /// Flushes the write-ahead log into the database file so the file alone carries all data and no
+    /// <c>-wal</c> file remains at the old name. Throws when the checkpoint fails.
+    /// </summary>
+    /// <param name="databasePath">Database file path.</param>
+    public static void CheckpointWal(string databasePath)
+    {
+        SqliteConnection.ClearAllPools();
+        using var conn = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = databasePath,
+            Pooling = false
+        }.ConnectionString);
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+        cmd.ExecuteNonQuery();
+    }
+
     /// <summary>
     /// Performs the full recovery sequence:
     /// <list type="number">
@@ -264,7 +339,32 @@ public static class LegacySqliteDatabaseRecovery
             throw new LegacyDatabaseRecoveryException($"The database '{databasePath}' is not recognized as a recoverable legacy database.");
         }
 
-        var legacyPath = RenameToLegacyFile(databasePath);
+        // 1) finish the write-ahead log so the file alone carries every row; failure aborts before any change
+        try
+        {
+            CheckpointWal(databasePath);
+        }
+        catch (Exception ex)
+        {
+            throw new LegacyDatabaseRecoveryException(
+                $"Finishing the write-ahead log of '{databasePath}' failed; the recovery was not started and nothing was changed.", ex);
+        }
+
+        // 2) unique legacy name, then the state file - written before the rename so an interruption is resumable
+        var legacyPath = ComputeLegacyFileName(databasePath);
+        WriteStateFile(databasePath, legacyPath);
+
+        try
+        {
+            MoveFileWithRetry(databasePath, legacyPath);
+        }
+        catch (Exception ex)
+        {
+            // the rename never happened, so the original is untouched and no resume state is needed
+            DeleteStateFile(databasePath, logger);
+            throw new LegacyDatabaseRecoveryException(
+                $"Renaming the legacy database '{databasePath}' failed before the recovery started; nothing was changed.", ex);
+        }
         logger.LogWarning("Legacy database renamed to {LegacyPath}; creating a fresh migrated database at {DatabasePath}", legacyPath, databasePath);
 
         var recreated = false;
@@ -280,23 +380,34 @@ public static class LegacySqliteDatabaseRecovery
 
         if (!recreated)
         {
-            TryRestoreOriginalFile(databasePath, legacyPath, logger);
+            if (TryRestoreOriginalFile(databasePath, legacyPath, logger))
+            {
+                DeleteStateFile(databasePath, logger);
+            }
             throw new LegacyDatabaseRecoveryException(
                 $"Creating a fresh migrated database at '{databasePath}' failed. The legacy database was restored to its original path.");
         }
 
         try
         {
-            return CopyData(legacyPath, databasePath, logger);
+            var report = CopyData(legacyPath, databasePath, logger);
+            DeleteStateFile(databasePath, logger);
+            return report;
         }
         catch (LegacyDatabaseRecoveryException)
         {
-            TryRestoreOriginalFile(databasePath, legacyPath, logger);
+            if (TryRestoreOriginalFile(databasePath, legacyPath, logger))
+            {
+                DeleteStateFile(databasePath, logger);
+            }
             throw;
         }
         catch (Exception ex)
         {
-            TryRestoreOriginalFile(databasePath, legacyPath, logger);
+            if (TryRestoreOriginalFile(databasePath, legacyPath, logger))
+            {
+                DeleteStateFile(databasePath, logger);
+            }
             throw new LegacyDatabaseRecoveryException(
                 $"Copying data from the legacy database '{legacyPath}' into '{databasePath}' failed. The legacy database was restored to its original path.", ex);
         }
@@ -352,6 +463,14 @@ public static class LegacySqliteDatabaseRecovery
 
                 foreach (var targetTable in targetTables)
                 {
+                    // migration-owned singleton marker: the freshly migrated database already carries the correct
+                    // open marker row; copying it would collide on the singleton id and must never overwrite it
+                    if (string.Equals(targetTable, "AccountReconciliationBootstraps", StringComparison.OrdinalIgnoreCase))
+                    {
+                        logger?.LogInformation("Legacy recovery: table {Table} is migration-owned bookkeeping and is excluded from the copy", targetTable);
+                        continue;
+                    }
+
                     var sourceTable = ResolveSourceTable(targetTable, legacyTables);
                     if (sourceTable == null)
                     {
@@ -402,6 +521,216 @@ public static class LegacySqliteDatabaseRecovery
         }
 
         return new LegacyDatabaseCopyReport(results, skippedTables, skippedRows, violations);
+    }
+
+    /// <summary>
+    /// Classification of a database file for the interrupted-recovery resume logic.
+    /// </summary>
+    public enum LegacyDatabaseFileClass
+    {
+        /// <summary>The file does not exist.</summary>
+        Missing,
+        /// <summary>The file exists but cannot be read (locked, damaged, not a SQLite database).</summary>
+        NotReadable,
+        /// <summary>Readable legacy database: user tables, but no usable EF migrations history.</summary>
+        Legacy,
+        /// <summary>Readable migrated database with EF history and at least one user; proves the copy completed.</summary>
+        Complete,
+        /// <summary>Any other readable database, including one without tables.</summary>
+        Incomplete
+    }
+
+    /// <summary>
+    /// Result of the interrupted-recovery resume evaluation.
+    /// </summary>
+    /// <param name="StartupMayContinue">Whether the startup may continue.</param>
+    /// <param name="AbortMessage">Operator-facing message when the startup must abort; otherwise <c>null</c>.</param>
+    /// <value>Bewertung, ob der Start nach einer unterbrochenen Recovery fortgesetzt werden darf.</value>
+    public sealed record LegacyRecoveryResumeResult(bool StartupMayContinue, string? AbortMessage)
+    {
+        /// <summary>The startup may continue.</summary>
+        /// <remarks>Der Konstantenwert steht für <c>StartupMayContinue = true</c>. <![CDATA[<param name="true">Legt fest, dass der Start fortgesetzt werden darf.</param>]]></remarks>
+        /// <remarks>Der Konstantenwert steht für eine leere Abbruchmeldung mit <c>AbortMessage = null</c>. <![CDATA[<param name="null">Steht für das Fehlen einer Abbruchmeldung.</param>]]></remarks>
+        /// <value>Vordefiniertes Ergebnis für eine zulässige Startfortsetzung.</value>
+        public static readonly LegacyRecoveryResumeResult Continue = new(true, null);
+    }
+
+    /// <summary>
+    /// Classifies a database file for the resume logic.
+    /// </summary>
+    /// <param name="databasePath">Database file path.</param>
+    /// <returns>The file classification.</returns>
+    public static LegacyDatabaseFileClass ClassifyDatabase(string databasePath)
+    {
+        if (!File.Exists(databasePath))
+        {
+            return LegacyDatabaseFileClass.Missing;
+        }
+
+        try
+        {
+            using var conn = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = databasePath,
+                Mode = SqliteOpenMode.ReadOnly,
+                Pooling = false
+            }.ConnectionString);
+            conn.Open();
+
+            var tables = ReadTableNames(conn, "main");
+            var userTables = tables.Where(IsUserTable).ToList();
+            var hasHistory = tables.Contains(MigrationsHistoryTable, StringComparer.OrdinalIgnoreCase);
+            var historyCount = 0L;
+            if (hasHistory)
+            {
+                using var countCmd = conn.CreateCommand();
+                countCmd.CommandText = "SELECT COUNT(*) FROM \"" + MigrationsHistoryTable + "\"";
+                historyCount = Convert.ToInt64(countCmd.ExecuteScalar());
+            }
+
+            var isLegacy = userTables.Count > 0 && historyCount == 0;
+            if (isLegacy)
+            {
+                return LegacyDatabaseFileClass.Legacy;
+            }
+
+            if (hasHistory && historyCount > 0 && tables.Contains("AspNetUsers", StringComparer.OrdinalIgnoreCase))
+            {
+                using var userCmd = conn.CreateCommand();
+                userCmd.CommandText = "SELECT COUNT(*) FROM \"AspNetUsers\"";
+                if (Convert.ToInt64(userCmd.ExecuteScalar()) > 0)
+                {
+                    return LegacyDatabaseFileClass.Complete;
+                }
+            }
+
+            return LegacyDatabaseFileClass.Incomplete;
+        }
+        catch (Exception)
+        {
+            // locked, damaged or not a SQLite database at all
+            return LegacyDatabaseFileClass.NotReadable;
+        }
+    }
+
+    /// <summary>
+    /// Evaluates a leftover recovery state file of an interrupted legacy recovery and, where safely
+    /// possible, restores a repeatable starting point. Implements the state table Z1 to Z6 of the
+    /// recovery design: the original file is never discarded, and ambiguous states abort the startup
+    /// with an operator-facing message instead of changing anything.
+    /// </summary>
+    /// <param name="databasePath">Original database file path.</param>
+    /// <param name="logger">Logger for diagnostics.</param>
+    /// <returns>Whether the startup may continue, plus the abort message when it may not.</returns>
+    public static LegacyRecoveryResumeResult ResumeInterruptedRecovery(string databasePath, ILogger logger)
+    {
+        var statePath = GetStateFilePath(databasePath);
+        if (!File.Exists(statePath))
+        {
+            return LegacyRecoveryResumeResult.Continue;
+        }
+
+        var dbClass = ClassifyDatabase(databasePath);
+
+        string? legacyPath = null;
+        try
+        {
+            var content = File.ReadAllText(statePath).Trim();
+            if (!string.IsNullOrEmpty(content))
+            {
+                legacyPath = content;
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Recovery state file {StateFilePath} is not readable", statePath);
+        }
+
+        if (legacyPath == null)
+        {
+            // unreadable state file: only continue when the database at the old place is self-explanatory
+            if (dbClass is LegacyDatabaseFileClass.Complete or LegacyDatabaseFileClass.Legacy)
+            {
+                DeleteStateFile(databasePath, logger);
+                return LegacyRecoveryResumeResult.Continue;
+            }
+            return new LegacyRecoveryResumeResult(false,
+                $"The recovery state file '{statePath}' is unreadable and the database at '{databasePath}' is incomplete. " +
+                "To start without the legacy data, remove the state file and the incomplete database file.");
+        }
+
+        // Z1: the database at the old place is not readable - never change anything
+        if (dbClass == LegacyDatabaseFileClass.NotReadable)
+        {
+            return new LegacyRecoveryResumeResult(false,
+                $"The database '{databasePath}' is not readable (locked or damaged). The startup is aborted without any change; " +
+                "the check repeats at every start and continues once the file is readable again.");
+        }
+
+        // Z2: copy completed, only the state file could not be deleted
+        if (dbClass == LegacyDatabaseFileClass.Complete)
+        {
+            logger.LogInformation("Database {DatabasePath} is complete; removing leftover recovery state file", databasePath);
+            DeleteStateFile(databasePath, logger);
+            return LegacyRecoveryResumeResult.Continue;
+        }
+
+        var legacyExists = File.Exists(legacyPath);
+        var legacyClass = legacyExists ? ClassifyDatabase(legacyPath) : LegacyDatabaseFileClass.Missing;
+
+        // Z3: original still in place, no renamed file - accept the original and restart the recovery
+        if (dbClass == LegacyDatabaseFileClass.Legacy && !legacyExists)
+        {
+            logger.LogWarning("Recovery state file without renamed legacy file; the original database is accepted and the recovery restarts");
+            DeleteStateFile(databasePath, logger);
+            return LegacyRecoveryResumeResult.Continue;
+        }
+
+        // Z4: interrupted after the rename - the legacy file always wins over anything at the old place
+        if ((dbClass is LegacyDatabaseFileClass.Missing or LegacyDatabaseFileClass.Incomplete or LegacyDatabaseFileClass.Legacy)
+            && legacyClass == LegacyDatabaseFileClass.Legacy)
+        {
+            logger.LogWarning("Interrupted legacy recovery detected; restoring legacy file {LegacyPath} to {DatabasePath}", legacyPath, databasePath);
+            if (File.Exists(databasePath))
+            {
+                DeleteFileWithRetry(databasePath);
+            }
+            foreach (var suffix in new[] { "-wal", "-shm" })
+            {
+                if (File.Exists(databasePath + suffix))
+                {
+                    DeleteFileWithRetry(databasePath + suffix);
+                }
+            }
+            try
+            {
+                CheckpointWal(legacyPath);
+            }
+            catch (Exception ex)
+            {
+                return new LegacyRecoveryResumeResult(false,
+                    $"Finishing the write-ahead log of the legacy file '{legacyPath}' failed; nothing was changed. " +
+                    "The check repeats at every start and continues once the file is readable again. Cause: " + ex.Message);
+            }
+            MoveFileWithRetry(legacyPath, databasePath);
+            DeleteStateFile(databasePath, logger);
+            return LegacyRecoveryResumeResult.Continue;
+        }
+
+        // Z5: neither the database nor the renamed legacy file exists - only external intervention can fix this
+        if ((dbClass is LegacyDatabaseFileClass.Missing or LegacyDatabaseFileClass.Incomplete) && !legacyExists)
+        {
+            return new LegacyRecoveryResumeResult(false,
+                $"Neither the database '{databasePath}' nor the expected legacy file '{legacyPath}' exists. " +
+                "The startup is aborted without any change; restore the legacy file to the named path or, to start without the legacy data, " +
+                "remove the state file and the incomplete database file.");
+        }
+
+        // Z6: the renamed file exists but is not a readable legacy database
+        return new LegacyRecoveryResumeResult(false,
+            $"The legacy file '{legacyPath}' named in the recovery state file is not a readable legacy database (locked, damaged or externally modified). " +
+            "The startup is aborted without any change; the check repeats at every start and continues once the file is readable again. " +
+            $"To start without the legacy data, remove the state file '{statePath}' and the incomplete database file.");
     }
 
     private static string? ResolveSourceTable(string targetTable, List<string> legacyTables)
@@ -575,7 +904,7 @@ public static class LegacySqliteDatabaseRecovery
         }
     }
 
-    private static void TryRestoreOriginalFile(string databasePath, string legacyPath, ILogger logger)
+    private static bool TryRestoreOriginalFile(string databasePath, string legacyPath, ILogger logger)
     {
         try
         {
@@ -586,16 +915,19 @@ public static class LegacySqliteDatabaseRecovery
             }
             MoveFileWithRetry(legacyPath, databasePath);
             logger.LogInformation("Legacy database restored to original path {DatabasePath}", databasePath);
+            return true;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to restore the legacy database to {DatabasePath}; the legacy file remains at {LegacyPath}", databasePath, legacyPath);
+            return false;
         }
     }
 
     private static bool IsUserTable(string tableName)
         => !tableName.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase)
-           && !string.Equals(tableName, MigrationsHistoryTable, StringComparison.OrdinalIgnoreCase);
+           && !string.Equals(tableName, MigrationsHistoryTable, StringComparison.OrdinalIgnoreCase)
+           && !string.Equals(tableName, "__EFMigrationsLock", StringComparison.OrdinalIgnoreCase);
 
     private static List<string> ReadTableNames(SqliteConnection conn, string schema)
     {
