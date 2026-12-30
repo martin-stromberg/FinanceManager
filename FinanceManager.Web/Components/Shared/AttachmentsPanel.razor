@@ -234,12 +234,21 @@ else
         }
     }
 
+    // Serializes overlapping loads: a reset reload (after upload, category change or parameter
+    // refresh) and a scroll-triggered page load used to interleave their awaits, so both computed
+    // the same skip value and appended the same server page - the attachment then appeared twice
+    // in the table. The gate orders the loads; the id-based dedupe additionally absorbs any
+    // skip overlap a reset introduces against an already in-flight page request.
+    private readonly SemaphoreSlim _loadGate = new(1, 1);
+
     private async Task LoadAsync(bool reset)
     {
         if (reset)
         {
             _loaded = false;
         }
+
+        await _loadGate.WaitAsync();
         try
         {
             if (reset)
@@ -262,12 +271,23 @@ else
                 Guid? catId = null;
                 if (Guid.TryParse(_selectedCategoryId, out var cat)) { catId = cat; }
                 var page = await Api.Attachments_ListAsync((short)ParentKind, ParentId, skip, _pageSize, catId);
-                foreach (var it in page.Items ?? new()) { _items.Add(it); }
+                foreach (var it in page.Items ?? new())
+                {
+                    if (_items.All(x => x.Id != it.Id))
+                    {
+                        _items.Add(it);
+                    }
+                }
                 _hasMore = page.HasMore;
             }
         }
         catch { }
-        finally { _loaded = true; StateHasChanged(); }
+        finally
+        {
+            _loadGate.Release();
+            _loaded = true;
+            StateHasChanged();
+        }
     }
 
     private void OnCategoryChanged()

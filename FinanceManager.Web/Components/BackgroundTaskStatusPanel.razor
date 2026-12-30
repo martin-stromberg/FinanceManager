@@ -172,6 +172,13 @@
         return loc.ResourceNotFound ? type.ToString() : loc.Value;
     }
 
+    // The one-time account reconciliation is a mandatory system run: cancelling or removing it
+    // would not undo the run but only delay it to the next application start, and the icon-only
+    // controls were easily mistaken for a panel close button (usability review finding 8). The
+    // panel therefore explains the run instead of offering destructive controls for it.
+    private static bool IsMandatorySystemTask(BackgroundTaskType type)
+        => type == BackgroundTaskType.AccountReconciliation;
+
     public void Dispose()
     {
         try { _cts?.Cancel(); } catch { }
@@ -195,8 +202,15 @@
                 <div class="bgt-row">
                     <span class="bgt-type">@GetTypeLabel(ActiveTask.Type)</span>
                     <span class="bgt-status bgt-badge bgt-@ActiveTask.Status.ToString().ToLowerInvariant()">@Localizer[$"Bgt_Status_{ActiveTask.Status}"]</span>
-                    <button class="icon-btn" @onclick="() => CancelTaskAsync(ActiveTask.Id)" title="@Localizer["Bgt_Cancel"]"><svg><use href="icons/sprite.svg#clear" /></svg></button>
+                    @if (!IsMandatorySystemTask(ActiveTask.Type))
+                    {
+                        <button class="icon-btn" @onclick="() => CancelTaskAsync(ActiveTask.Id)" title="@Localizer["Bgt_Cancel"]" aria-label="@Localizer["Bgt_Cancel"]"><svg><use href="icons/sprite.svg#clear" /></svg></button>
+                    }
                 </div>
+                @if (IsMandatorySystemTask(ActiveTask.Type))
+                {
+                    <div class="bgt-message bgt-system-note">@Localizer["Bgt_MandatorySystemTask"]</div>
+                }
                 <div class="bgt-progress">
                     @if (ActiveTask.Total.HasValue && ActiveTask.Total > 0)
                     {
@@ -248,7 +262,14 @@
                         <span class="bgt-type">@GetTypeLabel(task.Type)</span>
                         <span class="bgt-status bgt-badge bgt-queued">@Localizer[$"Bgt_Status_{task.Status}"]</span>
                         <span class="bgt-position">@Localizer["Bgt_Position"]: @(idx + 1)</span>
-                        <button class="icon-btn" @onclick="() => RemoveQueuedAsync(task.Id)" title="@Localizer["Bgt_Remove"]"><svg><use href="icons/sprite.svg#delete" /></svg></button>
+                        @if (IsMandatorySystemTask(task.Type))
+                        {
+                            <span class="bgt-system-note">@Localizer["Bgt_MandatorySystemTask"]</span>
+                        }
+                        else
+                        {
+                            <button class="icon-btn" @onclick="() => RemoveQueuedAsync(task.Id)" title="@Localizer["Bgt_Remove"]" aria-label="@Localizer["Bgt_Remove"]"><svg><use href="icons/sprite.svg#delete" /></svg></button>
+                        }
                     </li>
                 }
             </ul>

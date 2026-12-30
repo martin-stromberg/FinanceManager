@@ -53,7 +53,7 @@ else
                     {
                         // row is muted if any cell has Muted == true
                         var isMuted = rec.Cells.Any(c => c.Muted);
-                        <tr class="list-data-row @(isMuted ? "muted-row" : null)" @onclick="(()=> OnItemClicked(rec.Item))">
+                        <tr class="list-data-row @(isMuted ? "muted-row" : null) @rec.CssClass" @onclick="(()=> OnItemClicked(rec.Item))">
                             @for (int ci = 0; ci < rec.Cells.Count; ci++)
                             {
                                 var cell = rec.Cells[ci];
@@ -128,7 +128,7 @@ else
             @foreach (var rec in Provider.Records)
             {
                 var isMuted = rec.Cells.Any(c => c.Muted);
-                <div class="generic-list-mobile-card @(isMuted ? "muted-row" : null)" @onclick="(()=> OnItemClicked(rec.Item))">
+                <div class="generic-list-mobile-card @(isMuted ? "muted-row" : null) @rec.CssClass" @onclick="(()=> OnItemClicked(rec.Item))">
                     @if (rec.MobileRows is { Count: > 0 } mobileRows)
                     {
                         @foreach (var mobileRow in mobileRows)

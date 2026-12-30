@@ -193,6 +193,13 @@ namespace FinanceManager.Web.ViewModels.Common
         public IReadOnlyList<TimeSeriesPoint> Data { get; private set; }
 
         /// <summary>
+        /// True after a successful load or an externally supplied complete data set, even when that
+        /// data set contains no points. The component uses this state to avoid repeating an already
+        /// answered request merely because the rendered series is empty.
+        /// </summary>
+        public bool HasLoadedData { get; private set; }
+
+        /// <summary>
         /// Represents a single time series data point (start of period and aggregated amount).
         /// </summary>
         /// <param name="PeriodStart">Start date/time of the period.</param>
@@ -253,22 +260,44 @@ namespace FinanceManager.Web.ViewModels.Common
                         Data = pts;
                         MultipleYears = Data.Select(d => d.PeriodStart.Year).Distinct().Skip(1).Any();
                     }
+                    HasLoadedData = true;
                 }
                 else
                 {
                     Data = new List<TimeSeriesPoint>();
                     MultipleYears = false;
+                    HasLoadedData = false;
                 }
             }
             catch
             {
                 Data = new List<TimeSeriesPoint>();
                 MultipleYears = false;
+                HasLoadedData = false;
             }
             finally
             {
                 Loading = false; RaiseStateChanged();
             }
+        }
+
+        /// <summary>
+        /// Supplies an already loaded split series in <see cref="ChartDataKind.SingleSeriesFromSplit"/> mode.
+        /// Cards that need the same response for their key figures use this method to share the one
+        /// canonical result with the embedded chart instead of issuing a second identical API request.
+        /// The mapping is exactly the same as after a successful HTTP load.
+        /// </summary>
+        /// <param name="dto">Complete split-series response.</param>
+        /// <exception cref="InvalidOperationException">Thrown when the chart is not in split-single-series mode.</exception>
+        public void SetSingleSeriesFromSplitData(FinanceManager.Shared.Dtos.Common.AggregateSplitSeriesDto dto)
+        {
+            if (DataKind != ChartDataKind.SingleSeriesFromSplit)
+            {
+                throw new InvalidOperationException("Preloaded split data is only valid in SingleSeriesFromSplit mode.");
+            }
+            ArgumentNullException.ThrowIfNull(dto);
+            ApplySingleSeriesFromSplitData(dto);
+            HasLoadedData = true;
         }
 
         /// <summary>
@@ -354,6 +383,16 @@ namespace FinanceManager.Web.ViewModels.Common
                 return;
             }
 
+            ApplySingleSeriesFromSplitData(dto);
+        }
+
+        /// <summary>
+        /// Maps a split-series DTO onto the fixed twelve-month calendar-year window used by
+        /// <see cref="ChartDataKind.SingleSeriesFromSplit"/>.
+        /// </summary>
+        /// <param name="dto">Split-series response to map.</param>
+        private void ApplySingleSeriesFromSplitData(FinanceManager.Shared.Dtos.Common.AggregateSplitSeriesDto dto)
+        {
             var culture = System.Globalization.CultureInfo.CurrentUICulture;
             var now = UtcNowProvider();
             var referenceYear = now.Month == 1 ? now.Year - 1 : now.Year;

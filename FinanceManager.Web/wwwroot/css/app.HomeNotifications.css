@@ -54,12 +54,48 @@
     margin-top: .35rem;
 }
 
+/* Visible, target-specifically labeled open action of a notification (icon plus text). */
+.notif-open {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .3rem .65rem;
+    border: 1px solid var(--border, currentColor);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: .85rem;
+    cursor: pointer;
+}
+
+.notif-open:hover {
+    border-color: currentColor;
+}
+
+.notif-open .icon {
+    width: 14px;
+    height: 14px;
+}
+
 .notif-dismiss {
     align-self: center;
     margin: .3rem .35rem;
+    padding: .25rem;
+    min-width: 1.75rem;
+    min-height: 1.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: transparent;
     border: 0;
+    border-radius: .4rem;
     cursor: pointer;
+}
+
+.notif-dismiss:disabled {
+    cursor: default;
+    opacity: .55;
 }
 
 .notif-dismiss .ico {

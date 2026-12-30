@@ -70,6 +70,17 @@ namespace FinanceManager.Web
                 var connectionString = db.Database.GetConnectionString();
                 var databasePathAvailable = LegacySqliteDatabaseRecovery.TryResolveDatabasePath(connectionString, null, out var databasePath);
 
+                if (databasePathAvailable)
+                {
+                    // reconcile a possibly interrupted legacy recovery before anything else touches the database
+                    var resume = LegacySqliteDatabaseRecovery.ResumeInterruptedRecovery(databasePath, app.Logger);
+                    if (!resume.StartupMayContinue)
+                    {
+                        app.Logger.LogCritical("Interrupted legacy recovery cannot be resumed automatically: {AbortMessage}", resume.AbortMessage);
+                        throw new InvalidOperationException(resume.AbortMessage);
+                    }
+                }
+
                 if (databasePathAvailable && LegacySqliteDatabaseRecovery.IsLegacyDatabase(databasePath))
                 {
                     app.Logger.LogWarning("Database {DatabasePath} has no usable EF migrations history; starting controlled legacy recovery", databasePath);

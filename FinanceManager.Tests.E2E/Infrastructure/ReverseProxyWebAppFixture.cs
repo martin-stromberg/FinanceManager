@@ -26,6 +26,14 @@ public abstract class ReverseProxyWebAppFixtureBase : PlaywrightWebAppFixture
     /// <summary>The PathBase prefix of this topology, or an empty string for root hosting.</summary>
     public string PathBasePrefix => _pathBasePrefix ?? string.Empty;
 
+    /// <summary>
+    /// The in-process forwarder browsers talk to - exposed so tests can interrupt and resume the
+    /// client-facing connection (<see cref="ReverseProxyForwarder.InterruptAsync"/> /
+    /// <see cref="ReverseProxyForwarder.Resume"/>) without touching the backend application.
+    /// </summary>
+    /// <value>Den initialisierten Reverse-Proxy-Forwarder der Fixture.</value>
+    public ReverseProxyForwarder Proxy => _forwarder ?? throw new InvalidOperationException("The reverse proxy forwarder is not initialized.");
+
     private static IReadOnlyDictionary<string, string> BuildServerEnvironment(string? pathBasePrefix)
     {
         var env = new Dictionary<string, string>();

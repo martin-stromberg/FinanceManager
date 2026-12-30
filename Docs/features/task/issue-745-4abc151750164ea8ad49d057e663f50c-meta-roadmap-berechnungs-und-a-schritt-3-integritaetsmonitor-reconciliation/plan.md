@@ -554,14 +554,14 @@ Isolationsbruch wird geprüft: Lauf, Protokoll, Details, API und Hinweise von Be
 
 ## Kalenderzeit-Gatter
 
-**Claims:** (a) Der Monitor läuft mit Standardkonfiguration stündlich. (b) Sein Ausbleiben wird in Standardkonfiguration nach höchstens 80 Minuten gemeldet.
+**Claims:** (a) Der Monitor läuft mit Standardkonfiguration stündlich. (b) Sein Ausbleiben wird in Standardkonfiguration spätestens 80 Minuten nach dem letzten erfolgreichen Durchlauf gemeldet.
 
 | Feld | Festlegung |
 |---|---|
 | Zeitpunkt | Pflicht am Ende: nach Build, allen Suiten, Reviews und Lastmessung, am finalen Codestand. Jede spätere Änderung an Produktivcode oder Konfiguration macht das Gatter ungültig. |
-| Dauer | 130 Minuten reale Zeit: Durchläufe etwa bei Minute 2, 62 und 122, zuzüglich zweiter Messung und Reserve |
-| Aufbau | Instanz 1 für Claim (a), Instanz 2 für Claim (b); eigene Ports und Datenbanken, unveränderte Standardintervalle, keine Test-`TimeProvider` |
-| Start / Ende | Erster Health-Erfolg beider Instanzen / 130 Minuten später, mit UTC-Zeitstempeln |
+| Dauer | 130 Minuten reale Zeit: Durchläufe etwa bei Minute 2, 62 und 122, zuzüglich zweiter Messung und Reserve. Instanz 2 wird darüber hinaus in einer verlängerten Beobachtung weiter verfolgt, bis der Ausfallalarm erscheint (erwartet etwa Minute 137–142, harte Obergrenze Minute 150) — siehe Plankorrektur 2026-12-30 unten |
+| Aufbau | Instanz 1 für Claim (a), Instanz 2 für Claim (b); eigene Ports und Datenbanken, unveränderte Standardintervalle, keine Test-`TimeProvider`. Instanz 2 läuft zusätzlich mit `BackgroundTasks:Enabled=false` als dokumentiertem Dauer-Aufschub-Auslöser: Der Abgleich bleibt in der Queue, und der Monitor schiebt die betroffenen Benutzer bei jedem Durchlauf auf (Konfigurationsabschnitt oben); Monitor- und Watchdog-Werte bleiben die unveränderten Standardwerte |
+| Start / Ende | Erster Health-Erfolg beider Instanzen / 130 Minuten später, mit UTC-Zeitstempeln. Die verlängerte Beobachtung der Instanz 2 läuft anschließend bis zum Ausfallalarm, spätestens bis Minute 150 |
 | Messung | Monitor- und Watchdog-Log; Health und Prozess-Id alle 5 Minuten; Hinweise und Salden aus der DB |
 | Unterbrechung | Sleep, Neustart, Prozessende oder Messlücke über 10 Minuten: gesamte Messung verwerfen und neu starten |
 | Ankündigung | Vor dem Start teilt der Abnahme-Agent dem Anwender Beginn, voraussichtliches Ende und den nötigen Verzicht auf Sleep/Neustart mit |
@@ -574,18 +574,21 @@ Isolationsbruch wird geprüft: Lauf, Protokoll, Details, API und Hinweise von Be
 | ca. 10 | Echte Buchung und Storno auf Konto A; Saldo von Konto B verändern | – |
 | 62–63 | Durchlauf 2 | Stundentakt, Meldung nur für B, kein Befund für A |
 | ca. 70 | Aggregat von Konto C verändern | – |
-| 75–80 | Instanz 2: Ein unlesbarer Aggregatbetrag bei einem nach dem Bootstrap angelegten Benutzer lässt ab Beginn jeden Durchlauf scheitern | Ausfallmeldung in Standardkonfiguration, nur bei Administratoren |
-| 122–123 | Durchlauf 3 | Meldung für C, **keine** stündliche Wiederholung für B, Werte von B und C unverändert |
-| 130 | Ende | Kein Ausfallalarm in Instanz 1, Health durchgehend erreichbar |
+| ca. 75 | Instanz 2: Ein unlesbarer Aggregatbetrag wird bei einem nach dem Bootstrap angelegten Benutzer angelegt | Beim nächsten Durchlauf genau ein fachlicher Besitzerbefund für diesen Benutzer; der Durchlauf gilt **nicht** als gescheitert (Plankorrektur 2026-12-30, siehe unten) |
+| 122–123 | Durchlauf 3 | Meldung für C, **keine** stündliche Wiederholung für B, Werte von B und C unverändert. In Instanz 2 derselbe Durchlauf: dritter Aufschub derselben Benutzer in Folge, daher nicht erfolgreich — `LastCompletedUtc` bleibt beim erfolgreichen Durchlauf von Minute ~62 |
+| 130 | Ende der formalen Gatterzeit | Kein Ausfallalarm in Instanz 1, Health durchgehend erreichbar; Instanz 2 bleibt anschließend in verlängerter Beobachtung |
+| ca. 137–142 (Instanz 2, verlängerte Beobachtung) | Das Alter von `LastCompletedUtc` überschreitet 75 Minuten ab dem letzten erfolgreichen Durchlauf (Minute ~62) | Ausfallmeldung in Standardkonfiguration, nur bei Administratoren, spätestens 80 Minuten nach dem letzten erfolgreichen Durchlauf. Erscheint bis Minute 150 kein Alarm, gilt das Ereignis als nicht eingetreten |
 
 Erfolg: Alle Ereignisse treten ein, und die Abstände der Durchläufe liegen zwischen 59 und 61 Minuten.
 
-**Trotz Gatter unbewiesen:** Wiederholung desselben Befunds und des Ausfallalarms nach 24 Stunden (nur mit Test-`TimeProvider` geprüft), Betrieb über mehr als 130 Minuten, Speicherentwicklung über Tage, Zeitumstellung und reale Last. Über diese Punkte wird keine Erfolgsaussage getroffen.
+**Plankorrektur 2026-12-30 (Anwenderentscheidung Variante 1):** Die ursprüngliche Gatter-Annahme „ein unlesbarer Aggregatbetrag bei einem nach dem Bootstrap angelegten Benutzer lässt ab Beginn jeden Durchlauf scheitern" widersprach der eigenen Durchlauf-Semantik dieses Plans (Integritätsprüfung Punkt 7: nur ein Fehler je Benutzer oder der dritte Aufschub desselben Benutzers in Folge macht einen Durchlauf nicht erfolgreich; Konfigurationsabschnitt: nach dem dritten Aufschub in Folge greift der Ausfallalarm) sowie dem testabgesicherten Produktverhalten (F8 und Integrationstests: ein unlesbarer Aggregatbetrag stoppt weder Durchlauf noch Anwendung, sondern wird als fachlicher Befund dem Besitzer gemeldet). Das Gatter R7 vom 2026-12-30 hat dies real bestätigt: Der unlesbare Wert erzeugte den Besitzerbefund, und der Administrator-Ausfallalarm erschien mechanismuskonform erst über die Aufschub-Semantik nach ca. 77 Minuten ab dem letzten erfolgreichen Durchlauf. Der Anwender hat am 2026-12-30 entschieden (Variante 1): Die implementierte Semantik ist fachlich richtig — unlesbare Werte sind Datenprobleme mit Besitzerbefund, der Watchdog ist dem Betriebsversagen des Monitors vorbehalten. Korrigiert wird daher ausschließlich dieser Plan, nicht das Produkt. Der Ausfallnachweis in Instanz 2 erfolgt über die tatsächliche Aufschub-Semantik: Bei von Beginn an wirksamem Dauer-Aufschub (`BackgroundTasks:Enabled=false`) gelten die Durchläufe 1 und 2 (Minute ~2 und ~62) noch als erfolgreich; Durchlauf 3 (Minute ~122) ist der dritte Aufschub in Folge und damit nicht erfolgreich. Der Watchdog-Alarm ist frühestens 75 Minuten nach dem letzten erfolgreichen Durchlauf (Minute ~62) fällig und muss spätestens nach 80 Minuten erscheinen — erwartet im Fenster Minute ~137–142 und damit nach dem formalen 130-Minuten-Ende. Instanz 2 wird deshalb über Minute 130 hinaus beobachtet; die übrigen formalen Endkriterien (Instanz 1 alarmfrei, Health, keine Wiederholungsmeldungen) bleiben bei Minute 130. Die Schärfe des Nachweises ist unverändert: Der Administrator-Ausfallalarm bleibt verbindlich in Standardkonfiguration nachzuweisen, mechanismustreu ab dem letzten erfolgreichen Durchlauf; korrigiert sind nur die auslösende Semantik und das Zeitfenster.
+
+**Trotz Gatter unbewiesen:** Wiederholung desselben Befunds und des Ausfallalarms nach 24 Stunden (nur mit Test-`TimeProvider` geprüft), Betrieb über mehr als die rund 150 Minuten des Gatters, Speicherentwicklung über Tage, Zeitumstellung und reale Last. Über diese Punkte wird keine Erfolgsaussage getroffen.
 
 Aufwand getrennt:
 
 - **Aktive Arbeit:** rund 28 Minuten reine Schreibzeit des Agenten bei angenommenen 230.000 Token, dazu mindestens 36 Minuten je Lauf der E2E-Suite laut Ausgangslauf. Neue E2E-Fälle, Build, übrige Suiten, Lastmessung und Reviewschleifen sind nicht gemessen und kommen hinzu.
-- **Reine Gatter-Zeit:** 130 Minuten.
+- **Reine Gatter-Zeit:** 130 Minuten, zuzüglich bis zu 20 Minuten verlängerter Beobachtung der Instanz 2 für den Ausfallalarm (Plankorrektur 2026-12-30).
 - **Frühestmöglicher Abschluss:** gut 3 Stunden nach Beginn, zuzüglich der nicht gemessenen Anteile.
 
 ## Sonde und Alarmweg
@@ -599,7 +602,7 @@ Aufwand getrennt:
 | Fehlerhafter / ausbleibender Lauf | F8, F9, Szenario 8 und Instanz 2 des Gatters |
 | Abgedeckte Pfade | Buchung, Storno, Ersetzung vorläufiger Buchungen, Import/Restore, Altbestand nach Abgleich; je ein eigener Testfall |
 | Alarm bei Divergenz | Besitzer, rund eine Minute nach der ersten Erkennung |
-| Alarm bei Ausfall | Administratoren, spätestens nach 80 Minuten: 60 Intervall + 15 Toleranz + 5 Watchdog-Takt |
+| Alarm bei Ausfall | Administratoren, spätestens 80 Minuten nach dem letzten erfolgreichen Durchlauf: 60 Intervall + 15 Toleranz + 5 Watchdog-Takt. Aufschübe verzögern den Beginn dieser Frist, weil erst der dritte Aufschub desselben Benutzers in Folge den Durchlauf nicht erfolgreich macht; der Ausfallnachweis im Gatter bildet genau diese Semantik ab (Plankorrektur 2026-12-30) |
 | Begründung der Toleranz | Der Monitor ist nicht Teil der Buchung; sein Ausfall verfälscht keine Daten. 15 Minuten decken Zeitlimit und zweite Messung ab. |
 | Bereinigung | Nur Wegwerf-Datenbanken |
 
@@ -621,7 +624,7 @@ Aufwand getrennt:
 | Kontenliste / Listenrouting | Neue Ribbon-Aktion und Unterart | Bestehende Listen-/Ribbon-Tests und E2E-Suite | keine bekannte |
 | UI-Ladezeit | Konkurrenz um CPU und DB | Lastmessung | Reale Mehrbenutzerlast |
 
-**Lastmessung (Pflicht, vor dem Gatter):** `AccountIntegrityLoadMeasurementTests` läuft nur bei gesetzter Umgebungsvariable `FM_E2E_PERFORMANCE=1`, damit Zeitmessungen die normale Suite nicht instabil machen. Datenbestand: 2 Benutzer mit je 20 Konten und zusammen 50.000 Buchungen. Dieselbe Messung läuft auch in einem temporären Arbeitsbaum des Ausgangsstands `17b47cfdad`.
+**Lastmessung (Pflicht, vor dem Gatter):** `AccountIntegrityLoadMeasurementTests` läuft nur bei gesetzter Umgebungsvariable `FM_E2E_PERFORMANCE=1`, damit Zeitmessungen die normale Suite nicht instabil machen. Datenbestand: 2 Benutzer mit je 20 Konten und zusammen 50.000 Buchungen. Dieselbe Messung läuft auch in einem temporären Arbeitsbaum des Ausgangsstands `17b47cfdad`. Weil dieser Ausgangsarbeitsbaum definitionsgemäß keine Reconciliation-Ausführung enthält, wird die Baseline-Messung dort zusätzlich mit `FM_E2E_BASELINE_MODE=1` gestartet: Die vier Overlap-/Capture-Nachweise des Reconciliation-Modus entfallen nur in diesem ausdrücklich gesetzten Modus, während Artefakt, Schreibproben-Budget und alle Regressionsvergleiche unverändert bleiben. Die Finalmessung läuft immer ohne dieses Flag und erzwingt den vollständigen Overlap-Nachweis.
 
 | Messung | Vergleich | Grenze |
 |---|---|---|
@@ -630,6 +633,8 @@ Aufwand getrennt:
 | 200 Buchungen während dauernder Monitordurchläufe | gegen deaktivierten Monitor | P95 höchstens +20 % oder +50 ms; keine Antwort `BOOKING_IN_PROGRESS` |
 | Schreibsperre des Abgleichs je Konto | absolut | höchstens 500 ms |
 | Zeit bis zur ersten Health-Antwort beim zweiten Start, je 5 Starts | gegen Ausgangsstand | Median höchstens +1 s |
+
+**Messmethodik-Korrektur 2026-12-30 (Anwenderfreigabe Variante A):** Jeder Messmodus läuft gegen eine eigene, frisch neu gestartete Serverinstanz; der Kaltstartzustand (JIT der Blazor-Komponenten, EF-Modell- und Abfragecache, Browser-Verbindung und Skriptkompilierung, SQLite-Seitencache) ist daher pro Messkontext und nicht global. Vor der ersten gemessenen Probe eines jeden Modus führt die Messung eine verworfene Aufwärmphase durch: Alle drei Routen werden je zweimal als vollständige Dokumentnavigation aufgerufen, ohne dass diese Aufrufe in eine Statistik eingehen; ihre Anzahl steht im Artefakt je Modus im Feld `WarmupSamplesDiscarded`. Begründung: Die Abnahmerunde R5 wies eine intra-run-Inversion nach — im selben Artefakt war der wartende, lastfreie Monitormodus auf der Kontenliste 1,5× langsamer als der Modus mit dauernder Monitorlast, was als Produktlast physikalisch unmöglich ist — sowie das exakte Spiegelmuster in der Baseline desselben Tages. Der erste gemessene Modus trug bis dahin zusätzlich die einmaligen Aufwärmkosten des gesamten Messprozesses. Die Korrektur beseitigt ausschließlich diesen systematischen Kaltstart-Messfehler; sämtliche Budgets, Grenzwerte, Stichprobenumfänge und harten Nachweise (Overlap, Capture, Schreibprobe, Buchungsinvarianz, Neustart) bleiben unverändert. Da Baseline- und Finalmessung mit derselben korrigierten Methodik back-to-back wiederholt werden, bleibt der Vergleich symmetrisch.
 
 Eine überschrittene Grenze ist ein Defekt dieses Schritts. Abschließend laufen Build, Unit-, Integrations-, E2E- und Node-Skripttests vollständig.
 
@@ -710,7 +715,7 @@ Die Abnahme ersetzt Platzhalter durch tatsächliche Werte und ordnet jedem Nachw
     - Beschreibung: Alle Suiten, Sichtprüfung und Lastmessung.
 16. **Kalenderzeit-Gatter und Abnahmebeleg**
     - Voraussetzungen: Schritt 15, unveränderter finaler Codestand, Ankündigung beim Anwender
-    - Beschreibung: 130 Minuten messen; Matrix, Bilanz und Snapshots mit echten Befunden füllen; AK4 übergeben.
+    - Beschreibung: 130 Minuten messen zuzüglich verlängerter Beobachtung der Instanz 2 bis zum Ausfallalarm (spätestens Minute 150); Matrix, Bilanz und Snapshots mit echten Befunden füllen; AK4 übergeben.
 
 ## Tests
 
@@ -895,7 +900,9 @@ Neue und geänderte Hilfen:
 - `Infrastructure/ReconciliationUpgradeWebAppFixture`: legt die DB auf Migrationsstand `20261212225705` an, füllt sie und startet erst dann den Server. Für den Fehlerfall migriert sie bei gestopptem Server vollständig und setzt einen ablehnenden Test-Trigger auf die **Korrektur** des Protokollsatzes; die Erfassung bleibt möglich. Derselbe Zustand liefert den offenen Lauf für F16; dort entfernt sie den Trigger vor dem Neustart. Vor dem letzten Neustart entfernt sie ihn.
 - `ReverseProxyForwarder`: `InterruptAsync` beendet offene HTTP- und WebSocket-Verbindungen und weist neue ab, `Resume` hebt das auf. Die Offline-Emulation des Browsers genügt nicht, weil sie bestehende WebSockets nicht verlässlich trennt.
 
-**Sichtprüfung:** Screenshots von Abschlusshinweis, Divergenzmeldung, Ausfallmeldung, Protokollliste, Periodendetails und Leerzustand, jeweils Desktop und 390 × 844, hell und dunkel. Geprüft werden Lesbarkeit, Kontraste, vollständige Beträge und fehlender horizontaler Überlauf. Ein BoundingBox-Vergleich sichert Tabellen und Hinweise im Container ab. Es entstehen keine Dialoge.
+**Sichtprüfung (präzisiert durch Anwenderentscheidung vom 2026-12-29):** Screenshots von Abschlusshinweis, Divergenzmeldung, Ausfallmeldung, Protokollliste, Periodendetails und Leerzustand, jeweils Desktop und 390 × 844 im einzigen vorhandenen Dark Theme. Geprüft werden Lesbarkeit, Kontraste, vollständige Beträge, tatsächlich dunkle Darstellung und fehlender horizontaler Überlauf. Ein BoundingBox-Vergleich sichert Tabellen und Hinweise im Container ab. Es entstehen keine Dialoge.
+
+**Revisionsvermerk zur Sichtprüfung:** Die ursprüngliche Planfassung verlangte dieselben Screenshots „hell und dunkel“. Die Abnahme-Sichtung vom 2026-12-29 ergab, dass alle Light/Dark-Paare byteidentische Scheinpaare waren, weil die Anwendung fest `<body class="dark-mode">` rendert und keine helle Theme-Variante besitzt. Der Anwender bestätigte am 2026-12-29 ausdrücklich Variante A: Es gibt nur das Dark Theme, und es soll kein weiteres Theme geben. Die Dark-only-Matrix ist daher keine Abkürzung des Nachweises, sondern die wahrheitsgemäße Produktmatrix; die frühere rote Abnahme der Scheinpaare bleibt historisch gültig und wird nicht umgedeutet.
 
 Welche bestehenden E2E-Tests müssen angepasst werden?
 

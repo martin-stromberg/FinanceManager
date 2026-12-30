@@ -2055,9 +2055,6 @@
   <data name="Setup_Title" xml:space="preserve">
     <value>Setup</value>
   </data>
-  <data name="BK_Start" xml:space="preserve">
-    <value>Start Bookings</value>
-  </data>
   <data name="Validation_Proceed" xml:space="preserve">
     <value>Proceed</value>
   </data>
@@ -3177,9 +3174,6 @@
   <data name="AccountsStatistics_Kpi_Month_Loading" xml:space="preserve">
     <value>Month value is loading</value>
   </data>
-  <data name="BK_Progress" xml:space="preserve">
-    <value>Booking</value>
-  </data>
   <data name="Nav_AppLogoAlt" xml:space="preserve"><value>App logo</value></data>
   <data name="Nav_MenuAriaLabel" xml:space="preserve"><value>Menu</value></data>
   <data name="Help_SkipToSearch" xml:space="preserve"><value>Skip to help search</value></data>
@@ -3798,5 +3792,290 @@
   </data>
   <data name="Err_RequestEntityTooLarge" xml:space="preserve">
     <value>The selected file is too large.</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="General_Title_AccountReconciliation" xml:space="preserve">
+    <value>Reconciliation protocol</value>
+  </data>
+  <data name="General_Title_AccountReconciliationDetails" xml:space="preserve">
+    <value>Reconciliation period values</value>
+  </data>
+  <data name="Ribbon_AccountReconciliationProtocol" xml:space="preserve">
+    <value>Reconciliation protocol</value>
+  </data>
+  <data name="Bgt_Type_AccountReconciliation" xml:space="preserve">
+    <value>Account reconciliation</value>
+  </data>
+  <data name="List_Th_Reconciliation_Account" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="List_Th_Reconciliation_Source" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="List_Th_Reconciliation_PreviousBalance" xml:space="preserve">
+    <value>Previous balance</value>
+  </data>
+  <data name="List_Th_Reconciliation_NewBalance" xml:space="preserve">
+    <value>New balance</value>
+  </data>
+  <data name="List_Th_Reconciliation_Difference" xml:space="preserve">
+    <value>Difference</value>
+  </data>
+  <data name="List_Th_Reconciliation_WrongAggregates" xml:space="preserve">
+    <value>Wrong</value>
+  </data>
+  <data name="List_Th_Reconciliation_MissingAggregates" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="List_Th_Reconciliation_SurplusAggregates" xml:space="preserve">
+    <value>Surplus</value>
+  </data>
+  <data name="List_Th_Reconciliation_UnreadableAggregates" xml:space="preserve">
+    <value>Unreadable</value>
+  </data>
+  <data name="List_Th_Reconciliation_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="List_Th_Reconciliation_CapturedUtc" xml:space="preserve">
+    <value>Captured at</value>
+  </data>
+  <data name="List_Th_Reconciliation_DateKind" xml:space="preserve">
+    <value>Date kind</value>
+  </data>
+  <data name="List_Th_Reconciliation_Period" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="List_Th_Reconciliation_PeriodStart" xml:space="preserve">
+    <value>Period start</value>
+  </data>
+  <data name="List_Th_Reconciliation_Kind" xml:space="preserve">
+    <value>Deviation</value>
+  </data>
+  <data name="List_Th_Reconciliation_PreviousAmount" xml:space="preserve">
+    <value>Previous value</value>
+  </data>
+  <data name="List_Th_Reconciliation_NewAmount" xml:space="preserve">
+    <value>New value</value>
+  </data>
+  <data name="Reconciliation_Value_Unreadable" xml:space="preserve">
+    <value>unreadable</value>
+  </data>
+  <data name="Reconciliation_Value_UnreadableWithRaw" xml:space="preserve">
+    <value>unreadable (stored value: {0})</value>
+  </data>
+  <data name="Reconciliation_Value_NotComputable" xml:space="preserve">
+    <value>not reconcilable</value>
+  </data>
+  <data name="Reconciliation_UnnamedAccount" xml:space="preserve">
+    <value>Unnamed account</value>
+  </data>
+  <data name="Reconciliation_Aggregates_Empty" xml:space="preserve">
+    <value>No period values corrected</value>
+  </data>
+  <data name="Reconciliation_Entry_NotFound" xml:space="preserve">
+    <value>The protocol entry was not found.</value>
+  </data>
+  <data name="Reconciliation_Summary_Title" xml:space="preserve">
+    <value>Reconciliation summary</value>
+  </data>
+  <data name="Reconciliation_Summary_NoRun" xml:space="preserve">
+    <value>No reconciliation was required for this user.</value>
+  </data>
+  <data name="Reconciliation_Summary_Status" xml:space="preserve">
+    <value>Run status</value>
+  </data>
+  <data name="Reconciliation_Summary_AccountCount" xml:space="preserve">
+    <value>Accounts checked</value>
+  </data>
+  <data name="Reconciliation_Summary_BalanceDeviationCount" xml:space="preserve">
+    <value>Corrected balances</value>
+  </data>
+  <data name="Reconciliation_Summary_AggregateDeviationCount" xml:space="preserve">
+    <value>Corrected period values</value>
+  </data>
+  <data name="Reconciliation_Summary_UnresolvedAccountCount" xml:space="preserve">
+    <value>Accounts not reconcilable</value>
+  </data>
+  <data name="Reconciliation_Summary_StartedUtc" xml:space="preserve">
+    <value>Started</value>
+  </data>
+  <data name="Reconciliation_Summary_FinishedUtc" xml:space="preserve">
+    <value>Finished</value>
+  </data>
+  <data name="Reconciliation_Summary_CaptureTimeHint" xml:space="preserve">
+    <value>The displayed original and target values apply at the time of capture. Later postings do not change this protocol.</value>
+  </data>
+  <data name="Reconciliation_Summary_NoAccounts" xml:space="preserve">
+    <value>The run did not include any accounts.</value>
+  </data>
+  <data name="Reconciliation_Summary_LastError" xml:space="preserve">
+    <value>The reconciliation ended early because of a technical error. Accounts already corrected stay corrected; the remaining accounts continue on the next application start. If the error persists, contact support and quote the error code {0}.</value>
+  </data>
+  <data name="Reconciliation_Summary_UnresolvedAccounts" xml:space="preserve">
+    <value>Accounts that could not be reconciled</value>
+  </data>
+  <data name="Reconciliation_Summary_UnresolvedMore" xml:space="preserve">
+    <value>Further unreconciled accounts are not loaded in the list yet: {0}.</value>
+  </data>
+  <data name="Reconciliation_Summary_UnresolvedNotLoaded" xml:space="preserve">
+    <value>Accounts that could not be reconciled: {0}. Load the complete list to see their names.</value>
+  </data>
+  <data name="Reconciliation_Summary_InterruptedRestore" xml:space="preserve">
+    <value>Warning: At least one account originates from a restore that was interrupted and may be incomplete. Review your accounts and repeat the restore of your backup file in the settings, section “Backup”.</value>
+  </data>
+  <data name="Reconciliation_Start" xml:space="preserve">
+    <value>Account reconciliation is starting</value>
+  </data>
+  <data name="Reconciliation_Progress" xml:space="preserve">
+    <value>Account reconciliation: processing progress {0} of {1}.</value>
+  </data>
+  <data name="Reconciliation_Failed" xml:space="preserve">
+    <value>Account reconciliation failed</value>
+  </data>
+  <data name="Reconciliation_Done" xml:space="preserve">
+    <value>Account reconciliation completed</value>
+  </data>
+  <data name="Reconciliation_Canceled" xml:space="preserve">
+    <value>Account reconciliation canceled</value>
+  </data>
+  <data name="Reconciliation_Completed_Title" xml:space="preserve">
+    <value>Account reconciliation completed</value>
+  </data>
+  <data name="Reconciliation_Completed_NoDeviations" xml:space="preserve">
+    <value>The one-time account reconciliation has completed. Accounts checked: {0}. No deviations were found.</value>
+  </data>
+  <data name="Reconciliation_Completed_Message" xml:space="preserve">
+    <value>The one-time account reconciliation has completed. Accounts checked: {0}. Corrected balances: {1}. Corrected period values: {2}.</value>
+  </data>
+  <data name="Reconciliation_UnresolvedPart" xml:space="preserve">
+    <value>Accounts that could not be reconciled: {0}. These accounts were not changed; the cause and the next step are explained in the reconciliation protocol.</value>
+  </data>
+  <data name="Reconciliation_InterruptedRestorePart" xml:space="preserve">
+    <value>Warning: A restore was previously interrupted and may be incomplete. Review your accounts and repeat the restore in the settings, section “Backup”.</value>
+  </data>
+  <data name="Reconciliation_Failed_Title" xml:space="preserve">
+    <value>Account reconciliation failed</value>
+  </data>
+  <data name="Reconciliation_Failed_Message" xml:space="preserve">
+    <value>The one-time account reconciliation failed and will continue on the next application start. Accounts already protocolled are not processed again.</value>
+  </data>
+  <data name="Reconciliation_Failed_UnresolvedPart" xml:space="preserve">
+    <value>Accounts that could not be reconciled: {0}. These accounts were not changed.</value>
+  </data>
+  <data name="Reconciliation_Failed_BackupHint" xml:space="preserve">
+    <value>Way out: restore a backup file from before this error. The restore replaces the unreadable stored values, and the reconciliation runs again afterwards. You can find the restore in the settings, section “Backup”.</value>
+  </data>
+  <data name="Reconciliation_Interrupted_Title" xml:space="preserve">
+    <value>Account reconciliation interrupted</value>
+  </data>
+  <data name="Reconciliation_Interrupted_Message" xml:space="preserve">
+    <value>The one-time account reconciliation was interrupted and will continue on the next application start.</value>
+  </data>
+  <data name="AccountIntegrity_Finding_Title" xml:space="preserve">
+    <value>Account integrity deviation: {0}</value>
+  </data>
+  <data name="AccountIntegrity_Finding_Message" xml:space="preserve">
+    <value>The stored balance of account {0} differs by {1} from the sum of the postings of this account. Additionally diverging period values: {2}. No data was changed. Open the account to review the finding and check the postings.</value>
+  </data>
+  <data name="AccountIntegrity_Finding_UnreadableMessage" xml:space="preserve">
+    <value>At least one stored value of account {0} could not be read as a number, so the posting sum cannot be compared reliably. Diverging period values: {1}. No data was changed. Open the account to review the finding.</value>
+  </data>
+  <data name="AccountIntegrityMonitor_Stalled_Title" xml:space="preserve">
+    <value>Integrity monitor disrupted</value>
+  </data>
+  <data name="AccountIntegrityMonitor_Stalled_Message" xml:space="preserve">
+    <value>The integrity monitor has not completed a successful check since {0}. Please check the application operation.</value>
+  </data>
+  <data name="EnumType_AccountReconciliationStatus_Pending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="EnumType_AccountReconciliationStatus_Running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="EnumType_AccountReconciliationStatus_Completed" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="EnumType_AccountReconciliationStatus_Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="EnumType_AccountReconciliationEntryStatus_Captured" xml:space="preserve">
+    <value>Captured</value>
+  </data>
+  <data name="EnumType_AccountReconciliationEntryStatus_Completed" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="EnumType_AccountReconciliationEntryStatus_AccountRemoved" xml:space="preserve">
+    <value>Account removed</value>
+  </data>
+  <data name="EnumType_AccountReconciliationBaselineSource_Existing" xml:space="preserve">
+    <value>Existing</value>
+  </data>
+  <data name="EnumType_AccountReconciliationBaselineSource_Restored" xml:space="preserve">
+    <value>Restored</value>
+  </data>
+  <data name="EnumType_AccountReconciliationBaselineSource_InterruptedRestore" xml:space="preserve">
+    <value>Interrupted restore</value>
+  </data>
+  <data name="EnumType_AggregateDeviationKind_WrongAmount" xml:space="preserve">
+    <value>Wrong amount</value>
+  </data>
+  <data name="EnumType_AggregateDeviationKind_Missing" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="EnumType_AggregateDeviationKind_Surplus" xml:space="preserve">
+    <value>Surplus</value>
+  </data>
+  <data name="EnumType_AggregateDeviationKind_Unreadable" xml:space="preserve">
+    <value>Unreadable</value>
+  </data>
+  <data name="EnumType_AggregateDateKind_Booking" xml:space="preserve">
+    <value>Booking date</value>
+  </data>
+  <data name="EnumType_AggregateDateKind_Valuta" xml:space="preserve">
+    <value>Value date</value>
+  </data>
+  <data name="EnumType_AggregatePeriod_Month" xml:space="preserve">
+    <value>Month</value>
+  </data>
+  <data name="EnumType_AggregatePeriod_Quarter" xml:space="preserve">
+    <value>Quarter</value>
+  </data>
+  <data name="EnumType_AggregatePeriod_HalfYear" xml:space="preserve">
+    <value>Half year</value>
+  </data>
+  <data name="EnumType_AggregatePeriod_Year" xml:space="preserve">
+    <value>Year</value>
+  </data>
+  <data name="Reconciliation_EntryContext_Title" xml:space="preserve">
+    <value>Reconciliation of account</value>
+  </data>
+  <data name="Reconciliation_EntryContext_Intro" xml:space="preserve">
+    <value>The table lists the period values of this account that were corrected during the reconciliation. They evidence which precomputed values deviated from the postings and were set to the computed target value. Without entries all period values were already correct.</value>
+  </data>
+  <data name="Reconciliation_Explanation_Unreadable" xml:space="preserve">
+    <value>“Unreadable” means: a value stored in the database could not be read as a number. The original database content is shown in parentheses as evidence. Affected accounts were not changed and no data was lost. Back up your data and contact support with this protocol.</value>
+  </data>
+  <data name="Reconciliation_Explanation_NotComputable" xml:space="preserve">
+    <value>“Not reconcilable” means: the target value of this account could not be computed because at least one stored value is unreadable. The account was not changed. An automatic retry cannot repair the account while the stored values remain unreadable. Back up your data and contact support with this protocol.</value>
+  </data>
+  <data name="AccountIntegrity_Hint_Title" xml:space="preserve">
+    <value>Integrity notice for this account</value>
+  </data>
+  <data name="AccountIntegrity_Hint_Message" xml:space="preserve">
+    <value>The stored balance differs from the sum of the postings of this account, or individual precomputed period values deviate from the postings. This is an early warning: no data was changed and nothing is corrected automatically. Review the postings of the account. If the deviation persists without an identifiable cause, back up your data and contact support.</value>
+  </data>
+  <data name="AccountIntegrity_Hint_OpenPostings" xml:space="preserve">
+    <value>Review the postings of the account</value>
+  </data>
+  <data name="Err_Backup_RestoreAbortedBeforeChanges" xml:space="preserve">
+    <value>The restore was aborted before any financial or derived evaluation data was changed because concurrent write operations prevented the complete evidence of the initial values. At most internal reconciliation evidence entries were added. Please start the restore again once the concurrent operations have finished.</value>
+  </data>
+  <data name="Err_Backup_RestoreInterruptedAfterImport" xml:space="preserve">
+    <value>The restore was interrupted before the final rebuild of the derived data because concurrent write operations prevented the complete evidence of the initial values. The backup data already applied remains in place; the derived aggregate data has not been built yet. The open account reconciliation continues automatically. Please start the restore again once no concurrent write operations are running.</value>
+  </data>
+  <data name="Err_Rebuild_AbortedBeforeChanges" xml:space="preserve">
+    <value>The rebuild of the aggregate data was aborted before any financial or derived evaluation data was changed because concurrent write operations prevented the complete evidence of the initial values. At most internal reconciliation evidence entries were added. Please start the rebuild again once the concurrent operations have finished.</value>
   </data>
 </root>

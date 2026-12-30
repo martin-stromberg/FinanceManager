@@ -6,6 +6,7 @@ using FinanceManager.Web.ViewModels.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using FinanceManager.Tests.TestHelpers;
+using FinanceManager.Shared.Dtos.Common;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -272,6 +273,49 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
     }
 
     /// <summary>
+    /// A chart supplied with the split DTO already loaded by its surrounding card must render that
+    /// data without issuing the endpoint request a second time. The empty-points case is covered
+    /// deliberately: <see cref="AggregateBarChartViewModel.HasLoadedData"/> rather than the point
+    /// count decides whether the response is already complete.
+    /// </summary>
+    [Fact]
+    public void AggregateBarChart_PreloadedSplit_DoesNotRequestEndpointAgain()
+    {
+        Services.AddSingleton<IStringLocalizer<AggregateBarChart>, TestStringLocalizer<AggregateBarChart>>();
+        Services.AddSingleton<IFmCssVarsInterop, NoOpFmCssVarsInterop>();
+        Services.AddSingleton<IStringLocalizer<Pages>>(new PagesStringLocalizer());
+        var handler = new SplitSeriesHandler(year: 2026);
+        Services.AddSingleton(new HttpClient(handler) { BaseAddress = new Uri("http://localhost") });
+
+        var viewModel = new AggregateBarChartViewModel(Services, "api/test/split", take: 36)
+        {
+            DataKind = ChartDataKind.SingleSeriesFromSplit,
+            HideIntervalSelector = true,
+            InitialPeriod = "Month",
+            UtcNowProvider = () => new DateTime(2026, 6, 15, 0, 0, 0, DateTimeKind.Utc)
+        };
+        viewModel.SetSingleSeriesFromSplitData(new AggregateSplitSeriesDto(
+            Points: Array.Empty<AggregateSplitPointDto>(),
+            CurrentMonthIncome: 0m,
+            CurrentMonthExpense: 0m,
+            PreviousMonthIncome: null,
+            PreviousMonthExpense: null,
+            YearToDateIncome: 0m,
+            YearToDateExpense: 0m,
+            Year: 2026));
+
+        var cut = Render<AggregateBarChart>(parameters => parameters
+            .Add(p => p.ViewModel, viewModel));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(0, handler.RequestCount);
+            Assert.Equal(12, viewModel.Data.Count);
+            Assert.Equal(24, cut.FindAll(".bar-cell").Count); // upper and lower half-row
+        });
+    }
+
+    /// <summary>
     /// Fake <see cref="HttpMessageHandler"/> answering with an
     /// <c>AggregateSplitSeriesDto</c> JSON payload: twelve months of the configured window year
     /// (income 100+month, expense -20, June expense -500 producing a negative net month)
@@ -284,6 +328,9 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
         private readonly int _skipMonth;
         private readonly bool _zeroPriorIncome;
         private readonly bool _neutrals;
+
+        /// <summary>Number of endpoint requests received by the handler.</summary>
+        public int RequestCount { get; private set; }
 
         /// <summary>
         /// Initializes the handler with the payload parameters.
@@ -304,6 +351,7 @@ public sealed class AggregateBarChartTests_SingleSeriesFromSplit : BunitContext
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            RequestCount++;
             var priorIncome = _zeroPriorIncome ? 0 : 50;
             var neutralFields = _neutrals ? ",\"neutralIncome\":10,\"neutralExpense\":-5" : string.Empty;
             var points = new List<string>();

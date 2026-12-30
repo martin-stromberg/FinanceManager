@@ -8,7 +8,7 @@ namespace FinanceManager.Infrastructure.Common;
 /// still uncommitted unit of work and are therefore retryable concurrency outcomes rather than
 /// unexpected persistence defects.
 /// </summary>
-internal static class SqliteLockContentionDetector
+public static class SqliteLockContentionDetector
 {
     /// <summary>
     /// Determines whether the exception or any inner exception is SQLite lock contention.

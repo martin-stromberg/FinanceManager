@@ -159,7 +159,19 @@ namespace FinanceManager.Web.ViewModels.Accounts
             {
                 new UiRibbonAction("ClearSearch", localizer["Ribbon_ClearSearch"].Value, "<svg><use href='icons/sprite.svg#clear'/></svg>", UiRibbonItemSize.Large, string.IsNullOrWhiteSpace(Search), null, () => { RaiseUiActionRequested("ClearSearch"); return Task.CompletedTask; }) { MobileShortcut = true }
             }, Sort: 30));
-            return new List<UiRibbonRegister> { new UiRibbonRegister(UiRibbonRegisterKind.Actions, tabs) };
+
+            var linkedTabs = new List<UiRibbonTab>
+            {
+                new UiRibbonTab(localizer["Ribbon_Group_Linked"].Value, new List<UiRibbonAction>
+                {
+                    new UiRibbonAction("OpenReconciliationProtocol", localizer["Ribbon_AccountReconciliationProtocol"].Value, "<svg><use href='icons/sprite.svg#list'/></svg>", UiRibbonItemSize.Large, false, null, () => { RaiseUiActionRequested("OpenReconciliationProtocol"); return Task.CompletedTask; })
+                }, Sort: 40)
+            };
+            return new List<UiRibbonRegister>
+            {
+                new UiRibbonRegister(UiRibbonRegisterKind.Actions, tabs),
+                new UiRibbonRegister(UiRibbonRegisterKind.LinkedInfo, linkedTabs)
+            };
         }
 
         /// <inheritdoc />

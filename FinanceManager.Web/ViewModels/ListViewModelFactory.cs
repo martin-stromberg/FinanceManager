@@ -74,6 +74,21 @@ namespace FinanceManager.Web.ViewModels
             switch ((kind ?? string.Empty).Trim().ToLowerInvariant())
             {
                 case "accounts":
+                    if ((subKind ?? string.Empty).Trim().ToLowerInvariant() == "reconciliation")
+                    {
+                        if (string.IsNullOrWhiteSpace(id))
+                        {
+                            var reconciliationVm = ActivatorUtilities.CreateInstance<AccountReconciliationListViewModel>(_sp);
+                            return new ListFactoryResult(reconciliationVm);
+                        }
+                        if (Guid.TryParse(id, out var reconciliationEntryId))
+                        {
+                            var aggregateVm = ActivatorUtilities.CreateInstance<AccountReconciliationAggregateListViewModel>(_sp, reconciliationEntryId);
+                            return new ListFactoryResult(aggregateVm);
+                        }
+                        return null;
+                    }
+
                     var vm = ActivatorUtilities.CreateInstance<BankAccountListViewModel>(_sp);
                     return new ListFactoryResult(vm);
                 case "contacts":

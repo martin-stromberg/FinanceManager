@@ -11,14 +11,22 @@ namespace FinanceManager.Infrastructure.Aggregates;
 public sealed class PostingAggregateService : IPostingAggregateService
 {
     private readonly AppDbContext _db;
+    private readonly FinanceManager.Application.Accounts.IAccountReconciliationBaselineService _baselineService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PostingAggregateService"/> class.
     /// </summary>
     /// <param name="db">The application's <see cref="AppDbContext"/> used to persist aggregate rows.</param>
-    public PostingAggregateService(AppDbContext db)
+    /// <param name="baselineService">Optional baseline capture service. Productively the registered
+    /// context-factory variant is injected; its capture runs on own short-lived connections before any
+    /// write of the rebuild, so no self-blocking is possible. Only when no instance is injected (direct
+    /// construction outside dependency injection) a shared-context capture service over the same context
+    /// is created, so no unprotected rebuild path exists; that variant additionally tolerates joining an
+    /// already open caller transaction, which a second connection could not do.</param>
+    public PostingAggregateService(AppDbContext db, FinanceManager.Application.Accounts.IAccountReconciliationBaselineService? baselineService = null)
     {
         _db = db;
+        _baselineService = baselineService ?? new FinanceManager.Infrastructure.Accounts.AccountReconciliationBaselineService(db, Microsoft.Extensions.Logging.Abstractions.NullLogger<FinanceManager.Infrastructure.Accounts.AccountReconciliationBaselineService>.Instance);
     }
 
     /// <summary>
@@ -143,8 +151,29 @@ public sealed class PostingAggregateService : IPostingAggregateService
     /// <returns>A task that completes when the rebuild operation has finished.</returns>
     public async Task RebuildForUserAsync(Guid userId, Action<int, int> progressCallback, CancellationToken ct)
     {
-        // 1) User-Scope bestimmen
+        // 0) Ausgangswerte nachweisbar erfassen, bevor irgendein Wert veraendert wird (E1/E5: Abbruch vor dem Loeschen).
+        // Vollstaendigkeit ist ein erzwingbarer Vertrag: solange auch nur ein vorhandenes Konto keinen
+        // dauerhaft gespeicherten Protokolleintrag hat, darf der Rebuild nichts veraendern — er wuerde
+        // sonst Ausgangswerte ohne jede gesicherte Evidenz ueberschreiben. Die Capture wiederholt
+        // konfliktbehaftete Konten bereits in begrenzten Vollstaendigkeitsrunden innerhalb des Aufrufs;
+        // was danach noch fehlt, ist anhaltende Schreiblast auf genau diesen Konten. Der Abbruch hier
+        // ist sicher, weil noch keine Mutation des Rebuilds gelaufen ist; der Aufrufer wiederholt den
+        // Rebuild, wenn die konkurrierenden Schreiben enden.
+        var capture = await _baselineService.EnsureCapturedAsync(userId, ct).ConfigureAwait(false);
+        if (capture.AccountsMissingCapture.Count > 0)
+        {
+            throw new FinanceManager.Application.Accounts.AccountBaselineCaptureIncompleteException(userId, capture.AccountsMissingCapture.Count, FinanceManager.Application.Accounts.AccountBaselineCaptureAbortStage.BeforeDataChanges);
+        }
+        var excludedAccountIds = capture.AccountsWithoutTarget.Count > 0
+            ? new HashSet<Guid>(capture.AccountsWithoutTarget)
+            : null;
+
+        // 1) User-Scope bestimmen; Konten ohne berechenbaren Sollwert (E4) bleiben vollstaendig unveraendert
         var accountIds = await _db.Accounts.AsNoTracking().Where(a => a.OwnerUserId == userId).Select(a => a.Id).ToListAsync(ct);
+        if (excludedAccountIds != null)
+        {
+            accountIds = accountIds.Where(id => !excludedAccountIds.Contains(id)).ToList();
+        }
         var contactIds = await _db.Contacts.AsNoTracking().Where(c => c.OwnerUserId == userId).Select(c => c.Id).ToListAsync(ct);
         var savingsPlanIds = await _db.SavingsPlans.AsNoTracking().Where(s => s.OwnerUserId == userId).Select(s => s.Id).ToListAsync(ct);
         var securityIds = await _db.Securities.AsNoTracking().Where(s => s.OwnerUserId == userId).Select(s => s.Id).ToListAsync(ct);
@@ -242,9 +271,27 @@ public sealed class PostingAggregateService : IPostingAggregateService
             .Select(g => new { AccountId = g.Key, Balance = g.Sum(x => x.Amount) })
             .ToListAsync(ct);
         var byAcc = bankSums.ToDictionary(x => x.AccountId, x => x.Balance);
+
+        // E3: unlesbare Salden zuerst set-basiert auf den Sollwert setzen, bevor Konten materialisiert werden
+        foreach (var unreadableAccountId in capture.AccountsWithUnreadableBalance)
+        {
+            if (excludedAccountIds != null && excludedAccountIds.Contains(unreadableAccountId))
+            {
+                continue;
+            }
+            var targetBalance = byAcc.TryGetValue(unreadableAccountId, out var tb) ? tb : 0m;
+            await _db.Accounts.Where(a => a.Id == unreadableAccountId)
+                .ExecuteUpdateAsync(u => u.SetProperty(a => a.CurrentBalance, targetBalance), ct)
+                .ConfigureAwait(false);
+        }
+
         var ownedAccounts = await _db.Accounts.Where(a => a.OwnerUserId == userId).ToListAsync(ct);
         foreach (var acc in ownedAccounts)
         {
+            if (excludedAccountIds != null && excludedAccountIds.Contains(acc.Id))
+            {
+                continue;
+            }
             var val = byAcc.TryGetValue(acc.Id, out var b) ? b : 0m;
             // set via domain method to keep ModifiedUtc in sync
             var delta = val - acc.CurrentBalance;

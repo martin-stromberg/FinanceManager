@@ -19,6 +19,7 @@ namespace FinanceManager.Web.Services
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<BackupRestoreTaskExecutor> _logger;
         private readonly IStringLocalizer _localizer;
+        private readonly IStringLocalizer<Pages> _pagesLocalizer;
 
         /// <summary>
         /// Payload shape expected by the executor when enqueued: JSON object with <c>BackupId</c> (GUID), <c>Confirmed</c> and <c>ExpectedFileName</c>.
@@ -34,12 +35,18 @@ namespace FinanceManager.Web.Services
         /// </summary>
         /// <param name="scopeFactory">Factory to create a service scope used to resolve scoped services during execution.</param>
         /// <param name="logger">Logger instance for the executor.</param>
-        /// <param name="localizer">Localizer used to produce localized progress messages.</param>
-        public BackupRestoreTaskExecutor(IServiceScopeFactory scopeFactory, ILogger<BackupRestoreTaskExecutor> logger, IStringLocalizer<Pages> localizer)
+        /// <param name="localizer">Localizer used to produce localized progress messages. Must be typed on the executor
+        /// itself because the <c>BR_*</c> progress texts live in the executor resource file
+        /// (<c>Resources/Services/BackupRestoreTaskExecutor.*.resx</c>), not in the Pages resources.</param>
+        /// <param name="pagesLocalizer">Pages localizer used only to resolve machine-readable error codes
+        /// (for example <c>Err_Backup_RestoreInterruptedAfterImport</c>) whose localized texts are kept centrally
+        /// in the Pages resources because the Blazor client resolves the same codes there.</param>
+        public BackupRestoreTaskExecutor(IServiceScopeFactory scopeFactory, ILogger<BackupRestoreTaskExecutor> logger, IStringLocalizer<BackupRestoreTaskExecutor> localizer, IStringLocalizer<Pages> pagesLocalizer)
         {
             _scopeFactory = scopeFactory;
             _logger = logger;
             _localizer = localizer;
+            _pagesLocalizer = pagesLocalizer;
         }
 
         /// <summary>
@@ -107,7 +114,20 @@ namespace FinanceManager.Web.Services
                 }, ct);
                 if (result.Status != BackupApplyStatus.Succeeded)
                 {
-                    var message = string.IsNullOrWhiteSpace(result.Message) ? _localizer["BR_ApplyFailed"].Value : result.Message;
+                    // A machine-readable error code (e.g. the capture-incomplete restore abort)
+                    // resolves to the localized, state-truthful user message; the technical
+                    // diagnostic text remains only the fallback when no code or resource exists.
+                    string? localizedByCode = null;
+                    if (!string.IsNullOrWhiteSpace(result.ErrorCode))
+                    {
+                        var entry = _pagesLocalizer[result.ErrorCode];
+                        if (!entry.ResourceNotFound)
+                        {
+                            localizedByCode = entry.Value;
+                        }
+                    }
+                    var message = localizedByCode
+                        ?? (string.IsNullOrWhiteSpace(result.Message) ? _localizer["BR_ApplyFailed"].Value : result.Message);
                     context.ReportProgress(0, 0, message, 0, 1);
                     throw new InvalidOperationException(message);
                 }

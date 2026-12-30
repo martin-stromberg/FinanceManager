@@ -2055,9 +2055,6 @@
   <data name="Setup_Title" xml:space="preserve">
     <value>Einrichtung</value>
   </data>
-  <data name="BK_Start" xml:space="preserve">
-    <value>Starte Buchungen</value>
-  </data>
   <data name="Validation_Proceed" xml:space="preserve">
     <value>Fortfahren</value>
   </data>
@@ -3117,9 +3114,6 @@
   <data name="QuickEdit_Validation_RecipientTooLong" xml:space="preserve">
     <value>Empfänger ist zu lang</value>
   </data>
-  <data name="BK_Progress" xml:space="preserve">
-    <value>Buche</value>
-  </data>
   <data name="AccountsStatistics_Title" xml:space="preserve">
     <value>Bankkonten-Statistik</value>
   </data>
@@ -3798,5 +3792,290 @@
   </data>
   <data name="Err_RequestEntityTooLarge" xml:space="preserve">
     <value>Die ausgewählte Datei ist zu groß.</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>Öffnen</value>
+  </data>
+  <data name="General_Title_AccountReconciliation" xml:space="preserve">
+    <value>Abgleichsprotokoll</value>
+  </data>
+  <data name="General_Title_AccountReconciliationDetails" xml:space="preserve">
+    <value>Periodenwerte des Abgleichs</value>
+  </data>
+  <data name="Ribbon_AccountReconciliationProtocol" xml:space="preserve">
+    <value>Abgleichsprotokoll</value>
+  </data>
+  <data name="Bgt_Type_AccountReconciliation" xml:space="preserve">
+    <value>Kontenabgleich</value>
+  </data>
+  <data name="List_Th_Reconciliation_Account" xml:space="preserve">
+    <value>Konto</value>
+  </data>
+  <data name="List_Th_Reconciliation_Source" xml:space="preserve">
+    <value>Quelle</value>
+  </data>
+  <data name="List_Th_Reconciliation_PreviousBalance" xml:space="preserve">
+    <value>Alter Saldo</value>
+  </data>
+  <data name="List_Th_Reconciliation_NewBalance" xml:space="preserve">
+    <value>Neuer Saldo</value>
+  </data>
+  <data name="List_Th_Reconciliation_Difference" xml:space="preserve">
+    <value>Differenz</value>
+  </data>
+  <data name="List_Th_Reconciliation_WrongAggregates" xml:space="preserve">
+    <value>Falsch</value>
+  </data>
+  <data name="List_Th_Reconciliation_MissingAggregates" xml:space="preserve">
+    <value>Fehlend</value>
+  </data>
+  <data name="List_Th_Reconciliation_SurplusAggregates" xml:space="preserve">
+    <value>Überzählig</value>
+  </data>
+  <data name="List_Th_Reconciliation_UnreadableAggregates" xml:space="preserve">
+    <value>Nicht lesbar</value>
+  </data>
+  <data name="List_Th_Reconciliation_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="List_Th_Reconciliation_CapturedUtc" xml:space="preserve">
+    <value>Erfasst am</value>
+  </data>
+  <data name="List_Th_Reconciliation_DateKind" xml:space="preserve">
+    <value>Datumsart</value>
+  </data>
+  <data name="List_Th_Reconciliation_Period" xml:space="preserve">
+    <value>Periode</value>
+  </data>
+  <data name="List_Th_Reconciliation_PeriodStart" xml:space="preserve">
+    <value>Periodenbeginn</value>
+  </data>
+  <data name="List_Th_Reconciliation_Kind" xml:space="preserve">
+    <value>Abweichung</value>
+  </data>
+  <data name="List_Th_Reconciliation_PreviousAmount" xml:space="preserve">
+    <value>Alter Wert</value>
+  </data>
+  <data name="List_Th_Reconciliation_NewAmount" xml:space="preserve">
+    <value>Neuer Wert</value>
+  </data>
+  <data name="Reconciliation_Value_Unreadable" xml:space="preserve">
+    <value>nicht lesbar</value>
+  </data>
+  <data name="Reconciliation_Value_UnreadableWithRaw" xml:space="preserve">
+    <value>nicht lesbar (gespeicherter Wert: {0})</value>
+  </data>
+  <data name="Reconciliation_Value_NotComputable" xml:space="preserve">
+    <value>nicht abgleichbar</value>
+  </data>
+  <data name="Reconciliation_UnnamedAccount" xml:space="preserve">
+    <value>Unbenanntes Konto</value>
+  </data>
+  <data name="Reconciliation_Aggregates_Empty" xml:space="preserve">
+    <value>Keine Periodenwerte berichtigt</value>
+  </data>
+  <data name="Reconciliation_Entry_NotFound" xml:space="preserve">
+    <value>Der Protokollsatz wurde nicht gefunden.</value>
+  </data>
+  <data name="Reconciliation_Summary_Title" xml:space="preserve">
+    <value>Zusammenfassung des Abgleichs</value>
+  </data>
+  <data name="Reconciliation_Summary_NoRun" xml:space="preserve">
+    <value>Für diesen Benutzer war kein Abgleich erforderlich.</value>
+  </data>
+  <data name="Reconciliation_Summary_Status" xml:space="preserve">
+    <value>Laufstatus</value>
+  </data>
+  <data name="Reconciliation_Summary_AccountCount" xml:space="preserve">
+    <value>Geprüfte Konten</value>
+  </data>
+  <data name="Reconciliation_Summary_BalanceDeviationCount" xml:space="preserve">
+    <value>Korrigierte Salden</value>
+  </data>
+  <data name="Reconciliation_Summary_AggregateDeviationCount" xml:space="preserve">
+    <value>Berichtigte Periodenwerte</value>
+  </data>
+  <data name="Reconciliation_Summary_UnresolvedAccountCount" xml:space="preserve">
+    <value>Nicht abgleichbare Konten</value>
+  </data>
+  <data name="Reconciliation_Summary_StartedUtc" xml:space="preserve">
+    <value>Gestartet</value>
+  </data>
+  <data name="Reconciliation_Summary_FinishedUtc" xml:space="preserve">
+    <value>Beendet</value>
+  </data>
+  <data name="Reconciliation_Summary_CaptureTimeHint" xml:space="preserve">
+    <value>Die angezeigten Ausgangs- und Zielwerte gelten zum Zeitpunkt der Erfassung. Spätere Buchungen ändern dieses Protokoll nicht.</value>
+  </data>
+  <data name="Reconciliation_Summary_NoAccounts" xml:space="preserve">
+    <value>Der Lauf umfasste keine Konten.</value>
+  </data>
+  <data name="Reconciliation_Summary_LastError" xml:space="preserve">
+    <value>Der Abgleich endete wegen eines technischen Fehlers vorzeitig. Bereits berichtigte Konten bleiben berichtigt; die übrigen Konten werden beim nächsten Anwendungsstart fortgesetzt. Bleibt der Fehler bestehen, wenden Sie sich an den Support und nennen Sie dabei den Fehlercode {0}.</value>
+  </data>
+  <data name="Reconciliation_Summary_UnresolvedAccounts" xml:space="preserve">
+    <value>Nicht abgleichbare Konten</value>
+  </data>
+  <data name="Reconciliation_Summary_UnresolvedMore" xml:space="preserve">
+    <value>Weitere nicht abgleichbare Konten sind noch nicht in der Liste geladen: {0}.</value>
+  </data>
+  <data name="Reconciliation_Summary_UnresolvedNotLoaded" xml:space="preserve">
+    <value>Anzahl nicht abgleichbarer Konten: {0}. Laden Sie die Liste vollständig, um ihre Namen zu sehen.</value>
+  </data>
+  <data name="Reconciliation_Summary_InterruptedRestore" xml:space="preserve">
+    <value>Warnung: Mindestens ein Konto stammt aus einer Wiederherstellung, die unterbrochen wurde und möglicherweise unvollständig ist. Prüfen Sie Ihre Konten und wiederholen Sie die Wiederherstellung Ihrer Sicherungsdatei in den Einstellungen im Abschnitt „Sicherung“.</value>
+  </data>
+  <data name="Reconciliation_Start" xml:space="preserve">
+    <value>Kontenabgleich wird gestartet</value>
+  </data>
+  <data name="Reconciliation_Progress" xml:space="preserve">
+    <value>Kontenabgleich: Verarbeitungsstand {0} von {1}.</value>
+  </data>
+  <data name="Reconciliation_Failed" xml:space="preserve">
+    <value>Kontenabgleich fehlgeschlagen</value>
+  </data>
+  <data name="Reconciliation_Done" xml:space="preserve">
+    <value>Kontenabgleich abgeschlossen</value>
+  </data>
+  <data name="Reconciliation_Canceled" xml:space="preserve">
+    <value>Kontenabgleich abgebrochen</value>
+  </data>
+  <data name="Reconciliation_Completed_Title" xml:space="preserve">
+    <value>Kontenabgleich abgeschlossen</value>
+  </data>
+  <data name="Reconciliation_Completed_NoDeviations" xml:space="preserve">
+    <value>Der einmalige Kontenabgleich wurde abgeschlossen. Geprüfte Konten: {0}. Es wurden keine Abweichungen gefunden.</value>
+  </data>
+  <data name="Reconciliation_Completed_Message" xml:space="preserve">
+    <value>Der einmalige Kontenabgleich wurde abgeschlossen. Geprüfte Konten: {0}. Berichtigte Salden: {1}. Berichtigte Periodenwerte: {2}.</value>
+  </data>
+  <data name="Reconciliation_UnresolvedPart" xml:space="preserve">
+    <value>Nicht abgleichbare Konten: {0}. Diese Konten wurden nicht verändert; Ursache und nächster Schritt stehen im Abgleichsprotokoll.</value>
+  </data>
+  <data name="Reconciliation_InterruptedRestorePart" xml:space="preserve">
+    <value>Warnung: Eine Wiederherstellung wurde zuvor unterbrochen und ist möglicherweise unvollständig. Prüfen Sie Ihre Konten und wiederholen Sie die Wiederherstellung in den Einstellungen im Abschnitt „Sicherung“.</value>
+  </data>
+  <data name="Reconciliation_Failed_Title" xml:space="preserve">
+    <value>Kontenabgleich fehlgeschlagen</value>
+  </data>
+  <data name="Reconciliation_Failed_Message" xml:space="preserve">
+    <value>Der einmalige Kontenabgleich ist fehlgeschlagen und wird beim nächsten Anwendungsstart fortgesetzt. Bereits protokollierte Konten werden nicht erneut verarbeitet.</value>
+  </data>
+  <data name="Reconciliation_Failed_UnresolvedPart" xml:space="preserve">
+    <value>Nicht abgleichbare Konten: {0}. Diese Konten wurden nicht verändert.</value>
+  </data>
+  <data name="Reconciliation_Failed_BackupHint" xml:space="preserve">
+    <value>Ausweg: Stellen Sie eine Sicherungsdatei aus der Zeit vor diesem Fehler wieder her. Die Wiederherstellung ersetzt die unlesbaren gespeicherten Werte, und der Abgleich wird danach erneut ausgeführt. Die Wiederherstellung finden Sie in den Einstellungen im Abschnitt „Sicherung“.</value>
+  </data>
+  <data name="Reconciliation_Interrupted_Title" xml:space="preserve">
+    <value>Kontenabgleich unterbrochen</value>
+  </data>
+  <data name="Reconciliation_Interrupted_Message" xml:space="preserve">
+    <value>Der einmalige Kontenabgleich wurde unterbrochen und wird beim nächsten Anwendungsstart fortgesetzt.</value>
+  </data>
+  <data name="AccountIntegrity_Finding_Title" xml:space="preserve">
+    <value>Kontenintegrität abweichend: {0}</value>
+  </data>
+  <data name="AccountIntegrity_Finding_Message" xml:space="preserve">
+    <value>Der gespeicherte Kontostand des Kontos {0} unterscheidet sich um {1} von der Summe der Buchungen dieses Kontos. Zusätzlich abweichende Periodenwerte: {2}. Es wurden keine Daten geändert. Öffnen Sie das Konto, um den Hinweis einzuordnen und die Buchungen zu prüfen.</value>
+  </data>
+  <data name="AccountIntegrity_Finding_UnreadableMessage" xml:space="preserve">
+    <value>Beim Konto {0} konnte mindestens ein gespeicherter Wert nicht als Zahl gelesen werden; die Buchungssumme kann daher nicht zuverlässig verglichen werden. Abweichende Periodenwerte: {1}. Es wurden keine Daten geändert. Öffnen Sie das Konto, um den Hinweis einzuordnen.</value>
+  </data>
+  <data name="AccountIntegrityMonitor_Stalled_Title" xml:space="preserve">
+    <value>Integritätsmonitor gestört</value>
+  </data>
+  <data name="AccountIntegrityMonitor_Stalled_Message" xml:space="preserve">
+    <value>Der Integritätsmonitor hat seit {0} keine erfolgreiche Prüfung abgeschlossen. Bitte prüfen Sie den Betrieb der Anwendung.</value>
+  </data>
+  <data name="EnumType_AccountReconciliationStatus_Pending" xml:space="preserve">
+    <value>Ausstehend</value>
+  </data>
+  <data name="EnumType_AccountReconciliationStatus_Running" xml:space="preserve">
+    <value>Wird ausgeführt</value>
+  </data>
+  <data name="EnumType_AccountReconciliationStatus_Completed" xml:space="preserve">
+    <value>Abgeschlossen</value>
+  </data>
+  <data name="EnumType_AccountReconciliationStatus_Failed" xml:space="preserve">
+    <value>Fehlgeschlagen</value>
+  </data>
+  <data name="EnumType_AccountReconciliationEntryStatus_Captured" xml:space="preserve">
+    <value>Erfasst</value>
+  </data>
+  <data name="EnumType_AccountReconciliationEntryStatus_Completed" xml:space="preserve">
+    <value>Abgeschlossen</value>
+  </data>
+  <data name="EnumType_AccountReconciliationEntryStatus_AccountRemoved" xml:space="preserve">
+    <value>Konto entfernt</value>
+  </data>
+  <data name="EnumType_AccountReconciliationBaselineSource_Existing" xml:space="preserve">
+    <value>Bestand</value>
+  </data>
+  <data name="EnumType_AccountReconciliationBaselineSource_Restored" xml:space="preserve">
+    <value>Wiederhergestellt</value>
+  </data>
+  <data name="EnumType_AccountReconciliationBaselineSource_InterruptedRestore" xml:space="preserve">
+    <value>Unterbrochene Wiederherstellung</value>
+  </data>
+  <data name="EnumType_AggregateDeviationKind_WrongAmount" xml:space="preserve">
+    <value>Falscher Wert</value>
+  </data>
+  <data name="EnumType_AggregateDeviationKind_Missing" xml:space="preserve">
+    <value>Fehlend</value>
+  </data>
+  <data name="EnumType_AggregateDeviationKind_Surplus" xml:space="preserve">
+    <value>Überzählig</value>
+  </data>
+  <data name="EnumType_AggregateDeviationKind_Unreadable" xml:space="preserve">
+    <value>Nicht lesbar</value>
+  </data>
+  <data name="EnumType_AggregateDateKind_Booking" xml:space="preserve">
+    <value>Buchungsdatum</value>
+  </data>
+  <data name="EnumType_AggregateDateKind_Valuta" xml:space="preserve">
+    <value>Valuta</value>
+  </data>
+  <data name="EnumType_AggregatePeriod_Month" xml:space="preserve">
+    <value>Monat</value>
+  </data>
+  <data name="EnumType_AggregatePeriod_Quarter" xml:space="preserve">
+    <value>Quartal</value>
+  </data>
+  <data name="EnumType_AggregatePeriod_HalfYear" xml:space="preserve">
+    <value>Halbjahr</value>
+  </data>
+  <data name="EnumType_AggregatePeriod_Year" xml:space="preserve">
+    <value>Jahr</value>
+  </data>
+  <data name="Reconciliation_EntryContext_Title" xml:space="preserve">
+    <value>Abgleich des Kontos</value>
+  </data>
+  <data name="Reconciliation_EntryContext_Intro" xml:space="preserve">
+    <value>Die Tabelle enthält die Periodenwerte dieses Kontos, die beim Abgleich korrigiert wurden. Sie belegen, welche vorberechneten Werte von den Buchungen abwichen und auf den berechneten Sollwert gesetzt wurden. Ohne Einträge waren alle Periodenwerte bereits korrekt.</value>
+  </data>
+  <data name="Reconciliation_Explanation_Unreadable" xml:space="preserve">
+    <value>„Nicht lesbar“ bedeutet: Ein in der Datenbank gespeicherter Wert konnte nicht als Zahl gelesen werden. Der ursprüngliche Datenbankinhalt wird in Klammern als Nachweis angezeigt. Betroffene Konten wurden nicht verändert, es sind keine Daten verloren gegangen. Sichern Sie Ihre Daten und wenden Sie sich mit diesem Protokoll an den Support.</value>
+  </data>
+  <data name="Reconciliation_Explanation_NotComputable" xml:space="preserve">
+    <value>„Nicht abgleichbar“ bedeutet: Der Sollwert dieses Kontos konnte nicht berechnet werden, weil mindestens ein gespeicherter Wert nicht lesbar ist. Das Konto wurde nicht verändert. Ein automatischer neuer Versuch kann das Konto nicht reparieren, solange die gespeicherten Werte unlesbar bleiben. Sichern Sie Ihre Daten und wenden Sie sich mit diesem Protokoll an den Support.</value>
+  </data>
+  <data name="AccountIntegrity_Hint_Title" xml:space="preserve">
+    <value>Integritätshinweis zu diesem Konto</value>
+  </data>
+  <data name="AccountIntegrity_Hint_Message" xml:space="preserve">
+    <value>Der gespeicherte Kontostand unterscheidet sich von der Summe der Buchungen dieses Kontos oder einzelne vorberechnete Periodenwerte weichen von den Buchungen ab. Dies ist eine Frühwarnung: Es wurden keine Daten geändert und es wird nichts automatisch korrigiert. Prüfen Sie die Buchungen des Kontos. Bleibt die Abweichung ohne erkennbare Ursache bestehen, sichern Sie Ihre Daten und wenden Sie sich an den Support.</value>
+  </data>
+  <data name="AccountIntegrity_Hint_OpenPostings" xml:space="preserve">
+    <value>Buchungen des Kontos prüfen</value>
+  </data>
+  <data name="Err_Backup_RestoreAbortedBeforeChanges" xml:space="preserve">
+    <value>Die Wiederherstellung wurde abgebrochen, bevor Finanz- oder abgeleitete Auswertungsdaten verändert wurden, weil parallel laufende Schreibvorgänge den vollständigen Nachweis der Ausgangswerte verhindert haben. Allenfalls interne Abgleichsnachweise wurden ergänzt. Bitte starten Sie die Wiederherstellung erneut, sobald die parallelen Vorgänge abgeschlossen sind.</value>
+  </data>
+  <data name="Err_Backup_RestoreInterruptedAfterImport" xml:space="preserve">
+    <value>Die Wiederherstellung wurde vor dem abschließenden Aufbau der Auswertungsdaten unterbrochen, weil parallel laufende Schreibvorgänge den vollständigen Nachweis der Ausgangswerte verhindert haben. Die bereits übernommenen Daten der Sicherung bleiben erhalten; die abgeleiteten Auswertungsdaten wurden noch nicht aufgebaut. Der offene Kontoabgleich wird automatisch fortgesetzt. Bitte starten Sie die Wiederherstellung erneut, sobald keine parallelen Schreibvorgänge mehr laufen.</value>
+  </data>
+  <data name="Err_Rebuild_AbortedBeforeChanges" xml:space="preserve">
+    <value>Der Neuaufbau der Auswertungsdaten wurde abgebrochen, bevor Finanz- oder abgeleitete Auswertungsdaten verändert wurden, weil parallel laufende Schreibvorgänge den vollständigen Nachweis der Ausgangswerte verhindert haben. Allenfalls interne Abgleichsnachweise wurden ergänzt. Bitte starten Sie den Neuaufbau erneut, sobald die parallelen Vorgänge abgeschlossen sind.</value>
   </data>
 </root>

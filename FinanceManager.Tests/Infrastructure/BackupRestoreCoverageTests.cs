@@ -13,6 +13,7 @@ using FinanceManager.Domain.Reports;
 using FinanceManager.Domain.Savings;
 using FinanceManager.Domain.Securities;
 using FinanceManager.Domain.Statements;
+using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Backups;
 using FinanceManager.Shared.Dtos.Accounts;
@@ -392,7 +393,31 @@ namespace FinanceManager.Tests.Infrastructure
             var share = new AccountShare(account.Id, otherUserId, AccountShareRole.Write);
             share.AssignBackupDto(share.ToBackupDto() with { GrantedUtc = bookingDate, RevokedUtc = bookingDate.AddDays(1) });
             var kpiConfig = new PortfolioKpiConfiguration(userId, "[\"kpi.a\",\"kpi.b\"]", "[\"kpi.b\",\"kpi.a\"]");
+            var reconciliationRun = new AccountReconciliationRun(userId);
+            reconciliationRun.Complete(1, 1, 1, 0);
+            var reconciliationEntry = new AccountReconciliationEntry(
+                userId,
+                reconciliationRun.Id,
+                account.Id,
+                account.Name,
+                8m,
+                null,
+                10m,
+                AccountReconciliationBaselineSource.Existing,
+                wrongAggregateCount: 1);
+            reconciliationEntry.Complete(2m);
+            var reconciliationDetail = new AccountReconciliationAggregateEntry(
+                userId,
+                reconciliationEntry.Id,
+                AggregateDateKind.Booking,
+                AggregatePeriod.Month,
+                new DateTime(2025, 3, 1, 0, 0, 0, DateTimeKind.Utc),
+                AggregateDeviationKind.WrongAmount,
+                8m,
+                null,
+                10m);
 
+            db.Users.Add(new User($"roundtrip-{userId:N}", "test-password-hash") { Id = userId });
             db.Contacts.Add(contact);
             db.Accounts.Add(account);
             db.SavingsPlans.Add(plan);
@@ -403,6 +428,9 @@ namespace FinanceManager.Tests.Infrastructure
             db.Notifications.Add(notification);
             db.AccountShares.Add(share);
             db.PortfolioKpiConfigurations.Add(kpiConfig);
+            db.AccountReconciliationRuns.Add(reconciliationRun);
+            db.AccountReconciliationEntries.Add(reconciliationEntry);
+            db.AccountReconciliationAggregateEntries.Add(reconciliationDetail);
             await db.SaveChangesAsync(CancellationToken.None);
 
             var expectedImport = import.ToBackupDto();
@@ -410,6 +438,9 @@ namespace FinanceManager.Tests.Infrastructure
             var expectedNotification = notification.ToBackupDto();
             var expectedShare = share.ToBackupDto();
             var expectedConfig = kpiConfig.ToBackupDto();
+            var expectedReconciliationRun = reconciliationRun.ToBackupDto();
+            var expectedReconciliationEntry = reconciliationEntry.ToBackupDto();
+            var expectedReconciliationDetail = reconciliationDetail.ToBackupDto();
             db.ChangeTracker.Clear();
 
             var temp = Path.Combine(Path.GetTempPath(), "fmtests", Guid.NewGuid().ToString());
@@ -479,6 +510,34 @@ namespace FinanceManager.Tests.Infrastructure
                 Assert.Equal(expectedConfig.ActiveTileIds, newConfig.ActiveTileIds);
                 Assert.Equal(expectedConfig.TileOrder, newConfig.TileOrder);
                 Assert.Equal(expectedConfig.UpdatedUtc, newConfig.UpdatedUtc);
+
+                var newReconciliationRun = await db.AccountReconciliationRuns.SingleAsync(CancellationToken.None);
+                Assert.Equal(expectedReconciliationRun.Id, newReconciliationRun.Id);
+                Assert.Equal(userId, newReconciliationRun.OwnerUserId);
+                Assert.Equal(expectedReconciliationRun.Status, newReconciliationRun.Status);
+                Assert.Equal(expectedReconciliationRun.AccountCount, newReconciliationRun.AccountCount);
+                Assert.Equal(expectedReconciliationRun.BalanceDeviationCount, newReconciliationRun.BalanceDeviationCount);
+                Assert.Equal(expectedReconciliationRun.AggregateDeviationCount, newReconciliationRun.AggregateDeviationCount);
+
+                var newReconciliationEntry = await db.AccountReconciliationEntries.SingleAsync(CancellationToken.None);
+                Assert.Equal(expectedReconciliationEntry.Id, newReconciliationEntry.Id);
+                Assert.Equal(newReconciliationRun.Id, newReconciliationEntry.RunId);
+                Assert.Equal(newAccount.Id, newReconciliationEntry.AccountId);
+                Assert.Equal(expectedReconciliationEntry.AccountName, newReconciliationEntry.AccountName);
+                Assert.Equal(expectedReconciliationEntry.PreviousBalance, newReconciliationEntry.PreviousBalance);
+                Assert.Equal(expectedReconciliationEntry.NewBalance, newReconciliationEntry.NewBalance);
+                Assert.Equal(expectedReconciliationEntry.Status, newReconciliationEntry.Status);
+                Assert.Equal(expectedReconciliationEntry.AppliedBalanceDelta, newReconciliationEntry.AppliedBalanceDelta);
+
+                var newReconciliationDetail = await db.AccountReconciliationAggregateEntries.SingleAsync(CancellationToken.None);
+                Assert.Equal(expectedReconciliationDetail.Id, newReconciliationDetail.Id);
+                Assert.Equal(newReconciliationEntry.Id, newReconciliationDetail.EntryId);
+                Assert.Equal(expectedReconciliationDetail.DateKind, newReconciliationDetail.DateKind);
+                Assert.Equal(expectedReconciliationDetail.Period, newReconciliationDetail.Period);
+                Assert.Equal(expectedReconciliationDetail.PeriodStart, newReconciliationDetail.PeriodStart);
+                Assert.Equal(expectedReconciliationDetail.Kind, newReconciliationDetail.Kind);
+                Assert.Equal(expectedReconciliationDetail.PreviousAmount, newReconciliationDetail.PreviousAmount);
+                Assert.Equal(expectedReconciliationDetail.NewAmount, newReconciliationDetail.NewAmount);
             }
             finally
             {
