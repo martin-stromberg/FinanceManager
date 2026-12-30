@@ -45,7 +45,8 @@ public sealed class AccountReconciliationAggregateEntry : Entity
         EntryId = Guards.NotEmpty(entryId, nameof(entryId));
         if (kind != AggregateDeviationKind.Unreadable)
         {
-            if (!dateKind.HasValue || !period.HasValue || !periodStart.HasValue || !newAmount.HasValue)
+            var dimensionsComplete = dateKind.HasValue && period.HasValue && periodStart.HasValue && newAmount.HasValue;
+            if (!dimensionsComplete)
             {
                 throw new ArgumentException("Date kind, period, period start and the corrected amount are required unless the value is unreadable.", nameof(kind));
             }

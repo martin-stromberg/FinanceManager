@@ -172,7 +172,7 @@ public sealed class AccountReconciliationTaskExecutorTests
     private sealed class ThrowingService : IAccountReconciliationService
     {
         public Task<AccountReconciliationRunOutcome> RunAsync(Guid userId, IProgress<AccountReconciliationProgress>? progress = null, CancellationToken ct = default)
-            => throw new InvalidOperationException("sensitive details 1234,56 EUR on account Max");
+            => Task.FromException<AccountReconciliationRunOutcome>(new InvalidOperationException("sensitive details 1234,56 EUR on account Max"));
 
         public Task<AccountReconciliationRun?> GetRunAsync(Guid userId, CancellationToken ct = default) => Task.FromResult<AccountReconciliationRun?>(null);
 
@@ -212,7 +212,7 @@ public sealed class AccountReconciliationTaskExecutorTests
     private sealed class CancellingService : IAccountReconciliationService
     {
         public Task<AccountReconciliationRunOutcome> RunAsync(Guid userId, IProgress<AccountReconciliationProgress>? progress = null, CancellationToken ct = default)
-            => throw new OperationCanceledException();
+            => Task.FromException<AccountReconciliationRunOutcome>(new OperationCanceledException());
 
         public Task<AccountReconciliationRun?> GetRunAsync(Guid userId, CancellationToken ct = default) => Task.FromResult<AccountReconciliationRun?>(null);
 
