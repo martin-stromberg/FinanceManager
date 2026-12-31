@@ -860,6 +860,13 @@ public sealed class BackupService : IBackupService
             .ToListAsync(ct);
         var currencyExchangeRates = currencyExchangeRateEntities.Select(r => r.ToBackupDto()).ToList();
 
+        // Manual currency exchange rates are subjective user-owned fallback data and therefore
+        // separate from the global reference pool above. The section is optional so older backups stay readable.
+        var manualCurrencyExchangeRateEntities = await _db.ManualCurrencyExchangeRates.AsNoTracking()
+            .Where(r => r.OwnerUserId == userId)
+            .ToListAsync(ct);
+        var manualCurrencyExchangeRates = manualCurrencyExchangeRateEntities.Select(r => r.ToBackupDto()).ToList();
+
         // Account reconciliation protocol: user-owned evidence of the one-time correction.
         // The sections are optional in the backup schema so backups predating this feature stay readable.
         var reconciliationRunEntities = await _db.AccountReconciliationRuns.AsNoTracking()
@@ -934,6 +941,9 @@ public sealed class BackupService : IBackupService
             // Optional payload section (global reference data, not user-owned): backups
             // created before the FX feature simply omit it - the restore treats it as empty.
             CurrencyExchangeRates = currencyExchangeRates,
+            // Optional payload section (user-owned manual fallback rates): backups created before
+            // the manual FX-rate feature simply omit it - the restore treats it as empty.
+            ManualCurrencyExchangeRates = manualCurrencyExchangeRates,
             // Optional reconciliation sections: backups created before the reconciliation
             // feature omit them - the restore then keeps the existing protocol untouched.
             AccountReconciliationRuns = accountReconciliationRuns,

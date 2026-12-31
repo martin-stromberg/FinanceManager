@@ -4093,4 +4093,100 @@
   <data name="Err_Rebuild_AbortedBeforeChanges" xml:space="preserve">
     <value>Der Neuaufbau der Auswertungsdaten wurde abgebrochen, bevor Finanz- oder abgeleitete Auswertungsdaten verändert wurden, weil parallel laufende Schreibvorgänge den vollständigen Nachweis der Ausgangswerte verhindert haben. Allenfalls interne Abgleichsnachweise wurden ergänzt. Bitte starten Sie den Neuaufbau erneut, sobald die parallelen Vorgänge abgeschlossen sind.</value>
   </data>
+  <data name="PortfolioReport_FxQuality_Title" xml:space="preserve">
+    <value>FX-Bewertungsqualität</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_IncompleteTitle" xml:space="preserve">
+    <value>FX-Bewertung unvollständig</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_CompleteSummary" xml:space="preserve">
+    <value>Alle Positionen wurden mit verwendbaren FX-Kursen bewertet. Verwendete Ersatz- oder manuelle Kurse sind unten ausgewiesen.</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_IncompleteSummary" xml:space="preserve">
+    <value>{0} Position(en) wurden ausgeschlossen. Mindestens ein benötigter FX-Kurs fehlt; betroffene Positionen und Kursverwendungen sind unten markiert.</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_PositionDetails" xml:space="preserve">
+    <value>Positionsbewertung im Detail</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_RateUsageDetails" xml:space="preserve">
+    <value>Verwendete FX-Kurse</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Security" xml:space="preserve">
+    <value>Wertpapier</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Currency" xml:space="preserve">
+    <value>Währung</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_PriceDate" xml:space="preserve">
+    <value>Kursdatum</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_NativeValue" xml:space="preserve">
+    <value>Wert (orig.)</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_FxRate" xml:space="preserve">
+    <value>FX-Kurs</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_EurValue" xml:space="preserve">
+    <value>Wert (EUR)</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_RequestedDate" xml:space="preserve">
+    <value>Stichtag</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_RateDate" xml:space="preserve">
+    <value>Kursdatum</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Source" xml:space="preserve">
+    <value>Quelle</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Staleness" xml:space="preserve">
+    <value>Alter (Tage)</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Status_Missing" xml:space="preserve">
+    <value>Fehlt</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Status_Manual" xml:space="preserve">
+    <value>Manuell</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Status_Fallback" xml:space="preserve">
+    <value>Ersatzkurs</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Status_Exact" xml:space="preserve">
+    <value>Stichtagsgenau</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_MoreUsages" xml:space="preserve">
+    <value>{0} weitere Verwendungen werden nicht dargestellt</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Title" xml:space="preserve">
+    <value>Manuelle FX-Kurse</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Help" xml:space="preserve">
+    <value>Kurse werden als Fremdwährungseinheiten je 1 EUR eingegeben. Ein vorhandener Eintrag für dieselbe Währung und dasselbe Datum wird korrigiert. Manuelle Kurse werden nur verwendet, wenn kein objektiver Referenzkurs verfügbar ist.</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Currency" xml:space="preserve">
+    <value>Währung</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Date" xml:space="preserve">
+    <value>Datum</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_RatePerEur" xml:space="preserve">
+    <value>Kurs je 1 EUR</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Save" xml:space="preserve">
+    <value>Kurs speichern</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Empty" xml:space="preserve">
+    <value>Keine manuellen Kurse vorhanden.</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Modified" xml:space="preserve">
+    <value>Geändert</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_InvalidInput" xml:space="preserve">
+    <value>Bitte eine gültige Nicht-EUR-Währung, ein nicht zukünftiges Datum und einen positiven Kurs eingeben.</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_SaveFailed" xml:space="preserve">
+    <value>Der manuelle FX-Kurs konnte nicht gespeichert werden.</value>
+  </data>
 </root>

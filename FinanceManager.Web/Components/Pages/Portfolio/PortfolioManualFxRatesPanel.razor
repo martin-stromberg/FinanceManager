@@ -1,0 +1,68 @@
+@using FinanceManager.Web.ViewModels.Portfolio
+@inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> Localizer
+
+<div class="portfolio-manual-fx-panel">
+    <details class="portfolio-fx-details" open>
+        <summary>@Localizer["PortfolioReport_ManualFx_Title"]</summary>
+        <p class="portfolio-manual-fx-help">@Localizer["PortfolioReport_ManualFx_Help"]</p>
+
+        <div class="portfolio-manual-fx-form">
+            <label>
+                <span>@Localizer["PortfolioReport_ManualFx_Currency"]</span>
+                <input type="text" maxlength="3" @bind="ViewModel.ManualFxCurrencyCode" @bind:event="oninput" />
+            </label>
+            <label>
+                <span>@Localizer["PortfolioReport_ManualFx_Date"]</span>
+                <input type="date" @bind="ViewModel.ManualFxDate" />
+            </label>
+            <label>
+                <span>@Localizer["PortfolioReport_ManualFx_RatePerEur"]</span>
+                <InputNumber TValue="decimal?" step="0.000001" min="0.000001" @bind-Value="ViewModel.ManualFxRatePerEur" />
+            </label>
+            <button type="button" disabled="@ViewModel.Loading" @onclick="SaveAsync">@Localizer["PortfolioReport_ManualFx_Save"]</button>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(ViewModel.LastError))
+        {
+            <p class="portfolio-manual-fx-error">@ViewModel.LastError</p>
+        }
+
+        @if (ViewModel.ManualFxRates.Count == 0)
+        {
+            <p>@Localizer["PortfolioReport_ManualFx_Empty"]</p>
+        }
+        else
+        {
+            <div class="portfolio-table-scroll">
+                <table class="portfolio-data-quality-table portfolio-manual-fx-table">
+                    <thead>
+                        <tr>
+                            <th>@Localizer["PortfolioReport_ManualFx_Currency"]</th>
+                            <th>@Localizer["PortfolioReport_ManualFx_Date"]</th>
+                            <th>@Localizer["PortfolioReport_ManualFx_RatePerEur"]</th>
+                            <th>@Localizer["PortfolioReport_ManualFx_Modified"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var rate in ViewModel.ManualFxRates)
+                        {
+                            <tr>
+                                <td>@rate.CurrencyCode</td>
+                                <td>@rate.Date.ToString("d")</td>
+                                <td>@rate.RatePerEur.ToString("N6")</td>
+                                <td>@((rate.ModifiedUtc ?? rate.CreatedUtc).ToLocalTime().ToString("g"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </details>
+</div>
+
+@code {
+    /// <summary>View model owning the manual FX-rate input state and save operation.</summary>
+    [Parameter, EditorRequired] public PortfolioAnalysisReportPageViewModel ViewModel { get; set; } = null!;
+
+    private Task SaveAsync() => ViewModel.SaveManualFxRateAsync();
+}

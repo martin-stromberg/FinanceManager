@@ -43,7 +43,45 @@ Wertpapiernamen öffnet dessen Karte. Über das Info-Symbol neben der Überschri
 angezeigte Art im Klartext erläutert. Liegt keine Unklarheit vor, wird kein
 Hinweisbereich angezeigt.
 
-### 3. Kacheln ansehen
+### 3. FX-Bewertungsqualität und manuelle FX-Kurse prüfen
+
+Oberhalb der Kacheln zeigt der Bericht die **FX-Bewertungsqualität**. Marktwerte
+werden grundsätzlich in EUR ausgewiesen; Fremdwährungspositionen werden dafür
+einzeln umgerechnet, bevor sie in Struktur, Top-Positionen, Performance und
+Depotentwicklung einfließen.
+
+- **Vollständig:** Alle Positionen konnten mit einem verwendbaren Kurs
+  bewertet werden. Auch dann zeigt der Hinweis, wenn Ersatz- oder manuelle
+  Kurse verwendet wurden.
+- **Unvollständig:** Für mindestens eine Währung fehlt ein verwendbarer
+  Kurs. Betroffene Positionen werden nicht still mit Kurs 1:1 bewertet,
+  sondern aus den EUR-Marktwert-Summen ausgenommen und im Hinweis markiert.
+
+Über die aufklappbaren Details sehen Sie je Position das Wertpapierkursdatum,
+den nativen Wert, den verwendeten FX-Kurs, den EUR-Wert und den Status
+(stichtagsgenau, Ersatzkurs, manuell oder fehlend). Eine zweite Tabelle zeigt
+je Stichtag Kursdatum, Quelle und Alter des verwendeten FX-Kurses.
+
+Für Währungen ohne objektiven Referenzkurs können Sie im Panel **Manuelle
+FX-Kurse** einen eigenen Kurs erfassen:
+
+1. Geben Sie die dreistellige Währung (z. B. `USD`) ein. `EUR`
+   ist nicht zulässig, weil EUR fest mit Faktor 1 gerechnet wird.
+2. Wählen Sie das Datum, ab dem der Kurs gelten soll. Zukünftige Daten sind
+   nicht zulässig.
+3. Geben Sie den Kurs als Fremdwährungseinheiten je 1 EUR ein — Beispiel:
+   `1,25` bedeutet 1 EUR = 1,25 USD.
+4. Klicken Sie auf **„Kurs speichern"**. Ein vorhandener Eintrag für dieselbe
+   Währung und dasselbe Datum wird korrigiert.
+
+Nach dem Speichern wird der Bericht automatisch neu berechnet. Manuelle Kurse
+werden nur verwendet, wenn kein objektiver Referenzkurs verfügbar ist. Sie
+wirken für den eigenen Benutzer und das eigene Datum bzw. spätere Stichtage;
+für ältere Zeiträume müssen gegebenenfalls frühere Kurse erfasst werden. Die
+manuellen Kurse werden in der persönlichen Datensicherung gespeichert und bei
+einer Wiederherstellung wieder eingelesen.
+
+### 4. Kacheln ansehen
 
 Je nach Konfiguration werden bis zu fünf Kacheln angezeigt. Jede Kachel
 kombiniert eine grafische Darstellung mit den zugehörigen Kennzahlen:
@@ -79,7 +117,7 @@ kombiniert eine grafische Darstellung mit den zugehörigen Kennzahlen:
   (Volatilität, Max. Drawdown, Sharpe Ratio, Beta, Value at Risk) für eine
   spätere Ausbaustufe geplant sind.
 
-### 4. Kennzahlen erklären lassen
+### 5. Kennzahlen erklären lassen
 
 Neben vielen Kennzahlen steht ein Info-Symbol (Fragezeichen). Ein Klick
 öffnet ein Overlay-Panel mit der Erklärung der Kennzahl:
@@ -102,13 +140,13 @@ Neben vielen Kennzahlen steht ein Info-Symbol (Fragezeichen). Ein Klick
 Das Panel wird über den "Schließen"-Button, per Klick außerhalb oder per
 Tastatur wieder geschlossen.
 
-### 5. Bericht manuell aktualisieren
+### 6. Bericht manuell aktualisieren
 
 Klicken Sie im Ribbon auf **"Aktualisieren"**, um den Bericht sofort neu
 berechnen zu lassen, statt auf die automatische Aktualisierung zu warten
 (z. B. nach dem Erfassen einer neuen Wertpapierbuchung).
 
-### 6. Kacheln anpassen (Bearbeitungsmodus)
+### 7. Kacheln anpassen (Bearbeitungsmodus)
 
 1. Klicken Sie im Ribbon auf **"Bearbeiten"**.
 2. Für jede Kachel erscheint eine Zeile mit einer Checkbox (sichtbar/
@@ -130,7 +168,7 @@ berechnen zu lassen, statt auf die automatische Aktualisierung zu warten
 > nicht sehen möchten, blenden Sie sie hier aus; die Ausblendung bleibt
 > dauerhaft gespeichert.
 
-### 7. Zurück zur Wertpapierübersicht
+### 8. Zurück zur Wertpapierübersicht
 
 Klicken Sie im Ribbon auf **"Zurück"**, um zur Wertpapierübersicht
 zurückzukehren.

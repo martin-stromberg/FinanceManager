@@ -698,6 +698,95 @@
     text-align: right;
 }
 
+
+/* ---------- FX quality and manual FX rates ---------- */
+
+.portfolio-fx-details {
+    margin-top: .5rem;
+}
+
+.portfolio-fx-details > summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: .9rem;
+}
+
+.portfolio-fx-quality-table,
+.portfolio-fx-usage-table,
+.portfolio-manual-fx-table {
+    margin-top: .5rem;
+}
+
+.portfolio-fx-quality-table td,
+.portfolio-fx-quality-table th,
+.portfolio-fx-usage-table td,
+.portfolio-fx-usage-table th,
+.portfolio-manual-fx-table td,
+.portfolio-manual-fx-table th {
+    white-space: nowrap;
+}
+
+.portfolio-fx-quality-table .fx-excluded td {
+    opacity: .72;
+}
+
+.portfolio-fx-more {
+    margin: .35rem 0 0 0;
+    font-size: .85rem;
+    opacity: .8;
+}
+
+.portfolio-manual-fx-panel {
+    border-radius: var(--radius);
+    padding: .6rem .9rem;
+}
+
+.portfolio-manual-fx-help {
+    margin: .4rem 0 .6rem 0;
+    font-size: .9rem;
+}
+
+.portfolio-manual-fx-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: .65rem;
+    margin-bottom: .7rem;
+}
+
+.portfolio-manual-fx-form label {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    font-size: .85rem;
+}
+
+.portfolio-manual-fx-form input {
+    min-width: 8rem;
+}
+
+.portfolio-manual-fx-form input[type="text"] {
+    width: 5rem;
+    text-transform: uppercase;
+}
+
+.portfolio-manual-fx-error {
+    margin: .4rem 0;
+    font-size: .9rem;
+}
+
+@media (max-width: 640px) {
+    .portfolio-manual-fx-form {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .portfolio-manual-fx-form input,
+    .portfolio-manual-fx-form button {
+        width: 100%;
+    }
+}
+
 @media (max-width: 640px) {
     .portfolio-tile-grid {
         grid-template-columns: 1fr;

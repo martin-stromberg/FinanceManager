@@ -1,0 +1,8 @@
+ROOTSCAN FinanceManager.Web\Components\Pages\Portfolio\PortfolioAnalysisReportPage.razor: 0 Treffer
+ROOTSCAN FinanceManager.Web\Components\Pages\Portfolio\PortfolioFxQualityNotice.razor: 0 Treffer
+ROOTSCAN FinanceManager.Web\Components\Pages\Portfolio\PortfolioManualFxRatesPanel.razor: 0 Treffer
+RESX Pages.resx: 32 FX-Schluessel
+RESX Pages.de.resx: 32 FX-Schluessel
+RESX Pages.en.resx: 32 FX-Schluessel
+RESX parity identical: True
+SetupImportService BOM: True

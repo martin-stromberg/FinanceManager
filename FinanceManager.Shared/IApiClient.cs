@@ -1760,6 +1760,24 @@ public interface IApiClient
     /// <returns>A task that completes when the cache has been invalidated.</returns>
     Task Portfolio_ResetCacheAsync(CancellationToken ct = default);
 
+    // Manual Currency Exchange Rates
+
+    /// <summary>
+    /// Lists the current user's manually entered foreign-exchange rates.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The user's manual exchange rates.</returns>
+    Task<IReadOnlyList<FinanceManager.Shared.Dtos.Securities.ManualCurrencyExchangeRateDto>> CurrencyExchangeRates_GetManualAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Creates or corrects one of the current user's manual foreign-exchange rates.
+    /// Returns <c>null</c> when the request payload was rejected as invalid.
+    /// </summary>
+    /// <param name="request">Manual exchange-rate payload.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The persisted rate, or <c>null</c> on validation failure.</returns>
+    Task<FinanceManager.Shared.Dtos.Securities.ManualCurrencyExchangeRateDto?> CurrencyExchangeRates_UpsertManualAsync(FinanceManager.Shared.Dtos.Securities.ManualCurrencyExchangeRateRequest request, CancellationToken ct = default);
+
     // MCP Accesses
 
     /// <summary>Returns the lightweight MCP feature status (whether the endpoint is enabled).</summary>

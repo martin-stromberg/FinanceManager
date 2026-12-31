@@ -100,12 +100,15 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
     }
 
     /// <summary>
-    /// Regression guard for Issue #740: a cache entry written under the previous calculation
-    /// version ("7", before reversal resolution) must be treated as a miss and recalculated, with
-    /// the new entry stamped with the current version ("9") so it is not silently reused again.
+    /// Regression guard for cache schema transitions: entries written under previous calculation
+    /// versions ("7" before reversal resolution, "9" before EUR-FX conversion) must be treated as a
+    /// miss and recalculated, with the new entry stamped with the current version ("10").
     /// </summary>
-    [Fact]
-    public async Task GetPortfolioReportAsync_ShouldRecalculate_WhenEntryHasPreviousCalculationVersion()
+    /// <param name="previousVersion">Older cache schema version under test.</param>
+    [Theory]
+    [InlineData("7")]
+    [InlineData("9")]
+    public async Task GetPortfolioReportAsync_ShouldRecalculate_WhenEntryHasPreviousCalculationVersion(string previousVersion)
     {
         var userId = Guid.NewGuid();
         var now = DateTime.UtcNow;
@@ -115,7 +118,7 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
             userId,
             $"portfolio-analysis-report-{userId:N}",
             System.Text.Json.JsonSerializer.Serialize(CreateReport(500m, now, validUntil)),
-            parameter: "7",
+            parameter: previousVersion,
             needsRefresh: false,
             cacheValidUntilUtc: validUntil);
         _db.ReportCacheEntries.Add(entry);
@@ -132,7 +135,7 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
 
         var storedEntry = await _db.ReportCacheEntries.AsNoTracking()
             .SingleAsync(e => e.OwnerUserId == userId, TestContext.Current.CancellationToken);
-        Assert.Equal("9", storedEntry.Parameter);
+        Assert.Equal("10", storedEntry.Parameter);
     }
 
     /// <summary>

@@ -207,3 +207,12 @@
 .portfolio-data-quality-table td {
     border-bottom: 1px solid var(--border);
 }
+
+.portfolio-manual-fx-panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+}
+
+.portfolio-manual-fx-error {
+    color: var(--danger);
+}

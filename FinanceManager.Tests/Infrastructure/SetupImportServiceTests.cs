@@ -482,14 +482,14 @@ namespace FinanceManager.Tests.Infrastructure
         }
 
         /// <summary>
-        /// The reconciliation protocol forms one additional main import step. Replacing imports report
-        /// 44 main steps including clearing; merging imports report 43 because the clearing step is absent.
+        /// Manual FX rates and the reconciliation protocol form additional main import steps. Replacing
+        /// imports report 45 main steps including clearing; merging imports report 44 because clearing is absent.
         /// </summary>
         /// <param name="replaceExisting">Gibt an, ob der Import vorhandene Daten ersetzt.</param>
         /// <param name="expectedTotal">Erwartete Gesamtzahl der gemeldeten Importschritte.</param>
         [Theory]
-        [InlineData(true, 44)]
-        [InlineData(false, 43)]
+        [InlineData(true, 45)]
+        [InlineData(false, 44)]
         public async Task ImportAsync_ShouldReportProtocolStepInTotal(bool replaceExisting, int expectedTotal)
         {
             var conn = new SqliteConnection("DataSource=:memory:");

@@ -225,9 +225,9 @@ public sealed class SetupImportService : ISetupImportService
         {
             StepDescription = "",
             Step = 0,
-            // Total must match the number of progress.Inc() calls below (currently 44);
+            // Total must match the number of progress.Inc() calls below (currently 45);
             // the "Clearing user data" step only runs when replaceExisting is true.
-            Total = 44 - (replaceExisting ? 0 : 1),
+            Total = 45 - (replaceExisting ? 0 : 1),
             SubStep = 0,
             SubTotal = 0
         };
@@ -1746,6 +1746,58 @@ public sealed class SetupImportService : ISetupImportService
                     var entity = new CurrencyExchangeRate(normalized, dto.Date, dto.RatePerEur, dto.Source);
                     entity.AssignBackupDto(dto with { CurrencyCode = normalized });
                     _db.CurrencyExchangeRates.Add(entity);
+                }
+                ProgressChanged?.Invoke(this, progress.IncSub());
+            }
+            await _db.SaveChangesAsync(ct);
+        }
+        ProgressChanged?.Invoke(this, progress.Inc());
+
+        // ManualCurrencyExchangeRates (optional section; user-owned fallback data separate from the
+        // global reference pool). Missing section = empty, so backups predating the feature remain readable.
+        ProgressChanged?.Invoke(this, progress.SetDescription("Manual Currency Exchange Rates"));
+        if (root.TryGetProperty("ManualCurrencyExchangeRates", out var manualFxRatesEl) && manualFxRatesEl.ValueKind == JsonValueKind.Array)
+        {
+            var list = JsonSerializer.Deserialize<List<ManualCurrencyExchangeRate.ManualCurrencyExchangeRateBackupDto>>(manualFxRatesEl.GetRawText(), jsonOptions) ?? new List<ManualCurrencyExchangeRate.ManualCurrencyExchangeRateBackupDto>();
+            ProgressChanged?.Invoke(this, progress.InitSub(list.Count));
+            var pendingByKey = new Dictionary<(string CurrencyCode, DateTime Date), ManualCurrencyExchangeRate>();
+            foreach (var dto in list)
+            {
+                var normalized = (dto.CurrencyCode ?? string.Empty).Trim().ToUpperInvariant();
+                var date = dto.Date.Date;
+                var isValidCurrency = normalized.Length == 3 && normalized.All(c => c is >= 'A' and <= 'Z') && normalized != "EUR";
+                if (!isValidCurrency || dto.RatePerEur <= 0m || date > DateTime.Today)
+                {
+                    ProgressChanged?.Invoke(this, progress.IncSub());
+                    continue;
+                }
+
+                var key = (normalized, date);
+                if (pendingByKey.TryGetValue(key, out var pending))
+                {
+                    // Duplicate rows inside one backup cannot create duplicate database keys; the last row wins,
+                    // matching repeated correction through the public upsert endpoint.
+                    pending.UpdateRate(dto.RatePerEur);
+                    ProgressChanged?.Invoke(this, progress.IncSub());
+                    continue;
+                }
+
+                var adjusted = dto with { OwnerUserId = userId, CurrencyCode = normalized, Date = date };
+                var existing = await _db.ManualCurrencyExchangeRates
+                    .FirstOrDefaultAsync(r => r.OwnerUserId == userId && r.CurrencyCode == normalized && r.Date == date, ct);
+                if (existing is null)
+                {
+                    var entity = new ManualCurrencyExchangeRate(userId, normalized, date, dto.RatePerEur);
+                    entity.AssignBackupDto(adjusted);
+                    _db.ManualCurrencyExchangeRates.Add(entity);
+                    pendingByKey[key] = entity;
+                }
+                else
+                {
+                    // Merge imports can encounter the same owner/currency/date key with a different
+                    // database id. Correct the rate in place instead of mutating the primary key.
+                    existing.UpdateRate(dto.RatePerEur);
+                    pendingByKey[key] = existing;
                 }
                 ProgressChanged?.Invoke(this, progress.IncSub());
             }

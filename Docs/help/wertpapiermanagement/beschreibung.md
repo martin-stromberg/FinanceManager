@@ -90,6 +90,39 @@ Einzelpositionen samt Marktwert auf:
   sind für eine spätere Phase vorgesehen und werden aktuell nicht berechnet
   (Kachel zeigt einen entsprechenden Hinweis).
 
+Alle positionsübergreifenden Marktwerte des Depot-Analyseberichts werden in
+EUR ausgewiesen. Die Umrechnung erfolgt positionsweise vor jeder Aggregation:
+Der letzte bekannte Wertpapierkurs in der Heimatwährung wird mit dem Bestand
+multipliziert und anschließend durch den zum Stichtag verwendbaren FX-Kurs
+(`RatePerEur`, Fremdwährungseinheiten je 1 EUR) geteilt. Historische Werte der
+Performance- und Depotentwicklungsberechnung verwenden analog den jeweiligen
+historischen Stichtag. Fehlt der exakte Kurs, darf nur ein älterer Ersatzkurs
+verwendet werden; Kursdatum, Quelle und Alter werden sichtbar ausgewiesen. Ein
+stiller 1:1-Fallback findet nicht statt. Gibt es für eine Währung aktuell gar
+keinen verwendbaren Kurs, wird die betroffene Position aus den
+EUR-Marktwert-Aggregaten ausgenommen und der Bericht als unvollständig
+gekennzeichnet. Buchungsbeträge (Käufe, Verkäufe, Dividenden, Gebühren,
+Steuern, FIFO-Kosten und realisierte Ergebnisse) werden nicht erneut
+umgerechnet, weil sie bereits als EUR-Abrechnungs- oder Kontobeträge
+gespeichert sind.
+
+Oberhalb der Kacheln zeigt der Bericht die **FX-Bewertungsqualität** an. Der
+Hinweis nennt unvollständige Bewertungen und macht in aufklappbaren Details je
+Position Währung, Wertpapierkursdatum, nativen Wert, verwendeten FX-Kurs,
+EUR-Wert und Status sichtbar. Eine zweite Tabelle listet die verwendeten
+FX-Kurse je Stichtag mit Quelle, Kursdatum und Alter; stichtagsgenaue,
+Ersatz-, manuelle und fehlende Kurse sind unterscheidbar.
+
+Für Währungen ohne objektiven Referenzkurs bietet die Berichtsseite das Panel
+**Manuelle FX-Kurse**. Dort kann ein benutzerbezogener Kurs je Währung und
+Datum als Fremdwährungseinheiten je 1 EUR gespeichert werden; ein vorhandener
+Eintrag mit demselben Schlüssel wird korrigiert. Manuelle Kurse werden nur als
+Fallback verwendet, wenn kein verwendbarer objektiver Referenzkurs am oder vor
+dem Stichtag existiert, verändern also den globalen Referenzdatenpool nicht.
+Nach dem Speichern wird der eigene Berichts-Cache verworfen und der Bericht
+neu geladen. Manuelle Kurse sind Bestandteil der benutzerbezogenen Sicherung
+und Wiederherstellung.
+
 Für die regionale Verteilung und die Sektorverteilung wurden dem Wertpapier
 zwei neue optionale Felder hinzugefügt: `Region` und `Sector` (je max. 255
 Zeichen). Diese können über die Wertpapier-Bearbeitungsmaske gepflegt werden,
@@ -108,12 +141,15 @@ bleiben ausgeblendet.
 
 Der Bericht wird pro Benutzer bis Monatsende zwischengespeichert.
 Der Cache wird automatisch verworfen, wenn sich
-Wertpapierkurse ändern (Kursimport/-eingabe) oder eine Wertpapierbuchung
-storniert wird. Beim Buchen von Kontoauszugsentwürfen wird der Cache
+Wertpapierkurse ändern (Kursimport/-eingabe), eine Wertpapierbuchung
+storniert wird oder ein manueller FX-Kurs gespeichert wird. Beim Buchen von
+Kontoauszugsentwürfen wird der Cache
 ebenfalls verworfen, wenn das betroffene Konto Wertpapierverarbeitung erlaubt
 oder beim Buchen Wertpapier-Postings entstehen. Manuell kann der Cache über
 den Ribbon-Button "Aktualisieren" oder nach dem Speichern der
-Kachel-Konfiguration verworfen werden.
+Kachel-Konfiguration verworfen werden. Cache-Einträge aus Programmversionen
+vor der EUR-Umrechnung werden über eine erhöhte Schemaversion nicht mehr
+ausgeliefert.
 
 Vollständig und eindeutig verknüpfte Storno-Paare fließen in keine Kennzahl
 des Berichts ein — rechnerisch so, als hätte es die stornierte Buchung nie
@@ -150,6 +186,13 @@ noch eine verbleibende Unklarheit vor, erscheint kein Hinweis.
   Depotwert-Verlauf und die Dividenden der vergangenen Jahre und schaltet
   die Rendite-Basis auf „Eingezahltes Kapital" um, um die
   Ausschüttungsrendite auf seine historischen Anschaffungskosten zu sehen.
+- Ein Depot enthält 10 Anteile eines US-Wertpapiers zu je 100 USD; bei einem
+  Kurs von 1,25 USD je EUR trägt die Position mit 800 EUR zum Gesamtmarktwert
+  bei.
+- Für eine nicht providerseitig abrufbare Währung speichert ein Benutzer im
+  Depot-Bericht einen manuellen FX-Kurs; nach dem Speichern erscheint die
+  zuvor unvollständig markierte Position mit EUR-Wert und der manuellen
+  Kursquelle in der FX-Bewertungsqualität.
 
 ## Einschränkungen
 
@@ -199,3 +242,13 @@ noch eine verbleibende Unklarheit vor, erscheint kein Hinweis.
 - Die Diagnose zu eliminierten und wirksam gebliebenen inkonsistenten
   Storno-Buchungen erscheint nur im Depot-Analysebericht, nicht auf der
   Performance-Ansicht des einzelnen Wertpapiers.
+- FX-Ersatzkurse dürfen ausschließlich älter sein als der angefragte Stichtag;
+  spätere Kurse werden im Bericht nicht rückwirkend verwendet. Für Zeiträume
+  vor dem ersten verfügbaren objektiven oder manuellen Kurs bleibt die
+  betreffende historische Bewertung unvollständig.
+- Manuelle FX-Kurse wirken erst ab ihrem eigenen Datum. Wer historische
+  Zeiträume einer nicht abrufbaren Währung vollständig bewerten möchte, muss
+  entsprechend frühere manuelle Kurse je Datum erfassen.
+- Manuelle FX-Kurse können korrigiert, aber nicht einzeln gelöscht werden;
+  sie werden nur beim vollständigen Ersetzen oder Leeren der Benutzerdaten
+  entfernt.

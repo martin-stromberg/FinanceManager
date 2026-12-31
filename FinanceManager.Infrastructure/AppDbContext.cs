@@ -215,6 +215,15 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<Guid>, Guid>
             return Set<CurrencyExchangeRate>();
         }
     }
+    /// <summary>User-owned manually entered currency exchange rates, separate from the global reference pool.</summary>
+    /// <returns>The result.</returns>
+    public DbSet<ManualCurrencyExchangeRate> ManualCurrencyExchangeRates
+    {
+        get
+        {
+            return Set<ManualCurrencyExchangeRate>();
+        }
+    }
     /// <summary>Backup records stored for the user.</summary>
     /// <returns>The result.</returns>
     public DbSet<BackupRecord> Backups
@@ -793,6 +802,16 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<Guid>, Guid>
             b.Property(x => x.Source).HasMaxLength(40).IsRequired();
         });
 
+        modelBuilder.Entity<ManualCurrencyExchangeRate>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.OwnerUserId, x.CurrencyCode, x.Date }).IsUnique();
+            b.Property(x => x.OwnerUserId).IsRequired();
+            b.Property(x => x.CurrencyCode).HasMaxLength(8).IsRequired();
+            b.Property(x => x.Date).IsRequired();
+            b.Property(x => x.RatePerEur).HasPrecision(18, 6).IsRequired();
+        });
+
         modelBuilder.Entity<BackupRecord>(b =>
         {
             b.HasKey(x => x.Id);
@@ -1181,7 +1200,7 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<Guid>, Guid>
     /// <returns>A task that completes when the clear operation has finished.</returns>
     internal async Task ClearUserDataAsync(Guid userId, Action<int, int> progressCallback, CancellationToken ct)
     {
-        var total = 28;
+        var total = 29;
         var count = 0;
 
         // Notifications
@@ -1272,6 +1291,12 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<Guid>, Guid>
         await SecurityPrices
             .Where(p => Securities.Any(s => s.OwnerUserId == userId && s.Id == p.SecurityId))
             .ExecuteDeleteAsync(ct);
+
+        // User-owned manual FX rates (independent of securities and separate from the global reference pool)
+        await ManualCurrencyExchangeRates
+            .Where(r => r.OwnerUserId == userId)
+            .ExecuteDeleteAsync(ct);
+        progressCallback(++count, total);
 
         // Statement drafts
         await StatementDraftEntries
