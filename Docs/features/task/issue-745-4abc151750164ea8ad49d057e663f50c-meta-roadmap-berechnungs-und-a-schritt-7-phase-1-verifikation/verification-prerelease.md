@@ -91,6 +91,23 @@ Komponenten der Differenz +642,35 (System 6.170,23 vs. Referenz 5.527,88), sowei
 
 Diese Teilaufklärung erklärt die Abweichung **nicht vollständig** und stellt keine stille Korrektur dar — sie ist Grundlage der Eskalation C6.
 
+#### Präzisierung durch vollständige xlsx-Strukturanalyse (2026-12-31 22:10 UTC, maschinell reproduzierbar)
+
+Die xlsx-Spalten wurden vollständig ausgewertet (Überschriften Zeile 1: N=Wertveränderung, O=Bestandsveränderung, **P=Nettoinvestition 2026 (EUR)**, Q=Kursperformance 2026 bereinigt (EUR), R=Dividenden netto, S=Gesamtertrag). Ergebnisse:
+
+1. **Die xlsx-Nettoinvestition ist selbst kanonisch.** ΣP(2:35) = **19.283,22** — positionsweise netto, ohne die eliminierten Storno-Paare (Kontrollprobe MSCI EM: xlsx P=3.500 = exakt die wirksamen Käufe 1.000+1.000+5×100, die Storno-Hin-und-Her-Beträge fehlen). **Der in requirement.md als verbindlich geführte Referenzwert 21.421,80 steht in der xlsx selbst nirgends** — er stammt allein aus der naiven Programmreplikation/Vor-Fix-Bericht und widerspricht damit nicht nur der referenzdefinition.md, sondern auch der eigenen Referenz-xlsx. Die „Bestätigung" in verification-local.md war zirkulär.
+2. **Die Kursperformance-Differenz zerlegt sich exakt** (Kontrollrechnung schließt auf den Cent: −302,75 + 883,67 + 61,42 = 642,34 ≈ 642,35):
+
+   | Komponente | System | xlsx | Differenz |
+   |---|---|---|---|
+   | Endwert 2026 (ΣM) | 93.163,94 | 93.466,69 | −302,75 |
+   | Anfangswert 2026 (ΣL) | 67.771,92 | 68.655,59 | **+883,67 (dominant)** |
+   | NetFlow (ΣP) | 19.221,80 | 19.283,22 | −61,42 |
+
+3. Verbleibende Einzelfragen (jetzt scharf gestellt): (a) **Anfangswert +883,67** — das System bewertet den 01.01.2026-Bestand niedriger als die xlsx; bei ~15.000 nativen Fremdwährungseinheiten zum Jahresanfang ist das zu groß für reine FX-Stichtagsnuancen (~6 %), Kandidaten: Bewertungsstichtag der WP-Kurse/FX-Kurse zum Jahresanfang, Behandlung der verkauften Positionen (BERENTZEN/ISHSIV-SRI hatten Anfangsbestand), Gebühren in der Kostenbasis; positionsweise Aufklärung erfordert entweder eine positionsweise Anfangswert-Ausgabe des Systems oder die Anwenderentscheidung. (b) **Endwert −302,75** — enthält die belegte FX-Stichtags-Zeitdrift (Berichtsdatum 31.12. mit USD 1,0585 vs. Referenz 21.12. mit 1,0707, Größenordnung +150 EUR zugunsten des Systems, also entgegen der Differenzrichtung — die tatsächliche Endwert-Lücke ist damit eher größer als kleiner); (c) **NetFlow −61,42** — Kandidaten: Gebührenanteile in den positionsweisen Nettoinvestitionen der xlsx (ING-Abrechnungsbeträge enthalten Gebühren) und FX-Abrechnungskurs der RTX-Buchung (xlsx 1.459,73 vs. ING-EUR-Abrechnungsbetrag 1.451,20, Differenz 8,53).
+
+   Zwischenstand der fachlichen Bewertung: Die verbleibenden Differenzen sind um eine Größenordnung kleiner als der ursprünglich vermutete Konflikt und überwiegend konventioneller Natur (Stichtage, Gebührenzuordnung, Abrechnungs- vs. EZB-Kurs) — aber sie sind **nicht** restlos belegt, und die Festlegung der verbindlichen Referenzkonvention bleibt Anwenderentscheidung (C6).
+
 #### Verifikationsumgebung Ist-Zustand (fortlaufend)
 
 - Lokale Instanz: selbst publizierter win-x64-Build des PR-Heads, `D:\temp\FinanceManager\verify-prerelease`, Port 5003, SQLite-DB `data/financemanager.db` mit vollständig wiederhergestelltem Referenzbestand; Instanz nach FX-Konfigurationskorrektur und Bootstrap-Marker-Reset (nur Testinstanz) voll funktionsfähig. Startparameter dokumentiert: `ASPNETCORE_ENVIRONMENT=Production`, `ConnectionStrings__Default` absolut auf die Datenbank, eigengenerierter Test-JWT-Key (nicht versioniert, nur Instanz).

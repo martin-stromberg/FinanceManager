@@ -12,10 +12,10 @@ Hinweis: Dies ist ein Verifikations- und Phasenabschluss-Schritt ohne Implementi
 | [x] | 4 | Bestandsaufnahme (Projektartefakte, Referenzartefakte, CI-/PR-Stand) | `inventory.md` |
 | [x] | 5 | Verifikationsplanung | `plan.md` |
 | [x] | 6 | Lokale Vorverifikation: Referenzartefakte maschinell ausgewertet (Oracle), Positionen unabhängig bestätigt | `verification-local.md` |
-| [~] | 7 | PR #756: Checks erfolgreich (alle pass 20:37 UTC); Admin-Merge BLOCKIERT — Berechtigung eskaliert (clarifications.md C3) | `integration-evidence.md` |
+| [x] | 7 | PR #756: Checks erfolgreich; Admin-Merge durch Anwender 21:32 UTC (C3 erledigt), Merge-Commit ad631956 | `integration-evidence.md` |
 | [ ] | 8 | Pre-Release-Generierung und Testsystem-Stand prüfen | `integration-evidence.md` |
-| [ ] | 9 | Pre-Release-Verifikation: sechs Referenzwerte + Gegenprobe über MCP/Testsystem | `verification-prerelease.md` |
-| [ ] | 10 | Reconciliationsnachweis (nicht blockierend, persistent, Benachrichtigung) | `verification-reconciliation.md` |
+| [~] | 9 | Pre-Release-Verifikation: lokale Dress-Rehearsal abgeschlossen (Positionen 4/4 exakt, Nettodividenden exakt; Nettoeinzahlungen/Kursperformance eskaliert C6; Frankfurter-Defekt C4); produktiver Teil wartet auf Update (03:00 UTC-Fenster) | `verification-prerelease.md` |
+| [~] | 10 | Reconciliationsnachweis: Generalprobe lokal ERBRACHT (alle 3 Kriterien); produktiver Erstlauf-Nachweis wartet auf Update; Randfalllücke C5 eskaliert | `verification-reconciliation.md` |
 | [x] | 11 | Blocker-Harmonisierung #740/#734/#741 dokumentieren | `blocker-harmonisierung.md` |
 | [ ] | 12 | Checkboxen in #745 aktualisieren | `github-koordination.md` |
 | [x] | 13 | Folgeissue FX-/Kurseffekt-Trennung angelegt: #762 | `github-koordination.md` |
