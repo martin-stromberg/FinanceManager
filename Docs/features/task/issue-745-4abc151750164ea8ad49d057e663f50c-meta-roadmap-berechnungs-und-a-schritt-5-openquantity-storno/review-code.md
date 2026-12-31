@@ -1,120 +1,108 @@
-# Code-Review
-
-## Ergebnis
-
-**Status:** Keine Befunde
+# Code-Review — Schritt 5 (openQuantity-Stornokorrektur, Issue #734)
 
 Datum: 2026-12-31
-Prüfer: Lifecycle-interner Review in-process (Fortsetzungslauf; ersetzt die gescheiterten headless Delegationen aus `inventory/review-prompts`/`inventory/review-runs`, die als nicht ausgeführt gelten)
-Basisbranch: `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a` (Namenskonvention `-schritt-5-…`)
-Geprüfter Stand: vollständiger uncommitteter Diff des Schritt-Branches (57 geänderte Dateien, davon gelöscht 1 Testdatei; 3 neue Testdateien ungetrackt), inklusive der in dieser Fortsetzung ergänzten zwei Tests und des TestReturnAnalysisLocalizer-Schlüssels. Hinweis: Dieser Bericht deckt wegen der Fortsetzungskonstellation Implementierung und Dokumentation in einem Lauf ab; die Abschlussprüfung des endgültigen Diffs nach den Doku-Schritten erfolgt erneut auf denselben Endstand (keine weiteren Codeänderungen mehr erwartet — dokumentiert in der Abschlussprüfung).
+Branch: `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a-schritt-5-openquantity-storno`
+Geprüfter Stand: HEAD `fe21119f` (`docs: IIS-Sichtpruefung … nachgeholt`). Der fachliche Implementierungsstand steckt im direkten Vorgänger `29c850c9`; der Vergleich wurde gegen den Schritt-Ausgangsstand `71336f8f` geführt. `git status --short` war vor Erstellung dieses Berichts leer. Hinweis zur Auftragsannahme: Der Stand war entgegen der ursprünglichen Beschreibung bereits committed, nicht uncommittet.
 
 ## unbewiesen
 
-- Keine bezüglich der hier geprüften Codekriterien.
+- **Produktive Kontrollwerte aus #734** (`STOXX 168,12989`, `MSCI EM 61,30584`, `Xtrackers 0`, `S&P 500 107,86266`): nicht lokal nachgerechnet; laut Referenzdefinition und Schritt-Dokumentation sind sie der späteren produktiven Verifikation vorbehalten.
+- **Große Datenbestände:** Die kanonische Auflösung lädt alle Wertpapierpostings eines Benutzers beziehungsweise einer Einzelposition in den Speicher und rechnet danach in-memory (`EffectiveSecurityTransactionService`). Das ist fachlich erforderlich, weil Paare und Gruppen nicht per SQL geraten werden dürfen. Für sehr große Postingzahlen existiert kein Laufzeit-/Speicherbeleg. Für das angenommene Einzelanwender-Datenvolumen ist die lineare Verarbeitung plausibel.
+- **Volltest-Suiten:** Ich habe die Vollsuites nicht erneut ausgeführt, sondern die im Feature-Verzeichnis abgelegten finalen TRX-Artefakte gelesen (`4312/4312` Unit, `308/308` Integration, jeweils ohne Fehler) und zusätzlich die unten dokumentierten fokussierten Unit-/Integrationstests selbst ausgeführt.
+- **Produktionsparität der Sichtprüfung:** Die nachgeholte IIS-Prüfung belegt Windows/IIS/localhost mit synthetischem Bestand. Linux-/TLS-/Reverse-Proxy-Topologie, echter Dauerbetrieb und produktive Daten sind weiterhin unbewiesen. Eine eigenständige Light-Mode-Aussage existiert nicht, weil die Anwendung laut `test-results.md` die Dark-Stylesheets aktuell unbedingt lädt.
+- **SQL-Provider-Vielfalt:** Die EF-Übersetzbarkeit der neuen/veränderten Ladeabfragen ist durch Integrationstests der vorhandenen Provider-Linie plausibilisiert; ein separater SQL-Server-Produktivprofiltest existiert in diesem Repository nicht.
 
 ## kaputt
 
-- Keine.
+- Keine fachlichen oder Laufzeitdefekte der Implementierung gefunden. Der einzige offene Befund ist eine niedrigschwellige XML-Dokumentationsinkonsistenz (siehe Ergebnis).
 
 ## unbekannt
 
-- Keine.
+- Keine vertragsrelevanten offenen Unbekannten. Die Darstellung gemischter positiver/negativer Marktwerte in Portfolioanteilen folgt der vorzeichenbehafteten Division `Position / Gesamtmarktwert`; die Referenzdefinition verlangt hierzu keine Sonderbehandlung. Die IIS-Screenshots zeigen dadurch bei negativem Gesamtmarktwert gegenläufige Vorzeichen der Prozentanteile. Das ist mathematisch konsistent zur bestehenden Definition und wird nicht als Befund gewertet.
 
-## Befunde
+## Ergebnis
 
-Keine.
+**Ein offener Befund (Schwere niedrig).** Die fachliche Storno-, Mengen-, FIFO-, Phantom-, Report-, MCP- und UI-Umsetzung entspricht nach den unten dokumentierten Prüfungen der Referenzdefinition. Kein kaputter Produktivpfad wurde gefunden.
 
-## Geprüfte Aspekte im Einzelnen
+| # | Befund | Schwere | Korrekturvorschlag | Datei + Zeile |
+|---|--------|---------|--------------------|---------------|
+| C1 | Die XML-Doku von `ISecurityService.ListAsync` beschreibt `onlyActive` als nullable Drei-Zustände-Logik („false = nur inaktive, null = alle“), obwohl die Signatur ein nicht-nullbarer `bool` ist und die Implementierung bei `false` überhaupt nicht filtert, also alle Wertpapiere zurückgibt. Die Doku wurde in diesem Schritt unmittelbar daneben um die kanonische `OpenQuantity`-Semantik erweitert, die falsche Parametervorgabe blieb stehen. | Niedrig (Vertrags-/Doku-Inkonsistenz, kein Laufzeitdefekt) | Parametertext an die tatsächliche Semantik angleichen, etwa: „`true`: nur aktive; `false`: keine Aktivfilterung/alle Wertpapiere“. | `FinanceManager.Application/Securities/ISecurityService.cs:14`, Signatur `:17`; tatsächliches Verhalten `FinanceManager.Infrastructure/Securities/SecurityService.cs:37-40` |
 
-### Struktur und Verantwortlichkeiten
+## Selbst geprüfte Kerninvarianten (mit Fundstellen)
 
-- `SecurityReversalResolver` (354 Zeilen, vollständig gelesen): klar phasenstrukturiert (Graphaufbau → Paar-Elimination → Rest-Diagnose → Gruppenregel → Ergebnisbau), jede Phase eine eigene private Methode mit dokumentiertem Vertrag. Stateless aus Aufrufersicht, einziger Einstiegspunkt `Resolve` — Ablaufverantwortung korrekt gekapselt, kein zweiter Ausführungspfad.
-- `SecurityValuationHelper` (Diff vollständig gelesen): `PositionQuantity`/`SharesHeldOnDate` delegieren beide an `CalculatePositionQuantityState` — keine divergierenden Parallelimplementierungen der aktuellen/stichtagsbezogenen Semantik.
-- `SecurityService` (Diff vollständig gelesen): keine God-Methoden; `MapToDtoAsync` erhält zwei zusätzliche Parameter (5 Parameter, davon 2 optional) — Grenzfall der Long-Parameter-Liste, aber fachlich homogen (Mapping-Kontext) und im Stil der bestehenden Methode; nicht als Befund gewertet.
+| Invariante | Fundstelle / Bewertung |
+|---|---|
+| Nur isolierte, vollständig bidirektionale Paare werden eliminiert | `SecurityReversalResolver.cs:149-196`: Elimination nur bei exakt wechselseitiger Verknüpfung und jeweils genau einem verknüpften Gegenüber; zusätzliche ein- oder ausgehende Referenzen verhindern die Elimination. Damit werden Ketten und überlappende Cluster nicht transitiv aufgelöst. |
+| Wertkonsistenz ist kein Eliminationskriterium | `SecurityReversalResolver.cs:168-177,205-217`: widersprüchliche, aber strukturell vollständige Paare werden eliminiert und zusätzlich als `CounterpartMismatch` diagnostiziert. Das entspricht Kapitel 2 und Matrix 2/3. |
+| Enge vorläufige Ersetzung | `SecurityReversalResolver.cs:207-216`: vorläufiges Original mit Betrag 0 plus nicht vorläufige Gegenbuchung mit Betrag 0 und Menge `null`; Abweichungen fallen auf die reguläre Konsistenzprüfung zurück. Matrixtest 9 bestanden. |
+| Reste bleiben wirksam und werden nicht geraten | `SecurityReversalResolver.cs:230-261,326-335`: keine Mengen-/Datums-/Betragssuche nach Gegenstücken, keine Vorzeichenumdeutung, keine Trim-Logik; wirksame Buchungen werden unverändert übernommen. |
+| Negative unverknüpfte Buy-Mengen sind Reste | `SecurityReversalResolver.cs:240-247`: nur Buy mit negativer Menge ohne jede Verknüpfung erhält `UnlinkedReversal`; andere unverknüpfte Buchungen bleiben unmarkiert. Matrixtests 6/10/11/12 bestanden. |
+| Fehlende/nicht reziproke Verknüpfungen werden unterschieden | `SecurityReversalResolver.cs:251-260,264-277`: `CounterpartMissing` nur, wenn die eigene Referenz ins Leere zeigt; `CounterpartNotLinkedBack` bei nicht korrekt zurückweisender Verknüpfung; reine Cluster/Widersprüche als `CounterpartMismatch`. |
+| Gruppenregel für Fee/Tax | `SecurityReversalResolver.cs:284-308`: Fee/Tax wird genau dann gruppeninaktiv, wenn alle vorhandenen Buy/Sell/Dividend-Hauptbuchungen ihrer Gruppe durch vollständige Paare eliminiert wurden. Fee/Tax ohne Hauptbuchung oder ohne Gruppe bleibt wirksam; eigene vollständige Fee/Tax-Paare bleiben Kapitel-2-Fälle. |
+| Determinismus | `SecurityReversalResolver.cs:59-63` sortiert nach Datum, Subtyp und Id; `FifoCostBasisCalculator.cs:42-46` und `SecurityValuationHelper.cs:41-46` verwenden dieselbe fachliche Ordnung. Die Report-Diagnose sortiert zusätzlich explizit (`PortfolioAnalysisReportService.cs:205-212`). |
+| Kanonische Mengenlogik | `SecurityValuationHelper.cs:38-64`: Buy mit gespeichertem Vorzeichen, Sell mit absolutem Abgang, negative Nettomenge bleibt erhalten; Stichtag ist inklusive kalendertagsbezogen. |
+| Phantompositionsregel | `SecurityValuationHelper.cs:61-63` und `FifoCostBasisCalculator.cs:118-128`: positive offene Lots bei nicht-positiver Nettomenge führen zur ausgewiesenen Menge `0`; ohne offene Lots bleibt die negative Menge sichtbar. Matrixtests 6/11/12 und `FifoCostBasisCalculatorTests_PhantomLots` bestanden. |
+| Keine positionsbezogene Lot-Korrektur bei positiver Nettomenge | Matrixtest 10 assertiert Nettomenge `20` bei unveränderten Lots `10` und `20`; Implementierung legt negative Buys nicht als Lots an und kürzt keine Lots (`FifoCostBasisCalculator.cs:167-175`). |
+| Betragsemantik der Auswertungen | `SecurityCashflowHelper.cs:18-64`: Buy/Fee betragsmäßig, Sell und Dividend mit gespeichertem Vorzeichen, Tax betragsmäßig in Netto-Dividenden. In der Einzelrendite nutzt `BuildIrrCashflows` die gespeicherten Vorzeichen und den vorzeichenbehafteten Terminalwert (`ReturnAnalysisService.cs:1347-1379`); TWR-Cashflows summieren die gespeicherten Sell-/Buy-Beträge (`:1544-1549`). Das ist ausdrücklich die Referenzsemantik, auch wenn inverse Reste dadurch wie Rückflüsse wirken können. |
+| Negative Positionen bleiben in Rendite-/Zeitreihen sichtbar | `ReturnAnalysisService.cs:269-287` verwendet das letzte Sell-Datum nur bei exakt `sharesHeld == 0m`; `:498-510` und Portfolio-`GetSeriesYearRange` (`PortfolioAnalysisReportService.cs:464-477`) verwenden `!= 0m` positionsweise statt Verrechnung über das Gesamtdepot. |
+| Gemeinsamer Lade- und Filterpfad | `EffectiveSecurityTransactionService.cs:32-83` lädt owner-gefiltert über den Security-Join, optional security-gefiltert, projiziert nur benötigte Felder und ruft je Wertpapier genau den kanonischen Resolver. `SecurityService` nutzt denselben Dienst (`SecurityService.cs:41,52-54,248-253`) statt einer separaten SQL-Summe. |
+| Besitzerfilter/Mandantentrennung | Securities (`SecurityService.cs:37-38,70,154,174`), Kategorien (`:45-47`), effektive Postings (`EffectiveSecurityTransactionService.cs:32-44`) und Reportdaten (`PortfolioAnalysisReportService.cs:98-117`) sind owner-scoped. Depotverrechnungskonten werden ebenfalls owner-gefiltert (`PortfolioAnalysisReportService.cs:239-242`). |
+| Kein EF-Parallelitätsproblem in `ListAsync` | Der alte Stand führte `MapToDtoAsync`-Tasks per `Task.WhenAll` auf demselben scoped `AppDbContext` parallel aus. Der neue Stand entfernt `Task.WhenAll` vollständig: Kategorien werden einmal gebatcht geladen und die DTOs sequenziell gemappt (`SecurityService.cs:40-56`). Die im Auftrag genannte Parallelitätsgefahr wird durch diese Änderung nicht verschärft, sondern beseitigt. |
+| Batching/N+1 | `SecurityService.ListAsync` lädt Wertpapiere, effektive Buchungen und Kategorienamen je einmal (`SecurityService.cs:40-47`); `PortfolioAnalysisReportService.LoadPositionsAsync` lädt Securities, Kategorien, effektive Buchungen und Preise gebündelt (`PortfolioAnalysisReportService.cs:96-124`). Der Resolver selbst ist rein in-memory. |
+| Archive-Semantik | `SecurityService.cs:152-164` blockiert positive und negative nicht-nullige kanonische Mengen; Phantompositionen mit ausgewiesener Menge `0` blockieren nicht. Die Referenzdefinition regelt Archivierung nicht; diese Produktentscheidung ist konsistent zur Sichtbarkeitsregel und durch Tests abgesichert. |
+| API-Kompatibilität des neuen Felds | `PortfolioDataInconsistencyDto` ergänzt `RemainsEffective` als optionales boolesches Member mit Default `true` (`PortfolioDataInconsistencyDto.cs:22-31`); für JSON ist das additiv und fehlende alte Nutzdaten bleiben deserialisierbar. Der persistierte Reportcache wird zusätzlich versionsinvalidiert. |
+| Cache-Schema | `PortfolioAnalysisReportCacheService.cs:18-25` erhöht die Schema-/Berechnungsversion auf `9`; die Trefferbedingung vergleicht exakt (`:50-52`), daher wird jeder ältere Stand als Miss behandelt. Der Versionskommentar nennt die Berechnungsänderung ausdrücklich. |
+| Report-Diagnose unterscheidet Wirkungszustände | `PortfolioAnalysisReportService.cs:177-190` gruppiert nach `Kind` und `RemainsEffective`; Phantompositionen werden als positionsbezogene Regel mit `RemainsEffective: true` ausgewiesen. |
+| UI zeigt die Referenzunterscheidung | `PortfolioDataQualityNotice.razor:17-24,79-104` unterscheidet wirksame Reste, nicht wirksame anomale Paare und Phantom-/Positionsregel; `:107-110` erzeugt relative Security-Links ohne Root-Absolutbezug. |
+| MCP rechnet nicht parallel nach | `FmSecuritiesAnalysisTool.cs:28-34` dokumentiert die kanonische Semantik; `:172-180,196,251` verwendet das bereits im `SecurityDto` gelieferte `OpenQuantity` für Wert und Statistik (`!= 0`), ohne eigene Storno- oder Mengenlogik. |
+| Keine Persistenz-/Backuppflicht | Der Schritt-Diff `71336f8f..HEAD` enthält keine Änderungen an `FinanceManager.Domain/` oder Migrationspfaden; damit gibt es keine neuen persistierten Felder, keine EF-Migration und keine Backupschema-Auswirkung. |
+| Ressourcen und interne Links | Fokussierter Scan des geänderten Razor-Markups: keine root-absoluten `href`/`src`/`NavigateTo`/`fetch`-Literale. `PortfolioReport_DataQuality_*`: 34 Schlüssel in neutral/de/en mit identischer Schlüsselmenge. |
+| IIS-Sichtprüfungsartefakte | Die drei Screenshots wurden selbst gelesen: Diagnosetabelle, Erklärdialog und negativer Breakdown-Text entsprechen den in `test-results.md` beschriebenen Beobachtungen; sichtbar sind nur `SYN-`-Testdaten. |
 
-### Doppelter Code
+## Widerlegte oder nicht als Defekt bestätigte Verdachtspunkte
 
-- Die mengenbasierte FIFO-Replay-Logik in `SecurityValuationHelper.CalculateOpenPositiveLotQuantity` ähnelt dem Lot-Verbrauch in `FifoCostBasisCalculator.ProcessSell`, ist aber bewusst nicht identisch: Der Calculator verbraucht kostenbehaftete `MutableFifoLot`-Objekte mit Gebührenaugmentation und Oversell-Diagnose, der Helper benötigt ausschließlich positive Lot-Mengen für die Phantompositions-Frage. Eine gemeinsame Primitive müsste beide Datenmodelle vereinheitlichen und würde den Calculator künstlich beschneiden; beide Implementierungen sind durch XML-Doku und eigene Tests (`FifoCostBasisCalculatorTests*`, `SecurityValuationHelperTests`) abgesichert. Bewusst nicht als Befund gewertet — begründete, getestete Spezialisierung statt kopierter Logik.
-- Keine weiteren identischen/neu duplizierten Blöcke im Diff festgestellt (Stichprobe: sämtliche neuen Testdateien vollständig, Produktivdiffs der Kernkette vollständig gelesen).
+- **`Task.WhenAll` mit EF Core:** Der Parallelitätsverdacht traf den alten, nicht den neuen Code. Der neue Listenpfad ist sequentiell und batcht die zuvor je Element gelesenen Kategorien. Es verbleibt kein paralleler DbContext-Zugriff in diesem Pfad.
+- **Cache-Test mit Version `7`:** Der Test ist trotz der älteren geseedeten Version aussagekräftig, weil die Produktivlogik keine „Vorgängerversion“ kennt, sondern exakt auf die aktuelle Konstante `9` prüft. Jede abweichende Version — ob `7` oder `8` — ist ein Miss. Die XML-Zeile ist historisch formuliert, aber kein fachlicher Defekt.
+- **Testhelper-Gruppenform:** `SecurityReversalTestData.CreateLinkedPairWithFee` bildet die reale `PostingReversalService`-Form korrekt ab: Die Gegenbuchungen einer atomaren Stornierung teilen sich eine neue gemeinsame GroupId; Originalbuchungen behalten ihre ursprüngliche Gruppe.
+- **Gespeicherte Vorzeichen in TWR/IRR:** Die teilweise kontraintuitive Wirkung inverser Reste ist keine Implementierungsabweichung. Die Referenzdefinition verlangt für Einzelrendite-IRR, TWR und Cashflow-Zeitreihe ausdrücklich gespeicherte Vorzeichen.
+- **Falsch-positive Matrixtests:** Die kanonischen Matrixtests spiegeln nicht nur Resolver-Internals. Sie ziehen für positionsrelevante Fälle den echten FIFO-Calculator und `SecurityValuationHelper` hinzu und assertieren Nettomenge, offene/verworfene Lots und Phantom-Nullen gegen die Beispiele der Referenzdefinition.
+- **Report-`RemainsEffective`:** Auf Resolver-Ebene sind aktive und eliminierte Befunde direkt assertiert; im Portfolio-Report ist der nicht wirksame anomale Paarfall explizit mit `false` assertiert. Aktive Report-Zeilen werden in mehreren Reporttests fachlich erzeugt, aber ihr `true`-Flag nicht jedes Mal erneut assertiert. Da die Aggregation den Gruppenschlüssel unmittelbar durchreicht, ist das eine geringe Testrestlücke, kein Produktivbefund.
 
-### Namenskonventionen und Einheitlichkeit
+## Testqualität
 
-- Einheitlich PascalCase/camelCase projektkonform; neue Bezeichner (`PositionQuantity`, `RemainsEffective`, `IsInactiveByGroupRule`, `HasActiveInconsistentRemainder`) beschreiben ihr Verhalten und folgen dem Bestandsstil.
+- `SecurityReversalResolverCanonicalMatrixTests` (12/12 bestanden) deckt alle zwölf Referenzbeispiele ab, einschließlich Phantompositionen, negativem Bestand ohne offene Lots, Cluster-Wirksamkeit, historisch positivem Sell und vorläufiger Ersetzung.
+- `SecurityValuationHelperTests` (5/5), `FifoCostBasisCalculatorTests_PhantomLots` (3/3) und die übrigen Resolvertests prüfen Mengen-/Phantomsemantik getrennt von der Report-Oberfläche.
+- `SecurityServiceOpenQuantityTests` (10/10) decken konsistente Paare, einseitige Reste, unverknüpfte negative Buys, negative Positionen, Phantom-Null, Archivierung und den gebatchten Listenpfad ab. Die Asserts sind fachliche Ergebniswerte, keine Implementierungsspiegel.
+- `PortfolioAnalysisReportServiceTests_Reversals` (21/21) enthält starke Gegenproben, insbesondere den breiten Vergleich „storniert + neu gebucht“ gegen „sauber gebucht“ über Struktur, Performance, Cashflow, Risiko, Depotentwicklung, Positionen, Lots und Datenqualität. Das ist kein numerisch eingefrorener Ist-Zustand, sondern ein unabhängig erzeugter Referenzvergleich.
+- `PortfolioAnalysisReportCacheServiceTests` (5/5) und `FmSecuritiesAnalysisStatisticsTests` (9/9) decken Cacheinvalidierung beziehungsweise negative/phantomkorrigierte Statistikzählung ab.
+- Der selbst ausgeführte Wire-Level-Integrationstest `ToolsCall_SecuritiesAnalysis_UsesCanonicalReversalResolvedOpenQuantity` (1/1) prüft MCP-Protokollverhalten statt nur interner DTO-Werte.
 
-### Kopplung und Fehlerbehandlung
+## Selbst ausgeführte Nachweise
 
-- `SecurityService` hängt an `IEffectiveSecurityTransactionService` (Interface, DI-registriert in `ServiceCollectionExtensions` — Bestand). Keine hartcodierten Werte; Archivierungsfehlermeldung trägt konkreten fachlichen Kontext inklusive negativem Fall.
-- Domain-Vertrag: keine Validierung in MCP/API, die den Wertebereich einengt — negative `openQuantity` wird ausdrücklich durchgereicht und dokumentiert statt abgefangen (geprüft an `FmSecuritiesAnalysisTool` und `SecuritiesController`-Nutzung des DTO).
-- Randfälle datenabhängiger Grenzen geprüft: `sharesHeld == 0m` vs. `< 0m` am CAGR-Periodenende und in der Jahresserien-Logik ist genau die geforderte Gleichheitssemantik (nur exakt null = geschlossene Position); `openQuantity != 0` im Positionsfilter schließt negative Positionen korrekt ein. Der Portfolio-Serienwechsel von Summenvergleich auf positionsweises `Any(… != 0)` verhindert die Verrechnung positiver und negativer Positionen verschiedener Wertpapiere (korrekte Gleichheitsbehandlung am Rand).
+Die Tabelle enthält alle verifikationsartigen Kommandos, die ich selbst ausgeführt habe. Reine Lesebefehle zur Quelltextanzeige (`nl`, `sed`, `grep`, `git show` einzelner Dateien) sind keine Testnachweise; ihre Ergebnisse stehen in den Fundstellen oben.
 
-### Testqualität
+| Befehl / Nachweis | Ergebnis |
+|---|---|
+| `git status --short` | keine Ausgabe; Arbeitsbaum vor diesem Bericht sauber |
+| `git diff --check 71336f8f..HEAD` | Exit 0, keine Whitespace-/Konfliktmarkerfehler |
+| `git diff 71336f8f..HEAD --name-only` plus Scan auf `(^|/)Migrations/|FinanceManager\.Domain/` | keine Migrationen, keine Domain-/Persistenzänderungen |
+| Python-Scan der geänderten Razor-Datei auf root-absolute `href`/`src`/`NavigateTo`/`fetch` | PASS, 1 Razor-Datei, 0 Treffer |
+| Python-Vergleich der `PortfolioReport_DataQuality_*`-Schlüssel in `Pages.resx`, `Pages.de.resx`, `Pages.en.resx` | PASS, je 34 Schlüssel, identische Schlüsselmenge |
+| `dotnet build FinanceManager.sln --no-restore -v minimal` | Exit 0, 0 Fehler, 158 bestehende Warnungen; keine Warnung in den geänderten Produktivdateien dieses Schritts |
+| `dotnet test FinanceManager.Tests/FinanceManager.Tests.csproj --no-build --no-restore --filter "FullyQualifiedName~SecurityReversalResolverCanonicalMatrixTests" -v minimal` | 12/12 bestanden |
+| gleicher Befehl mit `--filter "FullyQualifiedName~SecurityValuationHelperTests"` | 5/5 bestanden |
+| gleicher Befehl mit `--filter "FullyQualifiedName~SecurityServiceOpenQuantityTests"` | 10/10 bestanden |
+| gleicher Befehl mit `--filter "FullyQualifiedName~PortfolioAnalysisReportServiceTests_Reversals"` | 21/21 bestanden |
+| gleicher Befehl mit `--filter "FullyQualifiedName~PortfolioAnalysisReportCacheServiceTests"` | 5/5 bestanden |
+| gleicher Befehl mit `--filter "FullyQualifiedName~FmSecuritiesAnalysisStatisticsTests"` | 9/9 bestanden |
+| `dotnet test FinanceManager.Tests.Integration/FinanceManager.Tests.Integration.csproj --no-build --no-restore --filter "FullyQualifiedName~ToolsCall_SecuritiesAnalysis_UsesCanonicalReversalResolvedOpenQuantity" -v minimal` | 1/1 bestanden |
+| XML-Auslesen von `inventory/test-results/final/final-unit.trx` und `final-integration.trx` | Artefakte melden 4312/4312 beziehungsweise 308/308 bestanden; von mir nicht als Vollsuite erneut ausgeführt |
+| Lesen der drei neuen PNG-Screenshots unter `Docs/screenshots/2026-12-31-step5-*.png` | Inhalte entsprechen den dokumentierten IIS-Beobachtungen; keine produktiven Datensätze sichtbar |
 
-- Kanonische Matrix 1-12: je Test genau ein fachlicher Fall, Arrange-Act-Assert erkennbar, benannt nach Referenzkapitel (`CanonicalMatrix01`…`12`) — erfüllt die plan-check-Empfehlung.
-- Wire-Level-Integrationstest `ApiClientSecurityReturnCacheInvalidationTests` assertiert Wertgleichheit `OpenQuantity == TotalSharesHeld` in drei Zuständen; MCP-`tools/call`-Test prüft Paar-Elimination und negative Oversell-Sichtbarkeit auf Protokollebene — echtes Verhalten statt Implementierungsdetails.
-- Obsolete #740-Erwartungen wurden nicht numerisch angepasst, sondern inhaltlich ersetzt (1192 gelöschte vs. 479 neue Testzeilen); kein eingefrorener Fehler verblieben — Stichproben in `SecurityReversalResolverTests_LinkedRemnants`/`_UnlinkedReversals` und `PortfolioAnalysisReportServiceTests_Reversals` gelesen.
-- Die in dieser Fortsetzung ergänzten Tests (`…ShouldExtendCagrPeriodToToday_WhenPositionIsNegative`, `…ShouldUseNegativeInconsistentLabel_WhenPositionIsNegative`) prüfen je genau einen Fall und sind so konstruiert, dass das alte Fehlverhalten sie rot werden ließe (CAGR-Zeitraum < 1 Jahr bis zum letzten Verkauf ⇒ null).
+Ein zuvor versuchter kombinierter Filteraufruf mit zwei `FullyQualifiedName~…`-Teilen endete mit xUnit/Microsoft.Testing.Platform-Exitcode 5 ohne Testausführung, weil die Filteroption nur ein Argument akzeptiert. Das war ein Aufruffehler der Review-Seite, kein Produktiv- oder Testdefekt; die betroffenen Suites wurden danach einzeln ausgeführt und bestanden.
 
-### Konventionsänderungen / Querschnitt
+## Abschlussbewertung
 
-- Keine projektweite Konvention geändert (kein URL-/Auth-/Serialisierungs-/Konfigurationsmuster). Die Signaturänderung des `SecurityService`-Konstruktors wurde repoweit nachgezogen — Suchraum `git grep "new SecurityService("`: alle Fundstellen in Test- und Produktivcode übergeben den zweiten Parameter (Build beweist Vollständigkeit zusätzlich: 0 Fehler).
-- Toter Code: keine ungenutzten neuen Methoden; `PositionQuantity` wird produktiv in `SecurityService` verwendet, `HasActiveKind`/`EffectLabel` im Razor-Markup. Der Scan des Diffs nach `Console.WriteLine`, leeren `catch`, `href="/`, `src="/`, `NavigateTo("/` und TODO/FIXME in hinzugefügten Zeilen ergab **keine** Treffer (Suchmuster wie genannt, Suchraum vollständiger Branch-Diff).
+Die fachliche Implementierung ist belastbar: Ich habe kein Gegenbeispiel gefunden, bei dem ein vollständiges Paar wirksam bleibt, ein Cluster eliminiert wird, ein Rest getrimmt/geraten wird, eine negative Buy-Menge betragsmäßig positiv wird, eine Sell-Menge nicht als Abgang zählt oder eine Phantomposition fälschlich als negative Position dargestellt wird. Die nichtfunktionalen Prüfungen ergaben keine Mandanten-, EF-Parallelitäts-, Migrations-, Backup-, Resx- oder Linkverletzung.
 
-### Strukturprüfung
-
-- Quellen (selbst vollständig gelesen): `AGENTS.md` im Repository-Root, Abschnitt „Projektstruktur und Ablagekonventionen" (verbindliche Tabelle), Abschnitt „Backup-Vollständigkeit", „Benutzerbezug", „Weitere projektspezifische Regeln".
-- Abdeckung je Artefaktgruppe:
-  - Produktivcode Application (`SecurityReversalResolver`, `FifoCostBasisCalculator`, `SecurityValuationHelper`, `EffectiveSecurityTransactions`, `SecurityPostingInconsistency`, `SecurityPostingSnapshot`, `SecurityCashflowHelper`, `IEffectiveSecurityTransactionService`, `ISecurityService`): vorhandene Fachbereichsablage `FinanceManager.Application/Securities/…` — konform, keine neue Parallelstruktur.
-  - Produktivcode Infrastructure (`SecurityService`, `EffectiveSecurityTransactionService`, `ReturnAnalysisService`, `PortfolioAnalysisReportService`, `PortfolioAnalysisReportCacheService`): bestehende Fachbereichspfade — konform.
-  - DTOs (`SecurityDto`, `SecurityDataInconsistencyKind` in `Shared/Dtos/Securities/`, `PortfolioDataInconsistencyDto`, `PortfolioDataQualityDto` in `Shared/Dtos/Portfolio/`): konform zur DTO-Regel.
-  - Neue Tests `SecurityReversalResolverCanonicalMatrixTests.cs`, `SecurityValuationHelperTests.cs` (unter `Tests/Application/Securities/ReturnAnalysis/`) und `SecurityServiceOpenQuantityTests.cs` (unter `Tests/Infrastructure/Securities/`): konform zu `FinanceManager.Tests/<Quellprojektkurzname>/<Quell-Unterpfad>/`; Dateiname = Klassenname. Die Benennung `…CanonicalMatrixTests` weicht vom Geschwistermuster `<Typ>Tests_<Aspekt>` ab, erfüllt aber die allgemeine Regel „Dateiname = Typname" und benennt die Matrix fachlich eindeutig — als zulässige Einordnung gewertet, kein Verstoß.
-  - Geänderte Tests/Testhelper: vorhandene Ablagen unverändert — konform. Löschung von `SecurityReversalResolverTests_ControlBalance.cs` ist fachlich begründet (die Kontrollsalden-/Trim-Logik existiert nicht mehr).
-  - Razor/resx/MCP-Tool: vorhandene Pfade, keine neue Ablage — konform; keine `Web/Shared/`-Neuanlage, keine root-absoluten Links (Razor-Guard-Test `RazorRootAbsolutePathTests` läuft in der Unit-Suite grün mit).
-  - Doku (`Docs/help/wertpapiermanagement/*`, `Docs/help/mcp-server/*`, `Docs/RELEASE_NOTES.md`, `README.md`, `changes.log`): konform zu den Doku-/Release-Regeln; `changes.log` ist die ausdrücklich freigegebene kumulative Chronik.
-  - Feature-Artefakte unter `Docs/features/task/<branch>/`: konform zur Lifecycle-Ablage; das committed statt gelöschte Feature-Verzeichnis folgt der Meta-Projekt-Präzedenz aus Schritt 3/4 (Abweichung in `test-results.md` dokumentiert).
-- Backup-Vollständigkeit: nicht berührt — kein neues persistiertes Feld, keine Entitäts-/Schemaänderung im Diff (geprüft: keine Änderungen an `Domain/`, `Migrations/` oder Backup-DTOs).
-- EnumCoverage: keine neuen Enum-Mitglieder — `EnumCoverageTests` unverändert zutreffend.
-
-### Nicht blockierende, auftragsfremde Hinweise
-
-Keine.
-
-## Abschlussprüfung des endgültigen Diffs (Nachbestätigung)
-
-Nach den Dokumentations-/Abschlussartefakten (`test-results.md`, `todo.md`-Fortschreibung, Entfernung der gescheiterten Delegationsüberreste `inventory/review-prompts/` und `inventory/review-runs/`) wurde der endgültige Diff erneut geprüft (2026-12-31, selbst ausgeführt): Gegenüber dem oben freigegebenen Stand gibt es **keine** weiteren Produktivcode-, Testcode-, Razor-, resx- oder Dokumentationsänderungen außer den genannten Workflow-Artefakten innerhalb des Feature-Verzeichnisses. Diese liegen in der lifecycle-konformen Ablage `Docs/features/task/<branch>/` bzw. deren `inventory/`-Unterverzeichnis und verletzen keine Strukturvorgabe. Der obige Status `Keine Befunde` gilt damit für den endgültigen, zu committenden Diff.
-
-## Geprüfte Dateien
-
-Vollständig oder in diffbezogenem Endstand gelesen:
-
-- `FinanceManager.Application/Securities/ReturnAnalysis/SecurityReversalResolver.cs` (vollständig)
-- `FinanceManager.Application/Securities/ReturnAnalysis/FifoCostBasisCalculator.cs` (vollständig relevante Teile, Diff komplett)
-- `FinanceManager.Application/Securities/ReturnAnalysis/SecurityValuationHelper.cs` (Diff komplett)
-- `FinanceManager.Application/Securities/ReturnAnalysis/EffectiveSecurityTransactions.cs` (Diff)
-- `FinanceManager.Application/Securities/ReturnAnalysis/SecurityPostingInconsistency.cs` (Diff)
-- `FinanceManager.Application/Securities/ReturnAnalysis/SecurityPostingSnapshot.cs` (Diff)
-- `FinanceManager.Application/Securities/ReturnAnalysis/SecurityCashflowHelper.cs` (Diff)
-- `FinanceManager.Application/Securities/ReturnAnalysis/IEffectiveSecurityTransactionService.cs` (Diff)
-- `FinanceManager.Application/Securities/ReturnAnalysis/ReturnAnalysisDtos.cs` (relevante Teile)
-- `FinanceManager.Application/Securities/ISecurityService.cs` (Diff)
-- `FinanceManager.Infrastructure/Securities/SecurityService.cs` (Diff + Endstand-Ausschnitte)
-- `FinanceManager.Infrastructure/Securities/ReturnAnalysis/EffectiveSecurityTransactionService.cs` (Diff)
-- `FinanceManager.Infrastructure/Securities/ReturnAnalysis/ReturnAnalysisService.cs` (Diff + Breakdown-Ausschnitte Z. 990-1120)
-- `FinanceManager.Infrastructure/Portfolio/PortfolioAnalysisReportService.cs` (Diff)
-- `FinanceManager.Infrastructure/Portfolio/PortfolioAnalysisReportCacheService.cs` (Diff)
-- `FinanceManager.Shared/Dtos/Securities/SecurityDto.cs` (Diff)
-- `FinanceManager.Shared/Dtos/Securities/SecurityDataInconsistencyKind.cs` (Diff)
-- `FinanceManager.Shared/Dtos/Portfolio/PortfolioDataInconsistencyDto.cs` (Diff)
-- `FinanceManager.Shared/Dtos/Portfolio/PortfolioDataQualityDto.cs` (Diff)
-- `FinanceManager.Web/Components/Pages/Portfolio/PortfolioDataQualityNotice.razor` (vollständig relevante Teile)
-- `FinanceManager.Web/Mcp/Tools/FmSecuritiesAnalysisTool.cs` (Diff + Verbraucherstellen Z. 172-331)
-- `FinanceManager.Web/Resources/Pages*.resx`, `ReturnAnalysisLocalizer.*.resx` (Schlüsselstichproben/Parität per Skript geprüft)
-- `FinanceManager.Tests/Application/Securities/ReturnAnalysis/SecurityReversalResolverCanonicalMatrixTests.cs` (vollständig/stichproben vollständig)
-- `FinanceManager.Tests/Application/Securities/ReturnAnalysis/SecurityValuationHelperTests.cs` (Kopf/Aufbau)
-- `FinanceManager.Tests/Infrastructure/Securities/SecurityServiceOpenQuantityTests.cs` (vollständig/nahezu vollständig)
-- `FinanceManager.Tests/Infrastructure/Securities/ReturnAnalysis/ReturnAnalysisServiceTests_Reversals.cs` (vollständig inkl. neuer Tests)
-- `FinanceManager.Tests.Integration/ApiClient/ApiClientSecurityReturnCacheInvalidationTests.cs` (Diff)
-- `FinanceManager.Tests.Integration/McpSecuritiesAnalysisTests.cs` (Diff)
-- `FinanceManager.Tests/TestHelpers/TestReturnAnalysisLocalizer.cs` (vollständig)
-- `FinanceManager.Tests/TestHelpers/SecurityReversalTestData.cs` (vollständig relevante Teile)
-- Dokumentationsdiffs (`Docs/help/wertpapiermanagement/business-rules.md`, `README.md`, `changes.log` — gelesene Ausschnitte wie im Bericht benannt)
+**Ergebnis: offene Befunde — genau ein niedrigschwelliger XML-Dokumentationsbefund (C1); keine offenen fachlichen oder Laufzeitbefunde.**

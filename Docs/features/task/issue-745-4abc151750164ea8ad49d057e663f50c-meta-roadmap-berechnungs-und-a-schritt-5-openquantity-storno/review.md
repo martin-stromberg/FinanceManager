@@ -1,87 +1,93 @@
-# Plan-Review: openQuantity-Stornokorrektur (Schritt 5, #734)
-
-**Status:** Vollständig umgesetzt
+# Plan-Review — Schritt 5 (openQuantity-Stornokorrektur, Issue #734)
 
 Datum: 2026-12-31
-Prüfer: Lifecycle-interner Review in-process (Fortsetzungslauf; ersetzt die gescheiterten headless Delegationen aus `inventory/review-prompts`/`inventory/review-runs`, die als nicht ausgeführt gelten)
-Geprüfter Stand: uncommitteter Arbeitsstand auf dem Schritt-Branch, Diff-Basis `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a` (57 geänderte Dateien, 1331+/2046−), zzgl. zwei in dieser Fortsetzung ergänzte Tests in `ReturnAnalysisServiceTests_Reversals.cs` sowie ein neuer Schlüssel in `TestReturnAnalysisLocalizer.cs`.
+Branch: `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a-schritt-5-openquantity-storno`
+Prüfer: unabhängiger Plan-Review-Subagent; Produktivcode, Tests und Bestandsdoku wurden nur gelesen. Einzige Schreibaktion ist dieser Bericht.
+
+Geprüfter Stand: HEAD `fe21119f1673a5dac03436424a1a9b7d49f20676`. Die fachliche Implementierung liegt in Commit `29c850c91c24eccd4b301836f3fd86ee9b3304a4`; der folgende HEAD-Commit `fe21119f` enthält nur die nachgeholte IIS-Sichtprüfungsdokumentation und drei Screenshots. Vor Erstellung dieses Berichts war der Arbeitsbaum sauber. Der Review begann, als die Implementierung noch uncommittet unter `71336f8f` lag; während der Prüfung wurden die beiden genannten Commits parallel vom Lifecycle erstellt. Die relevanten Quellen wurden daher am finalen Stand erneut gelesen und die zentralen fokussierten Tests nach dem Implementierungscommit selbst erneut ausgeführt. Dieser Bericht ersetzt den zuvor committeten lifecycle-internen `review.md`-Stand.
 
 ## unbewiesen
 
-- Die produktiven Kontrollwerte aus #734 (STOXX `168,12989`, MSCI EM `61,30584`, Xtrackers `0`, S&P 500 `107,86266`) sind laut Plan ausdrücklich kein lokaler Beweis und bleiben der späteren produktiven Verifikation vorbehalten — sie werden hier bewusst nicht bewiesen.
-- Die synthetischen STOXX-/MSCI-Äquivalenztests liegen in `PortfolioAnalysisReportServiceTests_Reversals.cs`; ihre Grünheit wird dem Testlauf in `test-results.md` entnommen und nicht in diesem Review erneut ausgeführt.
+- **Produktive Kontrollwerte aus #734** (`STOXX 168,12989`, `MSCI EM 61,30584`, `Xtrackers 0`, `S&P 500 107,86266`): laut Plan ausdrücklich kein lokaler Implementierungsbeweis. Sie bleiben der späteren produktiven Verifikation vorbehalten und werden hier nicht behauptet.
+- **Produktive Linux-/TLS-/Reverse-Proxy-/Dauerbetriebs- und echte MCP-`finance`-Kette:** nicht geprüft; ebenfalls spätere Produktivverifikation, keine lokale Implementierungslücke.
+- **Vollständige Unit-/Integrationsregression auf dem finalen HEAD:** von diesem Review nicht selbst ausgeführt. Die implementerseitigen TRX-Dateien wurden gelesen und belegen `4312/4312` Unit- sowie `308/308` Integrationstests auf dem Implementierungsstand vor den letzten Format-/Doku-Abschlüssen. Auf dem finalen Produktcodestand wurden von mir stattdessen die unten genannten fokussierten Kern- und Wire-Level-Tests selbst ausgeführt.
+- **IIS-/Browser-Sichtprüfung:** nicht von diesem Review selbst durchgeführt, also fremdbelegt. Der implementerseitige Bericht in `test-results.md` und alle drei Screenshots wurden gelesen bzw. visuell kontrolliert; die Ausführung selbst wird nicht als eigener Nachweis behauptet.
+- **Vollständige E2E-Suite:** nicht final ausgeführt. Der Plan behandelt E2E best-effort; die Änderung enthält keinen neuen Benutzerfluss.
+- **Last-/Speicherprofil bei sehr großen Buchungsbeständen:** nicht gemessen. Das geforderte N+1-Problem ist im Code beseitigt, aber ein quantitatives Grenzprofil war nicht Teil des Plans und bleibt unbewiesen.
 
 ## kaputt
 
-- Keine.
+- **C1 — niedrigschwellige XML-Dokumentationsinkonsistenz, nicht planblockierend:** Der `<param name="onlyActive">`-Text von `ISecurityService.ListAsync` behauptet eine nullable Drei-Zustände-Logik (`false` = nur inaktive, `null` = alle), obwohl die Signatur ein nicht-nullbarer `bool` ist (`FinanceManager.Application/Securities/ISecurityService.cs:14,17`). Die Implementierung filtert nur bei `true`; bei `false` wird überhaupt nicht gefiltert, also werden alle Wertpapiere zurückgegeben (`FinanceManager.Infrastructure/Securities/SecurityService.cs:35-40`). Der falsche Satz existierte bereits unverändert im Ausgangsstand `71336f8f` und wurde durch diesen Schritt nicht eingeführt; da der Schritt aber unmittelbar daneben die kanonische `OpenQuantity`-Vertragsdoku ergänzt hat und Planabschnitt 4 Vertragsdokumentation verlangt, wird er als offener niedrigschwelliger Doku-Befund gemeldet. Ein Laufzeit- oder Stornosemantikdefekt ergibt sich daraus nicht.
 
 ## unbekannt
 
-- Keine neuen; die produktive Restkonstellation-Vielfalt bleibt wie in `plan-check.md` vermerkt der Produktivverifikation vorbehalten.
+- Ob produktive Bestände weitere ungewöhnliche Mischformen von Verknüpfungsclustern enthalten, die über die kanonische Matrix und die synthetischen IIS-Fälle hinausgehen. Das ist ausdrücklich Gegenstand der späteren Produktivverifikation; die Behandlung solcher Cluster ist im Code dennoch eindeutig „wirksam und diagnostiziert“ statt ratend.
+- Keine weiteren offenen Unbekannten im geprüften Scope.
 
-## Prüfung der Arbeitspakete gegen den Implementierungsstand
+## Umgebungssnapshot der Prüfung
 
-### Arbeitspaket 1 — Kanonischer Resolver (`SecurityReversalResolver.cs`) — erfüllt
+| Snapshot | Anwendung / Version oder Commit | Betriebs-/Laufzeitumgebung | relevante Konfiguration | externe Dienste | Test-/Seed-Daten | Rechte / Kontenrollen | Zielabweichungen | lokale Beschreibungsrevision / Zeitpunkt |
+|---|---|---|---|---|---|---|---|---|
+| R1 — eigene Code- und Testprüfung | HEAD `fe21119f`; Produktcode identisch zu `29c850c`, weil `fe21119f` nur Doku/Screenshots ergänzt | Windows-Entwicklungsumgebung, .NET SDK `11.0.101`, xunit.v3/Microsoft.Testing.Platform | Debug-Testbuild; InMemory/SQLite-Testinfrastruktur der Projekte | keine | synthetische Testdaten der jeweiligen Tests | lokaler Lese-/Testzugriff, keine Produktivrechte | kein Linux-/IIS-/Reverse-Proxy-Nachweis durch diesen Review | Umgebungsbeschreibung Revision r2 (2026-12-27), geprüft am 2026-12-31 |
+| R2 — fremdbelegte Vollsuites und Static Gates | Implementierungsstand um `29c850c`; TRX-/Log-Artefakte im Feature-Inventar | wie R1; Integration über `TestWebApplicationFactory` mit echter HTTP-Pipeline und SQLite | CI/MTP-kompatible Testkommandos; exakte CI-Static-Gate-Kommandos | NuGet-Metadaten für den Vulnerability-Scan | synthetische Seed-/Testdaten | Testhost | keine Produktivparität; zeitlich vor den abschließenden Format-/Doku-Commits erzeugt | r2 (2026-12-27), Artefakte am 2026-12-31 gelesen |
+| R3 — fremdbelegte IIS-Sichtprüfung | Publish des Produktcode-Commits `29c850c`, lokale Versionsmetadaten `1.40.0-rc.14-local.1` | lokaler IIS auf Windows, Chromium headless | vorhandene lokale Host-Konfiguration laut `test-results.md`; keine externen Fachdienste | keine | fünf eindeutig synthetische `SYN-`-Wertpapiere mit wenigen Buchungen/Kursen; keine Produktivdaten in den Screenshots | lokaler `developer`-Benutzer | kein produktiver Linux-/TLS-/Proxy-/Dauerbetriebsnachweis | r2 (2026-12-27), Bericht/Screenshots am 2026-12-31 gelesen |
 
-Selbst gelesen (Datei vollständig, 354 Zeilen):
+## Ergebnis: Planmatrix
 
-- Verknüpfungsgraph über beide Referenzfelder inklusive eingehender Referenzen: `BuildReferenceGraph` (Z. 97-140) bildet Counterparties und incidentReferences bidirektional.
-- Elimination nur bei isoliertem, wechselseitig korrekt verknüpftem Paar: `IsIsolatedCompletePair` (Z. 181-190) verlangt `ReversalForPostingId == original.Id`, keine Zusatzreferenzen und einzige Gegenpartei beidseitig.
-- Wertkonsistenz ist kein Eliminationskriterium: anomale Paare werden eliminiert **und** als `CounterpartMismatch` diagnostiziert (Z. 168-177); wertkonsistente Paare werden neutral in `EliminatedPairCounts` gezählt.
-- Preliminary-Replacement-Sonderfall in `IsConsistentPair` (Z. 202-214) erhalten.
-- Nicht eliminierte verknüpfte Buchungen bleiben wirksam und werden genau einmal markiert: `MarkLinkedInconsistencies` (Z. 227-259) — `CounterpartMissing`/`CounterpartNotLinkedBack`/`CounterpartMismatch`, ohne Trimmen oder Matching.
-- Unverknüpfte negative Buy-Mengen bleiben wirksam und werden `UnlinkedReversal` (Z. 240-243). Kein Menge/Betrag/Datum-Matching mehr vorhanden — die alte Matching-/Trim-Logik ist vollständig entfernt (Diff −2046 Zeilen überwiegend in dieser Datei und den alten Tests; die Datei `SecurityReversalResolverTests_ControlBalance.cs` wurde gelöscht).
-- Gruppenregel: Gebühren/Steuern nur dann nicht wirksam, wenn **alle** Hauptbuchungen der Gruppe durch vollständige Paare eliminiert sind: `ApplyGroupInactivityRule` (Z. 281-306).
-- `ActiveTransactions` ohne Trim/Ausschluss aus allen wirksamen Buchungen, Originalwerte verbatim (Z. 314-333).
-
-### Arbeitspaket 2 — Positionsmengen (`FifoCostBasisCalculator`, `SecurityValuationHelper`) — erfüllt
-
-- `FifoCostBasisCalculator` (Diff gelesen): `TotalSharesHeld` ist jetzt die vorzeichenrichtige Nettomenge; Phantomregel (`net <= 0` mit offenen Lots) weist `0` aus und verwirft die Lots nur positionsseitig (`DiscardedLots`), Lot-Kostenbasis und realisierte Gewinne unverändert.
-- `SecurityValuationHelper` (Diff gelesen): `SharesHeldOnDate` ohne Null-Klemme, mit FIFO-Lot-Replay für die Phantomregel — aktuelle (`PositionQuantity`) und stichtagsbezogene Berechnung teilen dieselbe Semantik über `CalculatePositionQuantityState`. Negative Buy-Mengen legen keine Lots an und kürzen nicht (nur positive Buys erzeugen Lots, nur Sells konsumieren).
-
-### Arbeitspaket 3 — SecurityService — erfüllt
-
-- `IEffectiveSecurityTransactionService` injiziert; direkte SQL-Summenformel vollständig entfernt (Diff `SecurityService.cs`).
-- `ListAsync` lädt die effektive Basis einmal gebündelt (`LoadAsync(ownerUserId, null, ct)`) und berechnet je Security `SecurityValuationHelper.PositionQuantity` — kein N+1; Kategorienamen ebenfalls gebündelt.
-- `GetAsync`/Archivierung verwenden denselben Wert über `ComputeOpenQuantityAsync`; Archivierung blockiert bei `openQuantity != 0` (Z. 153-161), Fehlmengen → `0`.
-
-### Arbeitspaket 4 — Diagnose und Vertragsdokumentation — erfüllt
-
-- XML-Kommentare von `SecurityDataInconsistencyKind`, `SecurityDto.OpenQuantity`, `EffectiveSecurityTransactions`, `SecurityPostingInconsistency` auf die kanonische Semantik umgeschrieben (Diffs gelesen); kein neues Enum-Mitglied — `EnumCoverageTests` unberührt und weiterhin vollständig.
-- `PortfolioDataInconsistencyDto` trägt `RemainsEffective`; `PortfolioAnalysisReportService` gruppiert nach (Kind, RemainsEffective) und sortiert deterministisch.
-- `PortfolioDataQualityNotice.razor`: neue Wirkungs-Spalte, drei Zusammenfassungsvarianten, Erklärtexte für wirksame Reste/anomal eliminierte Paare; resx-Schlüssel in neutral/de/en vollständig und paritätisch (je 7 neue Schlüssel, veraltete Schlüssel `Explain_Excluded`/`TrimmedBuysHint` in allen drei Dateien entfernt — selbst per `grep` geprüft).
-- MCP-Toolbeschreibung `FmSecuritiesAnalysisTool` erklärt negative `openQuantity`, Elimination, wirksame Reste und Phantomregel.
-- Interner Link in `SecurityLink` relativ (`card/securities/{id}?back=…`) — keine root-absoluten Pfade eingeführt.
-
-### Arbeitspaket 5 — Verbraucher- und Pipeline-Tests — erfüllt
-
-- Kanonische Beispielmatrix 1-12 als nummerierte Tests in `SecurityReversalResolverCanonicalMatrixTests.cs` (12 `[Fact]`-Methoden, selbst gezählt) — entspricht der plan-check-Empfehlung zur eindeutigen Benennung.
-- `SecurityServiceOpenQuantityTests` (10 Tests) inklusive geforderter Mehr-Wertpapier-Prüfung der gebündelten `ListAsync` (`ListAsync_ShouldCalculateIndependentCanonicalQuantities_ForMultipleSecurities`) — die kritische plan-check-Ergänzung ist umgesetzt.
-- Archivierungstests: positiv/negativ blockiert, Phantom `0` erlaubt (Tests Z. 128-166).
-- `ReturnAnalysisServiceTests_Reversals`: Negativpositions-, Serien- und IRR-Sichtbarkeitstests vorhanden; in dieser Fortsetzung ergänzt: CAGR-Enddatum (`GetReturnSummaryAsync_ShouldExtendCagrPeriodToToday_WhenPositionIsNegative`) und Breakdown-Label (`GetKpiBreakdownsAsync_ShouldUseNegativeInconsistentLabel_WhenPositionIsNegative`) — die vom Vorgängerlauf gemeldete Testlücke ist geschlossen.
-- Obsolete #740-Tests (Matching/Trimmen/Ausschluss) sind ersetzt statt numerisch angepasst: 1192 gelöschte vs. 479 neue Testzeilen im Testdiff; `SecurityReversalResolverTests_ControlBalance.cs` (14 Tests) entfernt.
-- MCP-/Statistik-/Positionsfilter-Verbraucher verwenden denselben DTO-Wert (`openQuantity != 0` für positionCount, `valueEur` aus demselben Wert) — `FmSecuritiesAnalysisTool.cs` Z. 172-321 selbst gelesen.
-
-### Arbeitspaket 6 — Hilfe, Doku, Entblockungsvermerk — erfüllt mit Einordnung
-
-- `Docs/help/wertpapiermanagement/business-rules.md`, `api.md`, `ablauf-*.md`, `beschreibung.md`, `datenmodell.md` sowie MCP-Hilfe (`api.md`, `beschreibung.md`, `business-rules.md`) angepasst (Diff-Stichprobe business-rules.md gelesen: kanonische Paar-/Rest-/Gruppen-/Phantomsemantik korrekt beschrieben, Cache-Schemaversion `"9"` konsistent zum Code `PortfolioAnalysisReportCacheService.cs:25`).
-- `README.md` und `changes.log` beschreiben die neue Semantik (Diff gelesen).
-- Entblockungsvermerk #734: dokumentiert in `test-results.md` (Abschnitt Entblockungsdokumentation) und im Abschlusscommit (`Closes #734`); formale Blocker-Beziehungen werden nicht verändert, kein GitHub-Kommentar wegen No-Push-Constraint — entspricht der in `plan.md` Offene-Punkte vorgeschlagenen Form.
-
-## Akzeptanzszenarien/Vollständigkeitskriterien der Anforderung
-
-| Kriterium | Nachweis | Bewertung |
+| Planelement | Bewertung | Nachweis im geprüften Stand |
 |---|---|---|
-| Vollständige Storno-Paare ohne Positionsbeitrag | Matrix 1-3, `GetAsync_ShouldExcludeConsistentReversalPair` | Erfüllt |
-| Negative Storno-Mengen nicht betragsmäßig positiv | `ListAsync_ShouldKeepInconsistentOneSidedReversalEffective` (60−50=10), Matrix 11, `GetAsync_ShouldIncludeUnlinkedNegativeReversalBuy_WithSignedQuantity` | Erfüllt |
-| Historische Verkaufsvorzeichen als dokumentierte Kompatibilitätsregel | `CalculatePositionQuantityState` (Sell betragsmäßig), XML-Doku, business-rules.md | Erfüllt |
-| Aktuelle/stichtagsbezogene Berechnung gemeinsame Semantik | `PositionQuantity`/`SharesHeldOnDate` teilen `CalculatePositionQuantityState`; `SecurityValuationHelperTests` | Erfüllt |
-| Inkonsistenzanzeige über bestehende #740-Diagnose, nicht neu gebaut | Nur `PortfolioDataQualityNotice`/DTO erweitert, keine neue Anwendung | Erfüllt |
-| UI/API/MCP-Wertgleichheit | Ein gemeinsamer DTO-Wert aus `ISecurityService`; UI-Renditeanalyse nutzt `TotalSharesHeld` aus derselben FIFO-Nettomenge | Erfüllt |
-| Verbraucher-Gegenprobe (Archivierung, Statistik, Marktwerte, valueEur, Positionsfilter, UI) | Testabdeckung siehe oben; MCP-Verbraucher selbst gelesen | Erfüllt |
-| Doku zu negativem openQuantity | MCP-Tooltext, help/api.md, business-rules.md | Erfüllt |
-| Entblockungsdokumentation #734 | test-results.md + Abschlusscommit | Erfüllt |
+| **1. Kanonischer Resolver** | **erfüllt** | `SecurityReversalResolver.cs` baut einen bidirektionalen Verknüpfungsgraph über beide Referenzfelder inklusive eingehender Referenzen auf (Z. 97-140), eliminiert nur isolierte wechselseitige Paare (Z. 142-190), zählt auch anomale Paare und diagnostiziert sie als `CounterpartMismatch` (Z. 168-177), lässt nicht eliminierte verknüpfte Buchungen wirksam und diagnostiziert sie ohne Matching/Trimming (Z. 230-277), wendet die Gruppenregel erst nach der Restregel an (Z. 284-307) und übernimmt wirksame Buchungen unverändert in `ActiveTransactions` (Z. 315-355). |
+| **Anomale Paare eliminieren, Reste wirksam lassen** | **erfüllt** | Explizite Matrixtests 2/3 belegen Elimination plus nicht wirksamer Diagnose; Matrixtests 5/7/8/10/11/12 belegen wirksame, unveränderte Reste. Die Tests verwenden Resolver, FIFO-Rechner und Valuation-Helper gemeinsam (`SecurityReversalResolverCanonicalMatrixTests.cs`, Z. 19-194). |
+| **Keine Wert-/Datums-/Mengenmatcherei, kein Trimmen, keine transitive Auflösung** | **erfüllt** | Im Resolver existiert keine Matching-/Kontrollsalden-/Trim-Logik mehr; `ActiveTransactions` übernimmt Originalbetrag und -menge mit ausdrücklichem Kommentar gegen Vorzeichennormalisierung und Trimmen (Z. 326-335). Matrix 7 verhindert transitive Clusterelimination, Matrix 10 prüft unveränderte Lots trotz negativem Rest. |
+| **2. Kanonische Positionsmengen/FIFO/Stichtag** | **erfüllt** | `FifoCostBasisCalculator.cs` berechnet `TotalSharesHeld` als vorzeichenrichtige Nettomenge, subtrahiert Sells betragsmäßig und setzt nur bei offenen positiven Lots mit nicht positiver Nettomenge die Phantompositionsanzeige `0` (Z. 113-155). Negative Buys legen weiterhin keine Lots an (`ProcessBuy`, Z. 164-181). `SecurityValuationHelper.cs` verwendet dieselbe Logik für aktuelle und stichtagsbezogene Mengen über `CalculatePositionQuantityState` (Z. 20-63) und replayt positive Lots ohne negative Buys zu trimmen (Z. 66-113). |
+| **Negative Positionen sichtbar statt geklemmt; negative Marktwerte nicht kaschiert** | **erfüllt** | Matrix 11 erwartet `-10`; `ReturnAnalysisService` bildet Marktwert direkt als `sharesHeld * price` (Z. 211-213), beendet CAGR nur bei exakt `0` und sonst am aktuellen Tag (Z. 276-286), behält negative Terminalexposuren im IRR bei (`BuildIrrCashflows`, Z. 1357-1375) und kennzeichnet negative inkonsistente Positionen im Invested-Capital-Breakdown (Z. 1016-1022). |
+| **3. SecurityService an gemeinsamen Pfad anschließen** | **erfüllt** | `SecurityService` injiziert `IEffectiveSecurityTransactionService`, lädt in `ListAsync` die wirksame Basis einmal gebündelt und berechnet je Wertpapier `SecurityValuationHelper.PositionQuantity` (Z. 35-58). Detail-/Archivpfad verwenden denselben Wert über `ComputeOpenQuantityAsync` (Z. 248-253 und Z. 296); Archivierung blockiert bei jeder Menge `!= 0`, auch negativ (Z. 152-164). Die alte direkte SQL-Summenformel ist entfernt. |
+| **Gebündelter Listenpfad ohne N+1** | **erfüllt** | `LoadAsync(ownerUserId, null, ct)` wird in `ListAsync` einmal außerhalb der Schleife aufgerufen (Z. 40-55); Kategorienamen werden ebenfalls gebündelt geladen. Der Mehr-Wertpapier-Fall ist durch `ListAsync_ShouldCalculateIndependentCanonicalQuantities_ForMultipleSecurities` abgesichert (`SecurityServiceOpenQuantityTests.cs`, Z. 167-187). |
+| **4. Diagnose- und Vertragsdokumentation** | **erfüllt für den geforderten Storno-/Mengenvertrag** | `SecurityDto.OpenQuantity` beschreibt Elimination, wirksame Reste, betragsmäßige Sells, fehlende Klemmung und Phantomregel. `SecurityDataInconsistencyKind` beschreibt Wirksamkeit statt Ausschluss. `PortfolioDataInconsistencyDto` trägt `RemainsEffective`; der Depotbericht gruppiert deterministisch nach Kind und Wirksamkeit (`PortfolioAnalysisReportService.cs`, Z. 177-209). Der separate, nicht stornobezogene `onlyActive`-Altfehler ist als C1 unter `kaputt` geführt und ändert die Erfüllung dieser konkreten Storno-/Mengenanforderung nicht. |
+| **Kompakte #740-Diagnose wiederverwenden, keine neue Anwendung** | **erfüllt** | Es wurde nur `PortfolioDataQualityNotice.razor` erweitert: Wirkungs-Spalte und Erklärtexte für wirksame Reste, anomal eliminierte Paare, unverknüpfte Stornos und Phantompositionen (Z. 12-27 und 87-104). Es gibt keine neue Datenqualitätsanwendung. |
+| **Lokalisierung und UI-Regeln** | **erfüllt** | Die neuen Schlüssel `PortfolioReport_DataQuality_Effect_*` und `Explain_*` existieren in neutraler, deutscher und englischer resx (`Pages.resx` Z. 918-975 und Parität in `Pages.de.resx`/`Pages.en.resx`). Die bUnit-Tests `PortfolioDataQualityNoticeTests` sind im fremdbelegten Unit-TRX 13/13 grün. Keine root-absoluten neuen Links wurden eingeführt; der Security-Link bleibt relativ. |
+| **MCP-Beschreibung und abgeleitete MCP-Werte** | **erfüllt** | `FmSecuritiesAnalysisTool.cs` beschreibt negative `openQuantity` als Buchungsinkonsistenz, nicht als unterstützten Leerverkauf, und erklärt Elimination/Restwirksamkeit/Phantomregel (Z. 32). Statistik und `valueEur` nutzen denselben `SecurityDto.OpenQuantity`-Wert, zählen Positionen mit `!= 0` und multiplizieren vorzeichenrichtig mit dem Kurs (Z. 172-331). |
+| **Cache-Semantik** | **erfüllt** | Der persistente Depotbericht-Cache wurde wegen geänderter Berechnungs-/DTO-Semantik auf Schemaversion `"9"` erhöht (`PortfolioAnalysisReportCacheService.cs`, Z. 25). Der Return-Analysis-Cache ist prozessintern; die Invalidierung nach Storno/Rebooking ist im selbst ausgeführten Wire-Level-Integrationstest grün. |
+| **5. Kanonische Beispielmatrix 1-12 ausführbar** | **erfüllt** | Alle zwölf Beispiele existieren als nummerierte, einzeln benannte Tests und wurden von mir auf dem finalen Produktcodestand ausgeführt: 12/12 grün. Besonders die kritischen Fälle 6/10/11/12 prüfen Phantom-Null, ungetrimmte positive Lots, sichtbare negative Position ohne Lots und Phantom-Null trotz negativer Nettomenge. |
+| **Testumbau statt numerischer Anpassung verbotener Altsemantik** | **erfüllt** | `SecurityReversalResolverTests_ControlBalance.cs` wurde gelöscht; verknüpfte Reste, unverknüpfte negative Buys, Gruppenregel, Portfolio- und ReturnAnalysis-Reversal-Tests wurden auf Wirksamkeit statt Ausschluss/Trimmen umgestellt. Der Testdiff zeigt den bewussten Ersatz der alten Matching-/Trim-Erwartungen. |
+| **SecurityService-/API-/Archivierungstests** | **erfüllt** | `SecurityServiceOpenQuantityTests.cs` enthält zehn Fälle: vollständiges Paar netto null, einseitige Restwirksamkeit, negative unverknüpfte Buy-Menge, Oversell negativ, Phantom null, Archivierung bei positiver/negativer Position blockiert und bei Phantom null erlaubt sowie Mehr-Wertpapier-Batchverhalten (Z. 46-200). Fremdbelegt im vollständigen Unit-TRX 10/10 grün. |
+| **Portfolio-/ReturnAnalysis-Pipeline und Konsistenz** | **erfüllt** | Die synthetischen STOXX-/MSCI-Äquivalenztests existieren (`PortfolioAnalysisReportServiceTests_Reversals.cs`, Z. 841-909) und sind im eingelesenen Unit-TRX jeweils grün. Die drei `SecurityAnalysisConsistencyTests` sind dort ebenfalls grün. Negative Serien, CAGR-Zeitraum und Breakdown-Label sind in `ReturnAnalysisServiceTests_Reversals.cs` belegt (u. a. Z. 342-445). |
+| **Wire-Level-Wertgleichheit und MCP-Roundtrip** | **erfüllt und zentral selbst nachgewiesen** | `ApiClientSecurityReturnCacheInvalidationTests.cs` assertiert `TotalSharesHeld == OpenQuantity` in drei Zuständen (Z. 176, 189, 223); `McpSecuritiesAnalysisTests.cs` prüft den echten `tools/call`-Roundtrip mit eliminiertem Paar und sichtbarer negativer Oversell-Position (Z. 196). Beide Tests wurden von diesem Review final selbst ausgeführt: 2/2 grün. |
+| **6. Hilfe, Release-/Projektdoku und Entblockungsvermerk** | **erfüllt** | `Docs/help/wertpapiermanagement/business-rules.md` beschreibt wirksame Basis, Paarbedingungen, Reste, negative Mengen, Gruppenregel und Phantomposition (Z. 198-268) sowie die Wirkungs-Spalte (Z. 313-315); `api.md` beschreibt `openQuantity` und die Inkonsistenzarten (Z. 14-15 und 140-179). `README.md` Z. 20, `changes.log` Z. 1-7 und `Docs/RELEASE_NOTES.md` Z. 79-80 sind konsistent. Die Entblockung ist in `test-results.md` dokumentiert; der Implementierungscommit enthält `Closes #734`. |
+| **Scope-Ausschlüsse** | **erfüllt** | Keine EF-Migration, keine Domain-/Backup-Schemaänderung, kein neuer Enum-Wert, keine neue Datenqualitätsanwendung, keine Änderung formaler GitHub-Blocker und kein Push. Die produktiven Kontrollwerte wurden nicht als lokaler Beweis vereinnahmt. |
+| **Betriebsvertrag/Pflichtstufe** | **erfüllt** | Die Planeinstufung Stufe 3 ist plausibel: Es entsteht kein neuer unbeaufsichtigter Pfad, sondern anfraggebundene Berechnung in bestehenden Services. Es sind daher keine Fehler-Injektionen, Kalenderzeit-Gatter oder Kanarien erforderlich. |
 
-## Ergebnis
+## Planabweichungen und Eskalationspunkte
 
-**Vollständig umgesetzt.** Keine offenen Planelemente. Die beiden in dieser Fortsetzung ergänzten Tests sind selbst implementierte Nachholpflicht aus dem Vorgängerbericht und wurden vor diesem Review in die Bewertung einbezogen (fokussierter Lauf 14/14 bestanden).
+Keine fachliche Planabweichung festgestellt. Drei Punkte sind als planimmanente Präzisierungen statt Abweichung eingestuft:
+
+1. `RemainsEffective` wurde als additives DTO-Feld eingeführt, weil die geforderte Unterscheidung zwischen wirksamen Resten und anomal eliminierten Paaren sonst nicht verlustfrei darstellbar ist; der persistente Berichtscache wurde dafür korrekt versionserhöht.
+2. CAGR-, IRR- und Breakdown-Anpassungen negativer Positionen sind notwendige Folge der ungeklemmten kanonischen Positionsmenge, keine Scope-Erweiterung.
+3. Die zusätzliche positionsweise `hasOpenPositionToday`-Prüfung verhindert die unzulässige Verrechnung positiver und negativer Positionen verschiedener Wertpapiere und folgt unmittelbar aus der Sichtbarkeitsanforderung.
+
+Die vom Lifecycle dokumentierte prozessuale Abweichung „Reviews in-process statt frischer Unteragenten“ betrifft die ursprünglichen internen Reviewartefakte. Dieser vorliegende Bericht ist gerade eine unabhängige nachträgliche Planprüfung; für die Implementierung ergibt sich daraus kein fachlicher Eskalationspunkt. Die zunächst offene Browser-Sichtprüfung wurde inzwischen nachgeholt und ist fremdbelegt. Eine Anwenderentscheidung ist aus diesem Review nicht erforderlich.
+
+## Selbst erbrachte Nachweise dieses Reviews
+
+| Nachweis | Ergebnis |
+|---|---|
+| Vollständige Lektüre/Abgleich von `requirement.md`, `plan.md`, `plan-check.md`, Inventar- und Referenzdefinition sowie des finalen Produkt-/Testdiffs | alle Planelemente gegen Dateien und Zeilen geprüft; keine fehlende Implementierung gefunden |
+| `dotnet test FinanceManager.Tests/FinanceManager.Tests.csproj -c Debug … --filter "FullyQualifiedName~SecurityReversalResolverCanonicalMatrixTests\|FullyQualifiedName~SecurityValuationHelperTests"` nach dem Implementierungscommit | **17/17 grün**: alle 12 kanonischen Matrixtests plus 5 Valuation-Tests; Build der beteiligten Projekte erfolgreich |
+| `dotnet test FinanceManager.Tests.Integration/FinanceManager.Tests.Integration.csproj -c Debug … --filter "…DoesNotReturnStaleSharesHeld\|…UsesCanonicalReversalResolvedOpenQuantity"` nach dem Implementierungscommit | **2/2 grün** in 7,6 s: API-/Cache-Wertgleichheit und echter MCP-`tools/call`-Roundtrip |
+| `dotnet format FinanceManager.sln --verify-no-changes --no-restore --severity error` nach dem Implementierungscommit | **Exit 0** |
+| Remote-Branch-Abfrage `git ls-remote --heads origin` für diesen Schritt-Branch | kein Remote-Branch vorhanden; der No-Push-Constraint ist damit zum Prüfzeitpunkt eingehalten |
+| Abgleich `ISecurityService.ListAsync`-XML-Doku gegen Signatur, Implementierung und Ausgangsstand `71336f8f` | C1 eigenständig verifiziert: falsche nullable Drei-Zustände-Beschreibung ist Bestandsdoku und blieb bei der schrittweisen Vertragserweiterung unverändert stehen |
+| Sichtkontrolle der drei finalen Screenshots | Tabelle zeigt die Wirkungswerte `Bleibt wirksam`, `Positionsregel`, `Nicht wirksam`; Erklärdialog und negativer Breakdown-Text sind lesbar und fachlich konsistent. Ausführung der Browserprüfung selbst bleibt fremdbelegt. |
+
+## Fremdbelegte, von mir gelesene Artefaktnachweise
+
+| Artefakt | Gelesener Befund |
+|---|---|
+| `inventory/test-results/final/final-unit.trx` | **4312/4312 grün**, Ende `2026-12-31T15:01:41Z`; darin 12/12 Matrixtests, 10/10 `SecurityServiceOpenQuantityTests`, 5/5 `SecurityValuationHelperTests`, 3/3 `SecurityAnalysisConsistencyTests`, 13/13 `PortfolioDataQualityNoticeTests` sowie die synthetischen STOXX-/MSCI-Tests jeweils grün |
+| `inventory/test-results/final/final-integration.trx` | **308/308 grün**, Ende `2026-12-31T15:10:27Z`; darin der kanonische MCP-Test und der Return-Cache-Invalidationstest jeweils grün |
+| `inventory/test-results/format-final-rerun.exit`, `build-wae-final-full.exit`, `nuget-scan-final-rerun.exit` und zugehörige Logs | Format Exit 0, Warnings-as-Errors-Vollbuild Exit 0, NuGet-Vulnerability-Scan Exit 0 ohne anfällige Pakete |
+| `test-results.md`, Abschnitt zur nachgeholten IIS-Sichtprüfung | detaillierte synthetische Konstellationen, HTTP-/Login-Nachweis, keine Browserkonsolenfehler, kein horizontales Überlaufen und drei benannte Screenshots; von mir gelesen, nicht selbst ausgeführt |
+
+## Endurteil
+
+**Plan vollständig umgesetzt.** Es bestehen **keine offenen fachlichen oder laufzeitbezogenen Implementierungsbefunde** und keine fachliche Planabweichung, die eine Anwenderentscheidung erfordert. Es besteht jedoch **ein offener niedrigschwelliger XML-Dokumentationsbefund (C1)**: eine bereits vor diesem Schritt vorhandene, falsche Nullable-Beschreibung von `onlyActive` blieb in einer in diesem Schritt vertraglich erweiterten Schnittstelle stehen. C1 berührt die kanonische Storno-/Mengensemantik nicht und macht den Plan nicht unvollständig; die Korrektur ist dennoch empfohlen. Die übrigen Punkte unter `unbewiesen` sind entweder ausdrücklich spätere Produktivverifikation oder nachweisbezogene Einschränkungen der Beweisstärke, aber keine offenen Planelemente.
