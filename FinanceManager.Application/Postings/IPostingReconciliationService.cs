@@ -12,6 +12,9 @@ namespace FinanceManager.Application.Postings;
 /// (Docs/planung/wertpapier-storno-filtersemantik/referenzdefinition.md, chapters 2/3 as applied
 /// to the reconciliation view of chapter 8). Incomplete or contradictory linkages are never
 /// guessed: they stay effective and raise <see cref="PostingAggregationResult.IncompleteReversalsDetected"/>.
+/// A structurally complete pair is eliminated by structure alone; when its amounts are not exactly
+/// negated, it remains eliminated in <c>excludeReversalPairs</c> but raises the same warning as
+/// contradictory data in every reversal mode.
 /// </summary>
 public interface IPostingReconciliationService
 {
@@ -40,7 +43,10 @@ public interface IPostingReconciliationService
     /// end balance as the pure posting sum since data begin (opening balances exist exclusively
     /// as postings — there is no opening-balance field by design decision of #739).
     /// Postings dated after "today" in the user time zone never enter any end balance; they are
-    /// reported separately when they fall inside the queried range.
+    /// reported separately when they fall inside the queried range. Pair elimination never crosses
+    /// this horizon: a future reversal cannot erase an already effective original from the as-of
+    /// balance, while pairs lying completely on either side of the horizon keep the normal
+    /// structural pair semantics of the selected reversal mode.
     /// </summary>
     /// <param name="accountId">Account to aggregate; ownership is verified against <paramref name="ownerUserId"/>.</param>
     /// <param name="from">Inclusive first calendar day of the queried range.</param>
@@ -76,8 +82,10 @@ public sealed record PostingPeriodAggregate(DateTime PeriodStart, int Count, dec
 /// </summary>
 /// <param name="Periods">One entry per calendar period of the queried range, empty periods included.</param>
 /// <param name="IncompleteReversalsDetected">
-/// True when linked postings exist that do not form a complete strictly bidirectional isolated pair.
-/// Such postings are never guessed: they remain effective and are reported through this warning.
+/// True when linked postings exist that do not form a complete strictly bidirectional isolated pair,
+/// or when such a pair is value-contradictory because its amounts are not exactly negated.
+/// Incomplete postings are never guessed and remain effective; value-contradictory complete pairs
+/// are still eliminated by structure in <c>excludeReversalPairs</c> and reported through this warning.
 /// </param>
 /// <returns>The result.</returns>
 public sealed record PostingAggregationResult(IReadOnlyList<PostingPeriodAggregate> Periods, bool IncompleteReversalsDetected);

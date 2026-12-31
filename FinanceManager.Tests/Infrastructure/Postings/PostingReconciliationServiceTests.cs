@@ -2,8 +2,10 @@ using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Postings;
 using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
+using FinanceManager.Infrastructure.Accounts;
 using FinanceManager.Infrastructure.Postings;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace FinanceManager.Tests.Infrastructure.Postings;
@@ -29,11 +31,6 @@ public sealed class PostingReconciliationServiceTests
         public override DateTimeOffset GetUtcNow() => _utcNow;
     }
 
-    private sealed class UtcZoneResolver : FinanceManager.Application.Accounts.ITimeZoneResolver
-    {
-        public TimeZoneInfo ResolveOrUtc(string? timeZoneId) => TimeZoneInfo.Utc;
-    }
-
     private static AppDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
@@ -44,11 +41,22 @@ public sealed class PostingReconciliationServiceTests
     }
 
     private static PostingReconciliationService CreateService(AppDbContext db, DateTimeOffset? utcNow = null)
-        => new(db, new UtcZoneResolver(), new FixedTimeProvider(utcNow ?? new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero)));
+        => new(db, new TimeZoneResolver(NullLogger<TimeZoneResolver>.Instance), new FixedTimeProvider(utcNow ?? new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero)));
 
     private static async Task<(Account Account, Guid OwnerId)> SeedAccountAsync(AppDbContext db)
     {
         var user = new User("user-" + Guid.NewGuid().ToString("N")[..8], "hash");
+        db.Users.Add(user);
+        var account = new Account(user.Id, FinanceManager.Shared.Dtos.Accounts.AccountType.Giro, "Test", null, Guid.NewGuid());
+        db.Accounts.Add(account);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return (account, user.Id);
+    }
+
+    private static async Task<(Account Account, Guid OwnerId)> SeedAccountWithTimeZoneAsync(AppDbContext db, string timeZoneId, string userName)
+    {
+        var user = new User(userName, "hash");
+        user.SetTimeZoneId(timeZoneId);
         db.Users.Add(user);
         var account = new Account(user.Id, FinanceManager.Shared.Dtos.Accounts.AccountType.Giro, "Test", null, Guid.NewGuid());
         db.Accounts.Add(account);
@@ -106,6 +114,41 @@ public sealed class PostingReconciliationServiceTests
                 PostingAggregationInterval.Month, mode, PostingDateKind.Booking, ownerId, TestContext.Current.CancellationToken);
             Assert.Equal(3, raw!.Periods[0].Count);
             Assert.Equal(100m, raw.Periods[0].SumAmount);
+        }
+    }
+
+    /// <summary>
+    /// A structurally complete pair whose amounts are not exactly negated is contradictory data:
+    /// the canonical semantics still eliminate the pair in the default mode, but the contradiction
+    /// raises the warning. In the raw modes both rows stay visible with the same warning.
+    /// </summary>
+    [Fact]
+    public async Task Aggregate_ShouldWarnButStillEliminateAmountAnomalousPair_InEveryMode()
+    {
+        await using var db = CreateContext();
+        var (account, ownerId) = await SeedAccountAsync(db);
+        var original = AddPosting(db, account.Id, new DateTime(2026, 1, 10), 100m);
+        var reversal = AddPosting(db, account.Id, new DateTime(2026, 1, 12), -90m);
+        LinkPair(original, reversal, ownerId);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreateService(db);
+
+        foreach (var mode in new[] { PostingReversalMode.ExcludeReversalPairs, PostingReversalMode.IncludeAll, PostingReversalMode.Netted })
+        {
+            var result = await sut.GetAccountAggregationAsync(account.Id, new DateTime(2026, 1, 1), new DateTime(2026, 1, 31),
+                PostingAggregationInterval.Month, mode, PostingDateKind.Booking, ownerId, TestContext.Current.CancellationToken);
+            Assert.NotNull(result);
+            Assert.True(result!.IncompleteReversalsDetected);
+            if (mode == PostingReversalMode.ExcludeReversalPairs)
+            {
+                Assert.Equal(0, result.Periods[0].Count);
+                Assert.Equal(0m, result.Periods[0].SumAmount);
+            }
+            else
+            {
+                Assert.Equal(2, result.Periods[0].Count);
+                Assert.Equal(10m, result.Periods[0].SumAmount);
+            }
         }
     }
 
@@ -315,30 +358,138 @@ public sealed class PostingReconciliationServiceTests
     }
 
     /// <summary>
-    /// The user time zone decides "today": with the clock at 22:30 UTC on June 14 a zone two
-    /// hours ahead already counts June 15 — postings of June 15 are inside the balance.
+    /// A reversal dated after "today" must not eliminate its already effective original from the
+    /// current balance history. The original remains visible in movement and balance; the future
+    /// reversal is disclosed through the future fields. This holds independently of the reversal mode.
     /// </summary>
     [Fact]
-    public async Task BalanceHistory_ShouldResolveToday_InUserTimeZone()
+    public async Task BalanceHistory_ShouldNotLetFutureReversalEliminatePastOriginal()
     {
         await using var db = CreateContext();
-        var user = new User("tz-user", "hash");
-        user.SetTimeZoneId("Europe/Berlin");
-        db.Users.Add(user);
-        var ownerId = user.Id;
-        var account = new Account(ownerId, FinanceManager.Shared.Dtos.Accounts.AccountType.Giro, "Test", null, Guid.NewGuid());
-        db.Accounts.Add(account);
+        var (account, ownerId) = await SeedAccountAsync(db);
+        var original = AddPosting(db, account.Id, new DateTime(2026, 6, 10), 100m);
+        var reversal = AddPosting(db, account.Id, new DateTime(2026, 6, 20), -100m);
+        LinkPair(original, reversal, ownerId);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreateService(db, new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
+
+        foreach (var mode in new[] { PostingReversalMode.ExcludeReversalPairs, PostingReversalMode.IncludeAll, PostingReversalMode.Netted })
+        {
+            var result = await sut.GetAccountBalanceHistoryAsync(account.Id, new DateTime(2026, 5, 1), new DateTime(2026, 7, 31),
+                PostingAggregationInterval.Month, mode, PostingDateKind.Booking, ownerId, TestContext.Current.CancellationToken);
+            Assert.NotNull(result);
+            Assert.False(result!.IncompleteReversalsDetected);
+            Assert.Equal(100m, result.Periods[1].EndBalance);
+            Assert.Equal(1, result.Periods[1].Count);
+            Assert.Equal(100m, result.Periods[1].SumAmount);
+            Assert.Equal(100m, result.Periods[2].EndBalance);
+            Assert.True(result.FuturePostingsExcluded);
+            Assert.Equal(1, result.FuturePostingsCount);
+            Assert.Equal(-100m, result.FuturePostingsSum);
+        }
+    }
+
+    /// <summary>
+    /// The today horizon is not a queried-window boundary: when both halves of a pair are already
+    /// effective, the pair is still eliminated even if one half lies outside the queried window.
+    /// </summary>
+    [Fact]
+    public async Task BalanceHistory_ShouldEliminatePastPairAcrossWindowBoundary_WhenBothSidesEffective()
+    {
+        await using var db = CreateContext();
+        var (account, ownerId) = await SeedAccountAsync(db);
+        var original = AddPosting(db, account.Id, new DateTime(2026, 5, 31), 100m);
+        var reversal = AddPosting(db, account.Id, new DateTime(2026, 6, 1), -100m);
+        LinkPair(original, reversal, ownerId);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreateService(db, new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
+
+        var result = await sut.GetAccountBalanceHistoryAsync(account.Id, new DateTime(2026, 6, 1), new DateTime(2026, 6, 30),
+            PostingAggregationInterval.Month, PostingReversalMode.ExcludeReversalPairs, PostingDateKind.Booking, ownerId, TestContext.Current.CancellationToken);
+        Assert.NotNull(result);
+        Assert.False(result!.IncompleteReversalsDetected);
+        Assert.Equal(0, result.Periods[0].Count);
+        Assert.Equal(0m, result.Periods[0].SumAmount);
+        Assert.Equal(0m, result.Periods[0].EndBalance);
+        Assert.False(result.FuturePostingsExcluded);
+    }
+
+    /// <summary>
+    /// The horizon rule only protects pairs that straddle it. A complete pair lying completely in
+    /// the future still follows the selected mode: the default treats both sides as not effective
+    /// in the future disclosure, while the raw modes disclose both future rows.
+    /// </summary>
+    [Fact]
+    public async Task BalanceHistory_ShouldApplyPairSemanticsWithinFutureSide()
+    {
+        await using var db = CreateContext();
+        var (account, ownerId) = await SeedAccountAsync(db);
+        var original = AddPosting(db, account.Id, new DateTime(2026, 6, 20), 100m);
+        var reversal = AddPosting(db, account.Id, new DateTime(2026, 6, 21), -100m);
+        LinkPair(original, reversal, ownerId);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreateService(db, new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
+
+        var excluded = await sut.GetAccountBalanceHistoryAsync(account.Id, new DateTime(2026, 6, 1), new DateTime(2026, 6, 30),
+            PostingAggregationInterval.Month, PostingReversalMode.ExcludeReversalPairs, PostingDateKind.Booking, ownerId, TestContext.Current.CancellationToken);
+        Assert.False(excluded!.FuturePostingsExcluded);
+        Assert.Equal(0, excluded.FuturePostingsCount);
+        Assert.Equal(0m, excluded.FuturePostingsSum);
+
+        foreach (var mode in new[] { PostingReversalMode.IncludeAll, PostingReversalMode.Netted })
+        {
+            var raw = await sut.GetAccountBalanceHistoryAsync(account.Id, new DateTime(2026, 6, 1), new DateTime(2026, 6, 30),
+                PostingAggregationInterval.Month, mode, PostingDateKind.Booking, ownerId, TestContext.Current.CancellationToken);
+            Assert.True(raw!.FuturePostingsExcluded);
+            Assert.Equal(2, raw.FuturePostingsCount);
+            Assert.Equal(0m, raw.FuturePostingsSum);
+        }
+    }
+
+    /// <summary>
+    /// Positive-offset boundary: Europe/Berlin is already at June 15 when UTC is still late
+    /// June 14. The posting dated June 15 is therefore inside the today cap and enters the balance.
+    /// </summary>
+    [Fact]
+    public async Task BalanceHistory_ShouldUsePositiveOffsetZoneBoundary_ForTodayCap()
+    {
+        await using var db = CreateContext();
+        var (account, ownerId) = await SeedAccountWithTimeZoneAsync(db, "Europe/Berlin", "tz-user-positive");
         AddPosting(db, account.Id, new DateTime(2026, 6, 15), 100m);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        // Europe/Berlin in June is UTC+2 — the fixed resolver of this suite is UTC, so June 15
-        // is still future here; the zone-sensitive half is covered through the integration host.
         var sut = CreateService(db, new DateTimeOffset(2026, 6, 14, 22, 30, 0, TimeSpan.Zero));
-        var resultUtc = await sut.GetAccountBalanceHistoryAsync(account.Id, new DateTime(2026, 6, 1), new DateTime(2026, 6, 30),
+        var result = await sut.GetAccountBalanceHistoryAsync(account.Id, new DateTime(2026, 6, 1), new DateTime(2026, 6, 30),
             PostingAggregationInterval.Month, PostingReversalMode.ExcludeReversalPairs, PostingDateKind.Booking, ownerId, TestContext.Current.CancellationToken);
-        Assert.Equal(new DateTime(2026, 6, 14), resultUtc!.AsOfDate);
-        Assert.Equal(0m, resultUtc.Periods[0].EndBalance);
-        Assert.True(resultUtc.FuturePostingsExcluded);
+        Assert.Equal(new DateTime(2026, 6, 15), result!.AsOfDate);
+        Assert.Equal(100m, result.Periods[0].EndBalance);
+        Assert.Equal(1, result.Periods[0].Count);
+        Assert.False(result.FuturePostingsExcluded);
+        Assert.Equal(0, result.FuturePostingsCount);
+    }
+
+    /// <summary>
+    /// Negative-offset boundary: America/New_York is still at June 14 when UTC has already
+    /// entered June 15. The posting dated June 15 therefore remains future and is only disclosed
+    /// through the future fields until the zone itself reaches that calendar day.
+    /// </summary>
+    [Fact]
+    public async Task BalanceHistory_ShouldUseNegativeOffsetZoneBoundary_ForTodayCap()
+    {
+        await using var db = CreateContext();
+        var (account, ownerId) = await SeedAccountWithTimeZoneAsync(db, "America/New_York", "tz-user-negative");
+        AddPosting(db, account.Id, new DateTime(2026, 6, 15), 100m);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var sut = CreateService(db, new DateTimeOffset(2026, 6, 15, 1, 30, 0, TimeSpan.Zero));
+        var result = await sut.GetAccountBalanceHistoryAsync(account.Id, new DateTime(2026, 6, 1), new DateTime(2026, 6, 30),
+            PostingAggregationInterval.Month, PostingReversalMode.ExcludeReversalPairs, PostingDateKind.Booking, ownerId, TestContext.Current.CancellationToken);
+        Assert.Equal(new DateTime(2026, 6, 14), result!.AsOfDate);
+        Assert.Equal(0m, result.Periods[0].EndBalance);
+        Assert.Equal(0, result.Periods[0].Count);
+        Assert.True(result.FuturePostingsExcluded);
+        Assert.Equal(1, result.FuturePostingsCount);
+        Assert.Equal(100m, result.FuturePostingsSum);
     }
 
     /// <summary>

@@ -162,9 +162,12 @@ vollständig verfügbar.
   Kontos läuft; `includeAll` ungefiltert; `netted` die Rohsumme ohne
   Paarprüfung (numerisch identisch zu `includeAll`, weil Stornopostings in
   diesem System bereits den negierten Betrag tragen — der Unterschied ist
-  vertragliche Absicht). Unvollständige/widersprüchliche Verlinkungen werden
-  nie geraten: Sie bleiben wirksam und setzen `incompleteReversalsDetected:
-  true` (Datenqualitätsauskunft in allen Modi). *Leere Perioden* erscheinen
+  vertragliche Absicht). Unvollständige Verlinkungen werden nie geraten: Sie
+  bleiben wirksam und setzen `incompleteReversalsDetected: true`
+  (Datenqualitätsauskunft in allen Modi). Ein strukturell vollständiges Paar
+  wird allein aufgrund seiner Verknüpfungsstruktur eliminiert; sind seine
+  Beträge nicht exakt negiert, ist es widersprüchlich, bleibt im Default dennoch
+  eliminiert und setzt denselben Warnhinweis in allen Modi. *Leere Perioden* erscheinen
   mit `count: 0`/`sumAmount: 0`. *Vorläufige Buchungen* sind in den Summen
   enthalten und über `preliminaryCount`/`preliminarySum` je Periode separat
   ausgewiesen. *Kalendertage* werden als `yyyy-MM-dd` serialisiert; die
@@ -179,10 +182,16 @@ vollständig verfügbar.
   ausschließlich als Buchungen; Perioden ohne Bewegung tragen den
   unveränderten Endsaldo). Nach „heute" datierte wirksame Buchungen gehen in
   keinen Endsaldo und keinen Bewegungswert ein und werden über die
-  Future-Felder ausgewiesen. *Berechtigung:* T39 benötigt nur `(Buchungen,
+  Future-Felder ausgewiesen. Die Paareliminierung des Saldenverlaufs
+  überschreitet diese Heute-Grenze nicht: Ein zukünftiges Gegenstück eliminiert
+  kein bereits wirksames Original; vollständig auf einer Seite der Grenze
+  liegende Paare folgen dagegen der normalen Stornosemantik des gewählten Modus.
+  *Berechtigung:* T39 benötigt nur `(Buchungen,
   Lesen)` — `(Reports, Lesen)` ist nicht Teil des Vertrags; T40 zusätzlich
   `(Konten, Lesen)`. Record-Level-Filter wirken als einheitliches
-  Anker-Urteil über den Kontotyp; fremde, unbekannte oder ausgefilterte
+  Anker-Urteil über den Kontotyp; bei T40 muss der Anker sowohl unter den
+  Buchungen- als auch unter den Konten-Leseregeln sichtbar sein. Fremde,
+  unbekannte oder in einer der wirksamen Scope-Zeilen ausgefilterte
   Konten liefern die leckfreie Null-Response gleicher Form (genullte
   Perioden) ohne Existenzsignal.
 - *Offene Referenz (T08):* `fm_statement_imports_review` setzt einen

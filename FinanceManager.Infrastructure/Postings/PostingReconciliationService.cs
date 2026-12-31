@@ -62,7 +62,16 @@ public sealed class PostingReconciliationService : IPostingReconciliationService
         }
 
         var today = await ResolveTodayAsync(ownerUserId, ct);
-        var effective = ResolveEffective(postings, reversalMode, out var incomplete);
+        bool IsFuture(RawPosting posting) => SelectDate(posting, dateKind) > today;
+        // Pair elimination must not cross the "today" horizon of an as-of balance view: a
+        // future reversal is not yet effective at the bank and therefore must not erase its
+        // already effective original. Pairs lying completely on either side of the horizon keep
+        // the normal structural pair semantics; the future side is exposed through the future fields.
+        var effective = ResolveEffective(
+            postings,
+            reversalMode,
+            (first, second) => IsFuture(first) == IsFuture(second),
+            out var incomplete);
 
         var futureInRange = effective
             .Where(p => SelectDate(p, dateKind) >= from.Date && SelectDate(p, dateKind) <= to.Date && SelectDate(p, dateKind) > today)
@@ -140,6 +149,25 @@ public sealed class PostingReconciliationService : IPostingReconciliationService
     /// <param name="incompleteReversalsDetected">Receives whether incomplete or contradictory linkages exist — computed in every mode, because it is a data-quality statement.</param>
     /// <returns>The effective postings after pair elimination according to <paramref name="mode"/>.</returns>
     private static List<RawPosting> ResolveEffective(List<RawPosting> postings, PostingReversalMode mode, out bool incompleteReversalsDetected)
+        => ResolveEffective(postings, mode, static (_, _) => true, out incompleteReversalsDetected);
+
+    /// <summary>
+    /// Resolves the effective posting set with a caller-specific boundary for pair elimination.
+    /// The structural completeness and value consistency of a pair are always evaluated globally;
+    /// <paramref name="canEliminatePair"/> only controls whether a structurally complete pair may
+    /// disappear from the caller's effective set. This lets the balance history protect the
+    /// "today" horizon without weakening the cross-period and cross-window pair semantics.
+    /// </summary>
+    /// <param name="postings">All raw postings of the account (the resolution scope).</param>
+    /// <param name="mode">The reversal mode to apply.</param>
+    /// <param name="canEliminatePair">Whether a structurally complete pair may be eliminated in the caller's view.</param>
+    /// <param name="incompleteReversalsDetected">Receives whether incomplete or contradictory linkages exist — computed in every mode, because it is a data-quality statement.</param>
+    /// <returns>The effective postings after pair elimination according to <paramref name="mode"/>.</returns>
+    private static List<RawPosting> ResolveEffective(
+        List<RawPosting> postings,
+        PostingReversalMode mode,
+        Func<RawPosting, RawPosting, bool> canEliminatePair,
+        out bool incompleteReversalsDetected)
     {
         if (mode != PostingReversalMode.ExcludeReversalPairs)
         {
@@ -206,8 +234,18 @@ public sealed class PostingReconciliationService : IPostingReconciliationService
 
             if (IsCompletePair(cluster, out var first, out var second))
             {
-                eliminated.Add(first!.Id);
-                eliminated.Add(second!.Id);
+                // The canonical reference definition eliminates a structurally complete pair by
+                // structure alone. Value equality is not an elimination criterion: a non-negated
+                // amount sum is a contradictory but still eliminated pair and must raise the warning.
+                if (first!.Amount + second!.Amount != 0m)
+                {
+                    incomplete = true;
+                }
+                if (canEliminatePair(first, second))
+                {
+                    eliminated.Add(first.Id);
+                    eliminated.Add(second.Id);
+                }
             }
             else
             {

@@ -256,6 +256,46 @@ public sealed class McpPostingReconciliationTests : McpIntegrationTestBase
     }
 
     /// <summary>
+    /// A structurally complete pair with non-negated amounts (+100/-90) is contradictory data:
+    /// the default mode still eliminates it as a pair, but the warning is raised; the raw modes
+    /// keep both rows and raise the same warning.
+    /// </summary>
+    [Fact]
+    public async Task FmPostingsAggregate_ShouldWarn_WhenCompletePairAmountsContradict()
+    {
+        var api = CreateApiClient();
+        var (username, accountId) = await RegisterAndSeedAccountAsync(api, "mcp_agg_anom", seed =>
+        {
+            var original = seed.AddBankPosting(new DateTime(2025, 1, 20), 100m);
+            var reversal = seed.AddBankPosting(new DateTime(2025, 1, 21), -90m);
+            original.SetReversedBy(reversal, seed.UserId);
+            reversal.SetReversalFor(original);
+        });
+
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var pat = await CreateAccessTokenAsync(client, username, level: 3, approvalMode: 0);
+        using var mcpClient = CreateMcpClient(_factory, pat);
+
+        foreach (var mode in new[] { "excludeReversalPairs", "includeAll", "netted" })
+        {
+            var result = Structured(await CallToolAsync(mcpClient, "fm_postings_aggregate",
+                AggregateArgs(accountId, "2025-01-01", "2025-01-31", reversalMode: mode), id: 10));
+            Assert.True(result.GetProperty("incompleteReversalsDetected").GetBoolean());
+            var jan = result.GetProperty("periods")[0];
+            if (mode == "excludeReversalPairs")
+            {
+                Assert.Equal(0, jan.GetProperty("count").GetInt32());
+                Assert.Equal(0m, jan.GetProperty("sumAmount").GetDecimal());
+            }
+            else
+            {
+                Assert.Equal(2, jan.GetProperty("count").GetInt32());
+                Assert.Equal(10m, jan.GetProperty("sumAmount").GetDecimal());
+            }
+        }
+    }
+
+    /// <summary>
     /// The period assignment follows the chosen date kind: a posting booked on January 31 with
     /// valuta February 2 counts into January under <c>booking</c> (the default) and into
     /// February under <c>valuta</c>.
@@ -353,6 +393,44 @@ public sealed class McpPostingReconciliationTests : McpIntegrationTestBase
     }
 
     /// <summary>
+    /// A future-dated reversal must not remove its already effective original from the current
+    /// balance history: the original remains in movement and end balances while the reversal is
+    /// separately visible in the future-posting fields.
+    /// </summary>
+    [Fact]
+    public async Task FmAccountBalanceHistory_ShouldNotLetFutureReversalEliminatePastOriginal()
+    {
+        var api = CreateApiClient();
+        var today = DateTime.UtcNow.Date;
+        var originalDate = today.AddDays(-5);
+        var reversalDate = today.AddDays(5);
+        var (username, accountId) = await RegisterAndSeedAccountAsync(api, "mcp_bal_fre", seed =>
+        {
+            var original = seed.AddBankPosting(originalDate, 500m);
+            var reversal = seed.AddBankPosting(reversalDate, -500m);
+            original.SetReversedBy(reversal, seed.UserId);
+            reversal.SetReversalFor(original);
+        });
+
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var pat = await CreateAccessTokenAsync(client, username, level: 3, approvalMode: 0);
+        using var mcpClient = CreateMcpClient(_factory, pat);
+
+        var result = Structured(await CallToolAsync(mcpClient, "fm_account_balance_history",
+            AggregateArgs(accountId, originalDate.AddDays(-1).ToString("yyyy-MM-dd"), reversalDate.AddDays(1).ToString("yyyy-MM-dd"), interval: "day"), id: 1));
+
+        Assert.False(result.GetProperty("incompleteReversalsDetected").GetBoolean());
+        Assert.True(result.GetProperty("futurePostingsExcluded").GetBoolean());
+        Assert.Equal(1, result.GetProperty("futurePostingsCount").GetInt32());
+        Assert.Equal(-500m, result.GetProperty("futurePostingsSum").GetDecimal());
+        var periods = result.GetProperty("periods").EnumerateArray().ToArray();
+        Assert.Equal(1, periods.Sum(p => p.GetProperty("count").GetInt32()));
+        Assert.Equal(500m, periods.Sum(p => p.GetProperty("sumAmount").GetDecimal()));
+        Assert.Equal(0m, periods[0].GetProperty("endBalance").GetDecimal());
+        Assert.All(periods.Skip(1), period => Assert.Equal(500m, period.GetProperty("endBalance").GetDecimal()));
+    }
+
+    /// <summary>
     /// <c>fm_postings_query</c> reports <c>totalCount</c> and <c>hasMore</c> of the effective
     /// result set: paging up to the total is possible without a silent gap.
     /// </summary>
@@ -428,6 +506,56 @@ public sealed class McpPostingReconciliationTests : McpIntegrationTestBase
             AggregateArgs(Guid.NewGuid(), "2025-01-01", "2025-02-28"), id: 3));
         Assert.Equal(
             JsonSerializer.Serialize(aggregate.GetProperty("periods")),
+            JsonSerializer.Serialize(unknown.GetProperty("periods")));
+    }
+
+    /// <summary>
+    /// The balance history must honor the record-level filter of its additional accounts read
+    /// scope, not only the postings scope: when the accounts row admits only savings accounts,
+    /// a giro account yields the same zeroed shape as an unknown account although the postings
+    /// row itself is unfiltered. The postings-only aggregation intentionally remains readable.
+    /// </summary>
+    [Fact]
+    public async Task FmAccountBalanceHistory_ShouldNotLeak_WhenAccountRecordFilterExcludesAccount()
+    {
+        var api = CreateApiClient();
+        var (username, accountId) = await RegisterAndSeedAccountAsync(api, "mcp_accfilter", seed =>
+        {
+            seed.AddBankPosting(new DateTime(2025, 1, 10), 1000m);
+        });
+
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        // postings read is unfiltered (data type 4); accounts read exists but admits only type 1.
+        // The fixture account is type 0 (giro), so the account record itself is filtered out.
+        var pat = await CreateScopedAccessTokenAsync(client, username,
+            new McpAccessScopeDto(Guid.Empty, 4, 0, null, null, null, null, null),
+            new McpAccessScopeDto(Guid.Empty, 0, 0, "1", null, null, null, null));
+        using var mcpClient = CreateMcpClient(_factory, pat);
+
+        // Documented contract boundary: fm_postings_aggregate needs only the postings scope and
+        // therefore remains readable here — unlike the balance history, which also reads accounts.
+        var aggregate = Structured(await CallToolAsync(mcpClient, "fm_postings_aggregate",
+            AggregateArgs(accountId, "2025-01-01", "2025-01-31"), id: 1));
+        Assert.Equal(1000m, aggregate.GetProperty("periods")[0].GetProperty("sumAmount").GetDecimal());
+
+        var history = Structured(await CallToolAsync(mcpClient, "fm_account_balance_history",
+            AggregateArgs(accountId, "2025-01-01", "2025-01-31"), id: 2));
+        Assert.False(history.GetProperty("incompleteReversalsDetected").GetBoolean());
+        Assert.False(history.GetProperty("futurePostingsExcluded").GetBoolean());
+        Assert.Equal(0, history.GetProperty("futurePostingsCount").GetInt32());
+        Assert.Equal(0m, history.GetProperty("futurePostingsSum").GetDecimal());
+        foreach (var period in history.GetProperty("periods").EnumerateArray())
+        {
+            Assert.Equal(0, period.GetProperty("count").GetInt32());
+            Assert.Equal(0m, period.GetProperty("sumAmount").GetDecimal());
+            Assert.Equal(0m, period.GetProperty("endBalance").GetDecimal());
+        }
+
+        // Unknown and filtered accounts are indistinguishable at the period payload level.
+        var unknown = Structured(await CallToolAsync(mcpClient, "fm_account_balance_history",
+            AggregateArgs(Guid.NewGuid(), "2025-01-01", "2025-01-31"), id: 3));
+        Assert.Equal(
+            JsonSerializer.Serialize(history.GetProperty("periods")),
             JsonSerializer.Serialize(unknown.GetProperty("periods")));
     }
 

@@ -28,7 +28,7 @@ public sealed class FmAccountBalanceHistoryDescriptor : McpToolDescriptorBase
 
     /// <inheritdoc />
     public override string Description
-        => "Computes the balance history of one account server-side for the bank-statement comparison: per period the movement values (count, sumAmount, preliminaryCount, preliminarySum) plus 'endBalance' as the pure posting sum since data begin (opening balances exist exclusively as postings — there is no opening-balance field). Periods without movement carry the unchanged end balance. Postings dated after 'today' in the user time zone never enter any end balance; inside the queried range they are exposed through 'futurePostingsExcluded'/'futurePostingsCount'/'futurePostingsSum'. Same reversal semantics as fm_postings_aggregate. Scopes: (Buchungen, Lesen) plus (Konten, Lesen).";
+        => "Computes the balance history of one account server-side for the bank-statement comparison: per period the movement values (count, sumAmount, preliminaryCount, preliminarySum) plus 'endBalance' as the pure posting sum since data begin (opening balances exist exclusively as postings — there is no opening-balance field). Periods without movement carry the unchanged end balance. Postings dated after 'today' in the user time zone never enter any end balance; inside the queried range they are exposed through 'futurePostingsExcluded'/'futurePostingsCount'/'futurePostingsSum'. Reversal-pair elimination never crosses this today horizon: a future reversal cannot erase an already effective original; pairs lying completely on either side of the horizon follow the same reversal semantics as fm_postings_aggregate. Scopes: (Buchungen, Lesen) plus (Konten, Lesen).";
 
     /// <inheritdoc />
     public override McpToolSecurityClass SecurityClass => McpToolSecurityClass.Lesend;
@@ -43,9 +43,10 @@ public sealed class FmAccountBalanceHistoryDescriptor : McpToolDescriptorBase
 
 /// <summary>
 /// Handler of <c>fm_account_balance_history</c>: adapts <see cref="IPostingReconciliationService"/>.
-/// Record-level filters act through the uniform anchor judgment of the account — the anchor is
-/// judged against the (Buchungen, Lesen) scope rows of the postings read because the aggregated
-/// records are postings. Accounts not owned or filtered out yield the leak-free empty response.
+/// Record-level filters act through the uniform anchor judgment of the account — because the
+/// response derives both from postings and from the account record, the anchor must be visible
+/// under the (Buchungen, Lesen) rows and under the additional (Konten, Lesen) rows. Accounts not
+/// owned or filtered out in either data type yield the leak-free empty response.
 /// </summary>
 public sealed class FmAccountBalanceHistoryHandler : IMcpToolHandler
 {
@@ -78,9 +79,15 @@ public sealed class FmAccountBalanceHistoryHandler : IMcpToolHandler
         var (from, to, interval, dateKind, reversalMode) = McpReconciliationArguments.Parse(arguments);
 
         var account = await _accounts.GetAsync(accountId, owner, ct);
-        var visible = account is not null && await _recordFilter.IsVisibleAsync(
-            context.Access, McpDataType.Postings,
-            new McpRecordContext { AccountId = accountId, AccountTypeValue = (short)account.Type }, ct);
+        var recordContext = account is null
+            ? null
+            : new McpRecordContext { AccountId = accountId, AccountTypeValue = (short)account.Type };
+        // The tool reads postings and the account itself. Both data types therefore contribute
+        // their independent record-level filter verdicts; a visible postings row must never
+        // bypass a filtered account row because derived balances would leak the account record.
+        var visible = recordContext is not null
+            && await _recordFilter.IsVisibleAsync(context.Access, McpDataType.Postings, recordContext, ct)
+            && await _recordFilter.IsVisibleAsync(context.Access, McpDataType.Accounts, recordContext, ct);
 
         PostingBalanceHistoryResult? result = null;
         if (visible)
