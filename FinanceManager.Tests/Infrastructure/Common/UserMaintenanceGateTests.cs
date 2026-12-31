@@ -38,7 +38,11 @@ namespace FinanceManager.Tests.Infrastructure.Common
             }, ct);
 
             await secondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
-            // the waiter is already counted although it does not hold the lease yet
+            // the waiter is already counted although it does not hold the lease yet. The signal fires
+            // before the task reaches AcquireAsync, so the counter increment is only guaranteed to happen
+            // eventually - on saturated CI runners the continuation may lag behind. Poll the condition
+            // instead of asserting against wall-clock scheduling.
+            await WaitForActiveOperationCountAsync(gate, userId, 2, ct);
             Assert.Equal(2, gate.GetActiveOperationCount(userId));
             await Task.Delay(150, ct);
             Assert.False(secondAcquired.Task.IsCompleted);
@@ -85,7 +89,7 @@ namespace FinanceManager.Tests.Infrastructure.Common
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             var waiting = gate.AcquireAsync(userId, cts.Token);
 
-            await Task.Delay(150, ct);
+            await WaitForActiveOperationCountAsync(gate, userId, 2, ct);
             Assert.Equal(2, gate.GetActiveOperationCount(userId));
 
             cts.Cancel();
@@ -121,6 +125,19 @@ namespace FinanceManager.Tests.Infrastructure.Common
             // the semaphore is fully released: a new acquisition succeeds immediately
             using var next = await gate.AcquireAsync(userId, ct);
             Assert.True(gate.IsOccupied(userId));
+        }
+
+        private static async Task WaitForActiveOperationCountAsync(UserMaintenanceGate gate, Guid userId, int expected, CancellationToken ct)
+        {
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+            while (gate.GetActiveOperationCount(userId) != expected)
+            {
+                if (DateTime.UtcNow > deadline)
+                {
+                    break;
+                }
+                await Task.Delay(20, ct);
+            }
         }
 
         /// <summary>
