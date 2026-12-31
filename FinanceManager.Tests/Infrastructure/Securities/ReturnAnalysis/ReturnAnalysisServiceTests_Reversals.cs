@@ -292,12 +292,12 @@ public sealed class ReturnAnalysisServiceTests_Reversals : IDisposable
     }
 
     /// <summary>
-    /// A one-sided reversal link (only the reversal points back at the original) excludes both postings
-    /// from the single-security analysis, mirroring the portfolio report's handling of the same shape.
-    /// With no active transactions left, no summary can be computed.
+    /// A one-sided reversal link (only the reversal points back at the original) leaves both postings
+    /// effective and diagnoses the inconsistency. Their quantities cancel to a phantom position, so the
+    /// canonical current share count is zero instead of the postings being silently excluded.
     /// </summary>
     [Fact]
-    public async Task GetReturnSummaryAsync_ShouldExcludeBothSides_WhenOnlyReversalIsLinked()
+    public async Task GetReturnSummaryAsync_ShouldKeepBothSidesEffective_WhenOnlyReversalIsLinked()
     {
         var ct = TestContext.Current.CancellationToken;
         var user = new User($"user-{Guid.NewGuid():N}", "hash");
@@ -313,6 +313,136 @@ public sealed class ReturnAnalysisServiceTests_Reversals : IDisposable
 
         var result = await _sut.GetReturnSummaryAsync(security.Id, user.Id, ct);
 
-        Assert.Null(result);
+        Assert.NotNull(result);
+        Assert.Equal(0m, result.TotalSharesHeld);
     }
+
+    /// <summary>An unlinked negative reversal buy remains effective with its sign: the canonical share count is the signed net quantity, not the untrimmed FIFO lot sum.</summary>
+    [Fact]
+    public async Task GetReturnSummaryAsync_ShouldUseSignedNetQuantity_WhenUnlinkedNegativeBuyIsEffective()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = new User($"user-{Guid.NewGuid():N}", "hash");
+        _db.Users.Add(user);
+        var security = CreateSecurityFor(user.Id, "SignedNet");
+        var bookingDate = DateTime.UtcNow.Date.AddMonths(-3);
+
+        _db.Postings.Add(Buy(security.Id, bookingDate, -1_000m, 100m));
+        _db.Postings.Add(SecurityReversalTestData.CreateUnlinkedReversalBuy(security.Id, bookingDate.AddDays(1), 600m, 60m));
+        await _db.SaveChangesAsync(ct);
+
+        var result = await _sut.GetReturnSummaryAsync(security.Id, user.Id, ct);
+
+        Assert.NotNull(result);
+        Assert.Equal(40m, result.TotalSharesHeld);
+    }
+
+    /// <summary>A lone effective negative reversal buy remains visible as a negative position when no open FIFO lot triggers the phantom-position rule.</summary>
+    [Fact]
+    public async Task GetReturnSummaryAsync_ShouldPreserveNegativeQuantity_WhenNoOpenLotsExist()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = new User($"user-{Guid.NewGuid():N}", "hash");
+        _db.Users.Add(user);
+        var security = CreateSecurityFor(user.Id, "NegativeOnly");
+        var bookingDate = DateTime.UtcNow.Date.AddMonths(-3);
+
+        _db.Postings.Add(SecurityReversalTestData.CreateUnlinkedReversalBuy(security.Id, bookingDate, 600m, 60m));
+        await _db.SaveChangesAsync(ct);
+
+        var result = await _sut.GetReturnSummaryAsync(security.Id, user.Id, ct);
+
+        Assert.NotNull(result);
+        Assert.Equal(-60m, result.TotalSharesHeld);
+    }
+
+    /// <summary>
+    /// A negative position without open FIFO lots is still an open position for the return series:
+    /// the series extends to the current year, marks it as YTD and the negative terminal market value
+    /// remains a signed IRR cashflow instead of being silently omitted.
+    /// </summary>
+    [Fact]
+    public async Task GetPeriodicReturnsAndSummary_ShouldKeepNegativePositionVisible_WhenNoOpenLotsExist()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = new User($"user-{Guid.NewGuid():N}", "hash");
+        _db.Users.Add(user);
+        var security = CreateSecurityFor(user.Id, "NegativeSeries");
+        var bookingDate = DateTime.UtcNow.Date.AddYears(-1);
+
+        _db.Postings.Add(SecurityReversalTestData.CreateUnlinkedReversalBuy(security.Id, bookingDate, 600m, 60m));
+        _db.SecurityPrices.Add(new SecurityPrice(security.Id, bookingDate.AddDays(1), 5m));
+        await _db.SaveChangesAsync(ct);
+
+        var summary = await _sut.GetReturnSummaryAsync(security.Id, user.Id, ct);
+        var periodic = await _sut.GetPeriodicReturnsAsync(security.Id, user.Id, ct);
+
+        Assert.NotNull(summary);
+        Assert.Equal(-60m, summary.TotalSharesHeld);
+        Assert.Equal(-300m, summary.CurrentMarketValue);
+        Assert.NotNull(summary.Irr);
+
+        Assert.NotNull(periodic);
+        var currentYearRow = Assert.Single(periodic.AnnualReturns, p => p.Year == DateTime.Today.Year);
+        Assert.True(currentYearRow.IsYtd);
+    }
+
+    /// <summary>
+    /// A negative net position is still an open position for the CAGR investment period: the period must
+    /// end today and not at the last sell date. The scenario is constructed so that the period up to the
+    /// last sell spans less than one year (which would yield no CAGR at all), while the period up to
+    /// today spans more than one year — a non-null CAGR therefore proves the correct end date.
+    /// </summary>
+    [Fact]
+    public async Task GetReturnSummaryAsync_ShouldExtendCagrPeriodToToday_WhenPositionIsNegative()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = new User($"user-{Guid.NewGuid():N}", "hash");
+        _db.Users.Add(user);
+        var security = CreateSecurityFor(user.Id, "NegativeCagr");
+        var firstBuyDate = DateTime.UtcNow.Date.AddYears(-2);
+        var sellDate = firstBuyDate.AddMonths(1);
+
+        // Buy 100 shares, sell them one month later, then an unlinked negative reversal buy leaves a
+        // negative net position of -60 without open FIFO lots. Net quantity: 100 - 100 - 60 = -60.
+        _db.Postings.Add(Buy(security.Id, firstBuyDate, -1_000m, 100m));
+        _db.Postings.Add(SecurityReversalTestData.CreatePosting(security.Id, sellDate, SecurityPostingSubType.Sell, 1_200m, -100m));
+        _db.Postings.Add(SecurityReversalTestData.CreateUnlinkedReversalBuy(security.Id, sellDate.AddDays(1), 600m, 60m));
+        _db.SecurityPrices.Add(new SecurityPrice(security.Id, DateTime.UtcNow.Date, 5m));
+        await _db.SaveChangesAsync(ct);
+
+        var result = await _sut.GetReturnSummaryAsync(security.Id, user.Id, ct);
+
+        Assert.NotNull(result);
+        Assert.Equal(-60m, result.TotalSharesHeld);
+        // Less than one year passed between first buy and last sell; if the CAGR period incorrectly
+        // ended at the last sell date (treating the negative position as fully sold), CAGR would be null.
+        Assert.NotNull(result.Cagr);
+    }
+
+    /// <summary>
+    /// The invested-capital KPI breakdown must label a negative net position as an open inconsistent
+    /// position instead of "Position vollständig verkauft".
+    /// </summary>
+    [Fact]
+    public async Task GetKpiBreakdownsAsync_ShouldUseNegativeInconsistentLabel_WhenPositionIsNegative()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = new User($"user-{Guid.NewGuid():N}", "hash");
+        _db.Users.Add(user);
+        var security = CreateSecurityFor(user.Id, "NegativeBreakdown");
+        var bookingDate = DateTime.UtcNow.Date.AddMonths(-3);
+
+        _db.Postings.Add(SecurityReversalTestData.CreateUnlinkedReversalBuy(security.Id, bookingDate, 600m, 60m));
+        await _db.SaveChangesAsync(ct);
+
+        var result = await _sut.GetKpiBreakdownsAsync(security.Id, user.Id, ct);
+
+        Assert.NotNull(result);
+        var investedCapital = Assert.Single(result, k => k.KpiKey == "InvestedCapital");
+        var group = Assert.Single(investedCapital.Groups);
+        var item = Assert.Single(group.Items);
+        Assert.Equal("Negative Position (Buchungsinkonsistenz) ohne verbleibende FIFO-Lots", item.Note);
+    }
+
 }

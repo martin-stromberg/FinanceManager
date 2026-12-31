@@ -73,6 +73,7 @@
   <data name="Item_Shares" xml:space="preserve"><value>{0} Anteile</value></data>
   <data name="Item_TotalReturn_Note" xml:space="preserve"><value>= Marktwert + Verkaufserlöse (netto) − Investiertes Kapital + Netto-Dividenden</value></data>
   <data name="Item_PositionFullySold" xml:space="preserve"><value>Position vollständig verkauft</value></data>
+  <data name="Item_PositionNegativeInconsistent" xml:space="preserve"><value>Negative Position (Buchungsinkonsistenz) ohne verbleibende FIFO-Lots</value></data>
 
   <!-- Warnings -->
   <data name="Warning_NoPriceAvailable" xml:space="preserve"><value>Kein aktueller Kurs verfügbar.</value></data>

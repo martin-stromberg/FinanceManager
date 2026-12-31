@@ -273,7 +273,7 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
             .FirstOrDefault();
 
         // When position is fully sold, investment period ends at last sell date — not today.
-        DateTime cagrEndDate = sharesHeld <= 0m && sells.Count > 0
+        DateTime cagrEndDate = sharesHeld == 0m && sells.Count > 0
             ? sells.Max(t => t.Date)
             : DateTime.Today;
 
@@ -496,7 +496,7 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
         // When the position is fully closed, only compute returns up to the last transaction year
         // to avoid showing empty years after the final sale.
         decimal sharesHeldToday = ComputeSharesHeldOnDate(transactions, DateTime.Today);
-        int lastYear = sharesHeldToday > 0m
+        int lastYear = sharesHeldToday != 0m
             ? currentYear
             : transactions.Max(t => t.Date).Year;
 
@@ -506,7 +506,7 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
         for (int year = firstYear; year <= lastYear; year++)
         {
             // isYtd only applies to the current calendar year while the position is still open
-            bool isYtd = year == currentYear && sharesHeldToday > 0m;
+            bool isYtd = year == currentYear && sharesHeldToday != 0m;
 
             var yearStartDate = new DateTime(year, 1, 1);
             var yearEndDate = isYtd ? DateTime.Today : new DateTime(year, 12, 31);
@@ -852,7 +852,7 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
         DateTime firstBuyDate = buys.Count > 0 ? buys.Min(t => t.Date) : DateTime.Today;
 
         // When position is fully sold, investment period ends at last sell date — not today.
-        DateTime cagrEndDate = sharesHeld <= 0m && sells.Count > 0
+        DateTime cagrEndDate = sharesHeld == 0m && sells.Count > 0
             ? sells.Max(t => t.Date)
             : DateTime.Today;
 
@@ -1013,9 +1013,11 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
 
         // ── InvestedCapital: FIFO cost basis of currently held shares (remaining lots) ──────
         var investedCapitalItems = new List<KpiBreakdownItem>();
-        if (sharesHeld <= 0m || fifoResult.RemainingLots.Count == 0)
+        if (sharesHeld == 0m || fifoResult.RemainingLots.Count == 0)
         {
-            investedCapitalItems.Add(new KpiBreakdownItem(DateTime.Today, 0m, _localizer["Item_PositionFullySold"]));
+            // A negative net quantity is an open (inconsistent) position, not a fully sold one.
+            investedCapitalItems.Add(new KpiBreakdownItem(DateTime.Today, 0m,
+                _localizer[sharesHeld < 0m ? "Item_PositionNegativeInconsistent" : "Item_PositionFullySold"]));
         }
         else
         {
@@ -1343,8 +1345,10 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
     }
 
     /// <summary>
-    /// Builds IRR cashflows from transactions. Buys are negative, sells and dividends (net of taxes) are positive.
-    /// The current market value is added as the terminal inflow on <paramref name="terminalDate"/>.
+    /// Builds IRR cashflows from transactions using their stored amount signs. By domain convention buys,
+    /// fees and taxes are negative outflows while sells and dividends are positive inflows; inconsistent
+    /// inverse remnants deliberately keep their stored sign. The signed current market value is added as
+    /// the terminal value on <paramref name="terminalDate"/> (negative for a visible negative position).
     /// </summary>
     /// <param name="transactions">The transactions.</param>
     /// <param name="currentMarketValue">The current market value.</param>
@@ -1365,8 +1369,9 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
             cashflows.Add(new CashflowPoint(tx.Date, tx.Amount));
         }
 
-        // Terminal inflow = current market value of remaining shares
-        if (currentMarketValue > 0m)
+        // Terminal value of the remaining signed position. A negative inconsistency must remain a
+        // negative terminal cashflow instead of being silently omitted; zero positions add no terminal flow.
+        if (currentMarketValue != 0m)
         {
             cashflows.Add(new CashflowPoint(terminalDate, currentMarketValue));
         }

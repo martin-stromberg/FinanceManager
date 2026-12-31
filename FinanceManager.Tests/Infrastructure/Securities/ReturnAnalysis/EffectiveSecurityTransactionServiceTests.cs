@@ -95,11 +95,10 @@ public sealed class EffectiveSecurityTransactionServiceTests : IDisposable
 
         var fromAll = all[security.Id];
         var fromSingle = single[security.Id];
-        Assert.Single(fromAll.ActiveTransactions);
-        Assert.Single(fromSingle.ActiveTransactions);
-        Assert.Equal(fromAll.ActiveTransactions[0].Id, fromSingle.ActiveTransactions[0].Id);
-        Assert.Equal(fromAll.ActiveTransactions[0].Amount, fromSingle.ActiveTransactions[0].Amount);
-        Assert.Equal(fromAll.ActiveTransactions[0].Quantity, fromSingle.ActiveTransactions[0].Quantity);
+        // Canonical semantics keep the unlinked negative reversal effective instead of excluding it.
+        // Therefore the normal purchase and the reversal remainder are both part of the active basis.
+        Assert.Equal(2, fromAll.ActiveTransactions.Count);
+        Assert.Equal(fromAll.ActiveTransactions, fromSingle.ActiveTransactions);
         Assert.Equal(1, fromAll.EliminatedPairCounts[SecurityPostingSubType.Buy]);
         Assert.Equal(fromAll.EliminatedPairCounts, fromSingle.EliminatedPairCounts);
         Assert.Single(fromAll.Inconsistencies);

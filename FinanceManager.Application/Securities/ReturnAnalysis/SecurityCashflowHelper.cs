@@ -1,9 +1,10 @@
 namespace FinanceManager.Application.Securities.ReturnAnalysis;
 
 /// <summary>
-/// Shared cashflow and dividend primitives operating on an already-resolved (reversal-free) transaction
-/// basis. Reused by both the single-security return analysis and the portfolio-level analysis report so
-/// the two never drift apart on the definition of net trade flow, external cashflow or net dividends.
+/// Shared cashflow and dividend primitives operating on the already reversal-resolved effective
+/// transaction basis. Reused by both the single-security return analysis and the portfolio-level
+/// analysis report so the two never drift apart on the definition of net trade flow, external cashflow
+/// or net dividends.
 /// </summary>
 public static class SecurityCashflowHelper
 {

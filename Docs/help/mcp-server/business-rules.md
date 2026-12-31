@@ -287,9 +287,25 @@
 - Fehler protokolliert → `hasPriceError: true`, `priceErrorSinceUtc` = Zeitstempel, `untrusted_data.priceErrorMessage` = Text; `hasPriceError` wird erst mit einem erfolgreichen Abruf zurückgesetzt, der letzte gespeicherte Kurs bleibt nutzbar.
 - Kein Fehler → alle drei Felder `false`/`null` (Explizit-`null`, kein Weglassen).
 - Ein leeres `prices`-Array ist kein Fehlersignal: mögliche Ursachen sind fehlender `alphaVantageCode`, Provider ohne Daten oder kein gespeicherter Kurs im Zeitraum.
-- Ein negatives `openQuantity` bedeutet Buchungsinkonsistenz (verkauft > gekauft), kein Short-Exposure.
+- `openQuantity` nutzt die kanonische stornoaufgelöste Positionsmenge: Vollständige Storno-Paare sind eliminiert, unvollständige oder widersprüchliche Reste bleiben wirksam, Käufe zählen mit gespeichertem Vorzeichen und Verkäufe betragsmäßig als Abgang. Negative Werte werden nicht geklemmt und bedeuten eine Buchungsinkonsistenz (verkauft > gekauft bzw. wirksame negative Storno-Reste), kein Short-Exposure; eine Phantomposition wird als `0` ausgewiesen.
 
 **Umsetzung:** `SecurityDto`-Felder `PriceErrorMessage`/`PriceErrorSinceUtc`, Mapping in `SecurityService.MapToDtoAsync`, Projektion in `FmSecuritiesAnalysisHandler` (Listen- und Einzelpfad teilen dieselbe Objektprojektion), Semantik im `FmSecuritiesAnalysisDescriptor.Description` dokumentiert.
+
+## Wertpapier-openQuantity nutzt die stornoaufgelöste Positionsbasis
+
+**Beschreibung:** `fm_securities_analysis` übernimmt `openQuantity` unverändert aus `SecurityDto` und damit aus demselben effektiven Transaktionspfad wie Wertpapier-API und Analyseberichte.
+
+**Bedingungen:**
+- Vollständige, isolierte und bidirektional verknüpfte Storno-Paare sind vor der Mengenberechnung eliminiert — auch anomale Paare.
+- Unvollständige, einseitige, mehrfach verknüpfte oder unverknüpfte negative Storno-Reste bleiben wirksam; es gibt kein Matching, Trimmen oder Ausschließen.
+- Käufe zählen mit gespeichertem Mengenvorzeichen, Verkäufe betragsmäßig als Abgang.
+
+**Verhalten:**
+- Negative Positionsmengen bleiben als Buchungsinkonsistenz sichtbar und werden nicht auf `0` geklemmt.
+- Bei einer Phantomposition (positive offene FIFO-Lots, aber null oder negative Nettomenge) wird `openQuantity` als `0` ausgewiesen.
+- Statistik, Marktwert und `valueEur` verwenden denselben Wert ohne eigene Neuberechnung.
+
+**Umsetzung:** `SecurityService` mit `IEffectiveSecurityTransactionService` und `SecurityValuationHelper.PositionQuantity`; Projektion in `FmSecuritiesAnalysisHandler`.
 
 ## Wertpapier-Statistik aggregiert serverseitig über die sichtbare Menge
 

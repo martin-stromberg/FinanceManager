@@ -15,7 +15,7 @@ namespace FinanceManager.Application.Securities.ReturnAnalysis;
 /// </param>
 /// <param name="RealizedGains">Total realized gains from sells (FIFO).</param>
 /// <param name="RemainingLots">Remaining open lots after all sells.</param>
-/// <param name="TotalSharesHeld">Total shares currently held.</param>
+/// <param name="TotalSharesHeld">Signed shares currently held; negative inconsistencies are preserved, while a phantom position is reported as zero.</param>
 /// <param name="HasOversellWarning">True when sells exceeded available lots (incomplete data).</param>
 /// <param name="OversellWarningMessage">Warning message when HasOversellWarning is true.</param>
 /// <param name="StandaloneFeeTotal">

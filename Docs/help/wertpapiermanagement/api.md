@@ -10,7 +10,12 @@ Die API wird über `SecuritiesController` und `SecurityCategoriesController` ber
 
 ### `GET /api/securities`
 
-**Beschreibung:** Liefert Wertpapierliste.
+**Beschreibung:** Liefert Wertpapierliste. Jedes `SecurityDto` trägt
+`openQuantity` als aktuelle Positionsmenge aus der kanonischen,
+stornoaufgelösten Buchungsbasis: Vollständige Storno-Paare sind eliminiert,
+unvollständige oder widersprüchliche Reste bleiben wirksam, Käufe zählen mit
+gespeichertem Vorzeichen und Verkäufe betragsmäßig als Abgang. Negative Werte
+werden nicht geklemmt; eine Phantomposition wird als `0` ausgewiesen.
 
 ### `POST /api/securities`
 
@@ -131,16 +136,17 @@ monatlichen Cache; bei Cache-Miss wird der Bericht neu berechnet.
 
 **DTO-Struktur `PortfolioDataQualityDto` (in `PortfolioAnalysisReportDto.DataQuality`, Issue #740):**
 
-Vor jeder Berechnung werden vollständig konsistente Storno-Paare (stornierte
-Original-Buchung und ihre exakt entgegengesetzte Storno-Buchung) eliminiert;
-unvollständige oder widersprüchliche Storno-Reste werden ausgeschlossen und
-hier gemeldet. Siehe [Business Rules](business-rules.md) und
-[Technischer Ablauf](ablauf-technisch.md).
+Vor jeder Berechnung werden vollständige, isolierte und bidirektional
+verknüpfte Storno-Paare eliminiert — auch anomale Paare, die zusätzlich als
+Inkonsistenz gemeldet werden. Unvollständige oder widersprüchliche
+Storno-Reste bleiben dagegen wirksam und werden hier gemeldet; sie werden
+nicht geraten, gekürzt oder ausgeschlossen. Siehe [Business Rules](business-rules.md)
+und [Technischer Ablauf](ablauf-technisch.md).
 
 | Feld | Typ | Beschreibung |
 |------|-----|--------------|
-| `EliminatedPairs` | `List<PortfolioEliminatedReversalCountDto>` | Anzahl eliminierter, vollständig konsistenter Storno-Paare je Buchungsart |
-| `Inconsistencies` | `List<PortfolioDataInconsistencyDto>` | Verbleibende Dateninkonsistenzen (unvollständige/widersprüchliche Storno-Reste, Phantompositionen), eine Zeile je Wertpapier und Art |
+| `EliminatedPairs` | `List<PortfolioEliminatedReversalCountDto>` | Anzahl eliminierter vollständiger Storno-Paare je Buchungsart, einschließlich anomaler Paare |
+| `Inconsistencies` | `List<PortfolioDataInconsistencyDto>` | Diagnostizierte Dateninkonsistenzen (anomale eliminierte Paare, wirksame unvollständige/widersprüchliche Reste, Gruppenbefunde, Phantompositionen), eine Zeile je Wertpapier, Art und Wirksamkeitszustand |
 
 **DTO-Struktur `PortfolioEliminatedReversalCountDto` (in `PortfolioDataQualityDto.EliminatedPairs`):**
 
@@ -159,17 +165,18 @@ hier gemeldet. Siehe [Business Rules](business-rules.md) und
 | `PostingCount` | `int` | Anzahl der gezählten Buchungen (siehe Business Rules für die genaue Zählweise je Art) |
 | `FirstDate` | `DateTime` | Frühestes Buchungsdatum der gezählten Buchungen |
 | `LastDate` | `DateTime` | Spätestes Buchungsdatum der gezählten Buchungen |
+| `RemainsEffective` | `bool` | `true`, wenn die gezählten Buchungen wirksam in der Berechnung bleiben; `false` bei eliminierten anomalen Paaren und gruppeninaktiven Gebühren/Steuern. Bei `PhantomPosition` beschreibt die Zeile eine positionsbezogene Schutzregel; die wirksamen Buchungen zählen weiter in Rendite-/Cashflow-Größen. |
 
 **Enum `SecurityDataInconsistencyKind`:**
 
 | Wert | Bedeutung |
 |------|-----------|
-| `CounterpartMissing` | Die Buchung verweist auf einen Storno bzw. ein Original, das für dieses Wertpapier nicht existiert. |
-| `CounterpartNotLinkedBack` | Das referenzierte Gegenstück existiert, verweist aber nicht auf diese Buchung zurück. |
-| `CounterpartMismatch` | Buchung und Gegenstück verweisen gegenseitig aufeinander, erfüllen aber kein Paarkriterium (z. B. abweichender Betrag oder abweichende Menge). |
-| `GroupPartiallyReversed` | Gebühr/Steuer ausgeschlossen, weil jede Hauptbuchung (Kauf, Verkauf, Dividende) ihrer Gruppe eliminiert oder ausgeschlossen ist. |
-| `UnlinkedReversal` | Storno-Kauf (negative Menge) ohne verwertbare Verknüpfung, über Menge/Betrag/Datum einem Kauf zugeordnet oder offengeblieben. |
-| `PhantomPosition` | Offene FIFO-Lots bestehen, obwohl die aktive Menge null oder negativ ist; keine Position wird dargestellt. |
+| `CounterpartMissing` | Die Buchung verweist auf einen Storno bzw. ein Original, das für dieses Wertpapier nicht existiert; sie bleibt wirksam. |
+| `CounterpartNotLinkedBack` | Das referenzierte Gegenstück existiert, verweist aber nicht auf diese Buchung zurück; beide Seiten bleiben wirksam. |
+| `CounterpartMismatch` | Ein vollständiges Paar hat widersprüchliche Werte und wird eliminiert, oder ein verknüpfter Cluster ist nicht eindeutig und bleibt wirksam. |
+| `GroupPartiallyReversed` | Gebühr/Steuer ist nicht wirksam, weil jede Hauptbuchung (Kauf, Verkauf, Dividende) ihrer Gruppe durch vollständige Paare eliminiert wurde. |
+| `UnlinkedReversal` | Kauf mit negativer Menge ohne Storno-Verknüpfung; er bleibt mit negativem Mengenvorzeichen wirksam und wird nicht zugeordnet oder gekürzt. |
+| `PhantomPosition` | Offene FIFO-Lots bestehen, obwohl die vorzeichenrichtige Nettomenge null oder negativ ist; keine Position wird dargestellt. |
 
 ### `GET /api/portfolio/kpi-configuration`
 

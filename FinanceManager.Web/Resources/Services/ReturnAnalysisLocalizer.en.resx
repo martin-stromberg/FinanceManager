@@ -73,6 +73,7 @@
   <data name="Item_Shares" xml:space="preserve"><value>{0} shares</value></data>
   <data name="Item_TotalReturn_Note" xml:space="preserve"><value>= Market Value + Net Sales Proceeds − Invested Capital + Net Dividends</value></data>
   <data name="Item_PositionFullySold" xml:space="preserve"><value>Position fully sold</value></data>
+  <data name="Item_PositionNegativeInconsistent" xml:space="preserve"><value>Negative position (booking inconsistency) without remaining FIFO lots</value></data>
 
   <!-- Warnings -->
   <data name="Warning_NoPriceAvailable" xml:space="preserve"><value>No current price available.</value></data>

@@ -79,6 +79,7 @@ public sealed class TestReturnAnalysisLocalizer : IReturnAnalysisLocalizer
         ["Item_Shares"] = "{0} Anteile",
         ["Item_TotalReturn_Note"] = "= Marktwert + Verkaufserlöse (netto) − Investiertes Kapital + Netto-Dividenden",
         ["Item_PositionFullySold"] = "Position vollständig verkauft",
+        ["Item_PositionNegativeInconsistent"] = "Negative Position (Buchungsinkonsistenz) ohne verbleibende FIFO-Lots",
 
         // Warnings
         ["Warning_NoPriceAvailable"] = "Kein aktueller Kurs verfügbar.",

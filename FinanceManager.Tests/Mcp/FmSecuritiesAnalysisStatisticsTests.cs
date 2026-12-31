@@ -75,6 +75,29 @@ public sealed class FmSecuritiesAnalysisStatisticsTests : McpToolTestBase
     }
 
     /// <summary>
+    /// A negative canonical quantity is still a position (<c>openQuantity != 0</c>) and keeps its sign in market values.
+    /// </summary>
+    [Fact]
+    public async Task Invoke_IncludeStatistics_CountsNegativeOpenQuantityAsSignedPosition()
+    {
+        var owner = Guid.NewGuid();
+        var security = NewSecurityDto(currency: "EUR", openQuantity: -5m);
+        var date = new DateTime(2026, 11, 20);
+
+        var handler = NewHandler(
+            SecuritiesReturning(owner, security).Object,
+            PricesReturning(owner, (security.Id, 100m, date)).Object,
+            NewFilter());
+        using var doc = Serialize(await handler.InvokeAsync(
+            Args("{\"onlyActive\":true,\"includeStatistics\":true}"),
+            NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
+
+        var stats = doc.RootElement.GetProperty("statistics");
+        Assert.Equal(1, stats.GetProperty("positionCount").GetInt32());
+        Assert.Equal(-500m, stats.GetProperty("totalMarketValue").GetDecimal());
+    }
+
+    /// <summary>
     /// The aggregate covers the filtered set: securities with zero quantity count into
     /// <c>securityCount</c> but not <c>positionCount</c>; market values group per currency
     /// and a mixed-currency portfolio emits no misleading cross-currency total.

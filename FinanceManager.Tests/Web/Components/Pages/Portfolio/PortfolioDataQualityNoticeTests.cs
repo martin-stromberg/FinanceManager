@@ -19,17 +19,14 @@ namespace FinanceManager.Tests.Web.Components.Pages.Portfolio;
 /// </summary>
 public sealed class PortfolioDataQualityNoticeTests : BunitContext
 {
-    private const string ExplainExcludedPastSalesSentence =
-        "If shares from an excluded purchase had already been sold, holdings, invested capital and realized gains may be too high.";
-
-    private const string TrimmedBuysHintSentence =
-        "Exception: In rare cases only part of a purchase is excluded; its remaining quantity then still counts.";
+    private const string ExplainExcludedRemainEffectiveSentence =
+        "Postings from incomplete or contradictory reversals remain effective in the calculation.";
 
     private static readonly string[] ExplainUnmatchedSentences =
     [
-        "For reversals without a matching purchase, the displayed holdings may be too high by the reversed quantity.",
-        "If the link is missing, the related purchase is determined by quantity, amount and date.",
-        "If this selects the wrong purchase, invested capital, net deposits, realized gains and past holdings may differ."
+        "Reversals without a link are not matched or offset automatically.",
+        "Negative reversal quantities keep their sign and can make holdings negative.",
+        "Correct or link the postings to achieve the intended economic correction."
     ];
 
     private IRenderedComponent<PortfolioDataQualityNotice> RenderNotice(
@@ -94,6 +91,7 @@ public sealed class PortfolioDataQualityNoticeTests : BunitContext
             var row = cut.Find(".portfolio-data-quality-table tbody tr");
             Assert.Contains("Security A", row.TextContent);
             Assert.Contains("3", row.TextContent);
+            Assert.Contains("Remains effective", row.TextContent);
 
             Assert.NotNull(cut.Find(".portfolio-data-quality-notice.info"));
             Assert.Contains("Buy: 1", cut.Markup);
@@ -129,8 +127,8 @@ public sealed class PortfolioDataQualityNoticeTests : BunitContext
     /// <param name="culture">The UI culture to pin while rendering and asserting on the localized text.</param>
     /// <param name="expectedPhantomText">The expected exact wording of the phantom explanation for <paramref name="culture"/>.</param>
     [Theory]
-    [InlineData("de-DE", "Phantomposition: Rechnerisch ist kein Bestand mehr vorhanden, obwohl einzelne Käufe noch offen sind. Anzahl und Zeitraum beziehen sich auf diese offenen Käufe. Das Wertpapier erscheint nicht als Position und nicht im investierten Kapital; alle nicht ausgeschlossenen Buchungen zählen weiterhin in Renditen, Einzahlungen, Dividenden und realisierten Gewinnen.")]
-    [InlineData("en-US", "Phantom position: No holdings remain by calculation, although some purchases are still open. Count and period refer to these open purchases. The security is not shown as a position or in invested capital; all postings that are not excluded still count towards returns, deposits, dividends and realized gains.")]
+    [InlineData("de-DE", "Phantomposition: Rechnerisch ist kein Bestand mehr vorhanden, obwohl einzelne Käufe noch offen sind. Anzahl und Zeitraum beziehen sich auf diese offenen Käufe. Das Wertpapier erscheint nicht als Position und nicht im investierten Kapital; alle wirksamen Buchungen zählen weiterhin in Renditen, Einzahlungen, Dividenden und realisierten Gewinnen.")]
+    [InlineData("en-US", "Phantom position: No holdings remain by calculation, although some purchases are still open. Count and period refer to these open purchases. The security is not shown as a position or in invested capital; all effective postings still count towards returns, deposits, dividends and realized gains.")]
     public void Render_ShouldShowExactPhantomText_WhenPhantomPositionIsOnlyFinding(string culture, string expectedPhantomText)
     {
         WithCulture(culture, () =>
@@ -148,7 +146,7 @@ public sealed class PortfolioDataQualityNoticeTests : BunitContext
             var row = cut.Find(".portfolio-data-quality-table tbody tr");
             var cells = row.QuerySelectorAll("td");
             Assert.Equal("2", cells[2].TextContent.Trim());
-            Assert.Equal($"{firstDate:d} - {lastDate:d}", cells[3].TextContent.Trim());
+            Assert.Equal($"{firstDate:d} - {lastDate:d}", cells[4].TextContent.Trim());
 
             cut.Find(".kpi-info-btn").Click();
             Assert.Contains(expectedPhantomText, cut.Markup);
@@ -157,7 +155,7 @@ public sealed class PortfolioDataQualityNoticeTests : BunitContext
     }
 
     /// <summary>With only <see cref="SecurityDataInconsistencyKind.CounterpartMismatch"/>, only <c>Explain_Excluded</c>
-    /// is shown, including the sentence about previously sold shares from an excluded purchase.</summary>
+    /// is shown, including the canonical sentence that inconsistent postings remain effective.</summary>
     [Fact]
     public void Render_ShouldShowOnlyMatchingExplanations_WhenOnlyMismatchExists()
     {
@@ -172,19 +170,40 @@ public sealed class PortfolioDataQualityNoticeTests : BunitContext
             cut.Find(".kpi-info-btn").Click();
 
             Assert.Contains("Postings from incomplete or contradictory reversals", cut.Markup);
-            Assert.Contains(ExplainExcludedPastSalesSentence, cut.Markup);
-            Assert.DoesNotContain("For reversals without a matching purchase", cut.Markup);
+            Assert.Contains(ExplainExcludedRemainEffectiveSentence, cut.Markup);
+            Assert.DoesNotContain("Reversals without a link", cut.Markup);
             Assert.DoesNotContain("Phantom position:", cut.Markup);
-            // CounterpartMismatch fully excludes both posting and reversal (0 shares counted); the
-            // partial-trim hint only ever applies to UnlinkedReversal/CounterpartMissing and must not
-            // be shown here (usability-review iteration 3 fix).
-            Assert.DoesNotContain(TrimmedBuysHintSentence, cut.Markup);
+        });
+    }
+
+    /// <summary>An anomalous complete pair is visibly separated from effective remnants: the table marks it
+    /// as not effective, the summary does not claim that it remains effective, and the pair-specific explanation is shown.</summary>
+    [Fact]
+    public void Render_ShouldDistinguishEliminatedAnomalousPair_FromEffectiveRemainder()
+    {
+        WithCulture("en-US", () =>
+        {
+            var data = new PortfolioDataQualityDto(
+                [new PortfolioEliminatedReversalCountDto(SecurityPostingSubType.Buy, 1)],
+                [new PortfolioDataInconsistencyDto(Guid.NewGuid(), "Security A", SecurityDataInconsistencyKind.CounterpartMismatch, 2,
+                    new DateTime(2025, 1, 1), new DateTime(2025, 1, 2), RemainsEffective: false)]);
+            var cut = RenderNotice(data);
+
+            var row = cut.Find(".portfolio-data-quality-table tbody tr");
+            Assert.Contains("Not effective", row.TextContent);
+            Assert.Contains("were not included in the calculation", cut.Markup);
+            Assert.DoesNotContain("They remain effective in the calculation", cut.Markup);
+
+            cut.Find(".kpi-info-btn").Click();
+
+            Assert.Contains("Fully linked reversal pairs are eliminated", cut.Markup);
+            Assert.DoesNotContain("Postings from incomplete or contradictory reversals", cut.Markup);
         });
     }
 
     /// <summary>With <see cref="SecurityDataInconsistencyKind.UnlinkedReversal"/>, both <c>Explain_Excluded</c>
-    /// (including its past-sales sentence) and all three sentences of <c>Explain_Unmatched</c> are shown together,
-    /// but not the phantom explanation.</summary>
+    /// and all three canonical sentences of <c>Explain_Unmatched</c> are shown together,
+    /// but not the phantom explanation or the removed partial-trim hint.</summary>
     [Fact]
     public void Render_ShouldShowOnlyMatchingExplanations_WhenOnlyUnlinkedReversalExists()
     {
@@ -199,14 +218,13 @@ public sealed class PortfolioDataQualityNoticeTests : BunitContext
             cut.Find(".kpi-info-btn").Click();
 
             Assert.Contains("Postings from incomplete or contradictory reversals", cut.Markup);
-            Assert.Contains(ExplainExcludedPastSalesSentence, cut.Markup);
+            Assert.Contains(ExplainExcludedRemainEffectiveSentence, cut.Markup);
             foreach (var sentence in ExplainUnmatchedSentences)
             {
                 Assert.Contains(sentence, cut.Markup);
             }
             Assert.DoesNotContain("Phantom position:", cut.Markup);
-            // UnlinkedReversal can leave a buy only partially trimmed, so the hint applies here.
-            Assert.Contains(TrimmedBuysHintSentence, cut.Markup);
+            Assert.DoesNotContain("only part of a purchase is excluded", cut.Markup);
         });
     }
 
@@ -235,7 +253,7 @@ public sealed class PortfolioDataQualityNoticeTests : BunitContext
             cut.Find(".kpi-info-btn").Click();
 
             Assert.Contains("Postings from incomplete or contradictory reversals", cut.Markup);
-            Assert.Contains("For reversals without a matching purchase", cut.Markup);
+            Assert.Contains("Reversals without a link", cut.Markup);
             Assert.Contains("Phantom position:", cut.Markup);
         });
     }
@@ -261,8 +279,8 @@ public sealed class PortfolioDataQualityNoticeTests : BunitContext
             cut.Find(".kpi-info-btn").Click();
 
             var glossaryTexts = cut.FindAll(".kpi-explanation-body p").Select(p => p.TextContent).ToList();
-            Assert.Contains("Counterpart missing: This posting is missing its matching reversal or original posting.", glossaryTexts);
-            Assert.Contains("One-sided reversal link: Only one of the two postings references the other.", glossaryTexts);
+            Assert.Contains("Counterpart missing: This posting is missing its matching reversal or original posting; it remains effective.", glossaryTexts);
+            Assert.Contains("One-sided reversal link: Only one of the two postings references the other; both postings remain effective.", glossaryTexts);
         });
     }
 

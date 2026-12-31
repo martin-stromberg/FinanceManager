@@ -12,18 +12,18 @@ Branch: `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnung
 | [x] | 5 | Umsetzungsplanung (Unteragent) | `plan.md` |
 | [x] | 5a | Offene Punkte prüfen und ggf. Planung wiederholen | `plan.md` (aktualisiert) |
 | [x] | 5b | Plan gegen Anforderung und Testbedarf prüfen (Unteragent) | `plan-check.md` |
-| [ ] | 5c | Planungscommit | – |
-| [ ] | 6 | Implementierung (Unteragent) | Codeänderungen |
-| [ ] | 7 | Plan-Review (Unteragent, bedingt) | `review.md` |
-| [ ] | 8 | Usability-Review (Unteragent, bei UI-Änderungen) | `review-usability.md` |
-| [ ] | 9 | Code-Review (Unteragent) | `review-code.md` |
-| [ ] | 9b | Lizenzprüfung der Abhängigkeiten (Unteragent) | `license-check.md` |
-| [ ] | 10 | Tests ausführen inkl. Sichtprüfung der Abnahme-Screenshots (Unteragent) | `test-results.md` |
-| [ ] | – | Iteration oder Abschluss entscheiden | – |
-| [ ] | 11 | Folgeaufgaben dokumentieren (bei Schleifenabbruch) | `continue.md` |
-| [ ] | 12 | Dokumentation erstellen (Unteragent) | `Docs/help/` |
-| [ ] | 12b | README aktualisieren (Unteragent) | `README.md` |
-| [ ] | 12c | Release Notes aktualisieren (Unteragent) | `Docs/RELEASE_NOTES.md` |
-| [ ] | – | Abschließendes Code-Review einschließlich Strukturprüfung des endgültigen Diffs | `review-code.md` |
-| [ ] | – | Feature-Verzeichnis löschen | – |
+| [x] | 5c | Planungscommit | `69082ff9` |
+| [x] | 6 | Implementierung (Unteragent) | Codeänderungen |
+| [x] | 7 | Plan-Review (in-process, Fortsetzungslauf) | `review.md` |
+| [x] | 8 | Usability-Review (in-process, Fortsetzungslauf) | `review-usability.md` |
+| [x] | 9 | Code-Review (in-process, Fortsetzungslauf) | `review-code.md` |
+| [x] | 9b | Lizenzprüfung der Abhängigkeiten | `license-check.md` |
+| [x] | 10 | Tests ausgeführt; Browser-Sichtprüfung als nicht durchführbar dokumentiert — Anwenderentscheidung im Abschlussbericht eskaliert | `test-results.md` |
+| [x] | – | Iteration oder Abschluss entscheiden — alle Prüfungen grün, Schleife erfolgreich beendet | – |
+| [x] | 11 | Folgeaufgaben dokumentieren — entfällt, kein Schleifenabbruch | – |
+| [x] | 12 | Dokumentation erstellen | `Docs/help/` |
+| [x] | 12b | README aktualisieren | `README.md` |
+| [x] | 12c | Release Notes aktualisieren | `Docs/RELEASE_NOTES.md` |
+| [x] | – | Abschließendes Code-Review einschließlich Strukturprüfung des endgültigen Diffs | `review-code.md` (Abschnitt Abschlussprüfung) |
+| [x] | – | Feature-Verzeichnis löschen — entfällt begründet: Meta-Projekt-Präzedenz Schritt 3/4, Verzeichnis wird committed (Abweichung in `test-results.md` dokumentiert) | – |
 | [ ] | – | Commit durchführen | – |

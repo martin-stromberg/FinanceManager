@@ -187,8 +187,8 @@ public sealed class FifoCostBasisCalculatorTests
     // ──────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Selling more shares than are held sets HasOversellWarning=true and clamps shares to 0.
-    /// Buy 5, Sell 10 → HasOversellWarning = true, TotalSharesHeld = 0.
+    /// Selling more shares than are held sets HasOversellWarning=true and preserves the signed negative inconsistency.
+    /// Buy 5, Sell 10 → HasOversellWarning = true, TotalSharesHeld = -5.
     /// </summary>
     [Fact]
     public void Calculate_Should_HandleOversell_WithWarning()
@@ -209,7 +209,7 @@ public sealed class FifoCostBasisCalculatorTests
         // Assert
         Assert.True(result.HasOversellWarning);
         Assert.False(string.IsNullOrWhiteSpace(result.OversellWarningMessage));
-        Assert.Equal(0m, result.TotalSharesHeld);
+        Assert.Equal(-5m, result.TotalSharesHeld);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -521,7 +521,7 @@ public sealed class FifoCostBasisCalculatorTests
 
     /// <summary>
     /// A sell that exceeds all available lots must set the oversell warning flag.
-    /// After an oversell, TotalSharesHeld must not go below zero.
+    /// After an oversell, TotalSharesHeld preserves the negative signed inconsistency.
     /// </summary>
     [Fact]
     public void Calculate_Should_SetOversellWarning_When_SellExceedsAllLots()
@@ -537,7 +537,7 @@ public sealed class FifoCostBasisCalculatorTests
         // Assert
         Assert.True(result.HasOversellWarning);
         Assert.False(string.IsNullOrEmpty(result.OversellWarningMessage));
-        Assert.Equal(0m, result.TotalSharesHeld);
+        Assert.Equal(-5m, result.TotalSharesHeld);
         Assert.Empty(result.RemainingLots);
     }
 

@@ -196,7 +196,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, TestContext.Current.CancellationToken);
 
         Assert.Equal(100m, report.Structure.InvestedCapital);
-        Assert.Equal(50m, report.Cashflow.RealizedGainsCurrentYear);
+        Assert.Equal(50m, report.Cashflow.RealizedGainsCurrentYear, 8);
         Assert.Equal(1, report.DataQuality.EliminatedPairs.Single(p => p.Type == SecurityPostingSubType.Buy).PairCount);
         Assert.Empty(report.DataQuality.Inconsistencies);
 
@@ -371,9 +371,9 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
 
     /// <summary>
     /// Two mutually linked postings of the same sub-type carry the same sign on both sides instead of an
-    /// exact negation ("Xtrackers" pattern of inconsistent reversal signs): neither reversal pair
-    /// criterion is satisfied, so both sides are excluded as a <see cref="SecurityDataInconsistencyKind.CounterpartMismatch"/>
-    /// remnant and no position is shown.
+    /// exact negation ("Xtrackers" pattern of inconsistent reversal signs): the isolated bidirectional
+    /// structure is still a complete pair, so both sides are eliminated and additionally diagnosed as a
+    /// <see cref="SecurityDataInconsistencyKind.CounterpartMismatch"/> anomaly. No position is shown.
     /// </summary>
     [Fact]
     public async Task GetPortfolioAnalysisReportAsync_ShouldReportInconsistencyWithoutPosition_WhenPairSignsMismatch()
@@ -397,6 +397,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
 
         var row = Assert.Single(report.DataQuality.Inconsistencies);
         Assert.Equal(SecurityDataInconsistencyKind.CounterpartMismatch, row.Kind);
+        Assert.False(row.RemainsEffective);
         Assert.Equal(2, row.PostingCount);
         Assert.Equal(date, row.FirstDate);
         Assert.Equal(date, row.LastDate);
@@ -404,9 +405,9 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
 
     /// <summary>
     /// Only the reversal posting points back at the original (<c>ReversalForPostingId</c> set), while the
-    /// original carries no reciprocal <c>ReversedByPostingId</c>. Both sides must be excluded together as
-    /// a <see cref="SecurityDataInconsistencyKind.CounterpartNotLinkedBack"/> remnant: no position,
-    /// no depot development row and no cashflow contribution.
+    /// original carries no reciprocal <c>ReversedByPostingId</c>. Both sides remain effective and are
+    /// diagnosed as <see cref="SecurityDataInconsistencyKind.CounterpartNotLinkedBack"/>. Their quantities
+    /// cancel to a phantom position, so no position is shown although the postings remain in the calculation.
     /// </summary>
     [Fact]
     public async Task GetPortfolioAnalysisReportAsync_ShouldReportInconsistencyWithoutPosition_WhenOnlyReversalIsLinked()
@@ -427,13 +428,11 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
 
         Assert.Empty(report.Structure.AllPositions);
         Assert.Equal(0m, report.Structure.TotalMarketValue);
-        Assert.Empty(report.DepotDevelopment.Years);
-        Assert.Equal(0m, report.Cashflow.NetDepositsCurrentYear);
-        Assert.Equal(0m, report.Cashflow.RealizedGainsCurrentYear);
+        Assert.NotEmpty(report.DepotDevelopment.Years);
 
-        var row = Assert.Single(report.DataQuality.Inconsistencies);
-        Assert.Equal(SecurityDataInconsistencyKind.CounterpartNotLinkedBack, row.Kind);
+        var row = report.DataQuality.Inconsistencies.Single(i => i.Kind == SecurityDataInconsistencyKind.CounterpartNotLinkedBack);
         Assert.Equal(2, row.PostingCount);
+        Assert.Contains(report.DataQuality.Inconsistencies, i => i.Kind == SecurityDataInconsistencyKind.PhantomPosition);
         Assert.Equal(date, row.FirstDate);
         Assert.Equal(date, row.LastDate);
     }
@@ -441,8 +440,8 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
     /// <summary>
     /// Mirror direction of the previous test: only the original posting points at the reversal
     /// (<c>ReversedByPostingId</c> set), while the reversal carries no reciprocal
-    /// <c>ReversalForPostingId</c>. Both sides must still be excluded together as a
-    /// <see cref="SecurityDataInconsistencyKind.CounterpartNotLinkedBack"/> remnant.
+    /// <c>ReversalForPostingId</c>. Both sides still remain effective and are diagnosed as
+    /// <see cref="SecurityDataInconsistencyKind.CounterpartNotLinkedBack"/>; the resulting position is phantom-zero.
     /// </summary>
     [Fact]
     public async Task GetPortfolioAnalysisReportAsync_ShouldReportInconsistencyWithoutPosition_WhenOnlyOriginalIsMarked()
@@ -463,26 +462,23 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
 
         Assert.Empty(report.Structure.AllPositions);
         Assert.Equal(0m, report.Structure.TotalMarketValue);
-        Assert.Empty(report.DepotDevelopment.Years);
+        Assert.NotEmpty(report.DepotDevelopment.Years);
 
-        var row = Assert.Single(report.DataQuality.Inconsistencies);
-        Assert.Equal(SecurityDataInconsistencyKind.CounterpartNotLinkedBack, row.Kind);
+        var row = report.DataQuality.Inconsistencies.Single(i => i.Kind == SecurityDataInconsistencyKind.CounterpartNotLinkedBack);
         Assert.Equal(2, row.PostingCount);
+        Assert.Contains(report.DataQuality.Inconsistencies, i => i.Kind == SecurityDataInconsistencyKind.PhantomPosition);
         Assert.Equal(date, row.FirstDate);
         Assert.Equal(date, row.LastDate);
     }
 
     /// <summary>
-    /// An active buy with a linked fee is accompanied by an unlinked negative-quantity reversal buy for a
-    /// different, unrelated quantity, so the date-ordered matching step cannot pair it with the active
-    /// buy by quantity. Because the resulting open reversal quantity empties the control balance, the
-    /// active buy is excluded entirely (no shares were ever sold from it) and, since the group then has
-    /// no active main posting left, its fee is excluded too: no position, the fee contributes nothing to
-    /// cost basis, and the diagnosis contains both <see cref="SecurityDataInconsistencyKind.UnlinkedReversal"/>
-    /// and <see cref="SecurityDataInconsistencyKind.GroupPartiallyReversed"/>.
+    /// An active buy with a linked fee is accompanied by an unlinked negative-quantity reversal buy.
+    /// The reversal remains effective without heuristic matching. Because positive open FIFO lots coexist
+    /// with a non-positive net quantity, the position is phantom-zero; only the reversal posting itself is
+    /// diagnosed, and no group-completeness finding is produced.
     /// </summary>
     [Fact]
-    public async Task GetPortfolioAnalysisReportAsync_ShouldReportInconsistencyWithoutPosition_WhenNegativeBuyIsUnlinked()
+    public async Task GetPortfolioAnalysisReportAsync_ShouldReportUnlinkedReversalAndPhantomZero_WhenNegativeBuyIsUnlinked()
     {
         var user = new User($"user-{Guid.NewGuid():N}", "hash");
         _db.Users.Add(user);
@@ -506,17 +502,17 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         Assert.Equal(0m, report.Structure.InvestedCapital);
 
         var unlinkedRow = report.DataQuality.Inconsistencies.Single(i => i.Kind == SecurityDataInconsistencyKind.UnlinkedReversal);
-        Assert.Equal(2, unlinkedRow.PostingCount);
-        var groupRow = report.DataQuality.Inconsistencies.Single(i => i.Kind == SecurityDataInconsistencyKind.GroupPartiallyReversed);
-        Assert.Equal(1, groupRow.PostingCount);
+        Assert.Equal(1, unlinkedRow.PostingCount);
+        Assert.Contains(report.DataQuality.Inconsistencies, i => i.Kind == SecurityDataInconsistencyKind.PhantomPosition);
     }
 
     /// <summary>
     /// A faulty buy is followed by an unlinked reversal that exactly matches it by quantity and amount,
-    /// then a rebooking. Only the rebooked lot must remain.
+    /// then a rebooking. Without an explicit reversal link no cancellation is inferred: all postings remain
+    /// effective, the position is the signed net quantity and FIFO cost basis still contains both positive buys.
     /// </summary>
     [Fact]
-    public async Task GetPortfolioAnalysisReportAsync_ShouldKeepOnlyRebookedLot_WhenReversalIsUnlinked()
+    public async Task GetPortfolioAnalysisReportAsync_ShouldKeepBothPositiveBuyLots_WhenReversalIsUnlinked()
     {
         var user = new User($"user-{Guid.NewGuid():N}", "hash");
         _db.Users.Add(user);
@@ -537,22 +533,21 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, TestContext.Current.CancellationToken);
 
-        Assert.Equal(440m, report.Structure.InvestedCapital);
+        Assert.Equal(840m, report.Structure.InvestedCapital);
         var row = Assert.Single(report.DataQuality.Inconsistencies);
         Assert.Equal(SecurityDataInconsistencyKind.UnlinkedReversal, row.Kind);
-        Assert.Equal(2, row.PostingCount);
+        Assert.Equal(1, row.PostingCount);
     }
 
     /// <summary>
     /// Two 30-share faulty buys in a prior year are followed by a single unlinked reversal of 60 shares
-    /// (no single buy matches it exactly by quantity, so the date-ordered matching step cannot pair it
-    /// with either one), then a 60-share rebooking in the current year. Both faulty buys are consumed by
-    /// the control-balance check since neither was ever sold from, so invested capital must come only
-    /// from the rebooking (900), and an anchor security (held since before the faulty buys) proves the
-    /// rebooked security contributes exactly 0 shares at the end of the prior year.
+    /// (no explicit reversal link exists), then a 60-share rebooking in the current year. No control-balance
+    /// matching is applied: both faulty buys and the rebooking remain in FIFO cost basis. The signed net
+    /// quantity at the end of the prior year is zero with positive open lots, however, so the time series
+    /// correctly shows a phantom-zero contribution there.
     /// </summary>
     [Fact]
-    public async Task GetPortfolioAnalysisReportAsync_ShouldConsumeBothFaultyBuysViaControlBalance_WhenTwoBuysTogetherMatchReversalQuantity()
+    public async Task GetPortfolioAnalysisReportAsync_ShouldKeepBothFaultyBuysEffective_WhenTwoBuysTogetherMatchReversalQuantity()
     {
         var user = new User($"user-{Guid.NewGuid():N}", "hash");
         _db.Users.Add(user);
@@ -592,22 +587,21 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, TestContext.Current.CancellationToken);
 
         var mainBreakdown = report.Structure.InvestedCapitalBreakdown.Single(b => b.SecurityId == security.Id);
-        Assert.Equal(900m, mainBreakdown.InvestedCapital);
+        Assert.Equal(1_500m, mainBreakdown.InvestedCapital);
 
         var endOfPriorYearRow = report.DepotDevelopment.Years.Single(y => y.Year == priorYear);
         Assert.Equal(40m, endOfPriorYearRow.YearEndValue); // anchor's 5 shares * 8 only; the main security contributes 0
 
         var row = report.DataQuality.Inconsistencies.Single(i => i.SecurityId == security.Id);
         Assert.Equal(SecurityDataInconsistencyKind.UnlinkedReversal, row.Kind);
-        Assert.Equal(3, row.PostingCount);
+        Assert.Equal(1, row.PostingCount);
     }
 
     /// <summary>
     /// Counter-example scenario: a buy is partially, unlinkedly reversed in a prior year, then all
-    /// remaining shares are sold in the current year. The buy is trimmed to the quantity that was
-    /// actually sold (the phantom check removes the unsold, open remainder up to the open
-    /// reversal quantity); the sell then consumes the trimmed lot exactly, leaving no position and
-    /// realizing the gain that remains after the trim.
+    /// remaining shares are sold in the current year. No positional trim is applied: the signed net
+    /// quantity becomes zero while a positive FIFO remainder exists, which is exactly the phantom-position
+    /// case and therefore leaves no displayed position.
     /// </summary>
     [Fact]
     public async Task GetPortfolioAnalysisReportAsync_ShouldShowNoPosition_WhenSellFollowsUnlinkedPartialReversal()
@@ -640,29 +634,28 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         Assert.Equal(0m, report.Structure.TotalMarketValue);
 
         var priorYearRow = report.DepotDevelopment.Years.Single(y => y.Year == priorYear);
-        Assert.Equal(450m, priorYearRow.YearEndValue); // 50 remaining shares (trimmed lot) * 9
+        Assert.Equal(450m, priorYearRow.YearEndValue); // signed net position of 50 shares * 9; the FIFO lot itself remains untrimmed
 
         var currentYearRow = report.DepotDevelopment.Years.Single(y => y.Year == currentYear);
         Assert.Equal(0m, currentYearRow.YearEndValue);
 
-        Assert.Equal(50m, report.Cashflow.RealizedGainsCurrentYear);
+        Assert.Equal(50m, report.Cashflow.RealizedGainsCurrentYear, 8);
 
-        var row = Assert.Single(report.DataQuality.Inconsistencies);
-        Assert.Equal(SecurityDataInconsistencyKind.UnlinkedReversal, row.Kind);
-        Assert.Equal(2, row.PostingCount);
-        Assert.Equal(buyDate, row.FirstDate);
+        var row = report.DataQuality.Inconsistencies.Single(i => i.Kind == SecurityDataInconsistencyKind.UnlinkedReversal);
+        Assert.Equal(1, row.PostingCount);
+        Assert.Equal(reversalDate, row.FirstDate);
         Assert.Equal(reversalDate, row.LastDate);
+        Assert.Contains(report.DataQuality.Inconsistencies, i => i.Kind == SecurityDataInconsistencyKind.PhantomPosition);
     }
 
     /// <summary>
     /// Counter-example scenario, each posting in its own fully closed calendar year: a sell precedes an
-    /// unlinked reversal that cannot be matched to any single buy by exact quantity. The control-balance
-    /// check excludes the more recent, never-sold buy entirely and trims the older, partly
-    /// sold buy down to the quantity that was actually sold; a later, unrelated buy stays fully active.
-    /// Only that later buy must remain as a holding, in both the FIFO structure and the time series.
+    /// unlinked reversal. No control-balance matching, exclusion or trim is applied: all positive buys stay
+    /// in FIFO cost basis, while the position quantity remains the signed net quantity. At the end of the
+    /// reversal year the net quantity is zero despite open lots (phantom-zero); after the later buy it is positive again.
     /// </summary>
     [Fact]
-    public async Task GetPortfolioAnalysisReportAsync_ShouldHoldOnlyLaterBuy_WhenSellPrecedesUnlinkedReversal()
+    public async Task GetPortfolioAnalysisReportAsync_ShouldKeepAllBuysEffective_WhenSellPrecedesUnlinkedReversal()
     {
         var user = new User($"user-{Guid.NewGuid():N}", "hash");
         _db.Users.Add(user);
@@ -685,7 +678,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
 
         _db.Postings.AddRange(buy1, buy2, sell, reversal, buy3);
         // Price at the end of the storno year itself: without it, a 0 value there would be trivially
-        // true from the missing price alone instead of proving the excluded/trimmed buys hold no shares.
+        // true from the missing price alone instead of proving that the still-effective but phantom-covered lots contribute no position.
         _db.SecurityPrices.Add(new SecurityPrice(security.Id, earlyPriceDate, 9m));
         _db.SecurityPrices.Add(new SecurityPrice(security.Id, priceDate, 11m));
 
@@ -693,7 +686,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, TestContext.Current.CancellationToken);
 
         Assert.Single(report.Structure.AllPositions);
-        Assert.Equal(330m, report.Structure.InvestedCapital);
+        Assert.Equal(850m, report.Structure.InvestedCapital);
         Assert.Equal(330m, report.Structure.TotalMarketValue); // 30 shares * price 11
 
         var y4Row = report.DepotDevelopment.Years.Single(y => y.Year == currentYear - 2);
@@ -706,7 +699,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
 
         var row = Assert.Single(report.DataQuality.Inconsistencies);
         Assert.Equal(SecurityDataInconsistencyKind.UnlinkedReversal, row.Kind);
-        Assert.Equal(3, row.PostingCount);
+        Assert.Equal(1, row.PostingCount);
     }
 
     /// <summary>
@@ -921,5 +914,59 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         var breakdown = Assert.Single(report.Structure.InvestedCapitalBreakdown);
         var totalQuantity = breakdown.Lots.Sum(l => l.Quantity);
         Assert.Equal(expectedQuantity, totalQuantity);
+    }
+
+    /// <summary>
+    /// A negative net position without open FIFO lots is still a visible open position in the depot
+    /// development: the series extends to the current year and keeps the negative market value signed
+    /// instead of ending the series at the last transaction year.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioAnalysisReportAsync_ShouldExtendDepotDevelopment_WhenNegativePositionWithoutLotsExists()
+    {
+        var user = new User($"user-{Guid.NewGuid():N}", "hash");
+        _db.Users.Add(user);
+        var security = CreateSecurityFor(user.Id, "Negative-Series");
+
+        var bookingDate = DateTime.UtcNow.Date.AddYears(-1);
+        _db.Postings.Add(SecurityReversalTestData.CreateUnlinkedReversalBuy(security.Id, bookingDate, 600m, 60m));
+        _db.SecurityPrices.Add(new SecurityPrice(security.Id, bookingDate.AddDays(1), 5m));
+
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, TestContext.Current.CancellationToken);
+
+        var position = Assert.Single(report.Structure.AllPositions);
+        Assert.Equal(-300m, position.MarketValue);
+
+        var currentYearRow = report.DepotDevelopment.Years.Single(y => y.Year == DateTime.UtcNow.Year);
+        Assert.True(currentYearRow.IsYtd);
+        Assert.Equal(-300m, currentYearRow.YearEndValue);
+    }
+
+    /// <summary>
+    /// Positive and negative positions of different securities must not cancel each other when the
+    /// report decides whether positions are still open; otherwise a visible inconsistent negative
+    /// position would wrongly end the yearly series at its last booking year.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioAnalysisReportAsync_ShouldExtendDepotDevelopment_WhenPositiveAndNegativePositionsNetToZeroAcrossSecurities()
+    {
+        var user = new User($"user-{Guid.NewGuid():N}", "hash");
+        _db.Users.Add(user);
+        var positiveSecurity = CreateSecurityFor(user.Id, "Positive-Series");
+        var negativeSecurity = CreateSecurityFor(user.Id, "Negative-Series-Cancel");
+
+        var bookingDate = DateTime.UtcNow.Date.AddYears(-1);
+        _db.Postings.Add(SecurityReversalTestData.CreatePosting(positiveSecurity.Id, bookingDate, SecurityPostingSubType.Buy, -600m, 60m));
+        _db.Postings.Add(SecurityReversalTestData.CreateUnlinkedReversalBuy(negativeSecurity.Id, bookingDate, 600m, 60m));
+        _db.SecurityPrices.Add(new SecurityPrice(positiveSecurity.Id, bookingDate.AddDays(1), 5m));
+        _db.SecurityPrices.Add(new SecurityPrice(negativeSecurity.Id, bookingDate.AddDays(1), 5m));
+
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, report.Structure.AllPositions.Count);
+        var currentYearRow = report.DepotDevelopment.Years.Single(y => y.Year == DateTime.UtcNow.Year);
+        Assert.True(currentYearRow.IsYtd);
     }
 }

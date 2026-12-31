@@ -30,16 +30,18 @@ Kennzahlen Ihres gesamten Depots.
 > einen Moment dauern, da der Bericht neu berechnet wird. Danach wird bis zum
 > Monatswechsel eine zwischengespeicherte Version angezeigt.
 
-Stornierte Buchungen werden automatisch herausgerechnet, bevor der Bericht
-berechnet wird. Wurde dabei mindestens eine Storno-Buchung herausgerechnet
-oder konnte eine Storno-Buchung nicht eindeutig zugeordnet werden, erscheint
-oberhalb der Kacheln ein Hinweisbereich **"Dateninkonsistenzen gefunden"**
-(bzw. eine kurze Infozeile, wenn alle Stornos eindeutig waren). Eine Tabelle
-listet in diesem Fall je betroffenem Wertpapier die Art der Unklarheit, die
-Anzahl der betroffenen Buchungen und den Zeitraum; ein Klick auf den
-Wertpapiernamen öffnet dessen Karte. Über das Info-Symbol neben der
-Überschrift wird jede angezeigte Art im Klartext erläutert. Liegt keine
-Unklarheit vor, wird kein Hinweisbereich angezeigt.
+Vollständig und eindeutig verknüpfte Storno-Paare werden automatisch
+herausgerechnet, bevor der Bericht berechnet wird. Unvollständige oder
+widersprüchliche Storno-Reste bleiben dagegen wirksam; sie werden nicht
+geraten, aber als Dateninkonsistenz angezeigt. Wurde mindestens ein Paar
+herausgerechnet oder liegt eine solche Unklarheit vor, erscheint oberhalb
+der Kacheln ein Hinweisbereich **"Dateninkonsistenzen gefunden"** (bzw. eine
+kurze Infozeile, wenn alle Stornos eindeutig waren). Eine Tabelle listet in
+diesem Fall je betroffenem Wertpapier die Art der Unklarheit, die Anzahl der
+betroffenen Buchungen, deren Wirkung und den Zeitraum; ein Klick auf den
+Wertpapiernamen öffnet dessen Karte. Über das Info-Symbol neben der Überschrift wird jede
+angezeigte Art im Klartext erläutert. Liegt keine Unklarheit vor, wird kein
+Hinweisbereich angezeigt.
 
 ### 3. Kacheln ansehen
 

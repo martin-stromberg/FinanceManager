@@ -35,8 +35,8 @@ Beteiligte Komponenten:
 
 - Ist ein Eintrag vorhanden, `NeedsRefresh == false`,
   `CacheValidUntilUtc >= DateTime.UtcNow` und
-  `entry.Parameter == CacheSchemaVersion` (aktuell `"8"`, zuletzt angehoben
-  mit der Storno-Elimination aus Issue #740), wird der gecachte, als JSON
+  `entry.Parameter == CacheSchemaVersion` (aktuell `"9"`, zuletzt angehoben
+  mit der kanonischen Storno-/Positionssemantik aus Issue #734), wird der gecachte, als JSON
   gespeicherte `PortfolioAnalysisReportDto` deserialisiert und zurückgegeben.
   Ein abweichender `Parameter`-Wert gilt als Cache-Miss — so werden Einträge
   verworfen, die unter einer älteren DTO-Form oder einem älteren
@@ -49,7 +49,7 @@ Beteiligte Komponenten:
     `IEffectiveSecurityTransactionService.LoadAsync`, das je Wertpapier
     `SecurityReversalResolver.Resolve` anwendet (siehe Abschnitt
     „Storno-Elimination und Datenqualitätshinweis" unten) und eine bereits um
-    konsistente Storno-Paare bereinigte Buchungsbasis liefert. Pro Wertpapier
+    vollständige Storno-Paare bereinigte Buchungsbasis liefert. Pro Wertpapier
     wird `IFifoCostBasisCalculator.Calculate` auf dieser Basis aufgerufen;
     liefert es `HasPhantomLots == true`, entsteht für dieses Wertpapier keine
     Position (siehe unten).
@@ -100,7 +100,7 @@ Beteiligte Komponenten:
 - `SecurityValuationHelper.SharesHeldOnDate`, `SecurityValuationHelper.LatestPriceOnOrBefore`
 - `SecurityCashflowHelper.NetDividends` (Kachel „Netto-Dividenden")
 
-### 2a. Storno-Elimination und Datenqualitätshinweis (Issue #740)
+### 2a. Storno-Auflösung und Datenqualitätshinweis (Issue #740/#734)
 
 `EffectiveSecurityTransactionService.LoadAsync` lädt für einen Benutzer
 (optional eingeschränkt auf ein Wertpapier) alle Postings mit gesetztem
@@ -110,40 +110,47 @@ die Buchungen als `SecurityPostingSnapshot`-Liste (inklusive beider
 Storno-Verweise und `IsPreliminary`) an `SecurityReversalResolver.Resolve`,
 eine reine, datenbankfreie Regel:
 
-1. Vollständig konsistente Storno-Paare (gegenseitiger Verweis, gleicher
-   `SecuritySubType`, exakt negierter Betrag und exakt negierte Menge, oder
-   das engere Kriterium einer durch einen echten Kontoauszug ersetzten
-   vorläufigen Buchung) werden eliminiert und je Subtyp gezählt.
-2. Übrige Buchungen mit einseitiger oder widersprüchlicher Verknüpfung werden
-   samt ihrem Gegenstück ausgeschlossen.
-3. Storno-Käufe mit negativer Menge ohne verwertbare Verknüpfung werden über
-   eine feste, zeitlich geordnete Regel einem Kauf mit exakt entgegengesetzter
-   Menge zugeordnet (zuerst ein Kauf am oder vor dem Stornodatum).
-4. Ein tagesgenauer Bestandsabgleich entfernt oder kürzt Käufe, deren Lots
-   sonst eine Phantomposition ergäben, und ordnet dafür nötigenfalls einen
-   später gebuchten Kauf zu.
-5. Gebühren und Steuern einer Gruppe, deren Hauptbuchung eliminiert oder
-   ausgeschlossen ist, werden ebenfalls ausgeschlossen.
+1. Vollständige Paare werden allein über die isolierte, bidirektionale
+   Verknüpfungsstruktur erkannt und als Ganzes eliminiert. Das gilt auch für
+   anomale Paare; ihre Werte entscheiden nur über die zusätzliche Diagnose.
+2. Ein Paar ist wertkonsistent, wenn Subtyp, exakt negierter Betrag und exakt
+   negierte Menge zusammenpassen oder der enge Sonderfall einer ersetzten
+   vorläufigen Buchung vorliegt. Abweichungen erzeugen
+   `CounterpartMismatch`, ohne die Elimination zu verhindern.
+3. Jeder verknüpfte Nicht-Paar-Rest (fehlendes Gegenstück, fehlende
+   Rückverweisung, Kette, Mehrfachverweis oder Cluster) bleibt wirksam und
+   wird diagnostiziert. Es gibt keine transitive Auflösung und kein Matching
+   über Menge, Betrag oder Datum.
+4. Ein unverknüpfter Kauf mit negativer Menge bleibt ebenfalls wirksam,
+   behält sein Vorzeichen und wird als `UnlinkedReversal` diagnostiziert.
+   Käufe werden weder gekürzt noch ausgeschlossen.
+5. Gebühren und Steuern einer Gruppe sind nur dann nicht wirksam
+   (`GroupPartiallyReversed`), wenn alle vorhandenen Hauptbuchungen der
+   Gruppe durch vollständige Paare eliminiert sind. Wirksame Reste halten sie
+   wirksam.
 
-Das Ergebnis (`EffectiveSecurityTransactions`) enthält die aktiven Buchungen
-(gekürzte Käufe mit verbleibender Menge), die Paaranzahl je Subtyp und die
-verbleibenden Inkonsistenzen (`SecurityPostingInconsistency`,
-`SecurityDataInconsistencyKind`). `PortfolioAnalysisReportService` sammelt
-diese je Wertpapier in `CollectDataQuality`, ergänzt dabei
+Das Ergebnis (`EffectiveSecurityTransactions`) enthält die wirksamen
+Buchungen mit unveränderten gespeicherten Mengen und Beträgen, die Anzahl
+eliminierter Paare je Subtyp und die diagnostizierten Inkonsistenzen
+(`SecurityPostingInconsistency`, `SecurityDataInconsistencyKind`).
+`PortfolioAnalysisReportService` sammelt diese je Wertpapier in
+`DataQualityAccumulator.Add`, ergänzt dabei
 `SecurityDataInconsistencyKind.PhantomPosition` aus
 `FifoCostBasisResult.DiscardedLots`, und verdichtet alles in
-`BuildDataQuality` zu `PortfolioDataQualityDto`
+`DataQualityAccumulator.ToDto` zu `PortfolioDataQualityDto`
 (`PortfolioEliminatedReversalCountDto`, `PortfolioDataInconsistencyDto`) im
 Antwort-DTO.
 
 Beteiligte Komponenten:
 - `EffectiveSecurityTransactionService.LoadAsync`, `SecurityReversalResolver.Resolve`
-- `PortfolioAnalysisReportService.CollectDataQuality`, `BuildDataQuality`
+- `PortfolioAnalysisReportService.DataQualityAccumulator.Add`, `ToDto`
 - `FifoCostBasisCalculator.Calculate` (`DiscardedLots`, `HasPhantomLots`)
 
 Dieselbe Basis bezieht `ReturnAnalysisService.LoadPostingsAsync` für die
 Einzelwertpapier-Renditeanalyse; die Diagnose wird dort jedoch nicht
-angezeigt (sie ist dem Depot-Analysebericht vorbehalten).
+angezeigt (sie ist dem Depot-Analysebericht vorbehalten). `SecurityService`
+verwendet denselben Lade- und Positionspfad für `SecurityDto.OpenQuantity`
+und damit auch für die öffentliche API und das MCP-Wertpapier-Tool.
 
 ### 3. Kacheln rendern
 
@@ -153,8 +160,9 @@ Sind sowohl `EliminatedPairs` als auch `Inconsistencies` leer, rendert die
 Komponente nichts. Sonst zeigt sie bei vorhandenen `EliminatedPairs` eine
 neutrale Infozeile mit Anzahl je Buchungsart und bei vorhandenen
 `Inconsistencies` zusätzlich eine Warnung mit einer Tabellenzeile je
-Wertpapier und Inkonsistenzart (Spalten Wertpapier, Art, Anzahl Buchungen,
-Zeitraum); der Wertpapiername verlinkt relativ auf `card/securities/{id}`.
+Wertpapier, Inkonsistenzart und Wirksamkeitszustand (Spalten Wertpapier, Art,
+Anzahl Buchungen, Wirkung, Zeitraum); der Wertpapiername verlinkt relativ auf
+`card/securities/{id}`.
 Ein `KpiInfoButton` zeigt die zu den vorhandenen Arten passenden
 Erläuterungstexte.
 

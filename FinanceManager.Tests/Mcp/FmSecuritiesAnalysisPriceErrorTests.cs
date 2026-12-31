@@ -137,6 +137,8 @@ public sealed class FmSecuritiesAnalysisPriceErrorTests : McpToolTestBase
         Assert.Contains("prices", description);
         Assert.Contains("AlphaVantageCode", description);
         Assert.Contains("openQuantity", description);
+        Assert.Contains("complete reversal pairs are eliminated", description);
+        Assert.Contains("negative signed net quantity", description);
         Assert.Contains("short", description, StringComparison.OrdinalIgnoreCase);
     }
 }

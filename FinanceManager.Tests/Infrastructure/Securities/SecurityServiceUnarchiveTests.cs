@@ -1,7 +1,9 @@
 using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Securities;
+using FinanceManager.Infrastructure.Securities.ReturnAnalysis;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanceManager.Tests.Infrastructure.Securities;
 
@@ -24,7 +26,7 @@ public sealed class SecurityServiceUnarchiveTests
         db.Users.Add(owner);
         db.SaveChanges();
 
-        return (db, new SecurityService(db), owner.Id);
+        return (db, new SecurityService(db, new EffectiveSecurityTransactionService(db, NullLogger<EffectiveSecurityTransactionService>.Instance)), owner.Id);
     }
 
     /// <summary>

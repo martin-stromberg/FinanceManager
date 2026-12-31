@@ -898,7 +898,7 @@
     <value>Summe aller Dividendenzahlungen, die im laufenden Kalenderjahr für gehaltene Wertpapiere gebucht wurden, abzüglich aller im laufenden Kalenderjahr gebuchten Steuern (netto). Dieselbe Berechnung zeigt die Zeile des laufenden Jahres in der Depotentwicklung.</value>
   </data>
   <data name="PortfolioReport_DataQuality_InfoOnly" xml:space="preserve">
-    <value>Stornierte Buchungen und ihre Stornos heben sich auf und wurden nicht mitgerechnet. Anzahl Paare – {0}. Die Buchungen selbst bleiben unverändert.</value>
+    <value>Vollständige Storno-Paare wurden als Ganzes vor der Berechnung eliminiert. Anzahl Paare – {0}. Die Buchungen selbst bleiben unverändert.</value>
   </data>
   <data name="PortfolioReport_DataQuality_WarningTitle" xml:space="preserve">
     <value>Dateninkonsistenzen gefunden</value>
@@ -910,7 +910,19 @@
     <value>Art</value>
   </data>
   <data name="PortfolioReport_DataQuality_Th_Count" xml:space="preserve">
-    <value>Anzahl Buchungen</value>
+    <value>Anzahl</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Effect" xml:space="preserve">
+    <value>Wirkung</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Effect_RemainsEffective" xml:space="preserve">
+    <value>Bleibt wirksam</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Effect_NotEffective" xml:space="preserve">
+    <value>Nicht wirksam</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Effect_PositionRule" xml:space="preserve">
+    <value>Positionsregel</value>
   </data>
   <data name="PortfolioReport_DataQuality_Th_Period" xml:space="preserve">
     <value>Zeitraum</value>
@@ -951,38 +963,41 @@
   <data name="PortfolioReport_DataQuality_Explain_Title" xml:space="preserve">
     <value>Was bedeutet das?</value>
   </data>
-  <data name="PortfolioReport_DataQuality_Explain_Excluded" xml:space="preserve">
-    <value>Buchungen aus unvollständigen oder widersprüchlichen Stornos fließen nicht in die Berechnung ein. Wurden aus einem ausgeschlossenen Kauf schon Stücke verkauft, können Bestand, investiertes Kapital und realisierter Gewinn zu hoch sein.</value>
+  <data name="PortfolioReport_DataQuality_Explain_InconsistentRemainder" xml:space="preserve">
+    <value>Buchungen aus unvollständigen oder widersprüchlichen Stornos bleiben in der Berechnung wirksam. Dadurch können Bestand, investiertes Kapital, Einzahlungen und Gewinne von der beabsichtigten wirtschaftlich korrigierten Buchungslage abweichen; bitte Verknüpfungen oder Beträge korrigieren.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_EliminatedAnomalous" xml:space="preserve">
+    <value>Vollständig verknüpfte Storno-Paare werden auch dann eliminiert, wenn Betrag, Menge oder Subtyp nicht zusammenpassen. Die Abweichung wird als Datenqualitätsbefund gezeigt; diese Paarbuchungen bleiben nicht wirksam.</value>
   </data>
   <data name="PortfolioReport_DataQuality_Explain_Unmatched" xml:space="preserve">
-    <value>Bei Stornos ohne passenden Kauf kann der angezeigte Bestand um die Stornomenge zu hoch sein. Fehlt die Verknüpfung, wird der zugehörige Kauf nach Stückzahl, Betrag und Datum bestimmt. Trifft das den falschen Kauf, können investiertes Kapital, Netto-Einzahlungen, realisierter Gewinn und frühere Bestände abweichen.</value>
+    <value>Stornos ohne Verknüpfung werden nicht automatisch zugeordnet oder verrechnet. Negative Stornomengen behalten ihr Vorzeichen und können den Bestand negativ machen. Korrigieren oder verknüpfen Sie die Buchungen, um die beabsichtigte wirtschaftliche Korrektur herzustellen.</value>
   </data>
   <data name="PortfolioReport_DataQuality_Explain_Phantom" xml:space="preserve">
-    <value>Phantomposition: Rechnerisch ist kein Bestand mehr vorhanden, obwohl einzelne Käufe noch offen sind. Anzahl und Zeitraum beziehen sich auf diese offenen Käufe. Das Wertpapier erscheint nicht als Position und nicht im investierten Kapital; alle nicht ausgeschlossenen Buchungen zählen weiterhin in Renditen, Einzahlungen, Dividenden und realisierten Gewinnen.</value>
-  </data>
-  <data name="PortfolioReport_DataQuality_TrimmedBuysHint" xml:space="preserve">
-    <value>Ausnahme: In seltenen Fällen wird ein Kauf nur zum Teil herausgerechnet; seine verbleibende Stückzahl zählt dann weiter.</value>
+    <value>Phantomposition: Rechnerisch ist kein Bestand mehr vorhanden, obwohl einzelne Käufe noch offen sind. Anzahl und Zeitraum beziehen sich auf diese offenen Käufe. Das Wertpapier erscheint nicht als Position und nicht im investierten Kapital; alle wirksamen Buchungen zählen weiterhin in Renditen, Einzahlungen, Dividenden und realisierten Gewinnen.</value>
   </data>
   <data name="PortfolioReport_DataQuality_Summary" xml:space="preserve">
-    <value>Einige Buchungen konnten nicht eindeutig zugeordnet werden und sind ganz oder teilweise nicht eingerechnet. Kennzahlen können abweichen.</value>
+    <value>Einige Buchungen konnten nicht eindeutig zugeordnet werden. Sie bleiben rechnerisch wirksam; Kennzahlen können daher von der beabsichtigten korrigierten Buchungslage abweichen.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SummaryInactiveOnly" xml:space="preserve">
+    <value>Einige inkonsistente Buchungen gehen nicht in die Berechnung ein. Die Tabelle zeigt, ob sie als anomales Paar eliminiert oder durch die Gruppenregel für Gebühren/Steuern nicht wirksam sind.</value>
   </data>
   <data name="PortfolioReport_DataQuality_SummaryPhantomOnly" xml:space="preserve">
     <value>Für mindestens ein Wertpapier ist rechnerisch kein Bestand mehr vorhanden, obwohl einzelne Käufe noch offen sind. Es erscheint deshalb nicht als Position.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_CounterpartMissing" xml:space="preserve">
-    <value>Zu dieser Buchung fehlt der zugehörige Storno bzw. die ursprüngliche Buchung.</value>
+    <value>Zu dieser Buchung fehlt der zugehörige Storno bzw. die ursprüngliche Buchung; sie bleibt wirksam.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_CounterpartNotLinkedBack" xml:space="preserve">
-    <value>Nur eine der beiden Buchungen verweist auf die andere.</value>
+    <value>Nur eine der beiden Buchungen verweist auf die andere; beide Buchungen bleiben wirksam.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_CounterpartMismatch" xml:space="preserve">
-    <value>Buchung und Storno passen nicht zusammen, z. B. bei Betrag oder Stückzahl.</value>
+    <value>Ein vollständig verknüpftes Paar hat widersprüchliche Werte und wird eliminiert, oder ein verknüpfter Cluster ist mehrdeutig und bleibt wirksam; siehe Spalte Wirkung.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_UnlinkedReversal" xml:space="preserve">
-    <value>Ein Storno ist keiner ursprünglichen Buchung zugeordnet.</value>
+    <value>Eine Buy-Stornobuchung mit negativer Menge ist keiner ursprünglichen Buchung zugeordnet; sie bleibt wirksam.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_GroupPartiallyReversed" xml:space="preserve">
-    <value>Die Gebühr oder Steuer gehört zu einem Kauf, Verkauf oder einer Dividende, der bzw. die selbst entfallen ist.</value>
+    <value>Die Gebühr oder Steuer ist nicht wirksam, weil alle Hauptbuchungen ihrer Gruppe durch vollständige Paare eliminiert wurden.</value>
   </data>
   <data name="PortfolioReport_Explain_RealizedGains_Title" xml:space="preserve">
     <value>Wie sich die realisierten Gewinne/Verluste berechnen</value>
