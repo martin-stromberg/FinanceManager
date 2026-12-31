@@ -31,3 +31,8 @@
 ## 2026-12-31 – Upstream-Abgleich vor Schritt 4
 
 `git fetch origin staging`: origin/staging ist gegenüber dem Projekt-Basisbranch nicht fortgeschritten (`git rev-list --count HEAD..origin/staging` = 0). Kein Merge erforderlich. CI-Stand des Basisbranches: PR-CI-Lauf 52854756663 vollständig grün (build & test 51m31s pass, static checks pass).
+
+
+## 2026-12-31 – Merge Schritt 4
+
+Schritt 4 nach finaler Abnahme „Anforderung vollständig erfüllt" (dritte Runde, zwei vorangegangene Korrekturrunden: Rechte-Leck T40, Zukunftsstorno-Horizont, Warnhinweis betragsanomaler Paare, Zeitzonen-Tests, Valuta-Sentinel-Fallback) mit `--no-ff` gemergt. Integrationsbuild auf dem Basisbranch: 0 Fehler. Vollregression des Schrittstands vor Merge: 4317/4317 Unit, 307/307 Integration. Schritt-Branch gelöscht. Verifikation: abgeschlossen (alle Akzeptanzkriterien lokal verifizierbar und belegt, keine externen Verifikationen offen).
