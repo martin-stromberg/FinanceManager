@@ -208,8 +208,7 @@ public sealed class StatementDraftsController : ControllerBase
         {
             var key = $"{Origin}_Err_Invalid_File";
             var entry = _localizer[key];
-            var message = entry.ResourceNotFound ? "File required" : entry.Value;
-            return BadRequest(ApiErrorDto.Create(Origin, "Err_Invalid_File", message));
+            return BadRequest(ApiErrorDto.Create(Origin, "Err_Invalid_File", entry.Value));
         }
 
         await using var ms = new MemoryStream();
@@ -485,7 +484,7 @@ public sealed class StatementDraftsController : ControllerBase
             bankContactId = account?.BankContactId;
         }
         var contactCandidates = await _drafts.GetEntryContactCandidatesAsync(draft.DraftId, entryId, _current.UserId, ct);
-        var dto = new StatementDraftEntryDetailDto(draft.DraftId, draft.OriginalFileName, entry, prev, next, nextOpen, splitSum, diff, bankContactId) { ContactCandidates = contactCandidates };
+        var dto = new StatementDraftEntryDetailDto(draft.DraftId, draft.OriginalFileName, entry, prev, next, nextOpen, splitSum, diff, bankContactId, draft.IsSplitDraft) { ContactCandidates = contactCandidates };
         return Ok(dto);
     }
 

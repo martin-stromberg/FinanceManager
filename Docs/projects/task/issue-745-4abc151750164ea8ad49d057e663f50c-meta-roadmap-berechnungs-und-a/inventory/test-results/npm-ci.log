@@ -1,0 +1,18 @@
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: undefined,
+npm warn EBADENGINE   required: { node: '>=26.13' },
+npm warn EBADENGINE   current: { node: 'v24.15.0', npm: '11.10.0' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@semantic-release/core@1.0.0',
+npm warn EBADENGINE   required: { node: '>=26.13' },
+npm warn EBADENGINE   current: { node: 'v24.15.0', npm: '11.10.0' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: 'semantic-release@26.0.2',
+npm warn EBADENGINE   required: { node: '>=26.13' },
+npm warn EBADENGINE   current: { node: 'v24.15.0', npm: '11.10.0' }
+npm warn EBADENGINE }
+
+added 318 packages in 6s
+EXIT:0

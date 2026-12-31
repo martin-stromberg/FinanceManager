@@ -84,7 +84,12 @@ def find_solution_root(start_dir, root):
 
 def is_test_path(path, solution_root):
     rel = path.relative_to(solution_root)
-    return any(p.lower().endswith(('test', 'tests')) for p in rel.parts[:-1])
+    # Testprojekt-Verzeichnisse enden auf "Test"/"Tests" oder tragen ".Tests"/".Test"
+    # im Namen (z. B. "FinanceManager.Tests.Integration", "FinanceManager.Tests.E2E").
+    return any(
+        p.lower().endswith(('test', 'tests')) or '.tests' in p.lower() or '.test.' in p.lower() or p.lower().endswith('.test')
+        for p in rel.parts[:-1]
+    )
 
 
 def parse_enums(content):

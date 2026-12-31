@@ -50,3 +50,51 @@
 4. Prüfen Sie den übergeordneten Kontoauszug erneut. Die Freigabe von Warnungen hebt diese Buchungssperre nicht auf.
 
 Eine Auswahl kann zwischen Anzeige und Zuordnung unzulässig werden; öffnen Sie die Auswahl dann erneut. Bereits anderweitig verknüpfte Auszüge können angezeigt werden, bleiben aber gegen eine erneute Zuordnung geschützt.
+
+## Buchung läuft bereits
+
+**Symptom:** Beim Buchen erscheint „Eine Buchung läuft bereits. Warten Sie deren Abschluss ab und wiederholen Sie die Aktion erst danach.“
+
+**Ursache:** Für denselben Entwurf läuft bereits eine Buchung, oder die Datenbank ist vorübergehend durch eine andere gleichzeitige Schreibänderung belegt. Der neue Versuch wurde nicht teilweise ausgeführt; Buchungen, Kontosalden und Auswertungen bleiben gemeinsam unverändert.
+
+**Lösung:**
+1. Einen kurzen Moment warten und prüfen, ob der Entwurf oder die Zeile inzwischen gebucht wurde.
+2. Nur wenn er weiterhin offen ist, die Buchung erneut starten.
+3. Bei wiederholter Meldung später erneut versuchen oder den Administrator beziehungsweise Betreiber kontaktieren.
+
+## Buchung wurde bereits verarbeitet
+
+**Symptom:** Die Buchung ist deaktiviert beziehungsweise endet mit „Die Buchung wurde bereits verarbeitet und kann nicht erneut ausgelöst werden.“
+
+**Ursache:** Derselbe Entwurf oder dieselbe Entwurfszeile wurde bereits erfolgreich gebucht. Das ist eine Endlage und keine Störung der Datenbank.
+
+**Lösung:** Die Aktion nicht wiederholen. Prüfen Sie stattdessen die erzeugten Buchungen. Falls die Buchung fachlich falsch war, verwenden Sie den regulären Storno- und Nachbearbeitungsablauf.
+
+## Kind-Entwurf oder angekündigter Posten lässt sich nicht direkt buchen
+
+**Symptom:** Die Buchung ist deaktiviert beziehungsweise wird abgelehnt. Am Ribbon steht „Dieser Kontoauszug wird zusammen mit dem zugeordneten Posten gebucht.“ oder „Angekündigte Posten können erst gebucht werden, wenn die Bank sie ausgeführt hat.“
+
+**Ursache:** Ein als Aufteilung zugeordneter Kind-Entwurf ist bewusst nicht eigenständig buchbar. Eine angekündigte Entwurfszeile ist eine vorgemerkte Bankposition und darf erst als ausgeführter Umsatz gebucht werden.
+
+**Lösung:**
+1. Bei einem Kind-Entwurf den übergeordneten Kontoauszug beziehungsweise die zugeordnete Entwurfszeile öffnen und die Buchung dort ausführen.
+2. Bei einer angekündigten Zeile einen späteren Kontoauszug mit dem ausgeführten Umsatz abwarten. Beim Buchen des gesamten Entwurfs werden angekündigte Zeilen ohnehin ausgelassen.
+
+## Upload ist zu groß oder scheitert
+
+**Symptom:** Nach der Dateiauswahl erscheint „Die ausgewählte Datei ist zu groß." oder ein allgemeiner Importfehler, obwohl die Liste anschließend aktualisiert wurde.
+
+**Ursache:** Die Datei überschreitet die Upload-Begrenzung von 10 MB, die Übertragung wurde unterbrochen oder der Server konnte die Anfrage nicht verarbeiten. Ein Upload-Fehler bleibt sichtbar, damit er nicht durch die automatische Listenaktualisierung verloren geht.
+
+**Lösung:**
+1. Bei einer zu großen Datei den Export beim Bankportal zeitlich oder fachlich einschränken und eine kleinere Datei erzeugen.
+2. Bei anderen Fehlern die Datei erneut auswählen und den Upload wiederholen.
+3. Besteht der Fehler fort, die Datei nicht umbenennen oder manuell umschreiben, sondern dem Administrator beziehungsweise Betreiber im Original zur Verfügung stellen.
+
+## Prüfpanel zeigt Warnungen, aber kein „Fortfahren“
+
+**Symptom:** Das Prüfpanel erscheint, die Buchung wird aber nicht fortgesetzt; zugleich fehlt die Schaltfläche „Fortfahren“.
+
+**Ursache:** Mindestens ein Hinweis ist ein Fehler. „Fortfahren“ gibt ausschließlich Warnungen frei und kann keine fachlichen Fehler übergehen. Hinweise zu einzelnen Zeilen stehen an den markierten Zeilen der Liste beziehungsweise auf der Karte dieser Zeile.
+
+**Lösung:** Die genannten Zeilen und Kontozuordnungen korrigieren, erneut prüfen und danach buchen.

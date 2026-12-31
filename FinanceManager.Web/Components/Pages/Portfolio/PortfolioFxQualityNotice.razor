@@ -1,0 +1,124 @@
+@using FinanceManager.Shared.Dtos.Portfolio
+@inject Microsoft.Extensions.Localization.IStringLocalizer<FinanceManager.Web.Pages> Localizer
+
+@if (HasRenderableData)
+{
+    <div class="portfolio-data-quality-notice @(Data.IsComplete ? "info" : "warning") portfolio-fx-quality-notice">
+        <div class="portfolio-data-quality-heading">
+            <h3>@Localizer[Data.IsComplete ? "PortfolioReport_FxQuality_Title" : "PortfolioReport_FxQuality_IncompleteTitle"]</h3>
+        </div>
+        <p class="portfolio-data-quality-summary">@SummaryText</p>
+
+        <details class="portfolio-fx-details">
+            <summary>@Localizer["PortfolioReport_FxQuality_PositionDetails"]</summary>
+            <div class="portfolio-table-scroll">
+                <table class="portfolio-data-quality-table portfolio-fx-quality-table">
+                    <thead>
+                        <tr>
+                            <th>@Localizer["PortfolioReport_FxQuality_Th_Security"]</th>
+                            <th>@Localizer["PortfolioReport_FxQuality_Th_Currency"]</th>
+                            <th>@Localizer["PortfolioReport_FxQuality_Th_PriceDate"]</th>
+                            <th>@Localizer["PortfolioReport_FxQuality_Th_NativeValue"]</th>
+                            <th>@Localizer["PortfolioReport_FxQuality_Th_FxRate"]</th>
+                            <th>@Localizer["PortfolioReport_FxQuality_Th_EurValue"]</th>
+                            <th>@Localizer["PortfolioReport_FxQuality_Th_Status"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Data.Positions)
+                        {
+                            <tr class="@(row.IsExcluded ? "fx-excluded" : null)">
+                                <td>@row.SecurityName</td>
+                                <td>@row.CurrencyCode</td>
+                                <td>@FormatDate(row.SecurityPriceDate)</td>
+                                <td>@row.NativeMarketValue.ToString("N2")</td>
+                                <td>@FormatFxRate(row)</td>
+                                <td>@(row.EurMarketValue.HasValue ? row.EurMarketValue.Value.ToString("N2") : "—")</td>
+                                <td>@PositionStatus(row)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+
+        @if (Data.RateUsages.Count > 0)
+        {
+            <details class="portfolio-fx-details">
+                <summary>@Localizer["PortfolioReport_FxQuality_RateUsageDetails"]</summary>
+                <div class="portfolio-table-scroll">
+                    <table class="portfolio-data-quality-table portfolio-fx-usage-table">
+                        <thead>
+                            <tr>
+                                <th>@Localizer["PortfolioReport_FxQuality_Th_Currency"]</th>
+                                <th>@Localizer["PortfolioReport_FxQuality_Th_RequestedDate"]</th>
+                                <th>@Localizer["PortfolioReport_FxQuality_Th_RateDate"]</th>
+                                <th>@Localizer["PortfolioReport_FxQuality_Th_FxRate"]</th>
+                                <th>@Localizer["PortfolioReport_FxQuality_Th_Source"]</th>
+                                <th>@Localizer["PortfolioReport_FxQuality_Th_Staleness"]</th>
+                                <th>@Localizer["PortfolioReport_FxQuality_Th_Status"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var usage in Data.RateUsages.Take(100))
+                            {
+                                <tr>
+                                    <td>@usage.CurrencyCode</td>
+                                    <td>@usage.RequestedDate.ToString("d")</td>
+                                    <td>@FormatDate(usage.RateDate)</td>
+                                    <td>@(usage.RatePerEur.HasValue ? usage.RatePerEur.Value.ToString("N6") : "—")</td>
+                                    <td>@(usage.Source ?? "—")</td>
+                                    <td>@(usage.StalenessDays?.ToString() ?? "—")</td>
+                                    <td>@UsageStatus(usage)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (Data.RateUsages.Count > 100)
+                {
+                    <p class="portfolio-fx-more">@Localizer["PortfolioReport_FxQuality_MoreUsages", Data.RateUsages.Count - 100]</p>
+                }
+            </details>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Foreign-exchange valuation quality metadata of the portfolio report.</summary>
+    [Parameter, EditorRequired] public PortfolioFxQualityDto Data { get; set; } = null!;
+
+    // Always render when FX metadata exists: even an exact/complete valuation must disclose the
+    // per-position security-price dates required for transparent report-day estimates.
+    private bool HasRenderableData => Data != null && (Data.Positions.Count > 0 || Data.RateUsages.Count > 0);
+
+    private string SummaryText => Data.IsComplete
+        ? Localizer["PortfolioReport_FxQuality_CompleteSummary"].Value
+        : Localizer["PortfolioReport_FxQuality_IncompleteSummary", Data.ExcludedPositionCount].Value;
+
+    private static string FormatDate(DateTime? date) => date.HasValue ? date.Value.ToString("d") : "—";
+
+    private static string FormatFxRate(PortfolioFxPositionQualityDto row)
+    {
+        if (!row.FxRatePerEur.HasValue) { return "—"; }
+        return row.FxRateDate.HasValue
+            ? $"{row.FxRatePerEur.Value:N6} ({row.FxRateDate.Value:d})"
+            : row.FxRatePerEur.Value.ToString("N6");
+    }
+
+    private string PositionStatus(PortfolioFxPositionQualityDto row)
+    {
+        if (row.MissingFxRate) { return Localizer["PortfolioReport_FxQuality_Status_Missing"].Value; }
+        if (row.FxRateIsManual) { return Localizer["PortfolioReport_FxQuality_Status_Manual"].Value; }
+        if (row.FxRateIsFallback) { return Localizer["PortfolioReport_FxQuality_Status_Fallback"].Value; }
+        return Localizer["PortfolioReport_FxQuality_Status_Exact"].Value;
+    }
+
+    private string UsageStatus(PortfolioFxRateUsageDto usage)
+    {
+        if (usage.IsMissing) { return Localizer["PortfolioReport_FxQuality_Status_Missing"].Value; }
+        if (usage.IsManual) { return Localizer["PortfolioReport_FxQuality_Status_Manual"].Value; }
+        if (usage.IsFallback) { return Localizer["PortfolioReport_FxQuality_Status_Fallback"].Value; }
+        return Localizer["PortfolioReport_FxQuality_Status_Exact"].Value;
+    }
+}

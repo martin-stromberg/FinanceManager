@@ -22,8 +22,11 @@ public enum BackupApplyStatus
 /// </summary>
 /// <param name="Status">Machine-readable restore status.</param>
 /// <param name="Message">Optional user-facing or diagnostic message.</param>
+/// <param name="ErrorCode">Optional machine-readable error code (e.g. <c>Err_Backup_RestoreInterruptedAfterImport</c>)
+/// that the API boundary forwards as the <c>ApiErrorDto</c> code so the UI can show the localized,
+/// state-truthful message instead of the technical diagnostic text.</param>
 /// <returns>The result.</returns>
-public sealed record BackupApplyResult(BackupApplyStatus Status, string? Message = null)
+public sealed record BackupApplyResult(BackupApplyStatus Status, string? Message = null, string? ErrorCode = null)
 {
     /// <summary>Creates a successful restore result.</summary>
     /// <returns>The result.</returns>
@@ -42,8 +45,9 @@ public sealed record BackupApplyResult(BackupApplyStatus Status, string? Message
     public static BackupApplyResult ConfirmationRequired(string message) => new(BackupApplyStatus.ConfirmationRequired, message);
     /// <summary>Creates an import-failed restore result.</summary>
     /// <param name="message">The message.</param>
+    /// <param name="errorCode">Optional machine-readable error code for localized user-facing messages.</param>
     /// <returns>The result.</returns>
-    public static BackupApplyResult ImportFailed(string message) => new(BackupApplyStatus.ImportFailed, message);
+    public static BackupApplyResult ImportFailed(string message, string? errorCode = null) => new(BackupApplyStatus.ImportFailed, message, errorCode);
 }
 
 /// <summary>

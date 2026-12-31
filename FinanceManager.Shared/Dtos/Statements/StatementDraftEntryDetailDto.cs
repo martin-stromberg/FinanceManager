@@ -12,6 +12,7 @@ namespace FinanceManager.Shared.Dtos.Statements;
 /// <param name="SplitSum">The split sum.</param>
 /// <param name="Difference">The difference.</param>
 /// <param name="BankContactId">The bank contact id.</param>
+/// <param name="IsSplitDraft">Whether the containing draft is assigned to an entry as its split draft.</param>
 /// <returns>The result.</returns>
 public sealed record StatementDraftEntryDetailDto(
     Guid DraftId,
@@ -22,7 +23,8 @@ public sealed record StatementDraftEntryDetailDto(
     Guid? NextOpenEntryId,
     decimal? SplitSum,
     decimal? Difference,
-    Guid? BankContactId
+    Guid? BankContactId,
+    bool IsSplitDraft = false
 )
 {
     /// <summary>

@@ -215,6 +215,15 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<Guid>, Guid>
             return Set<CurrencyExchangeRate>();
         }
     }
+    /// <summary>User-owned manually entered currency exchange rates, separate from the global reference pool.</summary>
+    /// <returns>The result.</returns>
+    public DbSet<ManualCurrencyExchangeRate> ManualCurrencyExchangeRates
+    {
+        get
+        {
+            return Set<ManualCurrencyExchangeRate>();
+        }
+    }
     /// <summary>Backup records stored for the user.</summary>
     /// <returns>The result.</returns>
     public DbSet<BackupRecord> Backups
@@ -429,6 +438,46 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<Guid>, Guid>
         get
         {
             return Set<McpSettings>();
+        }
+    }
+
+    /// <summary>Installation-wide marker controlling the one-time creation of account reconciliation runs.</summary>
+    /// <returns>The result.</returns>
+    public DbSet<AccountReconciliationBootstrap> AccountReconciliationBootstraps
+    {
+        get
+        {
+            return Set<AccountReconciliationBootstrap>();
+        }
+    }
+
+    /// <summary>One-time reconciliation runs per user.</summary>
+    /// <returns>The result.</returns>
+    public DbSet<AccountReconciliationRun> AccountReconciliationRuns
+    {
+        get
+        {
+            return Set<AccountReconciliationRun>();
+        }
+    }
+
+    /// <summary>Protocol entries of captured accounts inside reconciliation runs.</summary>
+    /// <returns>The result.</returns>
+    public DbSet<AccountReconciliationEntry> AccountReconciliationEntries
+    {
+        get
+        {
+            return Set<AccountReconciliationEntry>();
+        }
+    }
+
+    /// <summary>Protocol details of diverging aggregate period values inside reconciliation entries.</summary>
+    /// <returns>The result.</returns>
+    public DbSet<AccountReconciliationAggregateEntry> AccountReconciliationAggregateEntries
+    {
+        get
+        {
+            return Set<AccountReconciliationAggregateEntry>();
         }
     }
 
@@ -753,6 +802,16 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<Guid>, Guid>
             b.Property(x => x.Source).HasMaxLength(40).IsRequired();
         });
 
+        modelBuilder.Entity<ManualCurrencyExchangeRate>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.OwnerUserId, x.CurrencyCode, x.Date }).IsUnique();
+            b.Property(x => x.OwnerUserId).IsRequired();
+            b.Property(x => x.CurrencyCode).HasMaxLength(8).IsRequired();
+            b.Property(x => x.Date).IsRequired();
+            b.Property(x => x.RatePerEur).HasPrecision(18, 6).IsRequired();
+        });
+
         modelBuilder.Entity<BackupRecord>(b =>
         {
             b.HasKey(x => x.Id);
@@ -1055,6 +1114,71 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<Guid>, Guid>
             b.Property(x => x.IdempotencyKey).HasMaxLength(200).IsRequired();
             b.Property(x => x.AttemptCount).HasDefaultValue(0).IsRequired();
         });
+
+        // Account reconciliation: installation-wide bootstrap marker.
+        // The seeded open marker must never be changed afterwards: EF would emit an UpdateData
+        // operation and reset the marker of existing installations, triggering a second run.
+        modelBuilder.Entity<AccountReconciliationBootstrap>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.HasData(new { Id = AccountReconciliationBootstrap.SingletonId, CompletedUtc = (DateTime?)null, RunCount = 0 });
+        });
+
+        // Account reconciliation run: exactly one per user, cascade user -> run.
+        modelBuilder.Entity<AccountReconciliationRun>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.OwnerUserId).IsUnique();
+            b.Property(x => x.OwnerUserId).IsRequired();
+            b.Property(x => x.Status).HasConversion<short>().IsRequired();
+            b.Property(x => x.LastErrorCode).HasMaxLength(100);
+            b.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(x => x.OwnerUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Reconciliation protocol entry: unique per run and account, cascade run -> entry.
+        // No foreign key to Accounts: the entry must survive the deletion of the account.
+        modelBuilder.Entity<AccountReconciliationEntry>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.RunId, x.AccountId }).IsUnique();
+            b.Property(x => x.OwnerUserId).IsRequired();
+            b.Property(x => x.AccountName).HasMaxLength(150).IsRequired();
+            b.Property(x => x.PreviousBalance).HasPrecision(18, 2);
+            b.Property(x => x.PreviousBalanceRaw).HasMaxLength(100);
+            b.Property(x => x.NewBalance).HasPrecision(18, 2);
+            b.Property(x => x.Difference).HasPrecision(18, 2);
+            b.Property(x => x.LargestAggregateDifference).HasPrecision(18, 2);
+            b.Property(x => x.AppliedBalanceDelta).HasPrecision(18, 2);
+            b.Property(x => x.BaselineSource).HasConversion<short>().IsRequired();
+            b.Property(x => x.Status).HasConversion<short>().IsRequired();
+            b.HasOne<AccountReconciliationRun>()
+                .WithMany()
+                .HasForeignKey(x => x.RunId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Reconciliation aggregate detail: cascade entry -> detail. The dimension columns are
+        // nullable because unreadable values can leave them empty; the unique index therefore
+        // cannot deduplicate unreadable rows in SQLite, which is accepted (writes are atomic per account).
+        modelBuilder.Entity<AccountReconciliationAggregateEntry>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.EntryId, x.DateKind, x.Period, x.PeriodStart }).IsUnique();
+            b.Property(x => x.OwnerUserId).IsRequired();
+            b.Property(x => x.Kind).HasConversion<short>().IsRequired();
+            b.Property(x => x.RawValue).HasMaxLength(100);
+            b.Property(x => x.PreviousAmount).HasPrecision(18, 2);
+            b.Property(x => x.NewAmount).HasPrecision(18, 2);
+            b.Property(x => x.Difference).HasPrecision(18, 2);
+            b.HasOne<AccountReconciliationEntry>()
+                .WithMany()
+                .HasForeignKey(x => x.EntryId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
     /// <summary>
     /// Configure warnings and other runtime options for the DbContext.
@@ -1076,7 +1200,7 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<Guid>, Guid>
     /// <returns>A task that completes when the clear operation has finished.</returns>
     internal async Task ClearUserDataAsync(Guid userId, Action<int, int> progressCallback, CancellationToken ct)
     {
-        var total = 28;
+        var total = 29;
         var count = 0;
 
         // Notifications
@@ -1090,6 +1214,12 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<Guid>, Guid>
         // the approval queue and the revision-safe audit chain — not user finance data.
         // Deleting it during a restore would invalidate live PATs and the very request
         // executing the restore.
+
+        // The account reconciliation protocol (runs, entries, aggregate details) is
+        // intentionally NOT cleared either: it is the tamper-proof evidence of the one-time
+        // correction of balances and aggregates. A restore must neither destroy this evidence
+        // nor trigger a second reconciliation run (precedent: PortfolioKpiConfigurations).
+        // The import replaces or keeps the protocol as a dedicated late step instead.
 
         // AliasNames (vor Contacts zur Sicherheit – alternativ würde FK-Cascade greifen)
         await AliasNames
@@ -1161,6 +1291,12 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<Guid>, Guid>
         await SecurityPrices
             .Where(p => Securities.Any(s => s.OwnerUserId == userId && s.Id == p.SecurityId))
             .ExecuteDeleteAsync(ct);
+
+        // User-owned manual FX rates (independent of securities and separate from the global reference pool)
+        await ManualCurrencyExchangeRates
+            .Where(r => r.OwnerUserId == userId)
+            .ExecuteDeleteAsync(ct);
+        progressCallback(++count, total);
 
         // Statement drafts
         await StatementDraftEntries

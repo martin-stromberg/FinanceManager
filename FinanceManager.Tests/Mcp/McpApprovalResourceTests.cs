@@ -29,7 +29,7 @@ public sealed class McpApprovalResourceTests
     private static readonly string[] FailureCodes =
     {
         "Err_TargetGone", "Err_AlreadyReversed", "Err_ValidationFailed",
-        "Err_RightsRevoked", "Err_ExecutionTimeout", "Err_Internal",
+        "Err_ConcurrencyConflict", "Err_RightsRevoked", "Err_ExecutionTimeout", "Err_Internal",
         "Err_Mcp_InvalidState", "Err_Mcp_InvalidArguments", "Err_Mcp_InvalidScope",
         "Err_Mcp_ScopeDenied", "Err_Mcp_UnknownTool", "Err_Mcp_ToolNotImplemented",
         "Err_Mcp_PendingLimit", "Err_NotFound"
@@ -37,9 +37,12 @@ public sealed class McpApprovalResourceTests
 
     /// <summary>The production lookup path of the panels — resolves the <c>Pages</c>
     /// resource set against <see cref="CultureInfo.CurrentUICulture"/> per call.</summary>
+    /// <returns>The localizer resolving the <c>Pages</c> resource set.</returns>
     private static IStringLocalizer Localizer() => new PagesStringLocalizer();
 
     /// <summary>Run <paramref name="check"/> under the given UI culture (per-thread, restored).</summary>
+    /// <param name="culture">The UI culture to activate for the check.</param>
+    /// <param name="check">The assertion callback receiving the culture-aware localizer.</param>
     private static void WithCulture(string culture, Action<IStringLocalizer> check)
     {
         var previous = CultureInfo.CurrentUICulture;

@@ -1,6 +1,7 @@
 using FinanceManager.Application;
 using FinanceManager.Shared;
 using FinanceManager.Shared.Dtos.Portfolio;
+using FinanceManager.Shared.Dtos.Securities;
 using FinanceManager.Web.ViewModels.Portfolio;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
@@ -36,6 +37,8 @@ public sealed class PortfolioAnalysisReportPageViewModelTests
         var services = new ServiceCollection();
         services.AddSingleton<ICurrentUserService>(new TestCurrentUserService());
         apiMock = new Mock<IApiClient>();
+        apiMock.Setup(a => a.CurrencyExchangeRates_GetManualAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ManualCurrencyExchangeRateDto>());
         services.AddSingleton(apiMock.Object);
         services.AddSingleton(typeof(IStringLocalizer<>), typeof(PassthroughLocalizer<>));
         return new PortfolioAnalysisReportPageViewModel(services.BuildServiceProvider());
@@ -59,7 +62,9 @@ public sealed class PortfolioAnalysisReportPageViewModelTests
         Assert.NotNull(vm.PortfolioReportData);
         Assert.Equal(1234m, vm.PortfolioReportData!.Structure.TotalMarketValue);
         Assert.NotNull(vm.CurrentConfiguration);
+        Assert.Empty(vm.ManualFxRates);
         apiMock.Verify(a => a.Portfolio_GetAnalysisReportAsync(It.IsAny<CancellationToken>()), Times.Once);
+        apiMock.Verify(a => a.CurrencyExchangeRates_GetManualAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     /// <summary>
@@ -156,6 +161,53 @@ public sealed class PortfolioAnalysisReportPageViewModelTests
 
         var actionsInEdit = GetActions(vm);
         Assert.Contains(actionsInEdit, a => a.Action == "SaveEdit");
+    }
+
+    /// <summary>
+    /// Verifies that saving a valid manual FX rate sends a normalized upsert, reloads manual rates and
+    /// the invalidated report, and clears the rate input after success.
+    /// </summary>
+    [Fact]
+    public async Task SaveManualFxRate_ValidInput_UpsertsAndReloadsReport()
+    {
+        var vm = CreateVm(out var apiMock);
+        var date = DateTime.Today.AddDays(-1);
+        var saved = new ManualCurrencyExchangeRateDto(Guid.NewGuid(), "USD", date, 1.25m, DateTime.UtcNow, null);
+        apiMock.Setup(a => a.CurrencyExchangeRates_UpsertManualAsync(It.IsAny<ManualCurrencyExchangeRateRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(saved);
+        apiMock.Setup(a => a.CurrencyExchangeRates_GetManualAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ManualCurrencyExchangeRateDto> { saved });
+        apiMock.Setup(a => a.Portfolio_GetAnalysisReportAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateReport(800m));
+        vm.ManualFxCurrencyCode = "usd";
+        vm.ManualFxDate = date;
+        vm.ManualFxRatePerEur = 1.25m;
+
+        await vm.SaveManualFxRateAsync(TestContext.Current.CancellationToken);
+
+        apiMock.Verify(a => a.CurrencyExchangeRates_UpsertManualAsync(
+            It.Is<ManualCurrencyExchangeRateRequest>(r => r.CurrencyCode == "USD" && r.Date == date.Date && r.RatePerEur == 1.25m),
+            It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Single(vm.ManualFxRates);
+        Assert.Equal(800m, vm.PortfolioReportData!.Structure.TotalMarketValue);
+        Assert.Null(vm.ManualFxRatePerEur);
+    }
+
+    /// <summary>
+    /// Verifies that client-side validation rejects an invalid manual FX input before any API call.
+    /// </summary>
+    [Fact]
+    public async Task SaveManualFxRate_InvalidInput_DoesNotCallApi()
+    {
+        var vm = CreateVm(out var apiMock);
+        vm.ManualFxCurrencyCode = "EUR";
+        vm.ManualFxDate = DateTime.Today;
+        vm.ManualFxRatePerEur = 1m;
+
+        await vm.SaveManualFxRateAsync(TestContext.Current.CancellationToken);
+
+        apiMock.Verify(a => a.CurrencyExchangeRates_UpsertManualAsync(It.IsAny<ManualCurrencyExchangeRateRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.False(string.IsNullOrWhiteSpace(vm.LastError));
     }
 
     private static IReadOnlyList<FinanceManager.Web.ViewModels.Common.UiRibbonAction> GetActions(PortfolioAnalysisReportPageViewModel vm)

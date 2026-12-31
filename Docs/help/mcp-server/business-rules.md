@@ -92,9 +92,26 @@
 - Kontolose Wertpapier-, Kontakt- und Sparplanposten sind zulässige Ziele, weil die Besitzer- und Bankbuchungsprüfung gruppenbasiert erfolgt.
 - Die Validierungsklassifikation von `fm_posting_reverse` basiert auf den maschinenlesbaren `ErrorKinds` des `ReversalValidationDto`, nicht auf dem frei umformulierbaren Fehlertext: `NotFound`/`NotAuthorized` sowie die fail-closed-Fälle `OwnerNotResolvable`/`InconsistentOwners` (nicht verifizierbare Eigentümerschaft) werden als `Err_TargetGone` ohne Existenzoffenbarung und ohne interne Detailtexte behandelt, `AlreadyReversed` als `Err_AlreadyReversed`, übrige fachliche Ablehnungen als `Err_ValidationFailed`.
 - Ändert sich die Lage zwischen Genehmigung und Ausführung, wird die erneute Prüfung wirksam. Wird die Ausführung durch eine `PostingReversalTargetNotVerifiableException` (Existenz oder Besitz sind bei der Ausführung nicht mehr verifizierbar) oder eine bei der Ausführung erkannte `PostingAlreadyReversedException` verhindert, werden zuvor gestufte Audit-Daten verworfen; der Fehler wird als `Err_TargetGone` beziehungsweise `Err_AlreadyReversed` klassifiziert statt als unklassifizierte Ausführungsstörung.
+- Ein vorübergehender Datenbank-Schreibkonflikt ist von diesen Endlagen getrennt: Nach dem vollständigen Rollback werden gestufte Audit-Daten verworfen und die Ausführung als `Err_ConcurrencyConflict` mit expliziter Wiederholbarkeit klassifiziert. Der Agent darf denselben fachlichen Auftrag später erneut ausführen beziehungsweise einreichen, ohne einen Teilstorno anzunehmen.
 - `fm_posting_reversal_check` bleibt ein reiner Lesewerkzeugvertrag: Er gibt `found`, `canReverse`, menschenlesbare `errors` und die sichtbaren Gruppenmitglieder zurück; fehlende und fremde Postings werden bewusst gemeinsam als `found: false` normalisiert. Die zusätzlichen `ErrorKinds` des internen DTO werden in dieser Werkzeugantwort derzeit nicht ausgegeben.
 
 **Umsetzung:** `FmPostingReverseHandler.ValidateRequestAsync`/`InvokeAsync`, `FmPostingReverseHandler.ThrowClassified`, `FmPostingReversalCheckHandler.InvokeAsync` und `PostingReversalService`; fachliche Details siehe [Konten und Buchungen — Business Rules](../konten-und-buchungen/business-rules.md).
+
+## Wiederholbare Ausführungsfehler sind additiv gekennzeichnet
+
+**Beschreibung:** Definierte Werkzeugfehler in der Genehmigungswarteschlange müssen ihre Wiederholbarkeit eindeutig von fachlichen Endlagen unterscheiden, ohne das bestehende Fehlerobjekt für alle Clients umzubrechen.
+
+**Bedingungen:**
+- Die Ausführung eines `AiActionRequest` endet mit einer `McpToolException`.
+- Die Fehlermeldung ist für den Client freigegeben und enthält keine internen Details.
+
+**Verhalten:**
+- Das Fehlerobjekt in `fm_task_status` liegt unter `untrusted_data.error` und enthält mindestens `code` und `message`.
+- Nur wenn das Werkzeug den Fehler ausdrücklich als vorübergehend deklariert, enthält es zusätzlich `retryable: true`. Für nicht wiederholbare Fehler wird kein `retryable`-Feld ausgegeben; das Fehlen des Feldes ist daher als nicht wiederholbar beziehungsweise nicht zugesichert wiederholbar zu lesen.
+- `Err_ConcurrencyConflict` ist die stabile Kennzeichnung eines vollständig zurückgerollten Schreibkonflikts. Er entsteht derzeit insbesondere bei konkurrierender Auszugsbuchung, Stornierung und Istmeldung eines Sparplans. `Err_AlreadyReversed`, `Err_ValidationFailed` und `Err_Mcp_InvalidState` bleiben davon getrennte fachliche Endlagen.
+- Direkte fachliche Werkzeugfehler (`isError: true` ohne Genehmigungswarteschlange) tragen den stabilen Code und die Meldung, aber derzeit kein zusätzliches strukturiertes `retryable`-Feld; das additive Flag ist ein Detail des Warteschlangen-Ausführungsergebnisses.
+
+**Umsetzung:** `AiActionExecutionEngine.FailAsync` und `FmTaskStatusTool`; die fachliche Klassifizierung liegt in den jeweiligen Werkzeug-Handlern.
 
 ## Token-Sicherheit
 
@@ -270,9 +287,25 @@
 - Fehler protokolliert → `hasPriceError: true`, `priceErrorSinceUtc` = Zeitstempel, `untrusted_data.priceErrorMessage` = Text; `hasPriceError` wird erst mit einem erfolgreichen Abruf zurückgesetzt, der letzte gespeicherte Kurs bleibt nutzbar.
 - Kein Fehler → alle drei Felder `false`/`null` (Explizit-`null`, kein Weglassen).
 - Ein leeres `prices`-Array ist kein Fehlersignal: mögliche Ursachen sind fehlender `alphaVantageCode`, Provider ohne Daten oder kein gespeicherter Kurs im Zeitraum.
-- Ein negatives `openQuantity` bedeutet Buchungsinkonsistenz (verkauft > gekauft), kein Short-Exposure.
+- `openQuantity` nutzt die kanonische stornoaufgelöste Positionsmenge: Vollständige Storno-Paare sind eliminiert, unvollständige oder widersprüchliche Reste bleiben wirksam, Käufe zählen mit gespeichertem Vorzeichen und Verkäufe betragsmäßig als Abgang. Negative Werte werden nicht geklemmt und bedeuten eine Buchungsinkonsistenz (verkauft > gekauft bzw. wirksame negative Storno-Reste), kein Short-Exposure; eine Phantomposition wird als `0` ausgewiesen.
 
 **Umsetzung:** `SecurityDto`-Felder `PriceErrorMessage`/`PriceErrorSinceUtc`, Mapping in `SecurityService.MapToDtoAsync`, Projektion in `FmSecuritiesAnalysisHandler` (Listen- und Einzelpfad teilen dieselbe Objektprojektion), Semantik im `FmSecuritiesAnalysisDescriptor.Description` dokumentiert.
+
+## Wertpapier-openQuantity nutzt die stornoaufgelöste Positionsbasis
+
+**Beschreibung:** `fm_securities_analysis` übernimmt `openQuantity` unverändert aus `SecurityDto` und damit aus demselben effektiven Transaktionspfad wie Wertpapier-API und Analyseberichte.
+
+**Bedingungen:**
+- Vollständige, isolierte und bidirektional verknüpfte Storno-Paare sind vor der Mengenberechnung eliminiert — auch anomale Paare.
+- Unvollständige, einseitige, mehrfach verknüpfte oder unverknüpfte negative Storno-Reste bleiben wirksam; es gibt kein Matching, Trimmen oder Ausschließen.
+- Käufe zählen mit gespeichertem Mengenvorzeichen, Verkäufe betragsmäßig als Abgang.
+
+**Verhalten:**
+- Negative Positionsmengen bleiben als Buchungsinkonsistenz sichtbar und werden nicht auf `0` geklemmt.
+- Bei einer Phantomposition (positive offene FIFO-Lots, aber null oder negative Nettomenge) wird `openQuantity` als `0` ausgewiesen.
+- Statistik, Marktwert und `valueEur` verwenden denselben Wert ohne eigene Neuberechnung.
+
+**Umsetzung:** `SecurityService` mit `IEffectiveSecurityTransactionService` und `SecurityValuationHelper.PositionQuantity`; Projektion in `FmSecuritiesAnalysisHandler`.
 
 ## Wertpapier-Statistik aggregiert serverseitig über die sichtbare Menge
 

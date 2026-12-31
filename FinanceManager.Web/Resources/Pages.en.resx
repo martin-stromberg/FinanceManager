@@ -183,6 +183,12 @@
   <data name="List_Result_NoItems" xml:space="preserve">
     <value>No items</value>
   </data>
+  <data name="List_LoadError" xml:space="preserve">
+    <value>The list could not be loaded.</value>
+  </data>
+  <data name="List_Retry" xml:space="preserve">
+    <value>Reload</value>
+  </data>
   <data name="List_SearchFrom" xml:space="preserve">
     <value>From</value>
   </data>
@@ -892,7 +898,7 @@
     <value>Sum of all dividend payments booked for held securities in the current calendar year, minus all taxes booked in the current calendar year (net). The same calculation is shown by the current year's row in the depot development.</value>
   </data>
   <data name="PortfolioReport_DataQuality_InfoOnly" xml:space="preserve">
-    <value>Reversed postings and their reversals cancel out and were not included in the calculation. Pair count – {0}. The postings themselves remain unchanged.</value>
+    <value>Complete reversal pairs were eliminated as a whole before the calculation. Pair count – {0}. The postings themselves remain unchanged.</value>
   </data>
   <data name="PortfolioReport_DataQuality_WarningTitle" xml:space="preserve">
     <value>Data inconsistencies found</value>
@@ -904,7 +910,19 @@
     <value>Kind</value>
   </data>
   <data name="PortfolioReport_DataQuality_Th_Count" xml:space="preserve">
-    <value>Posting count</value>
+    <value>Count</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Effect" xml:space="preserve">
+    <value>Effect</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Effect_RemainsEffective" xml:space="preserve">
+    <value>Remains effective</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Effect_NotEffective" xml:space="preserve">
+    <value>Not effective</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Effect_PositionRule" xml:space="preserve">
+    <value>Position rule</value>
   </data>
   <data name="PortfolioReport_DataQuality_Th_Period" xml:space="preserve">
     <value>Period</value>
@@ -945,38 +963,41 @@
   <data name="PortfolioReport_DataQuality_Explain_Title" xml:space="preserve">
     <value>What does this mean?</value>
   </data>
-  <data name="PortfolioReport_DataQuality_Explain_Excluded" xml:space="preserve">
-    <value>Postings from incomplete or contradictory reversals are not included in the calculation. If shares from an excluded purchase had already been sold, holdings, invested capital and realized gains may be too high.</value>
+  <data name="PortfolioReport_DataQuality_Explain_InconsistentRemainder" xml:space="preserve">
+    <value>Postings from incomplete or contradictory reversals remain effective in the calculation. Holdings, invested capital, deposits and gains can therefore differ from the intended economically corrected booking situation; please correct the links or amounts.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_EliminatedAnomalous" xml:space="preserve">
+    <value>Fully linked reversal pairs are eliminated even when amount, quantity or subtype do not match. The mismatch is shown as a data-quality finding; these pair postings do not remain effective.</value>
   </data>
   <data name="PortfolioReport_DataQuality_Explain_Unmatched" xml:space="preserve">
-    <value>For reversals without a matching purchase, the displayed holdings may be too high by the reversed quantity. If the link is missing, the related purchase is determined by quantity, amount and date. If this selects the wrong purchase, invested capital, net deposits, realized gains and past holdings may differ.</value>
+    <value>Reversals without a link are not matched or offset automatically. Negative reversal quantities keep their sign and can make holdings negative. Correct or link the postings to achieve the intended economic correction.</value>
   </data>
   <data name="PortfolioReport_DataQuality_Explain_Phantom" xml:space="preserve">
-    <value>Phantom position: No holdings remain by calculation, although some purchases are still open. Count and period refer to these open purchases. The security is not shown as a position or in invested capital; all postings that are not excluded still count towards returns, deposits, dividends and realized gains.</value>
-  </data>
-  <data name="PortfolioReport_DataQuality_TrimmedBuysHint" xml:space="preserve">
-    <value>Exception: In rare cases only part of a purchase is excluded; its remaining quantity then still counts.</value>
+    <value>Phantom position: No holdings remain by calculation, although some purchases are still open. Count and period refer to these open purchases. The security is not shown as a position or in invested capital; all effective postings still count towards returns, deposits, dividends and realized gains.</value>
   </data>
   <data name="PortfolioReport_DataQuality_Summary" xml:space="preserve">
-    <value>Some postings could not be matched unambiguously and are fully or partially excluded from the calculation. Figures may differ.</value>
+    <value>Some postings could not be matched unambiguously. They remain effective in the calculation; figures can therefore differ from the intended corrected booking situation.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SummaryInactiveOnly" xml:space="preserve">
+    <value>Some inconsistent postings were not included in the calculation. The table shows whether they were eliminated as an anomalous pair or made ineffective by the fee/tax group rule.</value>
   </data>
   <data name="PortfolioReport_DataQuality_SummaryPhantomOnly" xml:space="preserve">
     <value>For at least one security, no holdings remain by calculation even though some purchases are still open. It therefore does not appear as a position.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_CounterpartMissing" xml:space="preserve">
-    <value>This posting is missing its matching reversal or original posting.</value>
+    <value>This posting is missing its matching reversal or original posting; it remains effective.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_CounterpartNotLinkedBack" xml:space="preserve">
-    <value>Only one of the two postings references the other.</value>
+    <value>Only one of the two postings references the other; both postings remain effective.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_CounterpartMismatch" xml:space="preserve">
-    <value>The posting and its reversal do not match, e.g. in amount or quantity.</value>
+    <value>A fully linked pair has inconsistent values and is eliminated, or a linked cluster is ambiguous and remains effective; see the Effect column.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_UnlinkedReversal" xml:space="preserve">
-    <value>A reversal is not linked to any original posting.</value>
+    <value>A negative-quantity buy reversal is not linked to any original posting; it remains effective.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_GroupPartiallyReversed" xml:space="preserve">
-    <value>The fee or tax belongs to a buy, sell or dividend that was itself cancelled.</value>
+    <value>The fee or tax is not effective because every main posting of its group was eliminated through complete reversal pairs.</value>
   </data>
   <data name="PortfolioReport_Explain_RealizedGains_Title" xml:space="preserve">
     <value>How realized gains/losses are calculated</value>
@@ -1218,6 +1239,21 @@
   <data name="Ribbon_Book" xml:space="preserve">
     <value>Book</value>
   </data>
+  <data name="Ribbon_Book_InProgress" xml:space="preserve">
+    <value>Booking in progress</value>
+  </data>
+  <data name="Ribbon_Book_Tooltip_InProgress" xml:space="preserve">
+    <value>The booking is already in progress.</value>
+  </data>
+  <data name="Ribbon_Book_Tooltip_AlreadyProcessed" xml:space="preserve">
+    <value>The booking has already been processed.</value>
+  </data>
+  <data name="Ribbon_Book_Tooltip_SplitChild" xml:space="preserve">
+    <value>This statement is booked together with the assigned entry.</value>
+  </data>
+  <data name="Ribbon_Book_Tooltip_Announced" xml:space="preserve">
+    <value>Announced entries can only be booked after the bank has executed them.</value>
+  </data>
   <data name="Ribbon_Validate" xml:space="preserve">
     <value>Validate</value>
   </data>
@@ -1228,7 +1264,7 @@
     <value>Validation result</value>
   </data>
   <data name="Validation_Invalid" xml:space="preserve">
-    <value>General messages</value>
+    <value>Validation issues were found.</value>
   </data>
   <data name="MassBooking_Title" xml:space="preserve">
     <value>Mass booking — options</value>
@@ -1448,6 +1484,33 @@
   </data>
   <data name="Error_Unhandled" xml:space="preserve">
     <value>An unexpected error has occurred.</value>
+  </data>
+  <data name="Error_AccountNotFound" xml:space="preserve">
+    <value>The account was not found.</value>
+  </data>
+  <data name="Error_StatementDraftAccountRequired" xml:space="preserve">
+    <value>Please select a bank account from the search results. Free text is only accepted when it uniquely matches an account name or an IBAN.</value>
+  </data>
+  <data name="Error_StatementDraftCreateFailed" xml:space="preserve">
+    <value>The statement draft could not be created. Please try again.</value>
+  </data>
+  <data name="Error_StatementDraftUploadFailed" xml:space="preserve">
+    <value>The statement file could not be uploaded. Please check the file and try again.</value>
+  </data>
+  <data name="Error_StatementDraftAssignAccountFailed" xml:space="preserve">
+    <value>The bank account could not be assigned. The statement draft or the account may no longer be available.</value>
+  </data>
+  <data name="Error_StatementDraftSaveDescriptionFailed" xml:space="preserve">
+    <value>The description could not be saved. The statement draft may no longer be available.</value>
+  </data>
+  <data name="Error_StatementDraftNotFound" xml:space="preserve">
+    <value>The statement draft no longer exists.</value>
+  </data>
+  <data name="Error_StatementDraftEntryNotFound" xml:space="preserve">
+    <value>The entry no longer exists.</value>
+  </data>
+  <data name="Error_PostingNotFound" xml:space="preserve">
+    <value>The posting no longer exists.</value>
   </data>
   <data name="Error_Reload" xml:space="preserve">
     <value>Reload</value>
@@ -2007,9 +2070,6 @@
   <data name="Setup_Title" xml:space="preserve">
     <value>Setup</value>
   </data>
-  <data name="BK_Start" xml:space="preserve">
-    <value>Start Bookings</value>
-  </data>
   <data name="Validation_Proceed" xml:space="preserve">
     <value>Proceed</value>
   </data>
@@ -2317,7 +2377,10 @@
     <value>Expected</value>
   </data>
   <data name="Validation_Valid" xml:space="preserve">
-    <value>Alle entries are valid.</value>
+    <value>All entries are bookable.</value>
+  </data>
+  <data name="Validation_NoIssues" xml:space="preserve">
+    <value>No issues found.</value>
   </data>
   <data name="List_Th_BookingDate" xml:space="preserve">
     <value>Booking date</value>
@@ -2884,13 +2947,28 @@
     <value>Credit card statement drafts must be assigned as a split of a parent statement entry (the debiting giro line) and can never be booked standalone.</value>
   </data>
   <data name="Validation_SPLIT_CYCLE_DETECTED" xml:space="preserve">
-    <value>[Split] Cycles detected in split connections.</value>
+    <value>Cycles detected in split connections.</value>
   </data>
   <data name="Validation_SPLIT_DRAFT_HAS_ACCOUNT" xml:space="preserve">
     <value>The assigned statement must have no bank account or a credit card account. Remove the assignment or select a suitable statement.</value>
   </data>
   <data name="Validation_SPLIT_AMOUNT_MISMATCH" xml:space="preserve">
     <value>Sum of split does not match original amount.</value>
+  </data>
+  <data name="Validation_SplitPrefix" xml:space="preserve">
+    <value>Split</value>
+  </data>
+  <data name="Validation_BOOKING_SPLIT_CHILD_DIRECT" xml:space="preserve">
+    <value>This statement draft is booked together with the assigned entry and cannot be booked directly.</value>
+  </data>
+  <data name="Validation_SPLIT_CHILD_BOOKED_WITH_PARENT" xml:space="preserve">
+    <value>This statement draft is validated and booked together with the assigned entry.</value>
+  </data>
+  <data name="Validation_BOOKING_ENTRY_ANNOUNCED" xml:space="preserve">
+    <value>Announced entries can only be booked after the bank has executed them.</value>
+  </data>
+  <data name="Validation_DRAFT_NOT_FOUND" xml:space="preserve">
+    <value>The statement draft no longer exists.</value>
   </data>
   <data name="Validation_ENTRY_NO_CONTACT" xml:space="preserve">
     <value>No contact assigned.</value>
@@ -3050,9 +3128,6 @@
   </data>
   <data name="QuickEdit_Validation_RecipientTooLong" xml:space="preserve">
     <value>Recipient is too long</value>
-  </data>
-  <data name="BK_Progress" xml:space="preserve">
-    <value>Booking</value>
   </data>
   <data name="AccountsStatistics_Title" xml:space="preserve">
     <value>Bank account statistics</value>
@@ -3540,6 +3615,9 @@
   <data name="Err_Mcp_ApprovalRequired" xml:space="preserve"><value>This action requires your approval.</value></data>
   <data name="Err_TargetGone" xml:space="preserve"><value>The target of the action no longer exists.</value></data>
   <data name="Err_AlreadyReversed" xml:space="preserve"><value>The posting was already reversed.</value></data>
+  <data name="BOOKING_IN_PROGRESS" xml:space="preserve"><value>A booking operation is already in progress. Wait for it to finish, then retry if necessary.</value></data>
+  <data name="BOOKING_ALREADY_PROCESSED" xml:space="preserve"><value>The booking has already been processed and cannot be triggered again.</value></data>
+  <data name="Err_ConcurrencyConflict" xml:space="preserve"><value>The action conflicted with concurrent database work and can be retried.</value></data>
   <data name="Err_ValidationFailed" xml:space="preserve"><value>The business validation failed.</value></data>
   <data name="Err_RightsRevoked" xml:space="preserve"><value>The required right has since been revoked from the access.</value></data>
   <data name="Err_ExecutionTimeout" xml:space="preserve"><value>The execution exceeded the time limit.</value></data>
@@ -3555,6 +3633,8 @@
   <data name="LinkedAccounts_Remove_Button" xml:space="preserve"><value>Unlink</value></data>
   <data name="LinkedAccounts_Select_Placeholder" xml:space="preserve"><value>Select account...</value></data>
   <data name="LinkedAccounts_None_Available" xml:space="preserve"><value>No account available</value></data>
+  <data name="LinkedAccounts_LoadFailed" xml:space="preserve"><value>The linked accounts could not be loaded.</value></data>
+  <data name="LinkedAccounts_Retry_Button" xml:space="preserve"><value>Reload</value></data>
   <data name="Ribbon_SavingsPlan_ActualReport" xml:space="preserve"><value>Actual-balance report</value></data>
   <data name="ActualReport_Title" xml:space="preserve"><value>Actual-balance report</value></data>
   <data name="ActualReport_Description" xml:space="preserve"><value>Enter the real balance of this savings plan. The difference to the current amount is booked as a correction posting - no account movement is created.</value></data>
@@ -3562,11 +3642,16 @@
   <data name="ActualReport_Error_InvalidAmount" xml:space="preserve"><value>Please enter a valid amount.</value></data>
   <data name="ActualReport_Error_Failed" xml:space="preserve"><value>The actual-balance report could not be captured.</value></data>
   <data name="ActualReport_Error_Linked" xml:space="preserve"><value>Actual-balance reports are only available for plans without linked accounts.</value></data>
+  <data name="ActualReport_Disabled_NotSaved" xml:space="preserve"><value>The actual-balance report is available after saving the savings plan.</value></data>
   <data name="ActualReport_Disabled_Linked" xml:space="preserve"><value>Not available for plans with linked accounts - the account balance is the source of truth.</value></data>
+  <data name="ActualReport_Disabled_LinkStateUnavailable" xml:space="preserve"><value>The linked-account state could not be loaded. The actual-balance report is temporarily unavailable.</value></data>
+  <data name="Err_ActualReport_NotAllowed" xml:space="preserve"><value>Actual-balance reports are only allowed for savings plans without linked accounts.</value></data>
   <data name="List_Th_Postings_Marks" xml:space="preserve"><value>Marks</value></data>
   <data name="Posting_Flag_Informal" xml:space="preserve"><value>informal</value></data>
   <data name="Posting_Flag_ActualReport" xml:space="preserve"><value>actual report</value></data>
   <data name="Card_Caption_Posting_Informal" xml:space="preserve"><value>Informal</value></data>
+  <data name="Card_Caption_Posting_IsReversal" xml:space="preserve"><value>Reversal posting</value></data>
+  <data name="Card_Caption_Posting_IsReversed" xml:space="preserve"><value>Reversed</value></data>
   <data name="Card_Caption_Posting_SavingsPlanSubType" xml:space="preserve"><value>Plan posting type</value></data>
   <data name="EnumType_SavingsPlanPostingSubType_ActualReport" xml:space="preserve"><value>Actual report</value></data>
   <data name="Card_Caption_SavingsPlan_OwnAmount" xml:space="preserve"><value>Own share</value></data>
@@ -3686,5 +3771,422 @@
   </data>
   <data name="Validation_SPLIT_DRAFT_NOT_FOUND" xml:space="preserve">
     <value>The assigned statement is no longer available. Remove the assignment or select an available statement.</value>
+  </data>
+  <data name="Validation_EntrySpecificMessagesInList" xml:space="preserve">
+    <value>The validation hints are shown at the marked entries in the list.</value>
+  </data>
+  <data name="Validation_Severity_Information" xml:space="preserve">
+    <value>Information</value>
+  </data>
+  <data name="StatementDraftStatus_Draft" xml:space="preserve">
+    <value>Draft</value>
+  </data>
+  <data name="StatementDraftStatus_Committed" xml:space="preserve">
+    <value>Committed</value>
+  </data>
+  <data name="StatementDraftStatus_Expired" xml:space="preserve">
+    <value>Expired</value>
+  </data>
+  <data name="Err_Link_Duplicate" xml:space="preserve">
+    <value>This account is already linked to the savings plan.</value>
+  </data>
+  <data name="Err_Invalid_accountId" xml:space="preserve">
+    <value>The selected account no longer exists or cannot be linked.</value>
+  </data>
+  <data name="Err_Invalid_id" xml:space="preserve">
+    <value>The savings plan no longer exists.</value>
+  </data>
+  <data name="Err_Invalid_savingsPlanId" xml:space="preserve">
+    <value>The savings plan no longer exists.</value>
+  </data>
+  <data name="Err_Link_NotFound" xml:space="preserve">
+    <value>The link no longer exists.</value>
+  </data>
+  <data name="Err_Invalid_File" xml:space="preserve">
+    <value>A non-empty file is required.</value>
+  </data>
+  <data name="Err_RequestEntityTooLarge" xml:space="preserve">
+    <value>The selected file is too large.</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="General_Title_AccountReconciliation" xml:space="preserve">
+    <value>Reconciliation protocol</value>
+  </data>
+  <data name="General_Title_AccountReconciliationDetails" xml:space="preserve">
+    <value>Reconciliation period values</value>
+  </data>
+  <data name="Ribbon_AccountReconciliationProtocol" xml:space="preserve">
+    <value>Reconciliation protocol</value>
+  </data>
+  <data name="Bgt_Type_AccountReconciliation" xml:space="preserve">
+    <value>Account reconciliation</value>
+  </data>
+  <data name="List_Th_Reconciliation_Account" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="List_Th_Reconciliation_Source" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="List_Th_Reconciliation_PreviousBalance" xml:space="preserve">
+    <value>Previous balance</value>
+  </data>
+  <data name="List_Th_Reconciliation_NewBalance" xml:space="preserve">
+    <value>New balance</value>
+  </data>
+  <data name="List_Th_Reconciliation_Difference" xml:space="preserve">
+    <value>Difference</value>
+  </data>
+  <data name="List_Th_Reconciliation_WrongAggregates" xml:space="preserve">
+    <value>Wrong</value>
+  </data>
+  <data name="List_Th_Reconciliation_MissingAggregates" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="List_Th_Reconciliation_SurplusAggregates" xml:space="preserve">
+    <value>Surplus</value>
+  </data>
+  <data name="List_Th_Reconciliation_UnreadableAggregates" xml:space="preserve">
+    <value>Unreadable</value>
+  </data>
+  <data name="List_Th_Reconciliation_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="List_Th_Reconciliation_CapturedUtc" xml:space="preserve">
+    <value>Captured at</value>
+  </data>
+  <data name="List_Th_Reconciliation_DateKind" xml:space="preserve">
+    <value>Date kind</value>
+  </data>
+  <data name="List_Th_Reconciliation_Period" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="List_Th_Reconciliation_PeriodStart" xml:space="preserve">
+    <value>Period start</value>
+  </data>
+  <data name="List_Th_Reconciliation_Kind" xml:space="preserve">
+    <value>Deviation</value>
+  </data>
+  <data name="List_Th_Reconciliation_PreviousAmount" xml:space="preserve">
+    <value>Previous value</value>
+  </data>
+  <data name="List_Th_Reconciliation_NewAmount" xml:space="preserve">
+    <value>New value</value>
+  </data>
+  <data name="Reconciliation_Value_Unreadable" xml:space="preserve">
+    <value>unreadable</value>
+  </data>
+  <data name="Reconciliation_Value_UnreadableWithRaw" xml:space="preserve">
+    <value>unreadable (stored value: {0})</value>
+  </data>
+  <data name="Reconciliation_Value_NotComputable" xml:space="preserve">
+    <value>not reconcilable</value>
+  </data>
+  <data name="Reconciliation_UnnamedAccount" xml:space="preserve">
+    <value>Unnamed account</value>
+  </data>
+  <data name="Reconciliation_Aggregates_Empty" xml:space="preserve">
+    <value>No period values corrected</value>
+  </data>
+  <data name="Reconciliation_Entry_NotFound" xml:space="preserve">
+    <value>The protocol entry was not found.</value>
+  </data>
+  <data name="Reconciliation_Summary_Title" xml:space="preserve">
+    <value>Reconciliation summary</value>
+  </data>
+  <data name="Reconciliation_Summary_NoRun" xml:space="preserve">
+    <value>No reconciliation was required for this user.</value>
+  </data>
+  <data name="Reconciliation_Summary_Status" xml:space="preserve">
+    <value>Run status</value>
+  </data>
+  <data name="Reconciliation_Summary_AccountCount" xml:space="preserve">
+    <value>Accounts checked</value>
+  </data>
+  <data name="Reconciliation_Summary_BalanceDeviationCount" xml:space="preserve">
+    <value>Corrected balances</value>
+  </data>
+  <data name="Reconciliation_Summary_AggregateDeviationCount" xml:space="preserve">
+    <value>Corrected period values</value>
+  </data>
+  <data name="Reconciliation_Summary_UnresolvedAccountCount" xml:space="preserve">
+    <value>Accounts not reconcilable</value>
+  </data>
+  <data name="Reconciliation_Summary_StartedUtc" xml:space="preserve">
+    <value>Started</value>
+  </data>
+  <data name="Reconciliation_Summary_FinishedUtc" xml:space="preserve">
+    <value>Finished</value>
+  </data>
+  <data name="Reconciliation_Summary_CaptureTimeHint" xml:space="preserve">
+    <value>The displayed original and target values apply at the time of capture. Later postings do not change this protocol.</value>
+  </data>
+  <data name="Reconciliation_Summary_NoAccounts" xml:space="preserve">
+    <value>The run did not include any accounts.</value>
+  </data>
+  <data name="Reconciliation_Summary_LastError" xml:space="preserve">
+    <value>The reconciliation ended early because of a technical error. Accounts already corrected stay corrected; the remaining accounts continue on the next application start. If the error persists, contact support and quote the error code {0}.</value>
+  </data>
+  <data name="Reconciliation_Summary_UnresolvedAccounts" xml:space="preserve">
+    <value>Accounts that could not be reconciled</value>
+  </data>
+  <data name="Reconciliation_Summary_UnresolvedMore" xml:space="preserve">
+    <value>Further unreconciled accounts are not loaded in the list yet: {0}.</value>
+  </data>
+  <data name="Reconciliation_Summary_UnresolvedNotLoaded" xml:space="preserve">
+    <value>Accounts that could not be reconciled: {0}. Load the complete list to see their names.</value>
+  </data>
+  <data name="Reconciliation_Summary_InterruptedRestore" xml:space="preserve">
+    <value>Warning: At least one account originates from a restore that was interrupted and may be incomplete. Review your accounts and repeat the restore of your backup file in the settings, section “Backup”.</value>
+  </data>
+  <data name="Reconciliation_Start" xml:space="preserve">
+    <value>Account reconciliation is starting</value>
+  </data>
+  <data name="Reconciliation_Progress" xml:space="preserve">
+    <value>Account reconciliation: processing progress {0} of {1}.</value>
+  </data>
+  <data name="Reconciliation_Failed" xml:space="preserve">
+    <value>Account reconciliation failed</value>
+  </data>
+  <data name="Reconciliation_Done" xml:space="preserve">
+    <value>Account reconciliation completed</value>
+  </data>
+  <data name="Reconciliation_Canceled" xml:space="preserve">
+    <value>Account reconciliation canceled</value>
+  </data>
+  <data name="Reconciliation_Completed_Title" xml:space="preserve">
+    <value>Account reconciliation completed</value>
+  </data>
+  <data name="Reconciliation_Completed_NoDeviations" xml:space="preserve">
+    <value>The one-time account reconciliation has completed. Accounts checked: {0}. No deviations were found.</value>
+  </data>
+  <data name="Reconciliation_Completed_Message" xml:space="preserve">
+    <value>The one-time account reconciliation has completed. Accounts checked: {0}. Corrected balances: {1}. Corrected period values: {2}.</value>
+  </data>
+  <data name="Reconciliation_UnresolvedPart" xml:space="preserve">
+    <value>Accounts that could not be reconciled: {0}. These accounts were not changed; the cause and the next step are explained in the reconciliation protocol.</value>
+  </data>
+  <data name="Reconciliation_InterruptedRestorePart" xml:space="preserve">
+    <value>Warning: A restore was previously interrupted and may be incomplete. Review your accounts and repeat the restore in the settings, section “Backup”.</value>
+  </data>
+  <data name="Reconciliation_Failed_Title" xml:space="preserve">
+    <value>Account reconciliation failed</value>
+  </data>
+  <data name="Reconciliation_Failed_Message" xml:space="preserve">
+    <value>The one-time account reconciliation failed and will continue on the next application start. Accounts already protocolled are not processed again.</value>
+  </data>
+  <data name="Reconciliation_Failed_UnresolvedPart" xml:space="preserve">
+    <value>Accounts that could not be reconciled: {0}. These accounts were not changed.</value>
+  </data>
+  <data name="Reconciliation_Failed_BackupHint" xml:space="preserve">
+    <value>Way out: restore a backup file from before this error. The restore replaces the unreadable stored values, and the reconciliation runs again afterwards. You can find the restore in the settings, section “Backup”.</value>
+  </data>
+  <data name="Reconciliation_Interrupted_Title" xml:space="preserve">
+    <value>Account reconciliation interrupted</value>
+  </data>
+  <data name="Reconciliation_Interrupted_Message" xml:space="preserve">
+    <value>The one-time account reconciliation was interrupted and will continue on the next application start.</value>
+  </data>
+  <data name="AccountIntegrity_Finding_Title" xml:space="preserve">
+    <value>Account integrity deviation: {0}</value>
+  </data>
+  <data name="AccountIntegrity_Finding_Message" xml:space="preserve">
+    <value>The stored balance of account {0} differs by {1} from the sum of the postings of this account. Additionally diverging period values: {2}. No data was changed. Open the account to review the finding and check the postings.</value>
+  </data>
+  <data name="AccountIntegrity_Finding_UnreadableMessage" xml:space="preserve">
+    <value>At least one stored value of account {0} could not be read as a number, so the posting sum cannot be compared reliably. Diverging period values: {1}. No data was changed. Open the account to review the finding.</value>
+  </data>
+  <data name="AccountIntegrityMonitor_Stalled_Title" xml:space="preserve">
+    <value>Integrity monitor disrupted</value>
+  </data>
+  <data name="AccountIntegrityMonitor_Stalled_Message" xml:space="preserve">
+    <value>The integrity monitor has not completed a successful check since {0}. Please check the application operation.</value>
+  </data>
+  <data name="EnumType_AccountReconciliationStatus_Pending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="EnumType_AccountReconciliationStatus_Running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="EnumType_AccountReconciliationStatus_Completed" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="EnumType_AccountReconciliationStatus_Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="EnumType_AccountReconciliationEntryStatus_Captured" xml:space="preserve">
+    <value>Captured</value>
+  </data>
+  <data name="EnumType_AccountReconciliationEntryStatus_Completed" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="EnumType_AccountReconciliationEntryStatus_AccountRemoved" xml:space="preserve">
+    <value>Account removed</value>
+  </data>
+  <data name="EnumType_AccountReconciliationBaselineSource_Existing" xml:space="preserve">
+    <value>Existing</value>
+  </data>
+  <data name="EnumType_AccountReconciliationBaselineSource_Restored" xml:space="preserve">
+    <value>Restored</value>
+  </data>
+  <data name="EnumType_AccountReconciliationBaselineSource_InterruptedRestore" xml:space="preserve">
+    <value>Interrupted restore</value>
+  </data>
+  <data name="EnumType_AggregateDeviationKind_WrongAmount" xml:space="preserve">
+    <value>Wrong amount</value>
+  </data>
+  <data name="EnumType_AggregateDeviationKind_Missing" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="EnumType_AggregateDeviationKind_Surplus" xml:space="preserve">
+    <value>Surplus</value>
+  </data>
+  <data name="EnumType_AggregateDeviationKind_Unreadable" xml:space="preserve">
+    <value>Unreadable</value>
+  </data>
+  <data name="EnumType_AggregateDateKind_Booking" xml:space="preserve">
+    <value>Booking date</value>
+  </data>
+  <data name="EnumType_AggregateDateKind_Valuta" xml:space="preserve">
+    <value>Value date</value>
+  </data>
+  <data name="EnumType_AggregatePeriod_Month" xml:space="preserve">
+    <value>Month</value>
+  </data>
+  <data name="EnumType_AggregatePeriod_Quarter" xml:space="preserve">
+    <value>Quarter</value>
+  </data>
+  <data name="EnumType_AggregatePeriod_HalfYear" xml:space="preserve">
+    <value>Half year</value>
+  </data>
+  <data name="EnumType_AggregatePeriod_Year" xml:space="preserve">
+    <value>Year</value>
+  </data>
+  <data name="Reconciliation_EntryContext_Title" xml:space="preserve">
+    <value>Reconciliation of account</value>
+  </data>
+  <data name="Reconciliation_EntryContext_Intro" xml:space="preserve">
+    <value>The table lists the period values of this account that were corrected during the reconciliation. They evidence which precomputed values deviated from the postings and were set to the computed target value. Without entries all period values were already correct.</value>
+  </data>
+  <data name="Reconciliation_Explanation_Unreadable" xml:space="preserve">
+    <value>“Unreadable” means: a value stored in the database could not be read as a number. The original database content is shown in parentheses as evidence. Affected accounts were not changed and no data was lost. Back up your data and contact support with this protocol.</value>
+  </data>
+  <data name="Reconciliation_Explanation_NotComputable" xml:space="preserve">
+    <value>“Not reconcilable” means: the target value of this account could not be computed because at least one stored value is unreadable. The account was not changed. An automatic retry cannot repair the account while the stored values remain unreadable. Back up your data and contact support with this protocol.</value>
+  </data>
+  <data name="AccountIntegrity_Hint_Title" xml:space="preserve">
+    <value>Integrity notice for this account</value>
+  </data>
+  <data name="AccountIntegrity_Hint_Message" xml:space="preserve">
+    <value>The stored balance differs from the sum of the postings of this account, or individual precomputed period values deviate from the postings. This is an early warning: no data was changed and nothing is corrected automatically. Review the postings of the account. If the deviation persists without an identifiable cause, back up your data and contact support.</value>
+  </data>
+  <data name="AccountIntegrity_Hint_OpenPostings" xml:space="preserve">
+    <value>Review the postings of the account</value>
+  </data>
+  <data name="Err_Backup_RestoreAbortedBeforeChanges" xml:space="preserve">
+    <value>The restore was aborted before any financial or derived evaluation data was changed because concurrent write operations prevented the complete evidence of the initial values. At most internal reconciliation evidence entries were added. Please start the restore again once the concurrent operations have finished.</value>
+  </data>
+  <data name="Err_Backup_RestoreInterruptedAfterImport" xml:space="preserve">
+    <value>The restore was interrupted before the final rebuild of the derived data because concurrent write operations prevented the complete evidence of the initial values. The backup data already applied remains in place; the derived aggregate data has not been built yet. The open account reconciliation continues automatically. Please start the restore again once no concurrent write operations are running.</value>
+  </data>
+  <data name="Err_Rebuild_AbortedBeforeChanges" xml:space="preserve">
+    <value>The rebuild of the aggregate data was aborted before any financial or derived evaluation data was changed because concurrent write operations prevented the complete evidence of the initial values. At most internal reconciliation evidence entries were added. Please start the rebuild again once the concurrent operations have finished.</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Title" xml:space="preserve">
+    <value>FX valuation quality</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_IncompleteTitle" xml:space="preserve">
+    <value>FX valuation incomplete</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_CompleteSummary" xml:space="preserve">
+    <value>All positions were valued with usable FX rates. Fallback or manual rates used are disclosed below.</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_IncompleteSummary" xml:space="preserve">
+    <value>{0} position(s) were excluded. At least one required FX rate is missing; affected positions and rate usages are marked below.</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_PositionDetails" xml:space="preserve">
+    <value>Position valuation details</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_RateUsageDetails" xml:space="preserve">
+    <value>FX rates used</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Security" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Currency" xml:space="preserve">
+    <value>Currency</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_PriceDate" xml:space="preserve">
+    <value>Price date</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_NativeValue" xml:space="preserve">
+    <value>Value (native)</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_FxRate" xml:space="preserve">
+    <value>FX rate</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_EurValue" xml:space="preserve">
+    <value>Value (EUR)</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_RequestedDate" xml:space="preserve">
+    <value>Valuation date</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_RateDate" xml:space="preserve">
+    <value>Rate date</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Source" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Staleness" xml:space="preserve">
+    <value>Age (days)</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Status_Missing" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Status_Manual" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Status_Fallback" xml:space="preserve">
+    <value>Fallback rate</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Status_Exact" xml:space="preserve">
+    <value>On-date</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_MoreUsages" xml:space="preserve">
+    <value>{0} additional usages are not displayed</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Title" xml:space="preserve">
+    <value>Manual FX rates</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Help" xml:space="preserve">
+    <value>Rates are entered as foreign currency units per 1 EUR. An existing entry for the same currency and date is corrected. Manual rates are only used when no objective reference rate is available.</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Currency" xml:space="preserve">
+    <value>Currency</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_RatePerEur" xml:space="preserve">
+    <value>Rate per 1 EUR</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Save" xml:space="preserve">
+    <value>Save rate</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Empty" xml:space="preserve">
+    <value>No manual rates available.</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Modified" xml:space="preserve">
+    <value>Modified</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_InvalidInput" xml:space="preserve">
+    <value>Enter a valid non-EUR currency, a date not in the future and a positive rate.</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_SaveFailed" xml:space="preserve">
+    <value>The manual FX rate could not be saved.</value>
   </data>
 </root>

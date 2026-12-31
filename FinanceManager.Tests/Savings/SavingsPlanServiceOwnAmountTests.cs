@@ -2,6 +2,7 @@ using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Postings;
 using FinanceManager.Domain.Savings;
 using FinanceManager.Infrastructure;
+using FinanceManager.Infrastructure.Aggregates;
 using FinanceManager.Infrastructure.Savings;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,7 @@ public sealed class SavingsPlanServiceOwnAmountTests
         var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options;
         var db = new AppDbContext(options);
         db.Database.EnsureCreated();
-        return (new SavingsPlanService(db), db, conn);
+        return (new SavingsPlanService(db, new PostingAggregateService(db)), db, conn);
     }
 
     /// <summary>Linked plan: CurrentAmount follows the account balances and OwnAmount exposes the plan posting sum.</summary>

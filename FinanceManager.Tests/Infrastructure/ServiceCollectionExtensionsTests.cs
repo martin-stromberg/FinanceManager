@@ -1,5 +1,6 @@
 using FinanceManager.Application.Attachments;
 using FinanceManager.Application.Notifications;
+using FinanceManager.Application.Portfolio;
 using FinanceManager.Application.Securities;
 using FinanceManager.Application.Securities.GoldenCross;
 using FinanceManager.Application.Securities.TrendReversal;
@@ -28,6 +29,7 @@ public sealed class ServiceCollectionExtensionsTests
         services.AddLogging();
         // Ports whose implementations are provided by the web host layer.
         services.AddSingleton(Mock.Of<IPriceProvider>());
+        services.AddSingleton(Mock.Of<IFxRateProvider>());
         services.AddSingleton(Mock.Of<INotificationWriter>());
         services.AddSingleton(Mock.Of<IGoldenCrossLocalizer>());
         services.AddSingleton(Mock.Of<ITrendReversalLocalizer>());
@@ -42,6 +44,8 @@ public sealed class ServiceCollectionExtensionsTests
         Assert.NotNull(scopedProvider.GetService<ISecurityPriceUpdateService>());
         Assert.NotNull(scopedProvider.GetService<ISecurityPriceStoreAndEvaluateService>());
         Assert.NotNull(scopedProvider.GetService<IDbContextFactory<AppDbContext>>());
+        Assert.NotNull(scopedProvider.GetService<IManualCurrencyExchangeRateService>());
+        Assert.NotNull(scopedProvider.GetService<IPortfolioAnalysisReportService>());
 
         var importServices = scopedProvider.GetServices<ISecurityPriceImportService>().ToList();
         Assert.Contains(importServices, service => service is IngSecurityPriceImportService);

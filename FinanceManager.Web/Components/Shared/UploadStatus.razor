@@ -57,6 +57,10 @@
 {
     <div class="error upload-status-alert">@Error</div>
 }
+else if (ViewModel != null && !string.IsNullOrWhiteSpace(ViewModel.UploadError))
+{
+    <div class="error upload-status-alert">@ViewModel.UploadError</div>
+}
 else if (ViewModel != null && !string.IsNullOrWhiteSpace(ViewModel.LastError))
 {
     <div class="error upload-status-alert">@ViewModel.LastError</div>

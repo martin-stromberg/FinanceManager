@@ -16,6 +16,41 @@
 
 **Umsetzung:** `StatementDraftService.ValidateAsync` und `StatementDraftService.BookAsync`.
 
+## Verbuchung ist gegen Mehrfachausführung und Teilzustände gesichert
+
+**Beschreibung:** Die Verbuchung eines Entwurfs oder einer einzelnen Entwurfszeile muss gegen gleichzeitige Wiederholung abgesichert sein und darf Buchungsbestand, Kontosalden und Auswertungsaggregate niemals getrennt voneinander dauerhaft ändern.
+
+**Bedingungen:**
+- Pro Benutzer und Entwurf wird vor der eigentlichen Ausführung eine serverseitige Buchungssperre beansprucht. Eine Sperre gehört genau einem Lauf und wird nach dessen Ende wieder freigegeben.
+- Bei relationalen Datenbanken laufen die fachliche Ausführung, die Kontosaldofortschreibung, die Aggregatfortschreibung und gegebenenfalls die Ersetzung vorläufiger Buchungen in derselben Datenbanktransaktion.
+
+**Verhalten:**
+- Bereits erfolgreich verarbeitete Entwurfszeilen werden nicht erneut gebucht. Ein erneuter expliziter Versuch endet nicht wiederholbar mit `BOOKING_ALREADY_PROCESSED`.
+- Kann die Buchungssperre oder eine benötigte Datenbankressource nicht rechtzeitig beansprucht werden, endet der neue Versuch wiederholbar mit `BOOKING_IN_PROGRESS`, ohne eine zusätzliche Teilbuchung auszuführen.
+- Nach einem Fehler vor dem endgültigen Speichern wird die Transaktion vollständig zurückgerollt; nach dem Speichern wird auch ein nachträglicher Fehler nicht als erfolgreiche Buchung ausgegeben. Dadurch ist für den Aufrufer entweder der vollständig fortgeschriebene oder der vollständig unveränderte Zustand maßgeblich.
+- Vorgemerkte (`IsAnnounced`) und bereits gebuchte Zeilen sind keine Buchungsziele. Bei der Buchung des gesamten Entwurfs werden sie ausgelassen; eine explizit angeforderte angekündigte Zeile wird mit `BOOKING_ENTRY_ANNOUNCED` abgelehnt, eine explizit angeforderte bereits gebuchte Zeile mit `BOOKING_ALREADY_PROCESSED`.
+- Ein als Aufteilung zugeordneter Kind-Entwurf ist weder als Ganzes noch zeilenweise direkt buchbar (`BOOKING_SPLIT_CHILD_DIRECT`); die Buchung erfolgt ausschließlich über die zugeordnete Eltern-Zeile.
+
+**Umsetzung:** `StatementDraftService.BookAsync` mit Buchungssperre, Transaktionsklammer, Fehlererkennung und zentraler Fortschreibung der Kontosalden beziehungsweise Aggregate; die fachlichen Sperren liegen in `BookCoreAsync`.
+
+## Ersetzung vorläufiger Buchungen ist atomar und genau einmal wirksam
+
+**Beschreibung:** Beim Buchen eines echten, nicht vorläufigen Kontoauszugs werden die noch offenen vorläufigen Buchungen desselben Kontos automatisch neutralisiert. Diese Ersetzung ist Teil der Buchungstransaktion und darf weder doppelt noch teilweise wirken.
+
+**Bedingungen:**
+- Die Ersetzung läuft nur für ein vorhandenes Buchungskonto und nur, wenn der zu buchende Entwurf selbst nicht als vorläufig markiert ist.
+- Ausgangspunkt sind alle nicht stornierten vorläufigen Bankpostings des Kontos; anschließend werden alle nicht stornierten Postings ihrer Buchungsgruppen einbezogen, damit auch Kontakt-, Sparplan- und Wertpapierposten derselben vorläufigen Vorgänge nachvollziehbar abgeschlossen werden.
+- Bei relationalen Datenbanken läuft die Ersetzung in derselben Transaktion wie die eigentliche Kontoauszugsbuchung.
+
+**Verhalten:**
+- Je Originalposten entsteht ein Marker mit denselben fachlichen Referenzen, `REVERSAL:`-Betreff, Betrag `0` und leerer Menge. Der Originalposten behält seinen früheren Betrag in `OriginalAmount`, wird selbst auf Betrag `0` gesetzt und bidirektional mit dem Marker verknüpft.
+- Bei relationalen Datenbanken wird jeder Originalposten in deterministischer ID-Reihenfolge durch ein guardiertes `ExecuteUpdateAsync` mit `ReversedByPostingId == null` beansprucht. Aktualisiert das Update nicht genau eine Zeile, hat ein konkurrierender Buchungslauf gewonnen; die eigene Transaktion wird vollständig zurückgerollt und der Aufruf als wiederholbares `BOOKING_IN_PROGRESS` gemeldet. SQLite-Lock-Contention während dieses Claims erhält dieselbe wiederholbare Klassifikation.
+- Der frühere Betrag wird genau einmal mit negativem Vorzeichen in den Aggregaten korrigiert. Für Bankpostings wird zusätzlich genau dieser negative Betrag auf den Kontosaldo angewendet; mehrere Deltas desselben Kontos werden zunächst netto zusammengefasst und je Konto nur einmal angewendet.
+- Betroffene Wertpapier-Ids werden für die Cache-Invalidierung nach erfolgreichem Commit gesammelt, damit Auswertungen nicht veraltet bleiben, wenn der echte Auszug dasselbe Wertpapier nicht erneut enthält.
+- Ein Fehler vor dem Commit verwirft neue Buchungen, Ersetzungsmarker, Betragskorrekturen, Salden und Aggregate gemeinsam. Es kann daher weder ein dauerhaft neutralisierter vorläufiger Posten ohne echte Buchung noch eine echte Buchung mit doppelt fortgeschriebenem vorläufigem Betrag entstehen.
+
+**Umsetzung:** `StatementDraftService.ReversePreliminaryPostingsAsync` und `ClaimPreliminaryPostingForReplacementAsync` für Auswahl, Marker und atomaren Claim; `IPostingAggregateService.ApplyAmountDeltaAsync` für negative Aggregatdeltas; `AccountBalanceDeltaApplier.ApplyAsync` für nettierte, genau-einmalige Saldenmutationen innerhalb der bestehenden Transaktion.
+
 ## Klassifikation kann nachbearbeitet werden
 
 **Beschreibung:** Automatische Zuordnungen sind nur Vorschläge und können manuell geändert werden.

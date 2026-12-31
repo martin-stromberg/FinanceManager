@@ -45,7 +45,13 @@ namespace FinanceManager.Web.ViewModels.Common
         /// <summary>
         /// Render the embedded panel after the main list content area.
         /// </summary>
-        AfterList
+        AfterList,
+
+        /// <summary>
+        /// Render the embedded panel before the main list content area, for example a context
+        /// header that explains the account or run the list entries belong to.
+        /// </summary>
+        BeforeList
     }
 
     /// <summary>
@@ -546,12 +552,10 @@ namespace FinanceManager.Web.ViewModels.Common
                 }
             }
 
-            var results = await api.GetAccountsAsync(skip, take, bankContactId, q: null, CancellationToken.None);
-            var filtered = results
-                .Where(a => string.IsNullOrWhiteSpace(q) || (a.Name?.Contains(q, StringComparison.OrdinalIgnoreCase) == true) || (a.Iban?.Contains(q, StringComparison.OrdinalIgnoreCase) == true))
+            var results = await api.GetAccountsAsync(skip, take, bankContactId, q: q, CancellationToken.None);
+            return results
                 .Select(a => new LookupItem(a.Id, string.IsNullOrWhiteSpace(a.Iban) ? a.Name : $"{a.Name} ({a.Iban})"))
                 .ToList();
-            return filtered;
         }
 
         private async Task<IReadOnlyList<LookupItem>> QueryBudgetCategoryLookupAsync(CardField field, string? q, int skip, int take)

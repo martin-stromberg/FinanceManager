@@ -51,8 +51,9 @@ public sealed class SecurityPricesListViewModel : BaseListViewModel<SecurityPric
     /// and applying an optional client-side date range filter via <see cref="ApplyRangeFilter(IReadOnlyList{SecurityPriceDto})"/>.
     /// </summary>
     /// <param name="resetPaging">When true the paging state is reset and previously loaded items are cleared.</param>
+    /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
     /// <returns>A task that completes when the page has been loaded.</returns>
-    protected override async Task LoadPageAsync(bool resetPaging)
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
         if (!CheckAuthentication()) return;
         if (resetPaging)
@@ -68,6 +69,11 @@ public sealed class SecurityPricesListViewModel : BaseListViewModel<SecurityPric
         {
             var skip = _rawFetchedCount;
             var chunk = await _api.Securities_GetPricesAsync(SecurityId, skip, PageSize, CancellationToken.None) ?? Array.Empty<SecurityPriceDto>();
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             _rawFetchedCount += chunk.Count;
 
             // Apply optional range filter (client-side because API currently does not expose from/to)
@@ -77,10 +83,16 @@ public sealed class SecurityPricesListViewModel : BaseListViewModel<SecurityPric
             // If server returned less than page size, there are no further pages
             CanLoadMore = chunk.Count >= PageSize;
         }
-        catch
+        catch (Exception ex)
         {
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             // On error stop loading
             CanLoadMore = false;
+            SetError(_api.LastErrorCode ?? "Error_Unhandled", _api.LastError ?? ex.Message);
         }
     }
 

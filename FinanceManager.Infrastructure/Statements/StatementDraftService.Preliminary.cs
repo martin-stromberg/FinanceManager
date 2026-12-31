@@ -1,5 +1,7 @@
 using FinanceManager.Domain.Postings;
 using FinanceManager.Domain.Statements;
+using FinanceManager.Infrastructure.Accounts;
+using FinanceManager.Infrastructure.Common;
 using FinanceManager.Shared.Dtos.Statements;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
@@ -8,6 +10,19 @@ namespace FinanceManager.Infrastructure.Statements;
 
 public sealed partial class StatementDraftService
 {
+    private sealed record PreliminaryReversalPair(Posting Original, Posting Reversal, decimal OriginalAmount);
+
+    private sealed class PreliminaryPostingClaimLostException : InvalidOperationException
+    {
+        public PreliminaryPostingClaimLostException(Guid postingId, Exception? innerException = null)
+            : base($"The preliminary posting {postingId} was already claimed by a concurrent booking.", innerException)
+        {
+            PostingId = postingId;
+        }
+
+        public Guid PostingId { get; }
+    }
+
     /// <summary>
     /// Creates a new preliminary (provisional) statement draft for the specified account.
     /// </summary>
@@ -83,34 +98,92 @@ public sealed partial class StatementDraftService
             securityIdsToInvalidate.Add(preliminarySecurityPosting.SecurityId!.Value);
         }
 
-        foreach (var original in allGroupPostings)
+        var reversalPairs = allGroupPostings
+            .OrderBy(p => p.Id)
+            .Select(CreatePreliminaryReversalPair)
+            .ToList();
+        foreach (var pair in reversalPairs)
         {
-            var newGroupId = Guid.NewGuid();
-            var reversal = new Posting(
-                sourceId: Guid.NewGuid(),
-                kind: original.Kind,
-                accountId: original.AccountId,
-                contactId: original.ContactId,
-                savingsPlanId: original.SavingsPlanId,
-                securityId: original.SecurityId,
-                bookingDate: original.BookingDate,
-                valutaDate: original.ValutaDate,
-                amount: 0m,
-                subject: original.Subject != null ? $"REVERSAL: {original.Subject}" : "REVERSAL",
-                recipientName: original.RecipientName,
-                description: original.Description,
-                securitySubType: original.SecuritySubType,
-                quantity: null)
-                .SetGroup(newGroupId)
-                .SetIsPreliminary(false);
+            _db.Postings.Add(pair.Reversal);
+        }
 
-            _db.Postings.Add(reversal);
-            original.ZeroAmount();
-            original.SetReversedBy(reversal, ownerUserId);
-            reversal.SetReversalFor(original);
+        foreach (var pair in reversalPairs)
+        {
+            await ClaimPreliminaryPostingForReplacementAsync(pair, ownerUserId, ct);
+        }
 
-            await _aggregateService.UpsertForPostingAsync(reversal, ct);
-            await _aggregateService.UpsertForPostingAsync(original, ct);
+        var balanceDeltas = new List<AccountBalanceDelta>();
+        foreach (var pair in reversalPairs)
+        {
+            if (pair.OriginalAmount == 0m)
+            {
+                continue;
+            }
+
+            await _aggregateService.ApplyAmountDeltaAsync(pair.Original, -pair.OriginalAmount, ct);
+            if (pair.Original.Kind == PostingKind.Bank && pair.Original.AccountId.HasValue)
+            {
+                balanceDeltas.Add(new AccountBalanceDelta(pair.Original.AccountId.Value, -pair.OriginalAmount));
+            }
+        }
+
+        await AccountBalanceDeltaApplier.ApplyAsync(_db, balanceDeltas, ct);
+    }
+
+    private static PreliminaryReversalPair CreatePreliminaryReversalPair(Posting original)
+    {
+        var reversal = new Posting(
+            sourceId: Guid.NewGuid(),
+            kind: original.Kind,
+            accountId: original.AccountId,
+            contactId: original.ContactId,
+            savingsPlanId: original.SavingsPlanId,
+            securityId: original.SecurityId,
+            bookingDate: original.BookingDate,
+            valutaDate: original.ValutaDate,
+            amount: 0m,
+            subject: original.Subject != null ? $"REVERSAL: {original.Subject}" : "REVERSAL",
+            recipientName: original.RecipientName,
+            description: original.Description,
+            securitySubType: original.SecuritySubType,
+            quantity: null)
+            .SetGroup(Guid.NewGuid())
+            .SetIsPreliminary(false);
+        return new PreliminaryReversalPair(original, reversal, original.Amount);
+    }
+
+    private async Task ClaimPreliminaryPostingForReplacementAsync(PreliminaryReversalPair pair, Guid ownerUserId, CancellationToken ct)
+    {
+        pair.Original.ZeroAmount(pair.OriginalAmount);
+        pair.Original.SetReversedBy(pair.Reversal, ownerUserId);
+        pair.Reversal.SetReversalFor(pair.Original);
+        if (!_db.Database.IsRelational())
+        {
+            return;
+        }
+
+        int claimedRows;
+        try
+        {
+            claimedRows = await _db.Postings
+                .Where(p => p.Id == pair.Original.Id && p.ReversedByPostingId == null)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(p => p.Amount, pair.Original.Amount)
+                    .SetProperty(p => p.OriginalAmount, pair.Original.OriginalAmount)
+                    .SetProperty(p => p.ReversedByPostingId, pair.Reversal.Id)
+                    .SetProperty(p => p.ReversedByUserId, ownerUserId)
+                    .SetProperty(p => p.ReversedAtUtc, pair.Original.ReversedAtUtc)
+                    .SetProperty(p => p.ModifiedUtc, pair.Original.ModifiedUtc), ct);
+        }
+        catch (Exception ex) when (SqliteLockContentionDetector.IsContention(ex))
+        {
+            throw new PreliminaryPostingClaimLostException(pair.Original.Id, ex);
+        }
+
+        if (claimedRows != 1)
+        {
+            throw new PreliminaryPostingClaimLostException(pair.Original.Id);
         }
     }
+
 }

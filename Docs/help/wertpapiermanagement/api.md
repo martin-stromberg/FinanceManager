@@ -10,7 +10,12 @@ Die API wird über `SecuritiesController` und `SecurityCategoriesController` ber
 
 ### `GET /api/securities`
 
-**Beschreibung:** Liefert Wertpapierliste.
+**Beschreibung:** Liefert Wertpapierliste. Jedes `SecurityDto` trägt
+`openQuantity` als aktuelle Positionsmenge aus der kanonischen,
+stornoaufgelösten Buchungsbasis: Vollständige Storno-Paare sind eliminiert,
+unvollständige oder widersprüchliche Reste bleiben wirksam, Käufe zählen mit
+gespeichertem Vorzeichen und Verkäufe betragsmäßig als Abgang. Negative Werte
+werden nicht geklemmt; eine Phantomposition wird als `0` ausgewiesen.
 
 ### `POST /api/securities`
 
@@ -67,7 +72,47 @@ monatlichen Cache; bei Cache-Miss wird der Bericht neu berechnet.
 
 | Typ | Beschreibung |
 |-----|--------------|
-| `PortfolioAnalysisReportDto` | Enthält `Structure`, `Performance`, `Cashflow`, `Risk`, `DepotDevelopment`, `GeneratedUtc`, `CacheValidUntilUtc`, `DataQuality`. |
+| `PortfolioAnalysisReportDto` | Enthält `Structure`, `Performance`, `Cashflow`, `Risk`, `DepotDevelopment`, `GeneratedUtc`, `CacheValidUntilUtc`, `DataQuality`, `FxQuality`. Marktwerte in `Structure`, `Performance` und `DepotDevelopment` sind positionsweise nach EUR umgerechnet; Buchungsbeträge sind unveränderte EUR-Abrechnungsbeträge. |
+
+**DTO-Struktur `PortfolioFxQualityDto` (in `PortfolioAnalysisReportDto.FxQuality`, Issue #741):**
+
+| Feld | Typ | Beschreibung |
+|------|-----|--------------|
+| `IsComplete` | `bool` | `true`, wenn alle Positionen und historischen FX-Verwendungen einen verwendbaren Kurs hatten; sonst `false` |
+| `ExcludedPositionCount` | `int` | Anzahl aktueller Positionen, die wegen fehlendem verwendbaren FX-Kurs aus allen Berichtsaggregaten ausgenommen wurden |
+| `Positions` | `IReadOnlyList<PortfolioFxPositionQualityDto>` | Aktuelle positionsbezogene Bewertungsmetadaten |
+| `RateUsages` | `IReadOnlyList<PortfolioFxRateUsageDto>` | Deduplizierte FX-Kursverwendungen oder Fehlstellen je Währung und Stichtag |
+
+**DTO-Struktur `PortfolioFxPositionQualityDto`:**
+
+| Feld | Typ | Beschreibung |
+|------|-----|--------------|
+| `SecurityId` / `SecurityName` | `Guid` / `string` | Betroffenes Wertpapier |
+| `CurrencyCode` | `string` | Heimatwährung des Wertpapierkurses |
+| `CurrentSecurityPrice` | `decimal` | Verwendeter aktueller Wertpapierkurs in Heimatwährung |
+| `SecurityPriceDate` | `DateTime?` | Datum dieses Wertpapierkurses; `null`, wenn kein Kurs existiert |
+| `NativeMarketValue` | `decimal` | Aktueller Marktwert vor FX-Umrechnung in Heimatwährung |
+| `FxRatePerEur` | `decimal?` | Verwendeter Kurs in Fremdwährungseinheiten je 1 EUR; `null` bei Fehlstelle |
+| `FxRateDate` / `FxRateSource` | `DateTime?` / `string?` | Datum und Quelle des verwendeten FX-Kurses |
+| `FxRateIsManual` | `bool` | `true` bei benutzerbezogenem manuellem Fallback-Kurs |
+| `FxRateIsFallback` | `bool` | `true`, wenn der FX-Kurs älter als der Berichtstag ist |
+| `EurMarketValue` | `decimal?` | Aktueller Marktwert in EUR; `null`, wenn die Position ausgeschlossen wurde |
+| `IsExcluded` | `bool` | `true`, wenn die Position wegen fehlender aktueller FX-Abdeckung aus allen Aggregaten ausgenommen wurde |
+| `MissingFxRate` | `bool` | `true`, wenn kein verwendbarer FX-Kurs existiert |
+
+**DTO-Struktur `PortfolioFxRateUsageDto`:**
+
+| Feld | Typ | Beschreibung |
+|------|-----|--------------|
+| `CurrencyCode` | `string` | Fremdwährung |
+| `RequestedDate` | `DateTime` | Angeforderter Bewertungsstichtag |
+| `RateDate` | `DateTime?` | Tatsächliches FX-Kursdatum; `null` bei Fehlstelle |
+| `RatePerEur` | `decimal?` | Fremdwährungseinheiten je 1 EUR; `null` bei Fehlstelle |
+| `Source` | `string?` | Kursquelle oder `Manual` |
+| `IsManual` | `bool` | `true` bei manuellem Benutzerkurs |
+| `IsFallback` | `bool` | `true`, wenn `RateDate < RequestedDate` |
+| `StalenessDays` | `int?` | Alter des verwendeten Kurses in Tagen |
+| `IsMissing` | `bool` | `true`, wenn kein verwendbarer Kurs vorlag |
 
 **DTO-Struktur `PortfolioCashflowDto` (in `PortfolioAnalysisReportDto.Cashflow`):**
 
@@ -131,16 +176,17 @@ monatlichen Cache; bei Cache-Miss wird der Bericht neu berechnet.
 
 **DTO-Struktur `PortfolioDataQualityDto` (in `PortfolioAnalysisReportDto.DataQuality`, Issue #740):**
 
-Vor jeder Berechnung werden vollständig konsistente Storno-Paare (stornierte
-Original-Buchung und ihre exakt entgegengesetzte Storno-Buchung) eliminiert;
-unvollständige oder widersprüchliche Storno-Reste werden ausgeschlossen und
-hier gemeldet. Siehe [Business Rules](business-rules.md) und
-[Technischer Ablauf](ablauf-technisch.md).
+Vor jeder Berechnung werden vollständige, isolierte und bidirektional
+verknüpfte Storno-Paare eliminiert — auch anomale Paare, die zusätzlich als
+Inkonsistenz gemeldet werden. Unvollständige oder widersprüchliche
+Storno-Reste bleiben dagegen wirksam und werden hier gemeldet; sie werden
+nicht geraten, gekürzt oder ausgeschlossen. Siehe [Business Rules](business-rules.md)
+und [Technischer Ablauf](ablauf-technisch.md).
 
 | Feld | Typ | Beschreibung |
 |------|-----|--------------|
-| `EliminatedPairs` | `List<PortfolioEliminatedReversalCountDto>` | Anzahl eliminierter, vollständig konsistenter Storno-Paare je Buchungsart |
-| `Inconsistencies` | `List<PortfolioDataInconsistencyDto>` | Verbleibende Dateninkonsistenzen (unvollständige/widersprüchliche Storno-Reste, Phantompositionen), eine Zeile je Wertpapier und Art |
+| `EliminatedPairs` | `List<PortfolioEliminatedReversalCountDto>` | Anzahl eliminierter vollständiger Storno-Paare je Buchungsart, einschließlich anomaler Paare |
+| `Inconsistencies` | `List<PortfolioDataInconsistencyDto>` | Diagnostizierte Dateninkonsistenzen (anomale eliminierte Paare, wirksame unvollständige/widersprüchliche Reste, Gruppenbefunde, Phantompositionen), eine Zeile je Wertpapier, Art und Wirksamkeitszustand |
 
 **DTO-Struktur `PortfolioEliminatedReversalCountDto` (in `PortfolioDataQualityDto.EliminatedPairs`):**
 
@@ -159,17 +205,18 @@ hier gemeldet. Siehe [Business Rules](business-rules.md) und
 | `PostingCount` | `int` | Anzahl der gezählten Buchungen (siehe Business Rules für die genaue Zählweise je Art) |
 | `FirstDate` | `DateTime` | Frühestes Buchungsdatum der gezählten Buchungen |
 | `LastDate` | `DateTime` | Spätestes Buchungsdatum der gezählten Buchungen |
+| `RemainsEffective` | `bool` | `true`, wenn die gezählten Buchungen wirksam in der Berechnung bleiben; `false` bei eliminierten anomalen Paaren und gruppeninaktiven Gebühren/Steuern. Bei `PhantomPosition` beschreibt die Zeile eine positionsbezogene Schutzregel; die wirksamen Buchungen zählen weiter in Rendite-/Cashflow-Größen. |
 
 **Enum `SecurityDataInconsistencyKind`:**
 
 | Wert | Bedeutung |
 |------|-----------|
-| `CounterpartMissing` | Die Buchung verweist auf einen Storno bzw. ein Original, das für dieses Wertpapier nicht existiert. |
-| `CounterpartNotLinkedBack` | Das referenzierte Gegenstück existiert, verweist aber nicht auf diese Buchung zurück. |
-| `CounterpartMismatch` | Buchung und Gegenstück verweisen gegenseitig aufeinander, erfüllen aber kein Paarkriterium (z. B. abweichender Betrag oder abweichende Menge). |
-| `GroupPartiallyReversed` | Gebühr/Steuer ausgeschlossen, weil jede Hauptbuchung (Kauf, Verkauf, Dividende) ihrer Gruppe eliminiert oder ausgeschlossen ist. |
-| `UnlinkedReversal` | Storno-Kauf (negative Menge) ohne verwertbare Verknüpfung, über Menge/Betrag/Datum einem Kauf zugeordnet oder offengeblieben. |
-| `PhantomPosition` | Offene FIFO-Lots bestehen, obwohl die aktive Menge null oder negativ ist; keine Position wird dargestellt. |
+| `CounterpartMissing` | Die Buchung verweist auf einen Storno bzw. ein Original, das für dieses Wertpapier nicht existiert; sie bleibt wirksam. |
+| `CounterpartNotLinkedBack` | Das referenzierte Gegenstück existiert, verweist aber nicht auf diese Buchung zurück; beide Seiten bleiben wirksam. |
+| `CounterpartMismatch` | Ein vollständiges Paar hat widersprüchliche Werte und wird eliminiert, oder ein verknüpfter Cluster ist nicht eindeutig und bleibt wirksam. |
+| `GroupPartiallyReversed` | Gebühr/Steuer ist nicht wirksam, weil jede Hauptbuchung (Kauf, Verkauf, Dividende) ihrer Gruppe durch vollständige Paare eliminiert wurde. |
+| `UnlinkedReversal` | Kauf mit negativer Menge ohne Storno-Verknüpfung; er bleibt mit negativem Mengenvorzeichen wirksam und wird nicht zugeordnet oder gekürzt. |
+| `PhantomPosition` | Offene FIFO-Lots bestehen, obwohl die vorzeichenrichtige Nettomenge null oder negativ ist; keine Position wird dargestellt. |
 
 ### `GET /api/portfolio/kpi-configuration`
 
@@ -214,3 +261,60 @@ aktuellen Benutzers und invalidiert anschließend den Berichts-Cache.
 `GET /api/portfolio/analysis-report` berechnet den Bericht neu.
 
 **Rückgabe:** `204 No Content`.
+
+## Manuelle FX-Kurse
+
+Die folgenden Endpunkte werden über `ManualCurrencyExchangeRatesController`
+bereitgestellt, erfordern JWT-Authentifizierung und wirken ausschließlich auf
+Datensätze des authentifizierten Benutzers.
+
+### `GET /api/currency-exchange-rates/manual`
+
+**Beschreibung:** Liefert alle manuellen FX-Kurse des aktuellen Benutzers,
+sortiert nach Währung und Datum.
+
+**Rückgabe:**
+
+| Typ | Beschreibung |
+|-----|--------------|
+| `IReadOnlyList<ManualCurrencyExchangeRateDto>` | Benutzerbezogene manuelle FX-Kurse mit `Id`, `CurrencyCode`, `Date`, `RatePerEur`, `CreatedUtc`, `ModifiedUtc`. |
+
+### `PUT /api/currency-exchange-rates/manual`
+
+**Beschreibung:** Legt einen manuellen FX-Kurs an oder korrigiert den
+bestehenden Kurs desselben Benutzers für `(CurrencyCode, Date)`. Nach
+erfolgreichem Speichern wird der Depotberichts-Cache des Benutzers gelöscht.
+
+**Parameter:**
+
+| Name | Typ | Pflicht | Beschreibung |
+|------|-----|---------|--------------|
+| `CurrencyCode` | `string` | Ja | Genau drei ASCII-Buchstaben; wird uppercase normalisiert. `EUR` ist nicht zulässig. |
+| `Date` | `DateTime` | Ja | Datum des Kurses; nicht in der Zukunft. |
+| `RatePerEur` | `decimal` | Ja | Positive Fremdwährungseinheiten je 1 EUR. |
+
+**Rückgabe:**
+
+| Typ | Beschreibung |
+|-----|--------------|
+| `ManualCurrencyExchangeRateDto` | Der persistierte manuelle Kurs. |
+
+**Beispiel:**
+
+```http
+PUT /api/currency-exchange-rates/manual
+Content-Type: application/json
+
+{
+  "currencyCode": "USD",
+  "date": "2026-12-31",
+  "ratePerEur": 1.25
+}
+```
+
+**Fehler:**
+
+| Code / Exception | Ursache |
+|-------------------|---------|
+| `400 Bad Request` | Währung ungültig oder `EUR`, Datum in der Zukunft oder Kurs nicht positiv. |
+| `401 Unauthorized` | Fehlende oder ungültige Authentifizierung. |

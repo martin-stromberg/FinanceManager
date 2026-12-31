@@ -100,6 +100,108 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
     public IDictionary<string, string?> ConfigurationOverrides { get; } = new Dictionary<string, string?>();
 
     /// <summary>
+    /// When set, the factory uses this file-backed database instead of the shared-cache in-memory
+    /// database. <c>EnsureDeleted</c> never runs in this mode, so the file survives the factory.
+    /// The anchor connection used for migration and seeding is closed right after the preparation.
+    /// Set before the first <see cref="WebApplicationFactory{T}.CreateClient()"/> call.
+    /// </summary>
+    public TestDatabaseFile? DatabaseFile { get; set; }
+
+    /// <summary>
+    /// Requires <see cref="DatabaseFile"/>. The file must already exist; the factory neither
+    /// migrates nor seeds it - migration and bootstrap are left entirely to the real application
+    /// startup. Used for restart scenarios against a previously prepared database.
+    /// </summary>
+    public bool UseExistingDatabase { get; set; }
+
+    /// <summary>
+    /// Optional hook receiving the database file path. In the fresh file mode it runs after
+    /// migration and seed, otherwise directly on the existing file - always before the host
+    /// starts. Only valid together with <see cref="DatabaseFile"/>.
+    /// </summary>
+    public Func<string, Task>? PrepareDatabase { get; set; }
+
+    /// <summary>
+    /// Optional hook for deliberately faulty or test-controlled service registrations, applied
+    /// after all other registrations of the factory.
+    /// </summary>
+    public Action<IServiceCollection>? ServiceOverrides { get; set; }
+
+    /// <summary>
+    /// Controls whether and how the real <c>BackgroundTaskRunner</c> is registered.
+    /// Defaults to <see cref="BackgroundTaskRunnerMode.Disabled"/> (the historical behavior).
+    /// </summary>
+    public BackgroundTaskRunnerMode RunnerMode { get; set; } = BackgroundTaskRunnerMode.Disabled;
+
+    /// <summary>
+    /// Sets <c>Workers:AccountIntegrityMonitor:Enabled</c> in the host configuration.
+    /// Defaults to <see langword="false"/>: the monitor stays inactive unless a test opts in.
+    /// Short intervals can be supplied through <see cref="ConfigurationOverrides"/>.
+    /// </summary>
+    public bool EnableIntegrityMonitor { get; set; }
+
+    /// <summary>
+    /// Starts the manually controlled background task runner. Only valid when
+    /// <see cref="RunnerMode"/> is <see cref="BackgroundTaskRunnerMode.Manual"/> and the host
+    /// has been created.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task that completes when the runner has been started.</returns>
+    public async Task StartBackgroundTaskRunnerAsync(CancellationToken ct = default)
+    {
+        if (RunnerMode != BackgroundTaskRunnerMode.Manual)
+        {
+            throw new InvalidOperationException("StartBackgroundTaskRunnerAsync requires RunnerMode 'Manual'.");
+        }
+
+        var controller = Services.GetRequiredService<ManualBackgroundTaskRunnerController>();
+        await controller.StartRunnerAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Hosted-service stand-in for the manually controlled runner: auto-starts nothing with the
+    /// host, starts the real runner only on explicit request and stops it with the host.
+    /// </summary>
+    private sealed class ManualBackgroundTaskRunnerController : IHostedService
+    {
+        private readonly BackgroundTaskRunner _runner;
+        private bool _started;
+
+        public ManualBackgroundTaskRunnerController(BackgroundTaskRunner runner)
+        {
+            _runner = runner;
+        }
+
+        /// <inheritdoc/>
+        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        /// <inheritdoc/>
+        public async Task StopAsync(CancellationToken cancellationToken)
+        {
+            if (_started)
+            {
+                await _runner.StopAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>
+        /// Starts the real runner exactly once.
+        /// </summary>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>A task that completes when the runner has been started.</returns>
+        public async Task StartRunnerAsync(CancellationToken ct)
+        {
+            if (_started)
+            {
+                return;
+            }
+
+            _started = true;
+            await _runner.StartAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// Configures the test web host: points it at an isolated SQLite in-memory database and web root,
     /// disables background hosted services and file logging that would otherwise run unpredictably during
     /// tests, optionally installs a fixed <see cref="TimeProvider"/>, and seeds the bootstrap admin user.
@@ -113,6 +215,21 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
             options.ValidateScopes = true;
         });
 
+        if (UseExistingDatabase && DatabaseFile is null)
+        {
+            throw new InvalidOperationException("UseExistingDatabase requires DatabaseFile to be set.");
+        }
+
+        if (UseExistingDatabase && !File.Exists(DatabaseFile!.DatabasePath))
+        {
+            throw new InvalidOperationException($"UseExistingDatabase requires an existing database file: {DatabaseFile!.DatabasePath}");
+        }
+
+        if (PrepareDatabase is not null && DatabaseFile is null)
+        {
+            throw new InvalidOperationException("PrepareDatabase is only valid in the file database mode (DatabaseFile).");
+        }
+
         builder.UseEnvironment(HostEnvironment);
         builder.UseContentRoot(WebProjectRoot);
         builder.UseWebRoot(_isolatedWebRoot);
@@ -121,7 +238,11 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         {
             var overrides = new Dictionary<string, string?>
             {
-                ["BackgroundTasks:Enabled"] = "false",
+                // "BackgroundTasks:Enabled" is already evaluated when the application registers
+                // its services, so the runner mode must control the flag here and not through a
+                // late service override. Automatic/Manual require the registration to happen.
+                ["BackgroundTasks:Enabled"] = RunnerMode == BackgroundTaskRunnerMode.Disabled ? "false" : "true",
+                ["Workers:AccountIntegrityMonitor:Enabled"] = EnableIntegrityMonitor ? "true" : "false",
                 ["Workers:SecurityPriceWorker:Enabled"] = "false",
                 ["Updates:HostedServicesEnabled"] = "false",
                 ["Updates:SourceType"] = "LocalFolder",
@@ -149,16 +270,28 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         {
             services.AddSingleton<IStartupFilter, RemoteIpTestStartupFilter>();
 
-            // Remove specific hosted services so they do not start in tests
+            // Remove specific hosted services so they do not start in tests. The background task
+            // runner is only removed in the Disabled mode; in Manual mode its hosted registration
+            // is replaced by a controlled stand-in that starts the runner only on explicit request.
+            var removeRunner = RunnerMode != BackgroundTaskRunnerMode.Automatic;
             var hostedToRemove = services
                 .Where(d => d.ServiceType == typeof(IHostedService) &&
-                            (d.ImplementationType == typeof(BackgroundTaskRunner)
+                            ((removeRunner && d.ImplementationType == typeof(BackgroundTaskRunner))
                              || d.ImplementationType == typeof(SecurityPriceWorker)
                              || (d.ImplementationType?.Name == "MonthlyReminderScheduler")))
                 .ToList();
             foreach (var d in hostedToRemove)
             {
                 services.Remove(d);
+            }
+
+            if (RunnerMode == BackgroundTaskRunnerMode.Manual)
+            {
+                // Exactly one runner, registered as a plain singleton so it does not start with
+                // the host; the controller is the hosted service and owns start/stop instead.
+                services.AddSingleton<BackgroundTaskRunner>();
+                services.AddSingleton<ManualBackgroundTaskRunnerController>();
+                services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<ManualBackgroundTaskRunnerController>());
             }
 
             // Isolate the updater workspace per factory instance: the "updates" working directory
@@ -196,16 +329,33 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
             // "Default Timeout" sets SQLite's busy-retry timeout (seconds): when two separate connections
             // briefly contend for the same shared-cache database, the later one waits instead of immediately
             // failing with "database is locked".
-            var dbName = $"testdb_{Guid.NewGuid():N}";
-            var connectionString = $"Data Source=file:{dbName}?mode=memory&cache=shared;Default Timeout=30";
+            // File mode: the factory uses the caller-owned file and never deletes it. The anchor
+            // connection is only needed for the shared-cache in-memory mode; in file mode the
+            // migration connection is closed right after the preparation.
+            var useFileMode = DatabaseFile is not null;
+            string connectionString;
+            if (useFileMode)
+            {
+                connectionString = DatabaseFile!.ConnectionString;
+            }
+            else
+            {
+                var dbName = $"testdb_{Guid.NewGuid():N}";
+                connectionString = $"Data Source=file:{dbName}?mode=memory&cache=shared;Default Timeout=30";
+            }
 
             // Serialize the whole create-database/migrate/seed critical section across all concurrently
             // constructing TestWebApplicationFactory instances (see InitializationGate for why).
             InitializationGate.Wait();
             try
             {
-                _connection = new SqliteConnection(connectionString);
-                _connection.Open();
+                SqliteConnection? anchorConnection = null;
+                if (!useFileMode)
+                {
+                    anchorConnection = new SqliteConnection(connectionString);
+                    anchorConnection.Open();
+                    _connection = anchorConnection;
+                }
 
                 services.AddDbContext<AppDbContext>(options =>
                 {
@@ -225,71 +375,112 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
                     services.AddSingleton<TimeProvider>(new FixedTimeProvider(FixedUtcNow.Value));
                 }
 
-                // Create and migrate the schema directly against the anchor connection object (not through the
-                // connection-string-based DI registration used above). This removes any timing dependency on
-                // SQLite's shared-cache database-name registration between opening the anchor connection and a
-                // second, separately-opened connection resolved via DI reaching the same named database -
-                // schema creation happens on the exact connection instance kept open for the factory's lifetime.
-                var migrationOptions = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options;
-                using (var migrationDb = new AppDbContext(migrationOptions))
+                if (!UseExistingDatabase)
                 {
-                    migrationDb.Database.EnsureDeleted();
-                    migrationDb.Database.Migrate();
+                    if (useFileMode)
+                    {
+                        // File mode: migrate the caller-owned file through a short-lived connection
+                        // that is closed right after the preparation. EnsureDeleted never runs in
+                        // this mode - the file and its data belong to the test, not the factory.
+                        var fileMigrationOptions = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connectionString).Options;
+                        using (var migrationDb = new AppDbContext(fileMigrationOptions))
+                        {
+                            migrationDb.Database.Migrate();
+                        }
+
+                        SqliteConnection.ClearPool(new SqliteConnection(connectionString));
+                    }
+                    else
+                    {
+                        // Create and migrate the schema directly against the anchor connection object (not through the
+                        // connection-string-based DI registration used above). This removes any timing dependency on
+                        // SQLite's shared-cache database-name registration between opening the anchor connection and a
+                        // second, separately-opened connection resolved via DI reaching the same named database -
+                        // schema creation happens on the exact connection instance kept open for the factory's lifetime.
+                        var migrationOptions = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(anchorConnection!).Options;
+                        using (var migrationDb = new AppDbContext(migrationOptions))
+                        {
+                            migrationDb.Database.EnsureDeleted();
+                            migrationDb.Database.Migrate();
+                        }
+                    }
+
+                    // Seed a bootstrap admin user so that test registrations are never treated as the first user.
+                    // Without this, the first registered user in each test run would automatically receive Admin rights.
+                    // Role, user and assignment are only created when missing, so a second start against
+                    // an already seeded file database does not fail on the duplicate user.
+                    // Resolved through the normal DI-registered (connection-string-based) AppDbContext: by this point
+                    // the schema is guaranteed present on the shared in-memory database via the anchor connection above.
+                    using var sp = services.BuildServiceProvider();
+                    using var scope = sp.CreateScope();
+                    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+                    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+                    const string adminRole = "Admin";
+                    if (!roleManager.RoleExistsAsync(adminRole).GetAwaiter().GetResult())
+                    {
+                        roleManager.CreateAsync(new IdentityRole<Guid> { Name = adminRole, NormalizedName = adminRole.ToUpperInvariant() }).GetAwaiter().GetResult();
+                    }
+
+                    var bootstrapAdmin = userManager.FindByNameAsync(BootstrapAdminUsername).GetAwaiter().GetResult();
+                    if (bootstrapAdmin is null)
+                    {
+                        bootstrapAdmin = new User(BootstrapAdminUsername, isAdmin: true)
+                        {
+                            SecurityStamp = Guid.NewGuid().ToString("N"),
+                            ConcurrencyStamp = Guid.NewGuid().ToString("N"),
+                            LockoutEnabled = false,
+                        };
+                        var createBootstrapResult = userManager.CreateAsync(bootstrapAdmin, BootstrapAdminPassword).GetAwaiter().GetResult();
+                        if (!createBootstrapResult.Succeeded)
+                        {
+                            throw new InvalidOperationException($"Failed to seed bootstrap admin user: {string.Join("; ", createBootstrapResult.Errors.Select(e => e.Description))}");
+                        }
+                    }
+
+                    if (!userManager.IsInRoleAsync(bootstrapAdmin, adminRole).GetAwaiter().GetResult())
+                    {
+                        var addToRoleResult = userManager.AddToRoleAsync(bootstrapAdmin, adminRole).GetAwaiter().GetResult();
+                        if (!addToRoleResult.Succeeded)
+                        {
+                            throw new InvalidOperationException($"Failed to assign bootstrap admin role: {string.Join("; ", addToRoleResult.Errors.Select(e => e.Description))}");
+                        }
+                    }
+
+                    // The MCP switches are database-stored (McpSettings singleton row) — the
+                    // legacy "Mcp:Enabled"/"Mcp:WriteAccess:Enabled" configuration overrides are
+                    // mapped onto the row so tests keep their previous semantics (write access
+                    // defaults to enabled when only the kill switch is set, matching the old
+                    // appsettings defaults).
+                    if (ConfigurationOverrides.TryGetValue("Mcp:Enabled", out var mcpEnabledRaw)
+                        || ConfigurationOverrides.TryGetValue("Mcp:WriteAccess:Enabled", out _))
+                    {
+                        var mcpEnabled = bool.TryParse(mcpEnabledRaw, out var parsedEnabled) && parsedEnabled;
+                        var mcpWrite = !ConfigurationOverrides.TryGetValue("Mcp:WriteAccess:Enabled", out var mcpWriteRaw)
+                            || (bool.TryParse(mcpWriteRaw, out var parsedWrite) && parsedWrite);
+                        var mcpSettings = scope.ServiceProvider
+                            .GetRequiredService<FinanceManager.Application.Mcp.IMcpSettingsService>();
+                        mcpSettings.UpdateAsync(
+                            new FinanceManager.Shared.Dtos.Mcp.McpSettingsUpdateRequest(mcpEnabled, mcpWrite),
+                            CancellationToken.None).GetAwaiter().GetResult();
+                    }
                 }
 
-                // Seed a bootstrap admin user so that test registrations are never treated as the first user.
-                // Without this, the first registered user in each test run would automatically receive Admin rights.
-                // Resolved through the normal DI-registered (connection-string-based) AppDbContext: by this point
-                // the schema is guaranteed present on the shared in-memory database via the anchor connection above.
-                using var sp = services.BuildServiceProvider();
-                using var scope = sp.CreateScope();
-                var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
-                var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
-                const string adminRole = "Admin";
-                if (!roleManager.RoleExistsAsync(adminRole).GetAwaiter().GetResult())
+                // The preparation hook runs in the fresh file mode after migration and seed and in
+                // the existing-database mode directly on the existing file - always before the
+                // host (and with it the real application startup) has started.
+                if (PrepareDatabase is not null && useFileMode)
                 {
-                    roleManager.CreateAsync(new IdentityRole<Guid> { Name = adminRole, NormalizedName = adminRole.ToUpperInvariant() }).GetAwaiter().GetResult();
-                }
-                var bootstrapAdmin = new User(BootstrapAdminUsername, isAdmin: true)
-                {
-                    SecurityStamp = Guid.NewGuid().ToString("N"),
-                    ConcurrencyStamp = Guid.NewGuid().ToString("N"),
-                    LockoutEnabled = false,
-                };
-                var createBootstrapResult = userManager.CreateAsync(bootstrapAdmin, BootstrapAdminPassword).GetAwaiter().GetResult();
-                if (!createBootstrapResult.Succeeded)
-                {
-                    throw new InvalidOperationException($"Failed to seed bootstrap admin user: {string.Join("; ", createBootstrapResult.Errors.Select(e => e.Description))}");
-                }
-
-                var addToRoleResult = userManager.AddToRoleAsync(bootstrapAdmin, adminRole).GetAwaiter().GetResult();
-                if (!addToRoleResult.Succeeded)
-                {
-                    throw new InvalidOperationException($"Failed to assign bootstrap admin role: {string.Join("; ", addToRoleResult.Errors.Select(e => e.Description))}");
-                }
-
-                // The MCP switches are database-stored (McpSettings singleton row) — the
-                // legacy "Mcp:Enabled"/"Mcp:WriteAccess:Enabled" configuration overrides are
-                // mapped onto the row so tests keep their previous semantics (write access
-                // defaults to enabled when only the kill switch is set, matching the old
-                // appsettings defaults).
-                if (ConfigurationOverrides.TryGetValue("Mcp:Enabled", out var mcpEnabledRaw)
-                    || ConfigurationOverrides.TryGetValue("Mcp:WriteAccess:Enabled", out _))
-                {
-                    var mcpEnabled = bool.TryParse(mcpEnabledRaw, out var parsedEnabled) && parsedEnabled;
-                    var mcpWrite = !ConfigurationOverrides.TryGetValue("Mcp:WriteAccess:Enabled", out var mcpWriteRaw)
-                        || (bool.TryParse(mcpWriteRaw, out var parsedWrite) && parsedWrite);
-                    var mcpSettings = scope.ServiceProvider
-                        .GetRequiredService<FinanceManager.Application.Mcp.IMcpSettingsService>();
-                    mcpSettings.UpdateAsync(
-                        new FinanceManager.Shared.Dtos.Mcp.McpSettingsUpdateRequest(mcpEnabled, mcpWrite),
-                        CancellationToken.None).GetAwaiter().GetResult();
+                    PrepareDatabase(DatabaseFile!.DatabasePath).GetAwaiter().GetResult();
                 }
             }
             finally
             {
                 InitializationGate.Release();
             }
+
+            // Test-controlled service overrides are applied after all other registrations so a
+            // test can deliberately replace or wrap any application service.
+            ServiceOverrides?.Invoke(services);
         });
     }
 

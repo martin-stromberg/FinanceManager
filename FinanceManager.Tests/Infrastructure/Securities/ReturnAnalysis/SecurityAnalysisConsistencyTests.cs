@@ -40,7 +40,7 @@ public sealed class SecurityAnalysisConsistencyTests : IDisposable
         var calc = new ReturnCalculationService(NullLogger<ReturnCalculationService>.Instance);
         var effectiveTransactions = new EffectiveSecurityTransactionService(_db, NullLogger<EffectiveSecurityTransactionService>.Instance);
 
-        _portfolioSut = new PortfolioAnalysisReportService(_db, fifo, calc, effectiveTransactions);
+        _portfolioSut = new PortfolioAnalysisReportService(_db, fifo, calc, effectiveTransactions, FinanceManager.Tests.TestHelpers.TestFxRateService.EurIdentity());
         _securitySut = new ReturnAnalysisService(
             _db,
             calc,

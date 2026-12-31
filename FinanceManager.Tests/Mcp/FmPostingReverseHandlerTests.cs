@@ -1,5 +1,6 @@
 using FinanceManager.Application.Aggregates;
 using FinanceManager.Application.Mcp;
+using FinanceManager.Application.Exceptions;
 using FinanceManager.Application.Postings;
 using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Mcp;
@@ -218,4 +219,51 @@ public sealed class FmPostingReverseHandlerTests
         // Assert
         Assert.Equal("Err_TargetGone", ex.Code);
     }
+
+    /// <summary>
+    /// A transient database concurrency conflict during approved execution discards the staged audit entry
+    /// and surfaces as a controlled, explicitly retryable MCP error rather than an internal failure.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_ShouldThrowConcurrencyConflictForPostingReverse_WhenDatabaseConcurrencyConflictOccurs()
+    {
+        // Arrange
+        await using var db = CreateDbContext();
+        var postingId = Guid.NewGuid();
+        var reversals = new Mock<IPostingReversalService>();
+        reversals.Setup(r => r.CanReverseAsync(postingId, OwnerId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReversalValidationDto(true, new List<string>()));
+        reversals.Setup(r => r.ReversePostingAsync(postingId, OwnerId, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DatabaseConcurrencyConflictException(
+                "The reversal conflicted with concurrent database work.",
+                new InvalidOperationException("provider detail")));
+        var groupPosting = new Posting(Guid.NewGuid(), PostingKind.Bank, Guid.NewGuid(), null, null, null,
+            new DateTime(2025, 1, 15), 100m, "subject", null, null, null, null);
+        reversals.Setup(r => r.GetPostingGroupAsync(postingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { groupPosting });
+
+        McpAuditEntry? stagedEntry = null;
+        var auditWriter = new Mock<IMcpAuditWriter>();
+        auditWriter.Setup(x => x.StageAsync(It.IsAny<McpAuditWriteRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                stagedEntry = new McpAuditEntry(DateTime.UtcNow, 1, McpAuditCategory.DataChange, "PostingReversed", "Success", "hash", OwnerId);
+                db.McpAuditEntries.Add(stagedEntry);
+                return stagedEntry;
+            });
+        var services = new Mock<IServiceProvider>();
+        services.Setup(s => s.GetService(typeof(AppDbContext))).Returns(db);
+        var handler = new FmPostingReverseHandler(reversals.Object, auditWriter.Object, PostingRecordScopeGuardTestHelper.AllowAll());
+
+        // Act
+        var ex = await Assert.ThrowsAsync<McpToolException>(() => handler.InvokeAsync(
+            Args($"{{\"postingId\":\"{postingId}\"}}"), Ctx(OwnerId, approved: true, services.Object), CancellationToken.None));
+
+        // Assert
+        Assert.Equal("Err_ConcurrencyConflict", ex.Code);
+        Assert.True(ex.Retryable);
+        Assert.NotNull(stagedEntry);
+        Assert.Equal(EntityState.Detached, db.Entry(stagedEntry!).State);
+    }
+
 }

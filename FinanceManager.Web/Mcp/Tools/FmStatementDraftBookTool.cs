@@ -22,9 +22,13 @@ public sealed class FmStatementDraftBookDescriptor : McpToolDescriptorBase
     /// <summary>Tool name.</summary>
     public const string ToolName = "fm_statement_draft_book";
 
+    // JSON schema of the tool input (kept out of the constructor line so the signature
+    // stays readable — a doc comment here would glue the schema string to the member parser).
+    private const string InputSchemaJson =
+        "{\"type\":\"object\",\"properties\":{\"draftId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"Draft to book (required unless bookAll).\"},\"entryId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"Restrict booking to a single entry.\"},\"bookAll\":{\"type\":\"boolean\",\"description\":\"Enqueue mass booking of all open drafts as a background task instead of a single draft.\"},\"accountId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"Commit target account (commit mode, requires importFormat).\"},\"importFormat\":{\"type\":\"string\",\"description\":\"Import format name for commit mode (e.g. the parser format of the draft).\"},\"forceWarnings\":{\"type\":\"boolean\",\"description\":\"Book despite validation warnings.\"},\"idempotencyKey\":{\"type\":\"string\",\"description\":\"Client deduplication key for the approval request.\"},\"reasonText\":{\"type\":\"string\",\"description\":\"Optional client reason text (untrusted).\"}},\"additionalProperties\":false}";
+
     /// <summary>Creates the descriptor.</summary>
-    public FmStatementDraftBookDescriptor() : base(
-        "{\"type\":\"object\",\"properties\":{\"draftId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"Draft to book (required unless bookAll).\"},\"entryId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"Restrict booking to a single entry.\"},\"bookAll\":{\"type\":\"boolean\",\"description\":\"Enqueue mass booking of all open drafts as a background task instead of a single draft.\"},\"accountId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"Commit target account (commit mode, requires importFormat).\"},\"importFormat\":{\"type\":\"string\",\"description\":\"Import format name for commit mode (e.g. the parser format of the draft).\"},\"forceWarnings\":{\"type\":\"boolean\",\"description\":\"Book despite validation warnings.\"},\"idempotencyKey\":{\"type\":\"string\",\"description\":\"Client deduplication key for the approval request.\"},\"reasonText\":{\"type\":\"string\",\"description\":\"Optional client reason text (untrusted).\"}},\"additionalProperties\":false}")
+    public FmStatementDraftBookDescriptor() : base(InputSchemaJson)
     { }
 
     /// <inheritdoc />
@@ -53,6 +57,7 @@ public sealed class FmStatementDraftBookDescriptor : McpToolDescriptorBase
 /// <c>BookAsync</c> (draft/entry), <c>CommitAsync</c> (account+importFormat) or
 /// <see cref="BackgroundTaskType.BookAllDrafts"/> via <see cref="IBackgroundTaskManager"/>.
 /// A vanished draft fails classified (<c>Err_TargetGone</c>); a failed booking surfaces as
+/// retryable <c>Err_ConcurrencyConflict</c> for booking conflicts and otherwise as
 /// <c>Err_ValidationFailed</c>. Each effect commits atomically with its staged
 /// <c>DataChange</c> record (F-0301).
 /// </summary>
@@ -70,6 +75,10 @@ public sealed class FmStatementDraftBookHandler : IMcpToolHandler
     private readonly IMcpAuditWriter _auditWriter;
 
     /// <summary>Creates the handler.</summary>
+    /// <param name="drafts">Statement draft service performing the booking/commit effects.</param>
+    /// <param name="accounts">Account service resolving the commit target account.</param>
+    /// <param name="taskManager">Background task manager enqueueing the mass booking (<c>bookAll</c>).</param>
+    /// <param name="auditWriter">Audit writer staging the <c>DataChange</c> record of each effect.</param>
     public FmStatementDraftBookHandler(
         IStatementDraftService drafts,
         IAccountService accounts,
@@ -198,9 +207,12 @@ public sealed class FmStatementDraftBookHandler : IMcpToolHandler
             McpWriteAudit.DiscardStaged(context, staged);
             var firstError = result.Validation.Messages
                 .FirstOrDefault(m => string.Equals(m.Severity, "Error", StringComparison.OrdinalIgnoreCase));
-            throw new McpToolException(
-                "Err_ValidationFailed",
-                firstError?.Message ?? "The draft could not be booked.");
+            var message = firstError?.Message ?? "The draft could not be booked.";
+            if (result.Retryable == true || string.Equals(result.ErrorCode, "BOOKING_IN_PROGRESS", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new McpToolException("Err_ConcurrencyConflict", message, retryable: true);
+            }
+            throw new McpToolException("Err_ValidationFailed", message);
         }
         return new
         {

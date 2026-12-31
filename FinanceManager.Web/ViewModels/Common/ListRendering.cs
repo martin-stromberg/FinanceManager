@@ -107,8 +107,10 @@ namespace FinanceManager.Web.ViewModels.Common
     /// <param name="Item">Optional underlying item object associated with the row (used for navigation or actions).</param>
     /// <param name="Hint">Optional hint text displayed as a full-width row under the record.</param>
     /// <param name="MobileRows">Optional specialized mobile card rows. When omitted the generic mobile fallback is used.</param>
+    /// <param name="CssClass">Optional additional CSS class of the row or mobile card, for example an
+    /// evidence highlight for rows that carry unreadable or diverging values.</param>
     /// <returns>The result.</returns>
-    public sealed record ListRecord(IReadOnlyList<ListCell> Cells, object? Item = null, string? Hint = null, IReadOnlyList<ListMobileRow>? MobileRows = null);
+    public sealed record ListRecord(IReadOnlyList<ListCell> Cells, object? Item = null, string? Hint = null, IReadOnlyList<ListMobileRow>? MobileRows = null, string? CssClass = null);
 
     /// <summary>
     /// Represents the different kinds of card fields that can be rendered in a card view.

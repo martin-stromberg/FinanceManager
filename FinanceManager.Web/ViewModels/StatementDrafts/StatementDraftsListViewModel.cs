@@ -63,12 +63,14 @@ public sealed class StatementDraftsListViewModel : BaseListViewModel<StatementDr
 
     private int _skip;
     private const int PageSize = 3;
+    private const long MaxUploadFileSizeBytes = 10_000_000;
 
     /// <summary>
     /// Loads a page of drafts. This implementation requests open drafts from the API and appends them to <see cref="FinanceManager.Web.ViewModels.Common.BaseListViewModel{TItem}.Items"/>.
     /// </summary>
     /// <param name="resetPaging">When true the paging state is reset and items cleared.</param>
-    protected override async Task LoadPageAsync(bool resetPaging)
+    /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
         if (!IsAuthenticated) return;
         if (resetPaging)
@@ -80,6 +82,11 @@ public sealed class StatementDraftsListViewModel : BaseListViewModel<StatementDr
         try
         {
             var batch = await _api.StatementDrafts_ListOpenAsync(_skip, PageSize, CancellationToken.None);
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             var list = batch?.ToList() ?? new List<FinanceManager.Shared.Dtos.Statements.StatementDraftDto>();
             if (list.Count < PageSize) CanLoadMore = false; else CanLoadMore = true;
 
@@ -98,10 +105,14 @@ public sealed class StatementDraftsListViewModel : BaseListViewModel<StatementDr
             }
             _skip += list.Count;
         }
-        catch
+        catch (Exception ex)
         {
-            // swallow — UI shows empty state
-            Items.Clear();
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
+            SetError(_api.LastErrorCode ?? "Error_Unhandled", _api.LastError ?? ex.Message);
             CanLoadMore = false;
         }
     }
@@ -126,9 +137,15 @@ public sealed class StatementDraftsListViewModel : BaseListViewModel<StatementDr
             new ListCell(ListCellKind.Symbol, SymbolId:i.AttachmentSymbolId, Text: string.Empty),
             new ListCell(ListCellKind.Text, Text: i.FileName),
             new ListCell(ListCellKind.Text, Text: i.Description ?? string.Empty),
-            new ListCell(ListCellKind.Text, Text: i.Status.ToString()),
+            new ListCell(ListCellKind.Text, Text: GetLocalizedStatus(L, i.Status)),
             new ListCell(ListCellKind.Text, Text: i.PendingEntries.ToString())
         }, i as object)).ToList();
+    }
+
+    private static string GetLocalizedStatus(IStringLocalizer<Pages> localizer, StatementDraftStatus status)
+    {
+        var localized = localizer[$"StatementDraftStatus_{status}"];
+        return localized.ResourceNotFound ? status.ToString() : localized.Value;
     }
 
     /// <summary>
@@ -207,18 +224,35 @@ public sealed class StatementDraftsListViewModel : BaseListViewModel<StatementDr
                         if (files == null || files.Count == 0) return;
 
                         var streams = new List<(Stream Stream, string FileName)>();
+                        var clientFileError = false;
                         try
                         {
                             foreach (var f in files)
                             {
-                                streams.Add((f.OpenReadStream(10_000_000), f.Name));
+                                try
+                                {
+                                    streams.Add((f.OpenReadStream(MaxUploadFileSizeBytes), f.Name));
+                                }
+                                catch
+                                {
+                                    SetLocalizedUploadError(f.Size > MaxUploadFileSizeBytes ? "Err_RequestEntityTooLarge" : null);
+                                    clientFileError = true;
+                                    break;
+                                }
                             }
 
-                            var uploadResult = await ((FinanceManager.Web.ViewModels.Common.IUploadFilesViewModel)this).UploadFilesAsync("statementdraft", streams, CancellationToken.None);
-                            if (uploadResult?.StatementDraftResult?.FirstDraft != null && FirstDraftId == null)
+                            if (!clientFileError)
                             {
-                                FirstDraftId = uploadResult.StatementDraftResult.FirstDraft.DraftId;
+                                var uploadResult = await ((FinanceManager.Web.ViewModels.Common.IUploadFilesViewModel)this).UploadFilesAsync("statementdraft", streams, CancellationToken.None);
+                                if (uploadResult?.StatementDraftResult?.FirstDraft != null && FirstDraftId == null)
+                                {
+                                    FirstDraftId = uploadResult.StatementDraftResult.FirstDraft.DraftId;
+                                }
                             }
+                        }
+                        catch
+                        {
+                            SetLocalizedUploadError(null);
                         }
                         finally
                         {
@@ -228,9 +262,12 @@ public sealed class StatementDraftsListViewModel : BaseListViewModel<StatementDr
                             }
                         }
 
-                        // refresh list after upload
-                        ResetAndSearch();
-                        await LoadAsync();
+                        if (!clientFileError)
+                        {
+                            // refresh list after upload
+                            ResetAndSearch();
+                            await LoadAsync();
+                        }
                     },
                     MobileShortcut = true
                 }
@@ -256,6 +293,8 @@ public sealed class StatementDraftsListViewModel : BaseListViewModel<StatementDr
     public Guid? FirstDraftId { get; private set; }
     /// <summary>Optional split info returned by the import API when a file contained multiple drafts.</summary>
     public ImportSplitInfoDto? SplitInfo { get; private set; }
+    /// <summary>Last upload-specific error message. Unlike <see cref="BaseViewModel.LastError"/>, this state survives list reloads.</summary>
+    public string? UploadError { get; private set; }
 
     /// <summary>
     /// Progress percentage computed from upload totals and progress.
@@ -280,6 +319,28 @@ public sealed class StatementDraftsListViewModel : BaseListViewModel<StatementDr
         ImportSuccess = false;
         FirstDraftId = null;
         SplitInfo = null;
+        UploadError = null;
+        RaiseStateChanged();
+    }
+
+    private string ResolveUploadError(string? errorCode)
+    {
+        if (!string.IsNullOrWhiteSpace(errorCode))
+        {
+            var localized = Localizer?[errorCode];
+            if (localized is { ResourceNotFound: false } && !string.IsNullOrWhiteSpace(localized.Value))
+            {
+                return localized.Value;
+            }
+        }
+
+        var fallback = Localizer?["Error_StatementDraftUploadFailed"];
+        return fallback?.Value ?? string.Empty;
+    }
+
+    private void SetLocalizedUploadError(string? errorCode)
+    {
+        UploadError = ResolveUploadError(errorCode);
         RaiseStateChanged();
     }
 
@@ -296,7 +357,12 @@ public sealed class StatementDraftsListViewModel : BaseListViewModel<StatementDr
         RaiseStateChanged();
         try
         {
+            ct.ThrowIfCancellationRequested();
             var result = await _api.StatementDrafts_UploadAsync(stream, fileName, ct);
+            if (result == null)
+            {
+                UploadError = ResolveUploadError(_api.LastErrorCode);
+            }
             if (result?.FirstDraft != null && FirstDraftId == null)
             {
                 FirstDraftId = result.FirstDraft.DraftId;
@@ -311,9 +377,13 @@ public sealed class StatementDraftsListViewModel : BaseListViewModel<StatementDr
             }
             return result;
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            LastError = ex.Message;
+            throw;
+        }
+        catch
+        {
+            UploadError = ResolveUploadError(null);
             return null;
         }
         finally
@@ -349,18 +419,27 @@ public sealed class StatementDraftsListViewModel : BaseListViewModel<StatementDr
         StartUpload(list.Count);
         int createdCount = 0;
         StatementDraftUploadResult? firstResult = null;
-        foreach (var (stream, fileName) in list)
+        try
         {
-            if (ct.IsCancellationRequested) break;
-            var res = await UploadFileAsync(stream, fileName, ct).ConfigureAwait(false);
-            if (res != null && res.FirstDraft != null)
+            foreach (var (stream, fileName) in list)
             {
-                createdCount++;
-                if (firstResult == null) firstResult = res;
+                ct.ThrowIfCancellationRequested();
+                var res = await UploadFileAsync(stream, fileName, ct).ConfigureAwait(false);
+                if (res != null && res.FirstDraft != null)
+                {
+                    createdCount++;
+                    if (firstResult == null) firstResult = res;
+                }
             }
-        }
 
-        return new FinanceManager.Web.ViewModels.Common.UploadResult { StatementDraftResult = firstResult, CreatedCount = createdCount };
+            return new FinanceManager.Web.ViewModels.Common.UploadResult { StatementDraftResult = firstResult, CreatedCount = createdCount };
+        }
+        finally
+        {
+            UploadInProgress = false;
+            CurrentFileName = null;
+            RaiseStateChanged();
+        }
     }
 
     /// <summary>

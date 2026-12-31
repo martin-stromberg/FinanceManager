@@ -53,6 +53,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="FinanceManager.Tests.Integration" />
+    <InternalsVisibleTo Include="FinanceManager.Tests.E2E" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="FinanceManager.Tests.TestHelpers" />
   </ItemGroup>
@@ -64,5 +69,11 @@
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
 		<WarningsAsErrors>$(WarningsAsErrors);NU1605;CS1591;</WarningsAsErrors>
 	</PropertyGroup>
+
+  <ItemGroup>
+    <None Update="TestData\Backups\*.zip">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
 
 </Project>

@@ -66,4 +66,19 @@ public sealed class SecurityReversalResolverTests_PreliminaryReplacement
         Assert.Equal(2, result.Inconsistencies.Count);
         Assert.All(result.Inconsistencies, i => Assert.Equal(SecurityDataInconsistencyKind.CounterpartMismatch, i.Kind));
     }
+
+    /// <summary>A zero-amount, quantity-less counter-posting that is itself still preliminary is an anomalous pair, not the narrow replacement form.</summary>
+    [Fact]
+    public void Resolve_ShouldReportMismatch_WhenReplacementIsStillPreliminary()
+    {
+        var original = Posting(1, new DateTime(2025, 5, 1), SecurityPostingSubType.Buy, 0m, 5m, reversedByPostingId: Id(2), isPreliminary: true);
+        var replacement = Posting(2, new DateTime(2025, 5, 2), SecurityPostingSubType.Buy, 0m, null, reversalForPostingId: Id(1), isPreliminary: true);
+
+        var result = SecurityReversalResolver.Resolve([original, replacement]);
+
+        Assert.Empty(result.ActiveTransactions);
+        Assert.Equal(1, result.EliminatedPairCounts[SecurityPostingSubType.Buy]);
+        Assert.Equal(2, result.Inconsistencies.Count);
+        Assert.All(result.Inconsistencies, i => Assert.Equal(SecurityDataInconsistencyKind.CounterpartMismatch, i.Kind));
+    }
 }

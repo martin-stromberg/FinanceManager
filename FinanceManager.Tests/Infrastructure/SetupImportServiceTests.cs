@@ -480,5 +480,45 @@ namespace FinanceManager.Tests.Infrastructure
             // the fresh group ids never equal the backup group id
             Assert.All(groups, g => Assert.NotEqual(backupGroupId, g.Key));
         }
+
+        /// <summary>
+        /// Manual FX rates and the reconciliation protocol form additional main import steps. Replacing
+        /// imports report 45 main steps including clearing; merging imports report 44 because clearing is absent.
+        /// </summary>
+        /// <param name="replaceExisting">Gibt an, ob der Import vorhandene Daten ersetzt.</param>
+        /// <param name="expectedTotal">Erwartete Gesamtzahl der gemeldeten Importschritte.</param>
+        [Theory]
+        [InlineData(true, 45)]
+        [InlineData(false, 44)]
+        public async Task ImportAsync_ShouldReportProtocolStepInTotal(bool replaceExisting, int expectedTotal)
+        {
+            var conn = new SqliteConnection("DataSource=:memory:");
+            conn.Open();
+            await using (conn)
+            {
+                var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options;
+                await using var db = new AppDbContext(options);
+                db.Database.EnsureCreated();
+
+                var aggregateMock = new Mock<IPostingAggregateService>();
+                aggregateMock
+                    .Setup(x => x.RebuildForUserAsync(It.IsAny<Guid>(), It.IsAny<Action<int, int>>(), It.IsAny<CancellationToken>()))
+                    .Returns(Task.CompletedTask);
+                var svc = new global::SetupImportService(
+                    db,
+                    new Mock<IStatementDraftService>().Object,
+                    aggregateMock.Object,
+                    NullLogger<global::SetupImportService>.Instance);
+                var totals = new List<int>();
+                svc.ProgressChanged += (_, progress) => totals.Add(progress.Total);
+
+                var payload = "{\"Type\":\"Backup\",\"Version\":3}\n{}";
+                using var stream = new MemoryStream(Encoding.UTF8.GetBytes(payload));
+                await svc.ImportAsync(Guid.NewGuid(), stream, replaceExisting, CancellationToken.None);
+
+                Assert.NotEmpty(totals);
+                Assert.All(totals, total => Assert.Equal(expectedTotal, total));
+            }
+        }
     }
 }

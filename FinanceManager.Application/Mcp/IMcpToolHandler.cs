@@ -12,6 +12,7 @@ namespace FinanceManager.Application.Mcp;
 /// <param name="SourceIp">Source IP of the client call (security attribution); <see langword="null"/> on executor runs.</param>
 /// <param name="Mode">Execution mode — <see cref="McpToolExecutionMode.ApprovedExecution"/> switches
 /// approval-gated sub-operations from the <c>requiresApproval</c> answer to the real service effect.</param>
+/// <returns>The call context handed to the tool handler.</returns>
 public sealed record McpToolCallContext(
     IMcpAccessContext Access,
     IServiceProvider Services,
@@ -28,15 +29,30 @@ public sealed class McpToolException : Exception
     /// <summary>
     /// Creates a new <see cref="McpToolException"/>.
     /// </summary>
-    /// <param name="code">Stable <c>Err_Mcp_*</c> code.</param>
+    /// <param name="code">Stable <c>Err_*</c> code.</param>
     /// <param name="message">Client-visible message (must not leak foreign data).</param>
-    public McpToolException(string code, string message) : base(message)
+    public McpToolException(string code, string message)
+        : this(code, message, retryable: false)
+    {
+    }
+
+    /// <summary>
+    /// Creates a new <see cref="McpToolException"/> with explicit retry semantics.
+    /// </summary>
+    /// <param name="code">Stable <c>Err_*</c> code.</param>
+    /// <param name="message">Client-visible message (must not leak foreign data).</param>
+    /// <param name="retryable">Whether the failure is transient and the same request may be retried.</param>
+    public McpToolException(string code, string message, bool retryable) : base(message)
     {
         Code = code;
+        Retryable = retryable;
     }
 
     /// <summary>Stable error code.</summary>
     public string Code { get; }
+
+    /// <summary>Whether the failure is transient and the same request may be retried.</summary>
+    public bool Retryable { get; }
 }
 
 /// <summary>

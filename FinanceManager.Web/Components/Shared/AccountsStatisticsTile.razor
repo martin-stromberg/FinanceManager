@@ -27,7 +27,7 @@
     else if (ViewModel.StatisticsState == AccountStatisticsLoadState.Error)
     {
         <div class="accounts-statistics-error" role="alert">
-            <span>@(string.IsNullOrWhiteSpace(ViewModel.StatisticsErrorMessage) ? Localizer["AccountsStatistics_Error"] : ViewModel.StatisticsErrorMessage)</span>
+            <span>@Localizer["AccountsStatistics_Error"]</span>
             <button type="button" class="icon-btn" title="@Localizer["AccountsStatistics_Retry"]" @onclick="ViewModel.RetryStatisticsAsync">
                 <svg><use href="icons/sprite.svg#refresh" /></svg>
             </button>

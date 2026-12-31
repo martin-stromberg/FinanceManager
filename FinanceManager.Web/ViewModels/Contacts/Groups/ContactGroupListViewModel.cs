@@ -32,13 +32,19 @@ public sealed class ContactGroupListViewModel : BaseListViewModel<ContactGroupLi
     /// of contact categories returned by the API and disables further paging.
     /// </summary>
     /// <param name="resetPaging">When <c>true</c> the paging state should be reset by the implementation.</param>
+    /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
     /// <returns>A task that completes when the load operation has finished.</returns>
     /// <exception cref="System.Exception">Propagates exceptions thrown by the underlying API client.</exception>
-    protected override async Task LoadPageAsync(bool resetPaging)
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
         try
         {
             var list = await _api.ContactCategories_ListAsync();
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             Items.Clear();
             if (list != null)
             {
@@ -48,6 +54,11 @@ public sealed class ContactGroupListViewModel : BaseListViewModel<ContactGroupLi
         }
         catch (Exception ex)
         {
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             SetError(_api.LastErrorCode ?? null, _api.LastError ?? ex.Message);
             CanLoadMore = false;
         }

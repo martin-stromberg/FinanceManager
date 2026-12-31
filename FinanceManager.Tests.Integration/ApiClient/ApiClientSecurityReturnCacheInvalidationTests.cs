@@ -122,6 +122,7 @@ public sealed class ApiClientSecurityReturnCacheInvalidationTests : IClassFixtur
     ///    must reflect only active transactions (10 shares),
     /// 5. corrected rebooking of the reversal draft entry as a sale - the summary must finally
     ///    show 0 shares without any manual cache reset.
+    /// At each state the securities API's <c>openQuantity</c> must equal the return summary's share count.
     /// </summary>
     [Fact]
     public async Task Securities_GetReturnSummaryAfterRebooking_WhenCacheWasPrimed_DoesNotReturnStaleSharesHeld()
@@ -170,6 +171,9 @@ public sealed class ApiClientSecurityReturnCacheInvalidationTests : IClassFixtur
         Assert.NotNull(primed);
         TestAssert.WithContext("primed cache must show the wrong share count of the erroneous booking",
             () => Assert.Equal(20m, primed!.TotalSharesHeld));
+        var primedSecurity = await api.Securities_GetAsync(security.Id, ct);
+        Assert.NotNull(primedSecurity);
+        Assert.Equal(primed.TotalSharesHeld, primedSecurity!.OpenQuantity);
 
         // 4. reverse the erroneous booking; the cache must be invalidated selectively
         var reversal = await api.Postings_ReverseAsync(wrongPostingId, ct);
@@ -180,6 +184,9 @@ public sealed class ApiClientSecurityReturnCacheInvalidationTests : IClassFixtur
         TestAssert.WithContext(
             "after the reversal the summary must be recomputed from active transactions only (10 shares of the initial purchase)",
             () => Assert.Equal(10m, afterReversal!.TotalSharesHeld));
+        var reversedSecurity = await api.Securities_GetAsync(security.Id, ct);
+        Assert.NotNull(reversedSecurity);
+        Assert.Equal(afterReversal.TotalSharesHeld, reversedSecurity!.OpenQuantity);
 
         // 5. correct the reversal draft entry to a sale of all 10 shares and book it again
         var reversalDraft = await api.StatementDrafts_GetAsync(reversal!.StatementDraftId, ct: ct);
@@ -211,5 +218,8 @@ public sealed class ApiClientSecurityReturnCacheInvalidationTests : IClassFixtur
         TestAssert.WithContext(
             "after the corrected rebooking the summary must show 0 shares held without manual cache reset",
             () => Assert.Equal(0m, final!.TotalSharesHeld));
+        var finalSecurity = await api.Securities_GetAsync(security.Id, ct);
+        Assert.NotNull(finalSecurity);
+        Assert.Equal(final.TotalSharesHeld, finalSecurity!.OpenQuantity);
     }
 }

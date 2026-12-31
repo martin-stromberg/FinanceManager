@@ -72,4 +72,10 @@
   <data name="Bgt_Type_BookAllDrafts" xml:space="preserve"><value>Book statements</value></data>
   <data name="Bgt_Type_BackupRestore" xml:space="preserve"><value>Restore backup</value></data>
   <data name="Bgt_Type_ReevaluatePostingTypes" xml:space="preserve"><value>Re-evaluate posting types</value></data>
+  <data name="Bgt_Type_AccountReconciliation" xml:space="preserve">
+    <value>Account reconciliation</value>
+  </data>
+  <data name="Bgt_MandatorySystemTask" xml:space="preserve">
+    <value>This system task reconciles the accounts once and is required for data integrity. It cannot be cancelled and finishes automatically.</value>
+  </data>
 </root>

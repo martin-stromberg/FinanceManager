@@ -186,4 +186,73 @@ public sealed class McpSecuritiesAnalysisTests : McpIntegrationTestBase
         Assert.Equal(JsonValueKind.Null, stats.GetProperty("totalMarketValue").ValueKind);
         Assert.Equal(JsonValueKind.Null, stats.GetProperty("totalCurrencyCode").ValueKind);
     }
+
+    /// <summary>
+    /// Wire-level regression test for the canonical position basis: a complete reversal pair is eliminated
+    /// before <c>openQuantity</c> is calculated, while an oversell remains a visible negative quantity and
+    /// still counts as a position in the statistics.
+    /// </summary>
+    [Fact]
+    public async Task ToolsCall_SecuritiesAnalysis_UsesCanonicalReversalResolvedOpenQuantity()
+    {
+        var api = CreateApiClient();
+        var username = $"mcpseccanon_{Guid.NewGuid():N}";
+        await api.Auth_RegisterAsync(new RegisterRequest(username, "Secret123", PreferredLanguage: null, TimeZoneId: null), TestContext.Current.CancellationToken);
+
+        Guid userId;
+        Guid pairSecurityId;
+        Guid negativeSecurityId;
+        var date = new DateTime(2026, 11, 20);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            userId = await db.Users
+                .Where(x => x.UserName == username)
+                .Select(x => x.Id)
+                .FirstAsync(TestContext.Current.CancellationToken);
+
+            var pairSecurity = new Security(userId, "Canonical Pair ETF", "ISIN-CANONPAIR", null, null, "EUR", null);
+            var negativeSecurity = new Security(userId, "Negative Remainder AG", "ISIN-CANONNEG", null, null, "EUR", null);
+            db.Securities.AddRange(pairSecurity, negativeSecurity);
+
+            // Net position 7: the regular buy remains, while the complete pair of faulty buy +5 / reversal -5 is eliminated.
+            db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, pairSecurity.Id,
+                date, date, -700m, null, null, null, SecurityPostingSubType.Buy, 7m));
+            var faultyBuy = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, pairSecurity.Id,
+                date, date, -500m, null, null, null, SecurityPostingSubType.Buy, 5m);
+            var reversal = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, pairSecurity.Id,
+                date.AddDays(1), date.AddDays(1), 500m, null, null, null, SecurityPostingSubType.Buy, -5m);
+            faultyBuy.SetReversedBy(reversal, userId);
+            reversal.SetReversalFor(faultyBuy);
+            db.Postings.AddRange(faultyBuy, reversal);
+
+            // Negative visible inconsistency: buying 10 and selling 15 leaves net -5 because no open lot remains.
+            db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, negativeSecurity.Id,
+                date, date, -1_000m, null, null, null, SecurityPostingSubType.Buy, 10m));
+            db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, negativeSecurity.Id,
+                date.AddDays(1), date.AddDays(1), 1_500m, null, null, null, SecurityPostingSubType.Sell, 15m));
+
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            pairSecurityId = pairSecurity.Id;
+            negativeSecurityId = negativeSecurity.Id;
+        }
+
+        using var client = _factory.CreateClient();
+        var pat = await CreateAccessTokenAsync(client, username, level: 0 /* Analyse */, approvalMode: 0);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", pat);
+
+        var result = await CallToolAsync(client, "fm_securities_analysis",
+            new { includeStatistics = true }, id: 4);
+        var structured = result.GetProperty("structuredContent");
+        var securities = structured.GetProperty("securities");
+
+        Assert.Equal(7m, securities.EnumerateArray().Single(s => s.GetProperty("id").GetGuid() == pairSecurityId)
+            .GetProperty("openQuantity").GetDecimal());
+        Assert.Equal(-5m, securities.EnumerateArray().Single(s => s.GetProperty("id").GetGuid() == negativeSecurityId)
+            .GetProperty("openQuantity").GetDecimal());
+
+        var stats = structured.GetProperty("statistics");
+        Assert.Equal(2, stats.GetProperty("securityCount").GetInt32());
+        Assert.Equal(2, stats.GetProperty("positionCount").GetInt32());
+    }
 }

@@ -1,3 +1,4 @@
+using FinanceManager.Application.Securities;
 using FinanceManager.Application.Securities.ReturnAnalysis;
 using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Contacts;
@@ -35,10 +36,15 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
             .Options;
         _db = new AppDbContext(options);
 
+        _sut = CreateSut(FinanceManager.Tests.TestHelpers.TestFxRateService.EurIdentity());
+    }
+
+    private PortfolioAnalysisReportService CreateSut(IFxRateService fxRates)
+    {
         var fifo = new FifoCostBasisCalculator(NullLogger<FifoCostBasisCalculator>.Instance);
         var calc = new ReturnCalculationService(NullLogger<ReturnCalculationService>.Instance);
         var effectiveTransactions = new EffectiveSecurityTransactionService(_db, NullLogger<EffectiveSecurityTransactionService>.Instance);
-        _sut = new PortfolioAnalysisReportService(_db, fifo, calc, effectiveTransactions);
+        return new PortfolioAnalysisReportService(_db, fifo, calc, effectiveTransactions, fxRates);
     }
 
     /// <summary>Releases the in-memory <see cref="AppDbContext"/> used by each test.</summary>
@@ -51,9 +57,9 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
         return user;
     }
 
-    private Security CreateSecurity(Guid ownerUserId, string name, Guid? categoryId = null, string? region = null, string? sector = null)
+    private Security CreateSecurity(Guid ownerUserId, string name, Guid? categoryId = null, string? region = null, string? sector = null, string currencyCode = "EUR")
     {
-        var security = new Security(ownerUserId, name, name.ToUpperInvariant(), null, null, "EUR", categoryId, region, sector);
+        var security = new Security(ownerUserId, name, name.ToUpperInvariant(), null, null, currencyCode, categoryId, region, sector);
         _db.Securities.Add(security);
         return security;
     }
@@ -498,4 +504,230 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         Assert.DoesNotContain(report.Structure.InvestedCapitalBreakdown, b => b.SecurityId == security.Id);
     }
+    /// <summary>
+    /// Verifies that a foreign-currency position is converted by division through foreign currency units
+    /// per 1 EUR before aggregation, while EUR-denominated posting amounts are not converted a second time.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioReport_ForeignCurrencyPosition_ConvertsCurrentMarketValueToEur()
+    {
+        var user = CreateUser();
+        var security = CreateSecurity(user.Id, "US Stock", currencyCode: "USD");
+        AddBuyPosting(security.Id, DateTime.Today.AddYears(-1), 1000m, 10m);
+        AddPrice(security.Id, DateTime.Today, 100m);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreateSut(new FinanceManager.Tests.TestHelpers.TestFxRateService((currency, date) =>
+            currency == "USD" ? new FinanceManager.Application.Securities.FxRate(date, 1.25m, "Test") : new FinanceManager.Application.Securities.FxRate(date, 1m, "Fixed")));
+
+        var report = await sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
+
+        Assert.Equal(800m, report.Structure.TotalMarketValue);
+        Assert.Equal(1000m, report.Structure.InvestedCapital);
+        var quality = Assert.Single(report.FxQuality!.Positions);
+        Assert.Equal(1000m, quality.NativeMarketValue);
+        Assert.Equal(1.25m, quality.FxRatePerEur);
+        Assert.Equal(800m, quality.EurMarketValue);
+        Assert.Equal(DateTime.Today, quality.SecurityPriceDate);
+        Assert.True(report.FxQuality.IsComplete);
+    }
+
+    /// <summary>
+    /// Verifies mixed-currency aggregation against independent per-position recalculation.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioReport_MixedCurrencies_MatchesIndependentPerPositionRecalculation()
+    {
+        var user = CreateUser();
+        var usd = CreateSecurity(user.Id, "US Stock", region: "North America", sector: "Technology", currencyCode: "USD");
+        var gbp = CreateSecurity(user.Id, "UK Stock", region: "Europe", sector: "Finance", currencyCode: "GBP");
+        var chf = CreateSecurity(user.Id, "Swiss Stock", region: "Europe", sector: "Industrials", currencyCode: "CHF");
+        var eur = CreateSecurity(user.Id, "EU Stock", region: "Europe", sector: "Technology", currencyCode: "EUR");
+        AddBuyPosting(usd.Id, DateTime.Today.AddYears(-1), 1000m, 10m);
+        AddPrice(usd.Id, DateTime.Today, 100m);
+        AddBuyPosting(gbp.Id, DateTime.Today.AddYears(-1), 500m, 5m);
+        AddPrice(gbp.Id, DateTime.Today, 100m);
+        AddBuyPosting(chf.Id, DateTime.Today.AddYears(-1), 600m, 6m);
+        AddPrice(chf.Id, DateTime.Today, 100m);
+        AddBuyPosting(eur.Id, DateTime.Today.AddYears(-1), 400m, 4m);
+        AddPrice(eur.Id, DateTime.Today, 100m);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreateSut(new FinanceManager.Tests.TestHelpers.TestFxRateService((currency, date) => currency switch
+        {
+            "USD" => new FinanceManager.Application.Securities.FxRate(date, 1.25m, "Test"),
+            "GBP" => new FinanceManager.Application.Securities.FxRate(date, 0.80m, "Test"),
+            "CHF" => new FinanceManager.Application.Securities.FxRate(date, 0.90m, "Test"),
+            _ => new FinanceManager.Application.Securities.FxRate(date, 1m, "Fixed")
+        }));
+
+        var report = await sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
+
+        decimal expected = (10m * 100m / 1.25m) + (5m * 100m / 0.80m) + (6m * 100m / 0.90m) + (4m * 100m);
+        Assert.Equal(expected, report.Structure.TotalMarketValue);
+        Assert.Equal(expected, report.Structure.AllPositions.Sum(p => p.MarketValue));
+        Assert.InRange(report.Structure.AssetAllocation.Sum(s => s.Percentage), 0.999999m, 1.000001m);
+        Assert.InRange(report.Structure.RegionalDistribution.Sum(s => s.Percentage), 0.999999m, 1.000001m);
+        Assert.InRange(report.Structure.SectorDistribution.Sum(s => s.Percentage), 0.999999m, 1.000001m);
+        Assert.Equal(4, report.FxQuality!.Positions.Count);
+        Assert.True(report.FxQuality.IsComplete);
+    }
+
+    /// <summary>
+    /// Verifies that EUR settlement amounts of a foreign-currency security are never converted a second time:
+    /// trade flow, dividends after tax and fee-inclusive FIFO cost basis remain the stored EUR amounts.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioReport_ForeignCurrencyPosition_DoesNotConvertTransactionAmountsAgain()
+    {
+        var user = CreateUser();
+        var security = CreateSecurity(user.Id, "US Stock", currencyCode: "USD");
+        var groupId = Guid.NewGuid();
+        AddBuyPosting(security.Id, DateTime.Today, 1000m, 10m, groupId);
+        var fee = new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, security.Id, DateTime.Today, -10m, null, null, null, SecurityPostingSubType.Fee, null);
+        fee.SetGroup(groupId);
+        _db.Postings.Add(fee);
+        AddDividendPosting(security.Id, DateTime.Today, 42m);
+        _db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, security.Id, DateTime.Today, -7m, null, null, null, SecurityPostingSubType.Tax, null));
+        AddPrice(security.Id, DateTime.Today, 100m);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreateSut(new FinanceManager.Tests.TestHelpers.TestFxRateService((currency, date) =>
+            currency == "USD" ? new FinanceManager.Application.Securities.FxRate(date, 2m, "Test") : new FinanceManager.Application.Securities.FxRate(date, 1m, "Fixed")));
+
+        var report = await sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
+
+        Assert.Equal(500m, report.Structure.TotalMarketValue);
+        Assert.Equal(1010m, report.Structure.InvestedCapital);
+        Assert.Equal(1000m, report.Cashflow.NetDepositsCurrentYear);
+        Assert.Equal(35m, report.Cashflow.NetDividendsCurrentYear);
+    }
+
+    /// <summary>
+    /// Verifies that an older fallback rate is used transparently with date, source and staleness metadata.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioReport_FxFallbackRate_IsUsedAndReportedWithStaleness()
+    {
+        var user = CreateUser();
+        var security = CreateSecurity(user.Id, "US Stock", currencyCode: "USD");
+        AddBuyPosting(security.Id, DateTime.Today.AddYears(-1), 1000m, 10m);
+        AddPrice(security.Id, DateTime.Today, 100m);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var fallbackDate = DateTime.Today.AddDays(-3);
+        var sut = CreateSut(new FinanceManager.Tests.TestHelpers.TestFxRateService((currency, date) =>
+        {
+            if (currency != "USD") { return new FinanceManager.Application.Securities.FxRate(date, 1m, "Fixed"); }
+            var rateDate = date < fallbackDate ? date : fallbackDate;
+            return new FinanceManager.Application.Securities.FxRate(rateDate, 1.25m, "TestProvider");
+        }));
+
+        var report = await sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
+
+        Assert.Equal(800m, report.Structure.TotalMarketValue);
+        var position = Assert.Single(report.FxQuality!.Positions);
+        Assert.True(position.FxRateIsFallback);
+        Assert.Equal(fallbackDate, position.FxRateDate);
+        Assert.Equal("TestProvider", position.FxRateSource);
+        var usage = Assert.Single(report.FxQuality.RateUsages, u => u.CurrencyCode == "USD" && u.RequestedDate == DateTime.Today);
+        Assert.True(usage.IsFallback);
+        Assert.Equal(3, usage.StalenessDays);
+        Assert.Equal("TestProvider", usage.Source);
+    }
+
+    /// <summary>
+    /// Verifies the report-day estimate uses the latest security price known on the report date and
+    /// transparently exposes that price date instead of accidentally consuming a future-dated price.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioReport_FutureSecurityPrice_IsNotUsedForReportDayEstimate()
+    {
+        var user = CreateUser();
+        var security = CreateSecurity(user.Id, "Future Priced Stock");
+        AddBuyPosting(security.Id, DateTime.Today.AddYears(-1), 1000m, 10m);
+        AddPrice(security.Id, DateTime.Today.AddDays(-1), 100m);
+        AddPrice(security.Id, DateTime.Today.AddDays(1), 200m);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
+
+        Assert.Equal(1000m, report.Structure.TotalMarketValue);
+        var quality = Assert.Single(report.FxQuality!.Positions);
+        Assert.Equal(100m, quality.CurrentSecurityPrice);
+        Assert.Equal(DateTime.Today.AddDays(-1), quality.SecurityPriceDate);
+    }
+
+    /// <summary>
+    /// Verifies that a position without any usable FX rate is excluded transparently instead of
+    /// silently aggregated with a 1:1 conversion.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioReport_MissingFxRate_ExcludesPositionAndMarksReportIncomplete()
+    {
+        var user = CreateUser();
+        var security = CreateSecurity(user.Id, "US Stock", currencyCode: "USD");
+        AddBuyPosting(security.Id, DateTime.Today.AddYears(-1), 1000m, 10m);
+        AddPrice(security.Id, DateTime.Today, 100m);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreateSut(new FinanceManager.Tests.TestHelpers.TestFxRateService((_, _) => null));
+
+        var report = await sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
+
+        Assert.Equal(0m, report.Structure.TotalMarketValue);
+        Assert.Empty(report.Structure.AllPositions);
+        Assert.False(report.FxQuality!.IsComplete);
+        Assert.Equal(1, report.FxQuality.ExcludedPositionCount);
+        var quality = Assert.Single(report.FxQuality.Positions);
+        Assert.True(quality.IsExcluded);
+        Assert.True(quality.MissingFxRate);
+        Assert.Null(quality.EurMarketValue);
+    }
+
+
+    /// <summary>
+    /// Verifies that a fully closed foreign-currency position does not require current-day FX coverage:
+    /// it remains part of transaction-derived history and cashflows, creates no misleading current-position
+    /// quality row and does not mark the report incomplete merely because no rate exists today.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioReport_ClosedForeignCurrencyPosition_DoesNotRequireCurrentFxCoverage()
+    {
+        var user = CreateUser();
+        var security = CreateSecurity(user.Id, "Closed US Stock", currencyCode: "USD");
+        AddBuyPosting(security.Id, DateTime.Today.AddDays(-10), 1000m, 10m);
+        AddSellPosting(security.Id, DateTime.Today.AddDays(-5), 1100m, 10m);
+        AddPrice(security.Id, DateTime.Today.AddDays(-10), 100m);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreateSut(new FinanceManager.Tests.TestHelpers.TestFxRateService((currency, date) =>
+            currency == "USD" && date < DateTime.Today
+                ? new FinanceManager.Application.Securities.FxRate(date, 1.25m, "Test")
+                : null));
+
+        var report = await sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
+
+        Assert.Equal(-100m, report.Cashflow.NetDepositsCurrentYear);
+        Assert.Equal(0, report.FxQuality!.ExcludedPositionCount);
+        Assert.True(report.FxQuality.IsComplete);
+        Assert.DoesNotContain(report.FxQuality.Positions, p => p.SecurityId == security.Id);
+    }
+
+    /// <summary>
+    /// Verifies that a user-owned manual rate is used as fallback when the objective service has no rate.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioReport_ManualFxRate_IsUsedAndReported()
+    {
+        var user = CreateUser();
+        var security = CreateSecurity(user.Id, "US Stock", currencyCode: "USD");
+        AddBuyPosting(security.Id, DateTime.Today.AddYears(-1), 1000m, 10m);
+        AddPrice(security.Id, DateTime.Today, 100m);
+        _db.ManualCurrencyExchangeRates.Add(new ManualCurrencyExchangeRate(user.Id, "USD", DateTime.Today, 1.25m));
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreateSut(new FinanceManager.Tests.TestHelpers.TestFxRateService((_, _) => null));
+
+        var report = await sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
+
+        Assert.Equal(800m, report.Structure.TotalMarketValue);
+        var quality = Assert.Single(report.FxQuality!.Positions);
+        Assert.True(quality.FxRateIsManual);
+        Assert.Equal("Manual", quality.FxRateSource);
+    }
+
 }

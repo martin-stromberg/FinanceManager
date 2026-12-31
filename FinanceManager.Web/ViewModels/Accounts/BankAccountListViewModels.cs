@@ -62,8 +62,9 @@ namespace FinanceManager.Web.ViewModels.Accounts
         /// Loads a page of account items from the API and appends them to the internal item collection.
         /// </summary>
         /// <param name="resetPaging">When <c>true</c> the paging offset is reset and the list will be rebuilt from the first page.</param>
+        /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
         /// <returns>A task that completes when the page load has finished. Errors from the API are captured via <see cref="FinanceManager.Web.ViewModels.Common.BaseViewModel.SetError(string?, string?)"/> and do not propagate.</returns>
-        protected override async Task LoadPageAsync(bool resetPaging)
+        protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
         {
             var api = ServiceProvider.GetRequiredService<IApiClient>();
             var q = NormalizeSearchForRequest(Search);
@@ -76,6 +77,11 @@ namespace FinanceManager.Web.ViewModels.Accounts
                 }
 
                 var list = await api.GetAccountsAsync(_skip, PageSize, null, q);
+                if (!IsCurrentLoadGeneration(loadGeneration))
+                {
+                    return;
+                }
+
                 var items = (list ?? Array.Empty<AccountDto>())
                     .Select(a => new AccountListItem(a.Id, a.Name ?? string.Empty, a.Type, a.Iban, a.CurrentBalance, a.SymbolAttachmentId));
                 if (resetPaging) Items.Clear();
@@ -85,6 +91,11 @@ namespace FinanceManager.Web.ViewModels.Accounts
             }
             catch (Exception ex)
             {
+                if (!IsCurrentLoadGeneration(loadGeneration))
+                {
+                    return;
+                }
+
                 SetError(api.LastErrorCode ?? null, api.LastError ?? ex.Message);
                 CanLoadMore = false;
             }
@@ -148,7 +159,19 @@ namespace FinanceManager.Web.ViewModels.Accounts
             {
                 new UiRibbonAction("ClearSearch", localizer["Ribbon_ClearSearch"].Value, "<svg><use href='icons/sprite.svg#clear'/></svg>", UiRibbonItemSize.Large, string.IsNullOrWhiteSpace(Search), null, () => { RaiseUiActionRequested("ClearSearch"); return Task.CompletedTask; }) { MobileShortcut = true }
             }, Sort: 30));
-            return new List<UiRibbonRegister> { new UiRibbonRegister(UiRibbonRegisterKind.Actions, tabs) };
+
+            var linkedTabs = new List<UiRibbonTab>
+            {
+                new UiRibbonTab(localizer["Ribbon_Group_Linked"].Value, new List<UiRibbonAction>
+                {
+                    new UiRibbonAction("OpenReconciliationProtocol", localizer["Ribbon_AccountReconciliationProtocol"].Value, "<svg><use href='icons/sprite.svg#list'/></svg>", UiRibbonItemSize.Large, false, null, () => { RaiseUiActionRequested("OpenReconciliationProtocol"); return Task.CompletedTask; })
+                }, Sort: 40)
+            };
+            return new List<UiRibbonRegister>
+            {
+                new UiRibbonRegister(UiRibbonRegisterKind.Actions, tabs),
+                new UiRibbonRegister(UiRibbonRegisterKind.LinkedInfo, linkedTabs)
+            };
         }
 
         /// <inheritdoc />

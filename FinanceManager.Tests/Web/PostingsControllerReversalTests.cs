@@ -1,6 +1,7 @@
 using FinanceManager.Application;
 using FinanceManager.Shared.Dtos.Postings;
 using FinanceManager.Application.Postings;
+using FinanceManager.Application.Exceptions;
 using FinanceManager.Application.Reports;
 using FinanceManager.Infrastructure;
 using FinanceManager.Web.Controllers;
@@ -29,7 +30,7 @@ public sealed class PostingsControllerReversalTests
         var db = new AppDbContext(options);
         var current = new Mock<ICurrentUserService>();
         current.SetupGet(c => c.UserId).Returns(UserId);
-        return new PostingsController(
+        var controller = new PostingsController(
             db,
             current.Object,
             Mock.Of<FinanceManager.Web.Services.IPostingsQueryService>(),
@@ -37,6 +38,11 @@ public sealed class PostingsControllerReversalTests
             new ConfigurationBuilder().Build(),
             Mock.Of<IPostingTimeSeriesService>(),
             reversalService.Object);
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext()
+        };
+        return controller;
     }
 
     /// <summary>
@@ -59,6 +65,10 @@ public sealed class PostingsControllerReversalTests
         // Assert
         var objectResult = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(StatusCodes.Status409Conflict, objectResult.StatusCode);
+        var problem = Assert.IsType<ProblemDetails>(objectResult.Value);
+        Assert.Equal("Err_AlreadyReversed", problem.Extensions["code"]);
+        Assert.Equal(false, problem.Extensions["retryable"]);
+        Assert.False(string.IsNullOrWhiteSpace(problem.Extensions["traceId"]?.ToString()));
     }
 
     /// <summary>
@@ -161,4 +171,32 @@ public sealed class PostingsControllerReversalTests
         Assert.Equal(new[] { ReversalValidationErrorKind.AlreadyReversed }, dto.ErrorKinds);
         Assert.Contains(dto.Errors, e => e.Contains("already reversed", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    /// A retryable database concurrency conflict maps to 409 Conflict with the established machine-readable
+    /// ProblemDetails contract instead of falling through as an unclassified technical error.
+    /// </summary>
+    [Fact]
+    public async Task ReversePosting_ShouldReturnRetryableConflictProblem_WhenDatabaseConcurrencyConflictOccurs()
+    {
+        // Arrange
+        var reversalService = new Mock<IPostingReversalService>();
+        reversalService
+            .Setup(s => s.ReversePostingAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DatabaseConcurrencyConflictException(
+                "The reversal conflicted with concurrent database work.",
+                new InvalidOperationException("provider detail")));
+        var controller = CreateController(reversalService);
+
+        // Act
+        var result = await controller.ReversePosting(Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        // Assert
+        var objectResult = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(StatusCodes.Status409Conflict, objectResult.StatusCode);
+        var problem = Assert.IsType<ProblemDetails>(objectResult.Value);
+        Assert.Equal("Err_ConcurrencyConflict", problem.Extensions["code"]);
+        Assert.Equal(true, problem.Extensions["retryable"]);
+    }
+
 }

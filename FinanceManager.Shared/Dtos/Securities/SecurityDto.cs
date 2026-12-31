@@ -41,7 +41,13 @@ public sealed class SecurityDto
     public string? PriceErrorMessage { get; set; }
     /// <summary>UTC timestamp when the last price fetch failed, if any.</summary>
     public DateTime? PriceErrorSinceUtc { get; set; }
-    /// <summary>Open holding quantity (Σ buy − Σ sell quantities from postings; null when not computed).</summary>
+    /// <summary>
+    /// Current position quantity from the canonical reversal-resolved transaction basis. Complete
+    /// reversal pairs are eliminated, inconsistent reversal postings remain effective, sell quantities
+    /// reduce the position by their absolute value and negative quantities are never clamped. A
+    /// phantom position (positive open FIFO lots but non-positive net quantity) is reported as zero.
+    /// Null when not computed.
+    /// </summary>
     public decimal? OpenQuantity { get; set; }
     /// <summary>Optional region of the security (e.g. "Europa", "Nordamerika") used for regional distribution.</summary>
     public string? Region { get; set; }

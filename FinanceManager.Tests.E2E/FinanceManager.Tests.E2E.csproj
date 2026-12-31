@@ -41,4 +41,9 @@
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
 		<WarningsAsErrors>$(WarningsAsErrors);NU1605;CS1591;</WarningsAsErrors>
 	</PropertyGroup>
+  <ItemGroup>
+    <None Include="..\FinanceManager.Tests\TestData\Backups\legacy-backup-v3-pre-reconciliation.zip" Link="TestData\Backups\legacy-backup-v3-pre-reconciliation.zip">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
 </Project>

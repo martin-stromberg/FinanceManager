@@ -149,6 +149,83 @@ public sealed class BackgroundTaskStatusPanelTests : BunitContext
         });
     }
 
+    /// <summary>
+    /// Verifies usability review finding 8: the one-time account reconciliation is a mandatory
+    /// system run, so the active task offers no cancel control; instead the panel explains why the
+    /// run cannot be cancelled or removed.
+    /// </summary>
+    [Fact]
+    public void RendersNoCancelButton_WhenActiveTaskIsMandatoryReconciliation()
+    {
+        var apiMock = new Mock<IApiClient>();
+        apiMock.Setup(x => x.BackgroundTasks_GetActiveForPollingAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { CreateTask(BackgroundTaskStatus.Running, BackgroundTaskType.AccountReconciliation) });
+        RegisterServices(apiMock, isAuthenticated: true);
+
+        var cut = Render<BackgroundTaskStatusPanel>(parameters => parameters.Add(p => p.PollInterval, 10_000));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.NotNull(cut.Find(".bgt-panel"));
+            Assert.Empty(cut.FindAll(".bgt-active .icon-btn"));
+            Assert.Contains("Bgt_MandatorySystemTask", cut.Markup, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
+    /// Verifies that an ordinary active task still offers the cancel control, so the mandatory-system
+    /// handling of the reconciliation run does not hide the controls of regular tasks.
+    /// </summary>
+    [Fact]
+    public void RendersCancelButton_WhenActiveTaskIsRegular()
+    {
+        var apiMock = new Mock<IApiClient>();
+        apiMock.Setup(x => x.BackgroundTasks_GetActiveForPollingAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { CreateTask(BackgroundTaskStatus.Running, BackgroundTaskType.ClassifyAllDrafts) });
+        RegisterServices(apiMock, isAuthenticated: true);
+
+        var cut = Render<BackgroundTaskStatusPanel>(parameters => parameters.Add(p => p.PollInterval, 10_000));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.NotNull(cut.Find(".bgt-panel"));
+            Assert.NotEmpty(cut.FindAll(".bgt-active .icon-btn"));
+            Assert.DoesNotContain("Bgt_MandatorySystemTask", cut.Markup, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
+    /// Verifies that a queued reconciliation run offers no remove control while a queued regular
+    /// task keeps it — the mandatory system task must not be silently removable from the queue.
+    /// </summary>
+    [Fact]
+    public void RendersNoRemoveButton_WhenQueuedTaskIsMandatoryReconciliation()
+    {
+        var apiMock = new Mock<IApiClient>();
+        apiMock.Setup(x => x.BackgroundTasks_GetActiveForPollingAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[]
+            {
+                CreateTask(BackgroundTaskStatus.Running, BackgroundTaskType.ClassifyAllDrafts),
+                CreateTask(BackgroundTaskStatus.Queued, BackgroundTaskType.AccountReconciliation),
+                CreateTask(BackgroundTaskStatus.Queued, BackgroundTaskType.ClassifyAllDrafts)
+            });
+        RegisterServices(apiMock, isAuthenticated: true);
+
+        var cut = Render<BackgroundTaskStatusPanel>(parameters => parameters.Add(p => p.PollInterval, 10_000));
+
+        cut.WaitForAssertion(() =>
+        {
+            var items = cut.FindAll(".bgt-queue-item");
+            Assert.Equal(2, items.Count);
+            // the reconciliation item carries the explanation instead of a remove button;
+            // exactly one remove button remains — the one of the regular queued task
+            Assert.Single(cut.FindAll(".bgt-queue .icon-btn"));
+            Assert.Contains("Bgt_MandatorySystemTask", items[0].InnerHtml, StringComparison.Ordinal);
+            Assert.Empty(items[0].QuerySelectorAll(".icon-btn"));
+            Assert.NotEmpty(items[1].QuerySelectorAll(".icon-btn"));
+        });
+    }
+
     private void RegisterServices(Mock<IApiClient> apiMock, bool isAuthenticated, bool? jsAuthenticated = null)
     {
         Services.AddSingleton(apiMock.Object);

@@ -80,7 +80,8 @@ public sealed class EnumCoverageTests
         => AssertValues<FinanceManager.Web.ViewModels.Common.EmbeddedPanelPosition>(
             nameof(FinanceManager.Web.ViewModels.Common.EmbeddedPanelPosition.AfterRibbon),
             nameof(FinanceManager.Web.ViewModels.Common.EmbeddedPanelPosition.AfterCard),
-            nameof(FinanceManager.Web.ViewModels.Common.EmbeddedPanelPosition.AfterList));
+            nameof(FinanceManager.Web.ViewModels.Common.EmbeddedPanelPosition.AfterList),
+            nameof(FinanceManager.Web.ViewModels.Common.EmbeddedPanelPosition.BeforeList));
 
     /// <summary>
     /// Verifies the declared values of the enum covered by this test.
@@ -189,7 +190,50 @@ public sealed class EnumCoverageTests
             nameof(FinanceManager.Shared.Dtos.Admin.BackgroundTaskType.RebuildAggregates),
             nameof(FinanceManager.Shared.Dtos.Admin.BackgroundTaskType.RefreshBudgetReportCache),
             nameof(FinanceManager.Shared.Dtos.Admin.BackgroundTaskType.CreateDemoData),
-            nameof(FinanceManager.Shared.Dtos.Admin.BackgroundTaskType.ReevaluatePostingTypes));
+            nameof(FinanceManager.Shared.Dtos.Admin.BackgroundTaskType.ReevaluatePostingTypes),
+            nameof(FinanceManager.Shared.Dtos.Admin.BackgroundTaskType.AccountReconciliation));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void AccountReconciliationStatus_Values()
+        => AssertValues<FinanceManager.Shared.Dtos.Accounts.AccountReconciliationStatus>(
+            nameof(FinanceManager.Shared.Dtos.Accounts.AccountReconciliationStatus.Pending),
+            nameof(FinanceManager.Shared.Dtos.Accounts.AccountReconciliationStatus.Running),
+            nameof(FinanceManager.Shared.Dtos.Accounts.AccountReconciliationStatus.Completed),
+            nameof(FinanceManager.Shared.Dtos.Accounts.AccountReconciliationStatus.Failed));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void AccountReconciliationEntryStatus_Values()
+        => AssertValues<FinanceManager.Shared.Dtos.Accounts.AccountReconciliationEntryStatus>(
+            nameof(FinanceManager.Shared.Dtos.Accounts.AccountReconciliationEntryStatus.Captured),
+            nameof(FinanceManager.Shared.Dtos.Accounts.AccountReconciliationEntryStatus.Completed),
+            nameof(FinanceManager.Shared.Dtos.Accounts.AccountReconciliationEntryStatus.AccountRemoved));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void AccountReconciliationBaselineSource_Values()
+        => AssertValues<FinanceManager.Shared.Dtos.Accounts.AccountReconciliationBaselineSource>(
+            nameof(FinanceManager.Shared.Dtos.Accounts.AccountReconciliationBaselineSource.Existing),
+            nameof(FinanceManager.Shared.Dtos.Accounts.AccountReconciliationBaselineSource.Restored),
+            nameof(FinanceManager.Shared.Dtos.Accounts.AccountReconciliationBaselineSource.InterruptedRestore));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void AggregateDeviationKind_Values()
+        => AssertValues<FinanceManager.Shared.Dtos.Accounts.AggregateDeviationKind>(
+            nameof(FinanceManager.Shared.Dtos.Accounts.AggregateDeviationKind.WrongAmount),
+            nameof(FinanceManager.Shared.Dtos.Accounts.AggregateDeviationKind.Missing),
+            nameof(FinanceManager.Shared.Dtos.Accounts.AggregateDeviationKind.Surplus),
+            nameof(FinanceManager.Shared.Dtos.Accounts.AggregateDeviationKind.Unreadable));
 
     /// <summary>
     /// Verifies the declared values of the enum covered by this test.
@@ -658,4 +702,41 @@ public sealed class EnumCoverageTests
             nameof(FinanceManager.Shared.Dtos.Securities.SecurityDataInconsistencyKind.GroupPartiallyReversed),
             nameof(FinanceManager.Shared.Dtos.Securities.SecurityDataInconsistencyKind.UnlinkedReversal),
             nameof(FinanceManager.Shared.Dtos.Securities.SecurityDataInconsistencyKind.PhantomPosition));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void AccountBaselineCaptureAbortStage_Values()
+        => AssertValues<FinanceManager.Application.Accounts.AccountBaselineCaptureAbortStage>(
+            nameof(FinanceManager.Application.Accounts.AccountBaselineCaptureAbortStage.BeforeDataChanges),
+            nameof(FinanceManager.Application.Accounts.AccountBaselineCaptureAbortStage.AfterDataImport));
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void PostingReversalMode_Values()
+        => AssertValues<FinanceManager.Domain.Postings.PostingReversalMode>(
+            nameof(FinanceManager.Domain.Postings.PostingReversalMode.ExcludeReversalPairs),
+            nameof(FinanceManager.Domain.Postings.PostingReversalMode.IncludeAll),
+            nameof(FinanceManager.Domain.Postings.PostingReversalMode.Netted));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void PostingAggregationInterval_Values()
+        => AssertValues<FinanceManager.Domain.Postings.PostingAggregationInterval>(
+            nameof(FinanceManager.Domain.Postings.PostingAggregationInterval.Day),
+            nameof(FinanceManager.Domain.Postings.PostingAggregationInterval.Month),
+            nameof(FinanceManager.Domain.Postings.PostingAggregationInterval.Year));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void PostingDateKind_Values()
+        => AssertValues<FinanceManager.Domain.Postings.PostingDateKind>(
+            nameof(FinanceManager.Domain.Postings.PostingDateKind.Booking),
+            nameof(FinanceManager.Domain.Postings.PostingDateKind.Valuta));
 }

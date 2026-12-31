@@ -11,6 +11,7 @@
 @using System
 @using FinanceManager.Shared.Dtos
 @using FinanceManager.Web.Components.Shared
+@using FinanceManager.Web.Components.Accounts
 @using FinanceManager.Web.Extensions
 @using FinanceManager.Web.Services
 @using FinanceManager.Web.ViewModels
@@ -39,6 +40,11 @@ else
         <BackgroundTaskStatusPanel AllowedTypes="@((_vm as BaseViewModel)?.VisibleBackgroundTaskTypes)" />
 
         <EmbeddedPanelHost TKeyValue="(string,string)" Provider="_vm" Position="EmbeddedPanelPosition.AfterRibbon" />
+
+        @if (ShowIntegrityHint())
+        {
+            <AccountIntegrityHint AccountId="Id" />
+        }
 
         <div class="card-layout">
             <div class="card-layout-main">
@@ -102,6 +108,18 @@ else
     [Parameter, SupplyParameterFromQuery(Name = "back")] public string? Back { get; set; }
     [Parameter, SupplyParameterFromQuery(Name = "prefill")] public string? Prefill { get; set; }
     [Parameter, SupplyParameterFromQuery(Name = "statementDraft")] public string? StatementDraft { get; set; }
+
+    /// <summary>
+    /// Set when the card is opened from an account-integrity notification: the page then shows
+    /// the contextual integrity notice that explains the finding and the recommended next step.
+    /// </summary>
+    [Parameter, SupplyParameterFromQuery(Name = "integrity")] public string? Integrity { get; set; }
+
+    private bool ShowIntegrityHint()
+        => !string.IsNullOrWhiteSpace(Integrity)
+            && string.Equals((Kind ?? string.Empty).Trim(), "accounts", StringComparison.OrdinalIgnoreCase)
+            && string.IsNullOrWhiteSpace(SubKind)
+            && Id != Guid.Empty;
 
 
     private BaseCardViewModel<(string Key, string Value)>? _vm;

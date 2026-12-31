@@ -2,12 +2,15 @@ using FinanceManager.Domain.Accounts;
 using FinanceManager.Domain.Attachments;
 using FinanceManager.Domain.Contacts;
 using FinanceManager.Infrastructure;
+using FinanceManager.Infrastructure.Aggregates;
 using FinanceManager.Infrastructure.Accounts;
 using FinanceManager.Infrastructure.Contacts;
 using FinanceManager.Infrastructure.Savings;
 using FinanceManager.Infrastructure.Securities;
+using FinanceManager.Infrastructure.Securities.ReturnAnalysis;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanceManager.Tests.Attachments;
 
@@ -147,7 +150,7 @@ public sealed class AttachmentCleanupTests
     public async Task DeleteSavingsPlan_ShouldRemovePlanAttachments()
     {
         var (db, conn, owner) = CreateDb();
-        var svc = new SavingsPlanService(db);
+        var svc = new SavingsPlanService(db, new PostingAggregateService(db));
         var dto = await svc.CreateAsync(owner, "Plan A", SavingsPlanType.OneTime, null, null, null, null, null, CancellationToken.None);
         // archive then add attachment and delete
         var archived = await svc.ArchiveAsync(dto.Id, owner, CancellationToken.None);
@@ -169,7 +172,7 @@ public sealed class AttachmentCleanupTests
     public async Task DeleteSecurity_ShouldRemoveSecurityAttachments()
     {
         var (db, conn, owner) = CreateDb();
-        var svc = new SecurityService(db);
+        var svc = new SecurityService(db, new EffectiveSecurityTransactionService(db, NullLogger<EffectiveSecurityTransactionService>.Instance));
         var created = await svc.CreateAsync(owner, name: "SEC A", identifier: "ID123", description: null, alphaVantageCode: null, currencyCode: "EUR", categoryId: null, ct: CancellationToken.None);
         // archive before delete
         var archived = await svc.ArchiveAsync(created.Id, owner, CancellationToken.None);

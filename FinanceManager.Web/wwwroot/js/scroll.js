@@ -50,5 +50,14 @@ window.fmInfinite = (function () {
         }
     }
 
-    return { observe, refresh };
+    function disconnect() {
+        if (observer) {
+            observer.disconnect();
+        }
+        observer = undefined;
+        currentSentinel = undefined;
+        currentCallback = undefined;
+    }
+
+    return { observe, refresh, disconnect };
 })();

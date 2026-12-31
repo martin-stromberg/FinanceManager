@@ -23,6 +23,7 @@ namespace FinanceManager.Web
             builder.AddCoreServices();
             builder.AddRateLimitingAndDataProtection();
             builder.AddBackgroundTasks();
+            builder.AddAccountIntegrityServices();
             builder.AddDomainSupportServices();
             builder.AddReminderServices();
             builder.AddHttpClientsAndExternalProviders();

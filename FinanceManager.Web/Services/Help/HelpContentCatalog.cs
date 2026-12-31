@@ -32,6 +32,13 @@ public static class HelpContentCatalog
         new("vorlaeufige-buchungen", "vorlaeufige-buchungen.md", "Vorlaeufige Buchungen")
     ];
 
+    private static readonly IReadOnlyList<HelpTopicDocument> KontenintegritaetDocuments =
+    [
+        new("beschreibung", "beschreibung.md", "Uebersicht"),
+        new("ablauf-anwender", "ablauf-anwender.md", "Bedienablauf"),
+        new("troubleshooting", "fehlerbehebung-anwender.md", "Fehlerbehebung")
+    ];
+
     private static readonly IReadOnlyList<HelpTopicDocument> StatementsDocuments =
     [
         new("beschreibung", "beschreibung.md", "Uebersicht"),
@@ -78,6 +85,7 @@ public static class HelpContentCatalog
         new("budgetplanung", "Budgetplanung", "Budgets planen, kontrollieren und mit den Buchungen abgleichen.", DescriptionOnlyDocuments),
         new("kontakte", "Kontakte", "Personen und Organisationen verwalten, die in Buchungen verwendet werden.", DescriptionOnlyDocuments),
         new("konten-und-buchungen", "Konten und Buchungen", "Konten, Buchungen und vorlaeufige Buchungen im Alltag bearbeiten.", AccountsDocuments),
+        new("kontenintegritaet", "Kontenintegritaet", "Kontenabgleich und Integritaetsmonitor verstehen und bei Abweichungen handeln.", KontenintegritaetDocuments),
         new("kontoauszuege-und-import", "Kontoauszuege und Import", "Kontoauszuege importieren und Buchungen aus Importdaten erstellen.", StatementsDocuments),
         new("mcp-server", "MCP-Server", "Externen KI-Systemen kontrollierten Zugriff auf die eigenen Finanzdaten geben.", DescriptionOnlyDocuments),
         new("programminformationen", "Programminformationen", "Versions- und Programminformationen in der Anwendung einsehen.", ProgramDocuments),

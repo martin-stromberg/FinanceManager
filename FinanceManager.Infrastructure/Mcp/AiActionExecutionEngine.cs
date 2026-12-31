@@ -176,6 +176,11 @@ public sealed class AiActionExecutionEngine : IAiActionExecutionEngine
     /// Atomically claims one approved request. Returns the claim token when the conditional
     /// update won, otherwise <see langword="null"/>.
     /// </summary>
+    /// <param name="requestId">The approved request to claim.</param>
+    /// <param name="now">Current UTC timestamp used for the claim and the modification stamp.</param>
+    /// <param name="staleBefore">Claims older than this UTC timestamp count as stale and may be reclaimed.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The claim token when the conditional update won; otherwise <see langword="null"/>.</returns>
     private async Task<Guid?> TryClaimAsync(Guid requestId, DateTime now, DateTime staleBefore, CancellationToken ct)
     {
         var token = Guid.NewGuid();
@@ -196,6 +201,12 @@ public sealed class AiActionExecutionEngine : IAiActionExecutionEngine
     /// original tool handler in approved-execution mode and writes the terminal state plus
     /// its audit record. Returns <see langword="true"/> when a terminal state was reached.
     /// </summary>
+    /// <param name="requestId">The claimed request to execute.</param>
+    /// <param name="claimToken">The claim token won by <c>TryClaimAsync</c>; execution aborts when it no longer matches.</param>
+    /// <param name="now">Current UTC timestamp of the execution run.</param>
+    /// <param name="staleBefore">Claims older than this UTC timestamp count as stale and may be reclaimed.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns><see langword="true"/> when a terminal state was reached; otherwise <see langword="false"/>.</returns>
     private async Task<bool> ExecuteClaimedAsync(Guid requestId, Guid claimToken, DateTime now, DateTime staleBefore, CancellationToken ct)
     {
         var request = await _db.AiActionRequests.FirstOrDefaultAsync(r => r.Id == requestId, ct);
@@ -315,9 +326,12 @@ public sealed class AiActionExecutionEngine : IAiActionExecutionEngine
             catch (McpToolException ex)
             {
                 // Defined error: the declared code and its (interna-free) client message
-                // may be surfaced — the tool contract guarantees safe texts.
-                return await FailAsync(request, ClassifyFailure(ex.Code),
-                    new { code = ex.Code, message = ex.Message }, ct);
+                // may be surfaced — the tool contract guarantees safe texts. retryable is an
+                // additive detail only for explicitly transient tool failures.
+                object errorDetail = ex.Retryable
+                    ? new { code = ex.Code, message = ex.Message, retryable = true }
+                    : new { code = ex.Code, message = ex.Message };
+                return await FailAsync(request, ClassifyFailure(ex.Code), errorDetail, ct);
             }
             catch (FinanceManager.Application.Exceptions.DomainValidationException ex)
             {
@@ -340,6 +354,10 @@ public sealed class AiActionExecutionEngine : IAiActionExecutionEngine
     /// Marks a claimed request executed, stages the <c>ApprovalExecuted</c> record and
     /// notifies the owner — request state + audit commit in one save.
     /// </summary>
+    /// <param name="request">The claimed request to complete.</param>
+    /// <param name="resultJson">Serialized tool result stored on the request (truncated to the maximum length).</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns><see langword="true"/> — a terminal state was reached.</returns>
     private async Task<bool> CompleteAsync(AiActionRequest request, string resultJson, CancellationToken ct)
     {
         if (resultJson.Length > MaxResultChars)
@@ -372,6 +390,7 @@ public sealed class AiActionExecutionEngine : IAiActionExecutionEngine
     /// exceptions or the bare type name of a foreign exception — never internals.
     /// <see cref="AiActionRequest.ReasonText"/> is client input and deliberately not used.</param>
     /// <param name="ct">Cancellation token.</param>
+    /// <returns><see langword="true"/> — a terminal state was reached.</returns>
     private async Task<bool> FailAsync(AiActionRequest request, string failureReason,
         object? errorDetail, CancellationToken ct)
     {
@@ -404,6 +423,8 @@ public sealed class AiActionExecutionEngine : IAiActionExecutionEngine
     /// roll back the transition; a failing publisher is logged and swallowed — the
     /// request row plus <c>fm_task_status</c> polling stay the source of truth.
     /// </summary>
+    /// <param name="statusEvent">The request status event to publish.</param>
+    /// <param name="ct">Cancellation token.</param>
     private async Task TryPublishEventAsync(McpRequestStatusEvent statusEvent, CancellationToken ct)
     {
         if (_statusPublisher is null)
@@ -421,6 +442,12 @@ public sealed class AiActionExecutionEngine : IAiActionExecutionEngine
     }
 
     /// <summary>Stages an approval-event record linked to the request.</summary>
+    /// <param name="request">The request the audit record is linked to.</param>
+    /// <param name="eventType">The approval event type (e.g. <c>ApprovalExecuted</c>).</param>
+    /// <param name="resultStatus">The audit result status (<c>Success</c>/<c>Failed</c>).</param>
+    /// <param name="payloadJson">Optional serialized audit payload.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The staged audit entry, or <see langword="null"/> when nothing was staged.</returns>
     private Task<McpAuditEntry?> StageRequestAuditAsync(AiActionRequest request, string eventType,
         string resultStatus, string? payloadJson, CancellationToken ct)
         => _auditWriter.StageAsync(new McpAuditWriteRequest(
@@ -435,6 +462,8 @@ public sealed class AiActionExecutionEngine : IAiActionExecutionEngine
     /// Keeps stable <c>Err_*</c> codes of the called layers; anything else is classified as
     /// <c>Err_Internal</c> (klassifizierte FailureReason-Liste, approval-konzept.md §6.2).
     /// </summary>
+    /// <param name="code">The error code reported by the called layer, if any.</param>
+    /// <returns>The stable <c>Err_*</c> code, or <c>Err_Internal</c> for anything else.</returns>
     private static string ClassifyFailure(string? code)
         => !string.IsNullOrWhiteSpace(code) && code.StartsWith("Err_", StringComparison.Ordinal)
             ? code

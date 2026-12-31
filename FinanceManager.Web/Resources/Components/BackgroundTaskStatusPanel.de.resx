@@ -67,4 +67,10 @@
   <data name="Bgt_Type_BookAllDrafts" xml:space="preserve"><value>Kontoauszüge buchen</value></data>
   <data name="Bgt_Type_BackupRestore" xml:space="preserve"><value>Backup wiederherstellen</value></data>
   <data name="Bgt_Type_ReevaluatePostingTypes" xml:space="preserve"><value>Postenarten neu bewerten</value></data>
+  <data name="Bgt_Type_AccountReconciliation" xml:space="preserve">
+    <value>Kontenabgleich</value>
+  </data>
+  <data name="Bgt_MandatorySystemTask" xml:space="preserve">
+    <value>Dieser Systemlauf gleicht die Konten einmalig ab und ist für die Datenintegrität erforderlich. Er kann nicht abgebrochen werden und schließt automatisch ab.</value>
+  </data>
 </root>

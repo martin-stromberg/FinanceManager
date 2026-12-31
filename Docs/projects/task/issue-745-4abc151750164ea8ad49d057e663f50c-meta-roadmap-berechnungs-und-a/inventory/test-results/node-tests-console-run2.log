@@ -1,0 +1,83 @@
+npm audit security scan
+Threshold: high
+Status: FAIL
+
+Error: npm audit output is not valid JSON: Unexpected token 'o', "not-json" is not valid JSON
+
+Gate-relevant packages: 0
+Unmitigated high/critical advisories: 0
+Excepted high/critical advisories: 0
+Report-only advisories: 0
+
+Active exceptions:
+- none
+
+Remaining high/critical gate findings:
+- none
+
+Moderate/low report-only findings:
+- none
+✔ extractAdvisoryId extracts GHSA IDs and rejects invalid formats (0.7386ms)
+✔ loadExceptions accepts a valid exception file (3.0972ms)
+✔ loadExceptions accepts UTC datetimes with high-precision second fractions (1.4488ms)
+✔ loadExceptions rejects malformed entries (18.8694ms)
+✔ high advisory without exception fails (0.5728ms)
+✔ exact exception passes and is rendered as active (0.2882ms)
+✔ wrong package or advisory does not apply an exception (0.1502ms)
+✔ dependency-chain propagation clears dependents only after the high cause is fully excepted (0.2799ms)
+✔ moderate-only dependency cycle does not trigger the high gate (0.1735ms)
+✔ dependency cycle with an unmitigated high advisory fails until fully excepted (0.1837ms)
+✔ moderate-only report passes and remains visible (0.1111ms)
+✔ unparsable audit output or missing audit data is a configuration error (5.0987ms)
+Wrote update.json
+✔ creates update manifest with release notes and platform assets (3.8473ms)
+✔ builds asset URLs from an explicit tag instead of reconstructing it from version (2.2754ms)
+✔ rejects blank publishedAt (1.7473ms)
+✔ main falls back to current ISO timestamp when RELEASE_PUBLISHED_AT is blank (4.2518ms)
+✔ accepts strict manual release tags (1.0863ms)
+✔ rejects non-semantic manual tags (0.2744ms)
+✔ accepts only main for automatic releases (0.1309ms)
+✔ extracts a version only when Semantic Release announces one (0.2749ms)
+✔ extracts a prerelease version announced for the staging RC channel (0.0991ms)
+✔ creates a release for a manual tag without an existing release (0.3367ms)
+✔ skips a manual tag whose release already has the expected asset (0.1774ms)
+✔ repairs a manual release whose expected asset is still in starter state (0.1284ms)
+✔ repairs a manual release whose uploaded asset has zero size (0.1218ms)
+✔ treats an uploaded asset with positive size as complete (0.2003ms)
+✔ repairs a manual release whose expected asset is missing (0.1227ms)
+✔ creates an automatic release when Semantic Release resolves a new version (0.1047ms)
+✔ creates an automatic release even when older releases are missing expected assets (0.8917ms)
+✔ repairs one automatic release whose expected asset is missing when no new release is pending (0.2223ms)
+✔ never repairs a prerelease, even if it is missing its expected asset and no new release is pending (0.17ms)
+✔ skips automatic releases without releasable commits (0.1276ms)
+✔ rejects an automatic release when its tag already exists (0.2094ms)
+✔ rejects an automatic release when its complete release already exists (0.1564ms)
+✔ lists GitHub releases across all pages (0.2882ms)
+✔ uses one repository-wide release concurrency group (0.831ms)
+✔ checks out the release tag before repairing an existing release asset (0.5507ms)
+✔ expects windows, linux and update manifest release assets (0.1121ms)
+✔ no direct chromium launch outside the central browser-launch module (16.0967ms)
+✔ central browser-launch module exists and carries both central chromium switches (0.8419ms)
+✔ launchChromium without fallback calls chromium.launch exactly once with merged args in pinned order (3.2215ms)
+✔ launchChromium sets headless only when defined (1.4908ms)
+✔ launchChromium with channelFallback retries without channel after a failure, both attempts carrying the same args (1.143ms)
+✔ launchChromium with channelFallback does not retry after a successful channel launch (1.1257ms)
+✔ mergeChromiumArgs keeps base switch first and preserves script-specific args (0.1583ms)
+✔ guard scan fixture: dot/bracket/destructuring bypass vectors match, allowed constructs do not (0.1211ms)
+✔ external uses are pinned to full SHAs with exact version comments (7.8661ms)
+✔ local composite action uses remain allowed (5.8711ms)
+✔ workflows do not use an ad hoc playwright version (4.7483ms)
+✔ node playwright version matches the Microsoft.Playwright package version (16.5887ms)
+✔ npm gate is enabled only in the weekly security scan (3.8134ms)
+✔ NuGet scan uses machine-readable JSON and fails closed before parsing (0.4818ms)
+✔ NuGet scan evaluator counts structured top-level and transitive vulnerability entries (301.6556ms)
+✔ NuGet scan evaluator accepts missing empty result sections and rejects invalid scan data (1895.7157ms)
+ℹ tests 54
+ℹ suites 0
+ℹ pass 54
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2313.9111
+EXIT:0

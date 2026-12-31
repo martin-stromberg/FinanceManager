@@ -141,7 +141,7 @@ public sealed class PortfolioReversalReportPlaywrightTests
                 Assert.Equal(0, defectiveRowCount));
         }
 
-        var link = desktopWarning.Locator("table.portfolio-data-quality-table a");
+        var link = desktopWarning.Locator("table.portfolio-data-quality-table a").First;
         var href = await link.GetAttributeAsync("href");
         Assert.NotNull(href);
         TestAssert.WithContext($"the warning row must link to the affected security's card. href: {href}", () =>
@@ -152,7 +152,7 @@ public sealed class PortfolioReversalReportPlaywrightTests
         Assert.Contains($"/card/securities/{desktopSecurityId}", desktopPage.Url, StringComparison.OrdinalIgnoreCase);
 
         await OpenReportAsync(desktopPage);
-        await AssertNoticeWithinContainerAsync(desktopPage, ".portfolio-data-quality-notice.warning", ".portfolio-report-page");
+        await AssertNoticeWithinContainerAsync(desktopPage, ".portfolio-data-quality-notice.warning:not(.portfolio-fx-quality-notice)", ".portfolio-report-page");
 
         await using var mobileSession = await _fixture.CreateMobileSessionAsync();
         var mobilePage = mobileSession.Page;
@@ -161,7 +161,7 @@ public sealed class PortfolioReversalReportPlaywrightTests
 
         await OpenReportAsync(mobilePage);
         await WarningNotice(mobilePage).WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
-        await AssertNoticeWithinContainerAsync(mobilePage, ".portfolio-data-quality-notice.warning", ".portfolio-report-page");
+        await AssertNoticeWithinContainerAsync(mobilePage, ".portfolio-data-quality-notice.warning:not(.portfolio-fx-quality-notice)", ".portfolio-report-page");
     }
 
     /// <summary>
@@ -442,9 +442,9 @@ public sealed class PortfolioReversalReportPlaywrightTests
         return values;
     }
 
-    private static ILocator WarningNotice(IPage page) => page.Locator(".portfolio-data-quality-notice.warning");
+    private static ILocator WarningNotice(IPage page) => page.Locator(".portfolio-data-quality-notice.warning:not(.portfolio-fx-quality-notice)");
 
-    private static ILocator InfoNotice(IPage page) => page.Locator(".portfolio-data-quality-notice.info");
+    private static ILocator InfoNotice(IPage page) => page.Locator(".portfolio-data-quality-notice.info:not(.portfolio-fx-quality-notice)");
 
     private static async Task<decimal> GetKpiValueAsync(IPage page, string labelPattern)
     {

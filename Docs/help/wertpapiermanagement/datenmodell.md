@@ -43,7 +43,7 @@ Goldenes-Kreuz-Hinweise auf der Startseite erzeugt werden.
 
 | Eigenschaft | Typ | Beschreibung |
 |-------------|-----|--------------|
-| `CacheValidUntilUtc` | `DateTime?` | Zeitpunkt, bis zu dem der Cache-Eintrag gültig ist (z. B. Monatsende für den Depot-Analysebericht); `null` bedeutet keine zeitliche Begrenzung (bestehendes Verhalten anderer Berichte). Der Depot-Analysebericht wird unter dem Schlüssel `portfolio-analysis-report-{OwnerUserId:N}` abgelegt; `Parameter` trägt dabei die DTO-Schema-Version (`CacheSchemaVersion`, aktuell `"8"`, zuletzt angehoben mit der Storno-Elimination aus Issue #740) — abweichende Versionen gelten als Cache-Miss. |
+| `CacheValidUntilUtc` | `DateTime?` | Zeitpunkt, bis zu dem der Cache-Eintrag gültig ist (z. B. Monatsende für den Depot-Analysebericht); `null` bedeutet keine zeitliche Begrenzung (bestehendes Verhalten anderer Berichte). Der Depot-Analysebericht wird unter dem Schlüssel `portfolio-analysis-report-{OwnerUserId:N}` abgelegt; `Parameter` trägt dabei die DTO-Schema-Version (`CacheSchemaVersion`, aktuell `"10"`, zuletzt angehoben mit der positionsweisen EUR-Bewertung und FX-Qualität aus Issue #741) — abweichende Versionen gelten als Cache-Miss. |
 
 ### `SecurityPrice`
 
@@ -84,6 +84,26 @@ vermeidet doppelte Provider-Aufrufe und hält die Tabelle klein. Eindeutigkeit j
 unberührt; im Benutzer-Backup wandert sie als optionale Sektion
 `CurrencyExchangeRates` mit (Import dedupliziert auf dem Unique-Schlüssel).
 
+### `ManualCurrencyExchangeRate`
+
+| Eigenschaft | Typ | Beschreibung |
+|-------------|-----|--------------|
+| `Id` | `Guid` | Datensatz-ID |
+| `OwnerUserId` | `Guid` | Eigentümer des manuellen Kurses |
+| `CurrencyCode` | `string` | Fremdwährung (drei ASCII-Buchstaben, normalisiert Großbuchstaben; `EUR` ist nicht zulässig) |
+| `Date` | `DateTime` | Datum, ab dem der manuelle Kurs verwendbar ist (nur Datumskomponente, nicht zukünftig) |
+| `RatePerEur` | `decimal` | Fremdwährungseinheiten je 1 EUR (positiv, Precision 18,6) |
+| `CreatedUtc` | `DateTime` | Erzeugungszeit |
+| `ModifiedUtc` | `DateTime?` | Änderungszeit der letzten Korrektur |
+
+`ManualCurrencyExchangeRate` ist bewusst benutzerbezogen und vom globalen
+Referenzpool getrennt, weil manuelle Eingaben subjektive Benutzerdaten sind und
+objektive Referenzkurse anderer Benutzer nicht verändern dürfen. Eindeutigkeit
+je (`OwnerUserId`, `CurrencyCode`, `Date`); ein erneuter Upsert korrigiert den
+bestehenden Satz. Die Sätze werden in der optionalen Backup-Sektion
+`ManualCurrencyExchangeRates` exportiert/importiert und von
+`ClearUserDataAsync` entfernt.
+
 ## Beziehungen
 
 - Ein `Security` hat viele `SecurityPrice`-Einträge.
@@ -104,7 +124,12 @@ unberührt; im Benutzer-Backup wandert sie als optionale Sektion
 - `CurrencyExchangeRate` steht ohne Beziehung zu Benutzerdaten im globalen Pool;
   `FxRateService` nutzt die Tabelle als persistenten Kurs-Cache für die
   EUR-Bewertung von Fremdwährungspositionen (`fm_securities_analysis`,
-  `includeEurValue`).
+  `includeEurValue`) und als objektive Primärquelle des Depot-Analyseberichts.
+- `ManualCurrencyExchangeRate` gehört genau einem Benutzer und wird vom
+  berechnungslokalen `PortfolioFxRateResolver` nur als Fallback verwendet, wenn
+  für einen Stichtag kein verwendbarer objektiver Kurs vorliegt. Es besteht
+  keine Datenbankbeziehung zu `CurrencyExchangeRate` oder `Security`; die
+  Verknüpfung erfolgt zur Laufzeit über `OwnerUserId` und `CurrencyCode`.
 
 ## Diagramm
 
@@ -148,6 +173,13 @@ erDiagram
         string CacheKey
         string CacheValue
         DateTime CacheValidUntilUtc
+    }
+    MANUAL_CURRENCY_EXCHANGE_RATE {
+        Guid Id
+        Guid OwnerUserId
+        string CurrencyCode
+        DateTime Date
+        decimal RatePerEur
     }
 
     SECURITY ||--o{ SECURITY_PRICE : "hat"

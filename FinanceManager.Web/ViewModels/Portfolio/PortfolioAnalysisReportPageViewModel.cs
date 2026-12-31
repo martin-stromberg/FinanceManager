@@ -1,4 +1,5 @@
 using FinanceManager.Shared.Dtos.Portfolio;
+using FinanceManager.Shared.Dtos.Securities;
 using FinanceManager.Web.ViewModels.Common;
 using Microsoft.Extensions.Localization;
 
@@ -25,6 +26,26 @@ public sealed class PortfolioAnalysisReportPageViewModel : BaseViewModel
     /// The current user's KPI tile configuration, or <c>null</c> before the first successful load.
     /// </summary>
     public PortfolioKpiConfigurationDto? CurrentConfiguration { get; private set; }
+
+    /// <summary>
+    /// The current user's manually entered foreign-exchange rates.
+    /// </summary>
+    public IReadOnlyList<ManualCurrencyExchangeRateDto> ManualFxRates { get; private set; } = [];
+
+    /// <summary>
+    /// Currency code currently entered in the manual FX-rate form.
+    /// </summary>
+    public string ManualFxCurrencyCode { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Date currently entered in the manual FX-rate form.
+    /// </summary>
+    public DateTime ManualFxDate { get; set; } = DateTime.Today;
+
+    /// <summary>
+    /// Rate currently entered in the manual FX-rate form, expressed as foreign currency units per 1 EUR.
+    /// </summary>
+    public decimal? ManualFxRatePerEur { get; set; }
 
     /// <summary>
     /// Whether the page is currently in edit mode (tile order/visibility editing).
@@ -83,6 +104,7 @@ public sealed class PortfolioAnalysisReportPageViewModel : BaseViewModel
         {
             PortfolioReportData = await ApiClient.Portfolio_GetAnalysisReportAsync(ct);
             CurrentConfiguration = await ApiClient.Portfolio_GetKpiConfigurationAsync(ct);
+            ManualFxRates = await ApiClient.CurrencyExchangeRates_GetManualAsync(ct);
         }
         catch (Exception ex)
         {
@@ -202,6 +224,52 @@ public sealed class PortfolioAnalysisReportPageViewModel : BaseViewModel
         {
             await ApiClient.Portfolio_ResetCacheAsync(ct);
             PortfolioReportData = await ApiClient.Portfolio_GetAnalysisReportAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            SetError(ApiClient.LastErrorCode ?? string.Empty, ApiClient.LastError ?? ex.Message);
+        }
+        finally
+        {
+            Loading = false;
+            RaiseStateChanged();
+        }
+    }
+
+    /// <summary>
+    /// Creates or corrects the manual foreign-exchange rate currently entered in the input panel,
+    /// then reloads the manual rates and the invalidated report.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    public async Task SaveManualFxRateAsync(CancellationToken ct = default)
+    {
+        if (!CheckAuthentication()) { return; }
+
+        var currency = (ManualFxCurrencyCode ?? string.Empty).Trim().ToUpperInvariant();
+        if (currency.Length != 3 || currency == "EUR" || ManualFxDate.Date > DateTime.Today || !ManualFxRatePerEur.HasValue || ManualFxRatePerEur.Value <= 0m)
+        {
+            SetError("PortfolioReport_ManualFx_InvalidInput", null);
+            RaiseStateChanged();
+            return;
+        }
+
+        SetError(null, null);
+        Loading = true;
+        RaiseStateChanged();
+
+        try
+        {
+            var saved = await ApiClient.CurrencyExchangeRates_UpsertManualAsync(
+                new ManualCurrencyExchangeRateRequest { CurrencyCode = currency, Date = ManualFxDate.Date, RatePerEur = ManualFxRatePerEur.Value }, ct);
+            if (saved == null)
+            {
+                SetError(ApiClient.LastErrorCode ?? "PortfolioReport_ManualFx_SaveFailed", ApiClient.LastError);
+                return;
+            }
+
+            ManualFxRates = await ApiClient.CurrencyExchangeRates_GetManualAsync(ct);
+            PortfolioReportData = await ApiClient.Portfolio_GetAnalysisReportAsync(ct);
+            ManualFxRatePerEur = null;
         }
         catch (Exception ex)
         {

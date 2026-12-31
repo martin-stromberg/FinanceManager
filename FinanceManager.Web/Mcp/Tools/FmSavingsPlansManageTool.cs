@@ -1,4 +1,5 @@
 using FinanceManager.Application.Accounts;
+using FinanceManager.Application.Exceptions;
 using FinanceManager.Application.Mcp;
 using FinanceManager.Application.Savings;
 using FinanceManager.Domain.Mcp;
@@ -63,7 +64,8 @@ public sealed class FmSavingsPlansManageDescriptor : McpToolDescriptorBase
 /// record (<c>Err_Mcp_InvalidArguments</c>) — and reportActualBalance reuses the REST
 /// validation (rejected once the plan has linked accounts). Each effect commits
 /// atomically with its staged <c>DataChange</c> record (F-0301); archive answers
-/// approval-required without any service call.
+/// approval-required without any service call. Retryable database writer contention of
+/// reportActualBalance is classified as <c>Err_ConcurrencyConflict</c> after rollback and audit discard.
 /// </summary>
 public sealed class FmSavingsPlansManageHandler : IMcpToolHandler
 {
@@ -368,6 +370,15 @@ public sealed class FmSavingsPlansManageHandler : IMcpToolHandler
         try
         {
             result = await _plans.ReportActualBalanceAsync(planId, owner, reportedBalance, ct);
+        }
+        catch (DatabaseConcurrencyConflictException)
+        {
+            // Transient writer contention after the unit-of-work rollback: discard the staged audit
+            // row and expose a stable, explicitly retryable execution failure.
+            McpWriteAudit.DiscardStaged(context, staged);
+            throw new McpToolException("Err_ConcurrencyConflict",
+                "The actual-balance report conflicted with concurrent database work. Retry the request.",
+                retryable: true);
         }
         catch (InvalidOperationException ex)
         {

@@ -65,43 +65,7 @@ namespace FinanceManager.Web.Services
             bool owned = await _db.Contacts.AsNoTracking().AnyAsync(c => c.Id == contactId && c.OwnerUserId == currentUserId, ct);
             if (!owned) return Array.Empty<PostingServiceDto>();
 
-            var baseQuery = _db.Postings.AsNoTracking().Where(p => p.ContactId == contactId && p.Kind == PostingKind.Contact);
-
-            if (from.HasValue)
-            {
-                var f = from.Value.Date; baseQuery = baseQuery.Where(p => p.BookingDate >= f);
-            }
-            if (to.HasValue)
-            {
-                var t = to.Value.Date.AddDays(1); baseQuery = baseQuery.Where(p => p.BookingDate < t);
-            }
-
-            var joined = from p in baseQuery
-                         join se in _db.StatementEntries.AsNoTracking() on p.SourceId equals se.Id into seJoin
-                         from seOpt in seJoin.DefaultIfEmpty()
-                         select new
-                         {
-                             P = p,
-                             Subject = p.Subject ?? seOpt.Subject,
-                             Recipient = p.RecipientName ?? seOpt.RecipientName,
-                             Description = p.Description ?? seOpt.BookingDescription
-                         };
-
-            if (!string.IsNullOrWhiteSpace(q))
-            {
-                string term = q.Trim();
-                string termLower = term.ToLowerInvariant();
-                DateTime? dateFilter = TryParseDate(term);
-                decimal? amountFilter = TryParseAmount(term);
-
-                joined = joined.Where(x =>
-                    (x.Subject != null && EF.Functions.Like(x.Subject.ToLower(), "%" + termLower + "%")) ||
-                    (x.Recipient != null && EF.Functions.Like(x.Recipient.ToLower(), "%" + termLower + "%")) ||
-                    (x.Description != null && EF.Functions.Like(x.Description.ToLower(), "%" + termLower + "%")) ||
-                    (dateFilter != null && x.P.BookingDate >= dateFilter && x.P.BookingDate < dateFilter.Value.AddDays(1)) ||
-                    (amountFilter != null && (x.P.Amount == amountFilter || x.P.Amount == -amountFilter))
-                );
-            }
+            var joined = BuildContactQuery(contactId, q, from, to);
 
             var ordered = joined.OrderByDescending(x => x.P.ValutaDate).ThenByDescending(x => x.P.BookingDate).ThenByDescending(x => x.P.Id).Skip(skip).Take(take);
 
@@ -225,50 +189,7 @@ namespace FinanceManager.Web.Services
             bool owned = await _db.Accounts.AsNoTracking().AnyAsync(a => a.Id == accountId && a.OwnerUserId == currentUserId, ct);
             if (!owned) return Array.Empty<PostingServiceDto>();
 
-            var postings = _db.Postings.AsNoTracking().Where(p => p.AccountId == accountId && p.Kind == PostingKind.Bank);
-
-            if (from.HasValue)
-            {
-                var f = from.Value.Date; postings = postings.Where(p => p.BookingDate >= f);
-            }
-            if (to.HasValue)
-            {
-                var t = to.Value.Date.AddDays(1); postings = postings.Where(p => p.BookingDate < t);
-            }
-
-            var joined = from p in postings
-                         join se in _db.StatementEntries.AsNoTracking() on p.SourceId equals se.Id into seJoin
-                         from seOpt in seJoin.DefaultIfEmpty()
-                         join acc in _db.Accounts.AsNoTracking() on p.AccountId equals acc.Id into accJoin
-                         from accOpt in accJoin.DefaultIfEmpty()
-                         join cont in _db.Contacts.AsNoTracking() on accOpt.BankContactId equals cont.Id into contJoin
-                         from contOpt in contJoin.DefaultIfEmpty()
-                         select new
-                         {
-                             P = p,
-                             Subject = p.Subject ?? seOpt.Subject,
-                             Recipient = p.RecipientName ?? seOpt.RecipientName,
-                             Description = p.Description ?? seOpt.BookingDescription,
-                             AccountSymbolFromAccount = accOpt != null ? accOpt.SymbolAttachmentId : (Guid?)null,
-                             AccountSymbolFromContact = contOpt != null ? contOpt.SymbolAttachmentId : (Guid?)null,
-                             AccountName = accOpt != null ? accOpt.Name : null
-                         };
-
-            if (!string.IsNullOrWhiteSpace(q))
-            {
-                string term = q.Trim();
-                string termLower = term.ToLowerInvariant();
-                DateTime? dateFilter = TryParseDate(term);
-                decimal? amountFilter = TryParseAmount(term);
-
-                joined = joined.Where(x =>
-                    (x.Subject != null && EF.Functions.Like(x.Subject.ToLower(), "%" + termLower + "%")) ||
-                    (x.Recipient != null && EF.Functions.Like(x.Recipient.ToLower(), "%" + termLower + "%")) ||
-                    (x.Description != null && EF.Functions.Like(x.Description.ToLower(), "%" + termLower + "%")) ||
-                    (dateFilter != null && x.P.BookingDate >= dateFilter && x.P.BookingDate < dateFilter.Value.AddDays(1)) ||
-                    (amountFilter != null && (x.P.Amount == amountFilter || x.P.Amount == -amountFilter))
-                );
-            }
+            var joined = BuildAccountQuery(accountId, q, from, to);
 
             var ordered = joined.OrderByDescending(x => x.P.ValutaDate).ThenByDescending(x => x.P.BookingDate).ThenByDescending(x => x.P.Id).Skip(skip).Take(take);
 
@@ -332,43 +253,7 @@ namespace FinanceManager.Web.Services
             bool owned = await _db.SavingsPlans.AsNoTracking().AnyAsync(s => s.Id == planId && s.OwnerUserId == currentUserId, ct);
             if (!owned) return Array.Empty<PostingServiceDto>();
 
-            var query = _db.Postings.AsNoTracking().Where(p => p.SavingsPlanId == planId && p.Kind == PostingKind.SavingsPlan);
-
-            if (from.HasValue)
-            {
-                var f = from.Value.Date; query = query.Where(p => p.BookingDate >= f);
-            }
-            if (to.HasValue)
-            {
-                var t = to.Value.Date.AddDays(1); query = query.Where(p => p.BookingDate < t);
-            }
-
-            var joined = from p in query
-                         join se in _db.StatementEntries.AsNoTracking() on p.SourceId equals se.Id into seJoin
-                         from seOpt in seJoin.DefaultIfEmpty()
-                         select new
-                         {
-                             P = p,
-                             Subject = p.Subject ?? seOpt.Subject,
-                             Recipient = p.RecipientName ?? seOpt.RecipientName,
-                             Description = p.Description ?? seOpt.BookingDescription
-                         };
-
-            if (!string.IsNullOrWhiteSpace(q))
-            {
-                string term = q.Trim();
-                string termLower = term.ToLowerInvariant();
-                DateTime? dateFilter = TryParseDate(term);
-                decimal? amountFilter = TryParseAmount(term);
-
-                joined = joined.Where(x =>
-                    (x.Subject != null && EF.Functions.Like(x.Subject.ToLower(), "%" + termLower + "%")) ||
-                    (x.Recipient != null && EF.Functions.Like(x.Recipient.ToLower(), "%" + termLower + "%")) ||
-                    (x.Description != null && EF.Functions.Like(x.Description.ToLower(), "%" + termLower + "%")) ||
-                    (dateFilter != null && x.P.BookingDate >= dateFilter && x.P.BookingDate < dateFilter.Value.AddDays(1)) ||
-                    (amountFilter != null && (x.P.Amount == amountFilter || x.P.Amount == -amountFilter))
-                );
-            }
+            var joined = BuildSavingsPlanQuery(planId, q, from, to);
 
             var ordered = joined.OrderByDescending(x => x.P.ValutaDate).ThenByDescending(x => x.P.BookingDate).ThenByDescending(x => x.P.Id).Skip(skip).Take(take);
 
@@ -436,27 +321,7 @@ namespace FinanceManager.Web.Services
             bool owned = await _db.Securities.AsNoTracking().AnyAsync(s => s.Id == securityId && s.OwnerUserId == currentUserId, ct);
             if (!owned) return Array.Empty<PostingServiceDto>();
 
-            var query = _db.Postings.AsNoTracking().Where(p => p.SecurityId == securityId && p.Kind == PostingKind.Security);
-
-            if (from.HasValue)
-            {
-                var f = from.Value.Date; query = query.Where(p => p.BookingDate >= f);
-            }
-            if (to.HasValue)
-            {
-                var t = to.Value.Date.AddDays(1); query = query.Where(p => p.BookingDate < t);
-            }
-
-            var joined = from p in query
-                         join se in _db.StatementEntries.AsNoTracking() on p.SourceId equals se.Id into seJoin
-                         from seOpt in seJoin.DefaultIfEmpty()
-                         select new
-                         {
-                             P = p,
-                             Subject = p.Subject ?? seOpt.Subject,
-                             Recipient = p.RecipientName ?? seOpt.RecipientName,
-                             Description = p.Description ?? seOpt.BookingDescription
-                         };
+            var joined = BuildSecurityQuery(securityId, from, to);
 
             var ordered = joined.OrderByDescending(x => x.P.ValutaDate).ThenByDescending(x => x.P.BookingDate).ThenByDescending(x => x.P.Id).Skip(skip).Take(take);
 
@@ -493,6 +358,243 @@ namespace FinanceManager.Web.Services
                 r.P.ReversalForPostingId, r.P.IsPreliminary, PostingType: r.P.PostingType)).ToList();
 
             return result;
+        }
+
+        /// <inheritdoc />
+        public async Task<int> CountContactPostingsAsync(Guid contactId, string? q, DateTime? from, DateTime? to, Guid currentUserId, CancellationToken ct = default)
+        {
+            bool owned = await _db.Contacts.AsNoTracking().AnyAsync(c => c.Id == contactId && c.OwnerUserId == currentUserId, ct);
+            if (!owned) { return 0; }
+            return await BuildContactQuery(contactId, q, from, to).CountAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<int> CountAccountPostingsAsync(Guid accountId, string? q, DateTime? from, DateTime? to, Guid currentUserId, CancellationToken ct = default)
+        {
+            bool owned = await _db.Accounts.AsNoTracking().AnyAsync(a => a.Id == accountId && a.OwnerUserId == currentUserId, ct);
+            if (!owned) { return 0; }
+            return await BuildAccountQuery(accountId, q, from, to).CountAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<int> CountSavingsPlanPostingsAsync(Guid planId, string? q, DateTime? from, DateTime? to, Guid currentUserId, CancellationToken ct = default)
+        {
+            bool owned = await _db.SavingsPlans.AsNoTracking().AnyAsync(sp => sp.Id == planId && sp.OwnerUserId == currentUserId, ct);
+            if (!owned) { return 0; }
+            return await BuildSavingsPlanQuery(planId, q, from, to).CountAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<int> CountSecurityPostingsAsync(Guid securityId, DateTime? from, DateTime? to, Guid currentUserId, CancellationToken ct = default)
+        {
+            bool owned = await _db.Securities.AsNoTracking().AnyAsync(sec => sec.Id == securityId && sec.OwnerUserId == currentUserId, ct);
+            if (!owned) { return 0; }
+            return await BuildSecurityQuery(securityId, from, to).CountAsync(ct);
+        }
+
+        /// <summary>Builds the filtered contact-posting query (period and full-text filter) shared by the list and count methods — the MCP paging contract requires both to run on the identical SQL filter.</summary>
+        /// <param name="contactId">Context id.</param>
+        /// <param name="q">Optional search term.</param>
+        /// <param name="from">Optional inclusive start date.</param>
+        /// <param name="to">Optional inclusive end date.</param>
+        /// <returns>The unpaged filtered query.</returns>
+        private IQueryable<PostingTextRow> BuildContactQuery(Guid contactId, string? q, DateTime? from, DateTime? to)
+        {
+            var baseQuery = _db.Postings.AsNoTracking().Where(p => p.ContactId == contactId && p.Kind == PostingKind.Contact);
+
+            if (from.HasValue)
+            {
+                var f = from.Value.Date; baseQuery = baseQuery.Where(p => p.BookingDate >= f);
+            }
+            if (to.HasValue)
+            {
+                var t = to.Value.Date.AddDays(1); baseQuery = baseQuery.Where(p => p.BookingDate < t);
+            }
+
+            var joined = from p in baseQuery
+                         join se in _db.StatementEntries.AsNoTracking() on p.SourceId equals se.Id into seJoin
+                         from seOpt in seJoin.DefaultIfEmpty()
+                         select new PostingTextRow
+                         {
+                             P = p,
+                             Subject = p.Subject ?? seOpt.Subject,
+                             Recipient = p.RecipientName ?? seOpt.RecipientName,
+                             Description = p.Description ?? seOpt.BookingDescription
+                         };
+
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                string term = q.Trim();
+                string termLower = term.ToLowerInvariant();
+                DateTime? dateFilter = TryParseDate(term);
+                decimal? amountFilter = TryParseAmount(term);
+
+                joined = joined.Where(x =>
+                    (x.Subject != null && EF.Functions.Like(x.Subject.ToLower(), "%" + termLower + "%")) ||
+                    (x.Recipient != null && EF.Functions.Like(x.Recipient.ToLower(), "%" + termLower + "%")) ||
+                    (x.Description != null && EF.Functions.Like(x.Description.ToLower(), "%" + termLower + "%")) ||
+                    (dateFilter != null && x.P.BookingDate >= dateFilter && x.P.BookingDate < dateFilter.Value.AddDays(1)) ||
+                    (amountFilter != null && (x.P.Amount == amountFilter || x.P.Amount == -amountFilter))
+                );
+            }
+
+            return joined;
+        }
+
+        /// <summary>Builds the filtered account-posting query (period and full-text filter) shared by the list and count methods — the MCP paging contract requires both to run on the identical SQL filter.</summary>
+        /// <param name="accountId">Context id.</param>
+        /// <param name="q">Optional search term.</param>
+        /// <param name="from">Optional inclusive start date.</param>
+        /// <param name="to">Optional inclusive end date.</param>
+        /// <returns>The unpaged filtered query.</returns>
+        private IQueryable<AccountPostingRow> BuildAccountQuery(Guid accountId, string? q, DateTime? from, DateTime? to)
+        {
+            var postings = _db.Postings.AsNoTracking().Where(p => p.AccountId == accountId && p.Kind == PostingKind.Bank);
+
+            if (from.HasValue)
+            {
+                var f = from.Value.Date; postings = postings.Where(p => p.BookingDate >= f);
+            }
+            if (to.HasValue)
+            {
+                var t = to.Value.Date.AddDays(1); postings = postings.Where(p => p.BookingDate < t);
+            }
+
+            var joined = from p in postings
+                         join se in _db.StatementEntries.AsNoTracking() on p.SourceId equals se.Id into seJoin
+                         from seOpt in seJoin.DefaultIfEmpty()
+                         join acc in _db.Accounts.AsNoTracking() on p.AccountId equals acc.Id into accJoin
+                         from accOpt in accJoin.DefaultIfEmpty()
+                         join cont in _db.Contacts.AsNoTracking() on accOpt.BankContactId equals cont.Id into contJoin
+                         from contOpt in contJoin.DefaultIfEmpty()
+                         select new AccountPostingRow
+                         {
+                             P = p,
+                             Subject = p.Subject ?? seOpt.Subject,
+                             Recipient = p.RecipientName ?? seOpt.RecipientName,
+                             Description = p.Description ?? seOpt.BookingDescription,
+                             AccountSymbolFromAccount = accOpt != null ? accOpt.SymbolAttachmentId : (Guid?)null,
+                             AccountSymbolFromContact = contOpt != null ? contOpt.SymbolAttachmentId : (Guid?)null,
+                             AccountName = accOpt != null ? accOpt.Name : null
+                         };
+
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                string term = q.Trim();
+                string termLower = term.ToLowerInvariant();
+                DateTime? dateFilter = TryParseDate(term);
+                decimal? amountFilter = TryParseAmount(term);
+
+                joined = joined.Where(x =>
+                    (x.Subject != null && EF.Functions.Like(x.Subject.ToLower(), "%" + termLower + "%")) ||
+                    (x.Recipient != null && EF.Functions.Like(x.Recipient.ToLower(), "%" + termLower + "%")) ||
+                    (x.Description != null && EF.Functions.Like(x.Description.ToLower(), "%" + termLower + "%")) ||
+                    (dateFilter != null && x.P.BookingDate >= dateFilter && x.P.BookingDate < dateFilter.Value.AddDays(1)) ||
+                    (amountFilter != null && (x.P.Amount == amountFilter || x.P.Amount == -amountFilter))
+                );
+            }
+
+            return joined;
+        }
+
+        /// <summary>Builds the filtered savings-plan-posting query (period and full-text filter) shared by the list and count methods — the MCP paging contract requires both to run on the identical SQL filter.</summary>
+        /// <param name="planId">Context id.</param>
+        /// <param name="q">Optional search term.</param>
+        /// <param name="from">Optional inclusive start date.</param>
+        /// <param name="to">Optional inclusive end date.</param>
+        /// <returns>The unpaged filtered query.</returns>
+        private IQueryable<PostingTextRow> BuildSavingsPlanQuery(Guid planId, string? q, DateTime? from, DateTime? to)
+        {
+            var query = _db.Postings.AsNoTracking().Where(p => p.SavingsPlanId == planId && p.Kind == PostingKind.SavingsPlan);
+
+            if (from.HasValue)
+            {
+                var f = from.Value.Date; query = query.Where(p => p.BookingDate >= f);
+            }
+            if (to.HasValue)
+            {
+                var t = to.Value.Date.AddDays(1); query = query.Where(p => p.BookingDate < t);
+            }
+
+            var joined = from p in query
+                         join se in _db.StatementEntries.AsNoTracking() on p.SourceId equals se.Id into seJoin
+                         from seOpt in seJoin.DefaultIfEmpty()
+                         select new PostingTextRow
+                         {
+                             P = p,
+                             Subject = p.Subject ?? seOpt.Subject,
+                             Recipient = p.RecipientName ?? seOpt.RecipientName,
+                             Description = p.Description ?? seOpt.BookingDescription
+                         };
+
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                string term = q.Trim();
+                string termLower = term.ToLowerInvariant();
+                DateTime? dateFilter = TryParseDate(term);
+                decimal? amountFilter = TryParseAmount(term);
+
+                joined = joined.Where(x =>
+                    (x.Subject != null && EF.Functions.Like(x.Subject.ToLower(), "%" + termLower + "%")) ||
+                    (x.Recipient != null && EF.Functions.Like(x.Recipient.ToLower(), "%" + termLower + "%")) ||
+                    (x.Description != null && EF.Functions.Like(x.Description.ToLower(), "%" + termLower + "%")) ||
+                    (dateFilter != null && x.P.BookingDate >= dateFilter && x.P.BookingDate < dateFilter.Value.AddDays(1)) ||
+                    (amountFilter != null && (x.P.Amount == amountFilter || x.P.Amount == -amountFilter))
+                );
+            }
+
+            return joined;
+        }
+
+        /// <summary>Builds the filtered security-posting query (period filter) shared by the list and count methods — the MCP paging contract requires both to run on the identical SQL filter.</summary>
+        /// <param name="securityId">Context id.</param>
+        /// <param name="from">Optional inclusive start date.</param>
+        /// <param name="to">Optional inclusive end date.</param>
+        /// <returns>The unpaged filtered query.</returns>
+        private IQueryable<PostingTextRow> BuildSecurityQuery(Guid securityId, DateTime? from, DateTime? to)
+        {
+            var query = _db.Postings.AsNoTracking().Where(p => p.SecurityId == securityId && p.Kind == PostingKind.Security);
+
+            if (from.HasValue)
+            {
+                var f = from.Value.Date; query = query.Where(p => p.BookingDate >= f);
+            }
+            if (to.HasValue)
+            {
+                var t = to.Value.Date.AddDays(1); query = query.Where(p => p.BookingDate < t);
+            }
+
+            var joined = from p in query
+                         join se in _db.StatementEntries.AsNoTracking() on p.SourceId equals se.Id into seJoin
+                         from seOpt in seJoin.DefaultIfEmpty()
+                         select new PostingTextRow
+                         {
+                             P = p,
+                             Subject = p.Subject ?? seOpt.Subject,
+                             Recipient = p.RecipientName ?? seOpt.RecipientName,
+                             Description = p.Description ?? seOpt.BookingDescription
+                         };
+
+            return joined;
+        }
+
+        private sealed class PostingTextRow
+        {
+            public FinanceManager.Domain.Postings.Posting P { get; set; } = default!;
+            public string? Subject { get; set; }
+            public string? Recipient { get; set; }
+            public string? Description { get; set; }
+        }
+
+        private sealed class AccountPostingRow
+        {
+            public FinanceManager.Domain.Postings.Posting P { get; set; } = default!;
+            public string? Subject { get; set; }
+            public string? Recipient { get; set; }
+            public string? Description { get; set; }
+            public Guid? AccountSymbolFromAccount { get; set; }
+            public Guid? AccountSymbolFromContact { get; set; }
+            public string? AccountName { get; set; }
         }
     }
 }
