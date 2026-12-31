@@ -898,7 +898,7 @@
     <value>Sum of all dividend payments booked for held securities in the current calendar year, minus all taxes booked in the current calendar year (net). The same calculation is shown by the current year's row in the depot development.</value>
   </data>
   <data name="PortfolioReport_DataQuality_InfoOnly" xml:space="preserve">
-    <value>Reversed postings and their reversals cancel out and were not included in the calculation. Pair count – {0}. The postings themselves remain unchanged.</value>
+    <value>Complete reversal pairs were eliminated as a whole before the calculation. Pair count – {0}. The postings themselves remain unchanged.</value>
   </data>
   <data name="PortfolioReport_DataQuality_WarningTitle" xml:space="preserve">
     <value>Data inconsistencies found</value>
@@ -910,7 +910,19 @@
     <value>Kind</value>
   </data>
   <data name="PortfolioReport_DataQuality_Th_Count" xml:space="preserve">
-    <value>Posting count</value>
+    <value>Count</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Th_Effect" xml:space="preserve">
+    <value>Effect</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Effect_RemainsEffective" xml:space="preserve">
+    <value>Remains effective</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Effect_NotEffective" xml:space="preserve">
+    <value>Not effective</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Effect_PositionRule" xml:space="preserve">
+    <value>Position rule</value>
   </data>
   <data name="PortfolioReport_DataQuality_Th_Period" xml:space="preserve">
     <value>Period</value>
@@ -951,38 +963,41 @@
   <data name="PortfolioReport_DataQuality_Explain_Title" xml:space="preserve">
     <value>What does this mean?</value>
   </data>
-  <data name="PortfolioReport_DataQuality_Explain_Excluded" xml:space="preserve">
-    <value>Postings from incomplete or contradictory reversals are not included in the calculation. If shares from an excluded purchase had already been sold, holdings, invested capital and realized gains may be too high.</value>
+  <data name="PortfolioReport_DataQuality_Explain_InconsistentRemainder" xml:space="preserve">
+    <value>Postings from incomplete or contradictory reversals remain effective in the calculation. Holdings, invested capital, deposits and gains can therefore differ from the intended economically corrected booking situation; please correct the links or amounts.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_Explain_EliminatedAnomalous" xml:space="preserve">
+    <value>Fully linked reversal pairs are eliminated even when amount, quantity or subtype do not match. The mismatch is shown as a data-quality finding; these pair postings do not remain effective.</value>
   </data>
   <data name="PortfolioReport_DataQuality_Explain_Unmatched" xml:space="preserve">
-    <value>For reversals without a matching purchase, the displayed holdings may be too high by the reversed quantity. If the link is missing, the related purchase is determined by quantity, amount and date. If this selects the wrong purchase, invested capital, net deposits, realized gains and past holdings may differ.</value>
+    <value>Reversals without a link are not matched or offset automatically. Negative reversal quantities keep their sign and can make holdings negative. Correct or link the postings to achieve the intended economic correction.</value>
   </data>
   <data name="PortfolioReport_DataQuality_Explain_Phantom" xml:space="preserve">
-    <value>Phantom position: No holdings remain by calculation, although some purchases are still open. Count and period refer to these open purchases. The security is not shown as a position or in invested capital; all postings that are not excluded still count towards returns, deposits, dividends and realized gains.</value>
-  </data>
-  <data name="PortfolioReport_DataQuality_TrimmedBuysHint" xml:space="preserve">
-    <value>Exception: In rare cases only part of a purchase is excluded; its remaining quantity then still counts.</value>
+    <value>Phantom position: No holdings remain by calculation, although some purchases are still open. Count and period refer to these open purchases. The security is not shown as a position or in invested capital; all effective postings still count towards returns, deposits, dividends and realized gains.</value>
   </data>
   <data name="PortfolioReport_DataQuality_Summary" xml:space="preserve">
-    <value>Some postings could not be matched unambiguously and are fully or partially excluded from the calculation. Figures may differ.</value>
+    <value>Some postings could not be matched unambiguously. They remain effective in the calculation; figures can therefore differ from the intended corrected booking situation.</value>
+  </data>
+  <data name="PortfolioReport_DataQuality_SummaryInactiveOnly" xml:space="preserve">
+    <value>Some inconsistent postings were not included in the calculation. The table shows whether they were eliminated as an anomalous pair or made ineffective by the fee/tax group rule.</value>
   </data>
   <data name="PortfolioReport_DataQuality_SummaryPhantomOnly" xml:space="preserve">
     <value>For at least one security, no holdings remain by calculation even though some purchases are still open. It therefore does not appear as a position.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_CounterpartMissing" xml:space="preserve">
-    <value>This posting is missing its matching reversal or original posting.</value>
+    <value>This posting is missing its matching reversal or original posting; it remains effective.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_CounterpartNotLinkedBack" xml:space="preserve">
-    <value>Only one of the two postings references the other.</value>
+    <value>Only one of the two postings references the other; both postings remain effective.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_CounterpartMismatch" xml:space="preserve">
-    <value>The posting and its reversal do not match, e.g. in amount or quantity.</value>
+    <value>A fully linked pair has inconsistent values and is eliminated, or a linked cluster is ambiguous and remains effective; see the Effect column.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_UnlinkedReversal" xml:space="preserve">
-    <value>A reversal is not linked to any original posting.</value>
+    <value>A negative-quantity buy reversal is not linked to any original posting; it remains effective.</value>
   </data>
   <data name="PortfolioReport_DataQuality_KindHelp_GroupPartiallyReversed" xml:space="preserve">
-    <value>The fee or tax belongs to a buy, sell or dividend that was itself cancelled.</value>
+    <value>The fee or tax is not effective because every main posting of its group was eliminated through complete reversal pairs.</value>
   </data>
   <data name="PortfolioReport_Explain_RealizedGains_Title" xml:space="preserve">
     <value>How realized gains/losses are calculated</value>

@@ -174,11 +174,11 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
                 _eliminatedTotals[type] = _eliminatedTotals.GetValueOrDefault(type) + count;
             }
 
-            foreach (var group in effective.Inconsistencies.GroupBy(i => i.Kind))
+            foreach (var group in effective.Inconsistencies.GroupBy(i => new { i.Kind, i.RemainsEffective }))
             {
                 var items = group.ToList();
                 _inconsistencyRows.Add(new PortfolioDataInconsistencyDto(
-                    securityId, securityName, group.Key, items.Count, items.Min(i => i.Date), items.Max(i => i.Date)));
+                    securityId, securityName, group.Key.Kind, items.Count, items.Min(i => i.Date), items.Max(i => i.Date), group.Key.RemainsEffective));
             }
 
             if (fifo.HasPhantomLots)
@@ -186,7 +186,7 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
                 var discarded = fifo.DiscardedLots!;
                 _inconsistencyRows.Add(new PortfolioDataInconsistencyDto(
                     securityId, securityName, SecurityDataInconsistencyKind.PhantomPosition, discarded.Count,
-                    discarded.Min(l => l.PurchaseDate), discarded.Max(l => l.PurchaseDate)));
+                    discarded.Min(l => l.PurchaseDate), discarded.Max(l => l.PurchaseDate), RemainsEffective: true));
             }
         }
 
@@ -204,7 +204,11 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
             // dictionary/load order.
             var sortedInconsistencyRows = _inconsistencyRows
                 .OrderBy(r => r.SecurityName, StringComparer.Ordinal)
+                .ThenBy(r => r.SecurityId)
                 .ThenBy(r => r.Kind)
+                .ThenBy(r => r.RemainsEffective)
+                .ThenBy(r => r.FirstDate)
+                .ThenBy(r => r.LastDate)
                 .ToList();
 
             return new PortfolioDataQualityDto(eliminatedDtos, sortedInconsistencyRows);
@@ -345,7 +349,7 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
             return new PortfolioPerformanceDto(null, null, [], []);
         }
 
-        var (firstYear, lastYear, today, sharesHeldToday) = GetSeriesYearRange(positions);
+        var (firstYear, lastYear, today, hasOpenPositionToday) = GetSeriesYearRange(positions);
 
         var annualReturns = new List<PortfolioAnnualReturnPoint>();
         var monthlyReturns = new List<PortfolioMonthlyReturnPoint>();
@@ -354,7 +358,7 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
 
         for (int year = firstYear; year <= lastYear; year++)
         {
-            var (isYtd, yearEnd) = GetYearReferenceDate(year, today, sharesHeldToday);
+            var (isYtd, yearEnd) = GetYearReferenceDate(year, today, hasOpenPositionToday);
             var yearStart = new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
             var (startValue, endValue, cashflow, periodReturn) = ComputePeriodMetrics(positions, yearStart, yearEnd);
@@ -455,30 +459,31 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
     // ─────────────────────────────────────────────────────────────────────────
 
     // Computes the shared series bounds for the per-year KPI builders: the year of the first
-    // transaction, the last year of the series (the current year while shares are still held,
-    // otherwise the year of the last transaction) and the shares held today which decide YTD treatment.
-    // Returns (first series year, last series year, today's date, shares held today).
-    private static (int, int, DateTime, decimal) GetSeriesYearRange(
+    // transaction, the last year of the series (the current year while at least one signed position
+    // is still open, otherwise the year of the last transaction) and whether such a position exists.
+    // Positive and negative positions of different securities must not cancel each other for this
+    // visibility decision. Returns (first series year, last series year, today's date, open-position flag).
+    private static (int, int, DateTime, bool) GetSeriesYearRange(
         IReadOnlyList<PositionSnapshot> positions)
     {
         var firstDate = positions.SelectMany(p => p.Transactions).Min(t => t.Date).Date;
         var today = DateTime.UtcNow.Date;
 
-        decimal sharesHeldToday = positions.Sum(p => SecurityValuationHelper.SharesHeldOnDate(p.Transactions, today));
-        int lastYear = sharesHeldToday > 0m
+        bool hasOpenPositionToday = positions.Any(p => SecurityValuationHelper.SharesHeldOnDate(p.Transactions, today) != 0m);
+        int lastYear = hasOpenPositionToday
             ? today.Year
             : positions.SelectMany(p => p.Transactions).Max(t => t.Date).Year;
 
-        return (firstDate.Year, lastYear, today, sharesHeldToday);
+        return (firstDate.Year, lastYear, today, hasOpenPositionToday);
     }
 
     // Determines whether a series year is the still-running current year (YTD) and the reference date
     // its values are evaluated on: today for the YTD year, otherwise December 31st of that year.
     // Returns (YTD flag, year's reference date).
     private static (bool, DateTime) GetYearReferenceDate(
-        int year, DateTime today, decimal sharesHeldToday)
+        int year, DateTime today, bool hasOpenPositionToday)
     {
-        bool isYtd = year == today.Year && sharesHeldToday > 0m;
+        bool isYtd = year == today.Year && hasOpenPositionToday;
         return (isYtd, isYtd ? today : new DateTime(year, 12, 31, 0, 0, 0, DateTimeKind.Utc));
     }
 
@@ -542,14 +547,14 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
             return new PortfolioDepotDevelopmentDto([]);
         }
 
-        var (firstYear, lastYear, today, sharesHeldToday) = GetSeriesYearRange(positions);
+        var (firstYear, lastYear, today, hasOpenPositionToday) = GetSeriesYearRange(positions);
 
         var years = new List<PortfolioDepotDevelopmentYear>();
         decimal previousYearEndValue = 0m;
 
         for (int year = firstYear; year <= lastYear; year++)
         {
-            var (isYtd, referenceDate) = GetYearReferenceDate(year, today, sharesHeldToday);
+            var (isYtd, referenceDate) = GetYearReferenceDate(year, today, hasOpenPositionToday);
 
             decimal yearEndValue = GetPortfolioValueOnDate(positions, referenceDate);
             decimal netDividends = 0m;

@@ -7,7 +7,7 @@ namespace FinanceManager.Infrastructure.Securities.ReturnAnalysis;
 /// <summary>
 /// EF Core implementation of <see cref="IEffectiveSecurityTransactionService"/>. Loads security
 /// postings for the owner (joined through <c>Securities</c> to enforce ownership) and resolves the
-/// reversal-free basis per security via <see cref="SecurityReversalResolver"/>.
+/// effective transaction basis per security via <see cref="SecurityReversalResolver"/>.
 /// </summary>
 public sealed class EffectiveSecurityTransactionService : IEffectiveSecurityTransactionService
 {
@@ -75,7 +75,7 @@ public sealed class EffectiveSecurityTransactionService : IEffectiveSecurityTran
             if (resolved.Inconsistencies.Count > 0)
             {
                 _logger.LogWarning(
-                    "EffectiveSecurityTransactionService: security {SecurityId} has {Count} reversal inconsistencies excluded from the calculation.",
+                    "EffectiveSecurityTransactionService: security {SecurityId} has {Count} reversal inconsistencies in the effective calculation basis.",
                     group.Key, resolved.Inconsistencies.Count);
             }
         }

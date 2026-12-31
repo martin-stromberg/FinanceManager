@@ -6,7 +6,8 @@ namespace FinanceManager.Application.Securities.ReturnAnalysis;
 /// Input to <see cref="SecurityReversalResolver"/>: a single security posting with both reversal
 /// references and its preliminary flag, in addition to the plain transaction data already carried by
 /// <see cref="SecurityTransaction"/>. Kept separate from <see cref="SecurityTransaction"/> so that
-/// downstream calculations (FIFO, cashflow, dividends) can never see reversal pairs individually.
+/// downstream calculations (FIFO, cashflow, dividends) can never see complete reversal pairs
+/// individually; inconsistent reversal remnants deliberately remain visible as effective postings.
 /// </summary>
 /// <param name="Id">Unique posting id.</param>
 /// <param name="Date">Booking date.</param>

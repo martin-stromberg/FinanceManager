@@ -14,15 +14,15 @@
                 {
                     <p>@Localizer["PortfolioReport_DataQuality_Explain_Phantom"]</p>
                 }
-                @if (HasAnyKindExceptPhantom())
+                @if (HasActiveInconsistentRemainder())
                 {
-                    <p>@Localizer["PortfolioReport_DataQuality_Explain_Excluded"]</p>
-                    @if (HasKind(SecurityDataInconsistencyKind.UnlinkedReversal) || HasKind(SecurityDataInconsistencyKind.CounterpartMissing))
-                    {
-                        <p>@Localizer["PortfolioReport_DataQuality_TrimmedBuysHint"]</p>
-                    }
+                    <p>@Localizer["PortfolioReport_DataQuality_Explain_InconsistentRemainder"]</p>
                 }
-                @if (HasKind(SecurityDataInconsistencyKind.UnlinkedReversal) || HasKind(SecurityDataInconsistencyKind.CounterpartMissing))
+                @if (HasEliminatedAnomalousPair())
+                {
+                    <p>@Localizer["PortfolioReport_DataQuality_Explain_EliminatedAnomalous"]</p>
+                }
+                @if (HasActiveKind(SecurityDataInconsistencyKind.UnlinkedReversal) || HasActiveKind(SecurityDataInconsistencyKind.CounterpartMissing))
                 {
                     <p>@Localizer["PortfolioReport_DataQuality_Explain_Unmatched"]</p>
                 }
@@ -40,6 +40,7 @@
                         <th>@Localizer["PortfolioReport_DataQuality_Th_Security"]</th>
                         <th>@Localizer["PortfolioReport_DataQuality_Th_Kind"]</th>
                         <th>@Localizer["PortfolioReport_DataQuality_Th_Count"]</th>
+                        <th>@Localizer["PortfolioReport_DataQuality_Th_Effect"]</th>
                         <th>@Localizer["PortfolioReport_DataQuality_Th_Period"]</th>
                     </tr>
                 </thead>
@@ -50,6 +51,7 @@
                             <td><a href="@SecurityLink(row.SecurityId)">@row.SecurityName</a></td>
                             <td>@KindLabel(row.Kind)</td>
                             <td>@row.PostingCount</td>
+                            <td>@EffectLabel(row)</td>
                             <td>@row.FirstDate.ToString("d") - @row.LastDate.ToString("d")</td>
                         </tr>
                     }
@@ -74,13 +76,33 @@
         .OrderBy(p => p.Type)
         .Select(p => $"{SubTypeLabel(p.Type)}: {p.PairCount}"));
 
-    private string SummaryText => HasAnyKindExceptPhantom()
+    private string SummaryText => HasActiveInconsistentRemainder()
         ? Localizer["PortfolioReport_DataQuality_Summary"].Value
-        : Localizer["PortfolioReport_DataQuality_SummaryPhantomOnly"].Value;
+        : HasAnyKindExceptPhantom()
+            ? Localizer["PortfolioReport_DataQuality_SummaryInactiveOnly"].Value
+            : Localizer["PortfolioReport_DataQuality_SummaryPhantomOnly"].Value;
 
     private bool HasKind(SecurityDataInconsistencyKind kind) => Data.Inconsistencies.Any(i => i.Kind == kind);
 
+    private bool HasActiveKind(SecurityDataInconsistencyKind kind) => Data.Inconsistencies.Any(i => i.Kind == kind && i.RemainsEffective);
+
     private bool HasAnyKindExceptPhantom() => Data.Inconsistencies.Any(i => i.Kind != SecurityDataInconsistencyKind.PhantomPosition);
+
+    private bool HasActiveInconsistentRemainder() => Data.Inconsistencies.Any(i => i.Kind != SecurityDataInconsistencyKind.PhantomPosition && i.RemainsEffective);
+
+    private bool HasEliminatedAnomalousPair() => Data.Inconsistencies.Any(i => i.Kind == SecurityDataInconsistencyKind.CounterpartMismatch && !i.RemainsEffective);
+
+    private string EffectLabel(PortfolioDataInconsistencyDto row)
+    {
+        if (row.Kind == SecurityDataInconsistencyKind.PhantomPosition)
+        {
+            return Localizer["PortfolioReport_DataQuality_Effect_PositionRule"].Value;
+        }
+
+        return row.RemainsEffective
+            ? Localizer["PortfolioReport_DataQuality_Effect_RemainsEffective"].Value
+            : Localizer["PortfolioReport_DataQuality_Effect_NotEffective"].Value;
+    }
 
     private string SecurityLink(Guid securityId)
     {

@@ -2,8 +2,8 @@ namespace FinanceManager.Application.Securities.ReturnAnalysis;
 
 /// <summary>
 /// Loads the reversal-resolved ("effective") security transaction basis for a user, shared by the
-/// portfolio analysis report and the single-security return analysis so both calculate on identical
-/// data (Issue #740).
+/// portfolio analysis report, the single-security return analysis and the security position API so
+/// all calculate on identical canonical data (Issues #740/#734).
 /// </summary>
 public interface IEffectiveSecurityTransactionService
 {

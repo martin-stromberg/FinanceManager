@@ -110,13 +110,16 @@ public sealed class FifoCostBasisCalculator : IFifoCostBasisCalculator
         // capital for users who recorded fees without a matching GroupId.
         totalCostBasis += standaloneFeeTotal;
 
-        // Phantom position (Issue #740): the net active quantity (buys minus absolute sells across
-        // all transactions) can be zero or negative even though open lots remain, e.g. when a sell
-        // lacked sufficient earlier buys and a later buy created a new, otherwise-unconsumed lot
-        // (HasOversellWarning is then also set). In that case no position must be shown: the open
-        // lots are discarded for reporting, leaving only standalone fees as cost basis.
+        // Canonical position semantics (Issue #734): buy quantities are used with their sign and
+        // sell quantities with their absolute value. A negative net quantity is preserved as a data
+        // inconsistency instead of being clamped. Positive open FIFO lots combined with a non-positive
+        // net quantity are a phantom position (Issue #740): those lots are inconsistent, are discarded
+        // for reporting and make the displayed position exactly zero.
+        var netQuantity = CalculateNetQuantity(sorted);
+        totalSharesHeld = netQuantity;
+
         IReadOnlyList<FifoLot>? discardedLots = null;
-        if (CalculateNetQuantity(sorted) <= 0m && remainingLots.Count > 0)
+        if (netQuantity <= 0m && remainingLots.Count > 0)
         {
             discardedLots = remainingLots.AsReadOnly();
             remainingLots = [];
