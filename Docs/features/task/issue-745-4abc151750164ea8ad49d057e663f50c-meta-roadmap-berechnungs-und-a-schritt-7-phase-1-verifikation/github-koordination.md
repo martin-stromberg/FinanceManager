@@ -57,4 +57,16 @@ Die seit #741 währungsrichtig in EUR bewertete Depotanalyse weist die Kursperfo
 
 ## 3. PR-Integrationsnachweise
 
-(werden nach Merge eingetragen: PR #756, Merge-Commit, Pre-Release-Tag, staging-ci-Lauf)
+- PR #756 gemergt 2026-12-31 21:32 UTC durch martin-stromberg, Merge-Commit `ad6319565359cf7adc6ea656e978acda1eb905f4` auf `staging`.
+- Pre-Release **v1.40.0-rc.15** erfolgreich generiert (Workflow-Run 53041687385, completed/success 22:38 UTC); `targetCommitish` deckungsgleich mit Merge-Commit; Assets linux-x64/win-x64 + update.json. Details: integration-evidence.md.
+
+## 4. Durchgeführte Checkbox-Aktualisierung (2026-12-31 ~23:00 UTC)
+
+Issue-Body #745 per `gh issue edit` aktualisiert (chirurgischer Diff gegen den zuvor gesicherten Ausgangszustand geprüft — keine fremden Zwischenänderungen):
+
+- **[x] #735 — ERLEDIGT** ✅ (PR #756, Pre-Release v1.40.0-rc.15, Reconciliationsnachweis Schritt 7 erbracht)
+- **[x] #734 — ERLEDIGT** ✅ (PR #756, Pre-Release v1.40.0-rc.15; Referenzbestände auf dem originalen Release-Artefakt exakt verifiziert inkl. Gegenprobe S&P 500)
+- **[ ] #741 — INTEGRIERT, Klärung ausstehend** ⚠️ — bewusst NICHT als erledigt markiert: Implementierung integriert und Nettodividenden exakt verifiziert, aber zwei eskalierte Punkte (C4 Frankfurter-/v1-Defekt — Live-FX produktiv wirkungslos; C6 Referenzwertkonvention Nettoeinzahlungen/Kursperformance) erfordern die Anwenderentscheidung, bevor die Checkbox ehrlich auf erledigt gesetzt werden kann. Abweichung vom ursprünglichen Entwurf (der alle drei auf erledigt setzte) ist hier dokumentiert; die Entscheidung liegt beim Projektleiter/Anwender.
+- #739 unverändert (Schritt 10 vorbehalten), #762-Verweis im Abschnitt „Bewusst nicht verfolgt" ergänzt.
+
+Keine Kommentare an #745/#756 abgesetzt (Projektleiter-Auftrag: nur Checkboxen; der Abschlussbericht erfolgt im Projekt-Protokoll, nicht als Issue-Kommentar).

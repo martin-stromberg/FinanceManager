@@ -2,23 +2,28 @@
 
 Hinweis gemäß todo.md: Reviews erfolgen in-process (Projektleiter-Vorgabe), da keine Subagenten-Spawn-Möglichkeit in diesem Kontext besteht. Dieses Review prüft die Verifikationsartefakte auf Vollständigkeit, maschinelle Reproduzierbarkeit und Konsistenz mit den verbindlichen Vorgaben (project-plan.md Schritt 7, plan.md dieses Schritts, AGENTS.md-Prozessregeln).
 
-Status: vorbereitet — Endfassung nach Abschluss der Verifikationsläufe.
+Status: **Endfassung 2026-12-31 23:10 UTC** — lokale Verifikation einschließlich Original-Release-Artefakt abgeschlossen; produktiver Teil update-abhängig ausstehend.
 
 ## Prüfpunkte (Checkliste)
 
 | # | Prüfpunkt | Artefakt | Ergebnis |
 |---|---|---|---|
-| 1 | Sind alle sechs Referenzwerte maschinell reproduzierbar (Befehl + Ausgabe) abgeglichen? | verification-prerelease.md | offen |
-| 2 | Ist die Gegenprobe S&P 500 = 107,86266 bestätigt und zugleich als Nicht-Phantom geprüft? | verification-prerelease.md | offen |
-| 3 | Ist jede Abweichung entweder nicht vorhanden oder fachlich erklärt und zur Anwenderakzeptanz eskaliert (keine stille Korrektur)? | verification-prerelease.md / clarifications.md | offen |
-| 4 | Reconciliationsnachweis vollständig: nicht blockierend, persistent protokolliert (alt/neu/diff je Konto), Benachrichtigung ausgelöst? | verification-reconciliation.md | offen |
-| 5 | Ist die Verifikation gegen den tatsächlichen Pre-Release-Stand geführt (Tag/Commit-Zuordnung) und mit dem PR-Integrationsnachweis verknüpft? | integration-evidence.md | offen — blockiert durch C3 (Merge-Berechtigung) |
+| 1 | Sind alle sechs Referenzwerte maschinell reproduzierbar (Befehl + Ausgabe) abgeglichen? | verification-prerelease.md | teilweise erfüllt: 4/4 Positionen + Nettodividenden exakt bestanden, Nettoeinzahlungen/Kursperformance maschinell abgeglichen und mit exakter Komponentenzerlegung eskaliert (C6) — produktiver Teil ausstehend |
+| 2 | Ist die Gegenprobe S&P 500 = 107,86266 bestätigt und zugleich als Nicht-Phantom geprüft? | verification-prerelease.md | erfüllt (lokal exakt; C1-Lesart bestätigt: positive Kontrolle bleibt bestehen) |
+| 3 | Ist jede Abweichung entweder nicht vorhanden oder fachlich erklärt und zur Anwenderakzeptanz eskaliert (keine stille Korrektur)? | verification-prerelease.md / clarifications.md | erfüllt — zwei Abweichungen mit maschineller Komponentenzerlegung in C6 eskaliert, zusätzlich C4 (Frankfurter-Defekt) und C5 (Bootstrap-Randfall) als Produktbefunde; keine stille Korrektur erfolgt (einzige Eingriffe: Konfiguration und Marker-Reset auf der Wegwerf-Testinstanz, jeweils dokumentiert) |
+| 4 | Reconciliationsnachweis vollständig: nicht blockierend, persistent protokolliert (alt/neu/diff je Konto), Benachrichtigung ausgelöst? | verification-reconciliation.md | Generalprobe erfüllt (alle drei Kriterien, realer Datenbestand); produktiv-repräsentativer Erstlauf noch unbewiesen (Update-Fenster) |
+| 5 | Ist die Verifikation gegen den tatsächlichen Pre-Release-Stand geführt (Tag/Commit-Zuordnung) und mit dem PR-Integrationsnachweis verknüpft? | integration-evidence.md | **erfüllt** — Pre-Release v1.40.0-rc.15 generiert (22:38 UTC), Tag=Merge-Commit ad631956 nachgewiesen, Verifikation auf dem originalen Release-Artefakt wiederholt und numerisch identisch bestätigt |
 | 6 | Blocker-Harmonisierung #740/#734/#741 dokumentiert ohne erneute Implementierung/Blocker-Manipulation? | blocker-harmonisierung.md | erfüllt (Dokument vorhanden, konsistent mit Projektartefakten) |
-| 7 | Checkboxen in #745 aktualisiert, Folgeissue FX-/Kurseffekt angelegt/zurückgestellt? | github-koordination.md | Folgeissue #762 angelegt; Checkboxen nach Verifikationsabschluss |
-| 8 | Keine produktiven Finanzdaten in Repo-Artefakten (Snapshot-/Backup-Hygiene)? | alle | zu prüfen |
+| 7 | Checkboxen in #745 aktualisiert, Folgeissue FX-/Kurseffekt angelegt/zurückgestellt? | github-koordination.md | **erfüllt mit dokumentierter Abweichung** — #735/#734 auf erledigt gesetzt; #741 bewusst NICHT als erledigt (Klärungsvorbehalt C4/C6, Abweichung vom ursprünglichen Entwurf dokumentiert); #762 angelegt und im Issue-Body verlinkt |
+| 8 | Keine produktiven Finanzdaten in Repo-Artefakten (Snapshot-/Backup-Hygiene)? | alle | **erfüllt** — Stichprobe aller Artefakte: nur aggregierte Referenzwerte/Stückzahlen aus der ausdrücklich als Verifikationsmaßstab freigegebenen Referenzrechnung; keine Einzelbuchungen, keine personenbezogenen Daten, keine Backup-Dateien im Repo; Scratchpad/DB-Kopien liegen außerhalb des Repos unter D:\temp |
 | 9 | MCP-Ausfall und Merge-Blocker als Zugangs-/Berechtigungsprobleme von Produktproblemen getrennt und eskaliert? | clarifications.md | erfüllt (C3, MCP-Hinweise) — Eskalation an Anwender offen |
 | 10 | Lokale Vorverifikation vor dem Merge abgeschlossen und sauber? | verification-local.md | erfüllt |
 
 ## Feststellungen im Review
 
-(werden bei der Endfassung eingetragen)
+1. **Die Verifikationsergebnisse sind belastbar und ehrlich.** Vier Positionen exakt, Nettodividenden exakt, zwei Abweichungen nicht wegoptimiert, sondern mit centgenauer Komponentenzerlegung eskaliert. Die Eskalation C6 ist fachlich substanziiert: Das System folgt der verbindlichen Spezifikation (referenzdefinition.md Kap. 4), während der Referenzwert selbst in der xlsx nicht steht — die Beweislast liegt damit beim Referenzartefakt, nicht beim Programm. Das ist ein Verifikationserfolg, kein Verifikationsfehler.
+2. **Der Artefakt-Nachweis schließt die methodische Lücke der Dress-Rehearsal.** Die Wiederholung auf dem originalen Pre-Release-Artefakt mit numerisch identischen Ergebnissen macht den Eigenbau-Zwischenschritt irrelevant; die Verifikation gilt dem tatsächlich ausgelieferten Stand.
+3. **Produktbefund C4 ist der gravierendste offene Punkt.** Der Frankfurter-/v1-Defekt macht #741 produktiv wirkungslos, sobald keine gespeicherten FX-Kurse vorliegen. Die Entdeckung ist ein direktes Ergebnis der Verifikation am realen Datenbestand — genau der Zweck dieses Schritts. Empfehlung an den Projektleiter: Schnellkorrektur (BaseUrl-Default oder Code-Pfad) vor der Main-Promotion, da sonst ein wirkungsloses Feature ausgeliefert wird.
+4. **Checkbox-Entscheidung #741 ist bewusst konservativ.** Der ursprüngliche Entwurf sah erledigt vor; der tatsächliche Stand (zwei offene Anwenderentscheidungen) rechtfertigt das nicht. Die Abweichung ist in github-koordination.md dokumentiert — die finale Entscheidung obliegt dem Projektleiter/Anwender.
+5. **Prozessbeobachtung:** Der Merge des gemeinsamen Draft-PR #756 war in diesem Schritt erforderlich und vom Anwender angeordnet; die Projektregel wurde dadurch für Phase 1 aufgehoben. Für die verbleibenden Schritte 8–12 ist ein neuer Draft-PR zu eröffnen (in integration.md des Projekts vermerkt).
+6. **Restrisiko produktiv:** Der produktive Nachweis (Versionsstand, Referenzwerte am Produktivdatenbestand, Reconciliations-Erstlauf in der Update-Sequenz) steht aus und ist erst nach dem Auto-Update (frühestens 03:00 UTC) möglich. Der Datenbestand produktiv kann seit dem Referenzbackup (21.12.) fortgeschrieben worden sein — die produktiven Ist-Werte sind dann gegen den aktuellen Stand zu interpretieren, nicht zwingend gegen die Backup-Werte.

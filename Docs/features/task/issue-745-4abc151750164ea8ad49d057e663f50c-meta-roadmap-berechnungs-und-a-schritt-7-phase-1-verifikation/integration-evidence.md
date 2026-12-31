@@ -28,16 +28,19 @@ Historischer Vermerk der Blockade (2026-12-31 20:38-20:44 UTC): `GraphQL: At lea
 
 ## Pre-Release-Generierung
 
-- Workflow-Lauf: **53041687385** („Pre-Release"), getriggert durch den Merge-Push auf `staging`, headSha **`ad631956`** (= Merge-Commit, deckungsgleich mit der Tag-Commit-Zuordnung — Verifikationsgegenstand).
-- Status 21:32 UTC: gestartet; `static checks`/`detect-backmerge` success, `build & test` in Arbeit (Referenzdauer beim PR-Lauf: 58m55s).
-- Tag/Artefakte/Commit-Zuordnung: wird nach Abschluss eingetragen (Polling-Protokoll unten).
+- Workflow-Lauf: **53041687385** („Pre-Release"), getriggert durch den Merge-Push auf `staging`, headSha **`ad631956`**.
+- **ABGESCHLOSSEN success 2026-12-31 22:38 UTC** (alle Jobs success, inkl. `build & test` mit vollständiger Suite und E2E).
+- **Pre-Release v1.40.0-rc.15** (erstellt 22:38:43 UTC, isPrerelease=true): `targetCommitish = ad6319565359cf7adc6ea656e978acda1eb905f4` — **deckungsgleich mit dem Merge-Commit von PR #756**, Tag-Commit-Zuordnung damit nachgewiesen. Assets: `FinanceManager-v1.40.0-rc.15-linux-x64.zip`, `FinanceManager-v1.40.0-rc.15-win-x64.zip`, `update.json` (Update-Manifest für die produktive Auto-Update-Kette; die produktive Installation mit includePrereleases=true wird den Stand im nächsten Prüffenster erkennen).
+- Artefakt-Verifikation: win-x64-Zip (80.425.263 Bytes) über `gh release download` bezogen, entpackt (758 Dateien) und mit übernommener SQLite-Datenbank der Dress-Rehearsal (gleicher Datenstand, Migrationen inhaltsgleich) als eigenständige Instanz gestartet — Verifikation wiederholt auf dem originalen Release-Artefakt: Bericht neu generiert 22:42:28 UTC, **alle Werte identisch zur Dress-Rehearsal** (Positionen 4/4 exakt, Nettodividenden exakt, die zwei eskalierten Werte numerisch identisch reproduziert) — der Pre-Release-Stand ist damit der verifizierte Stand, nicht nur ein inhaltsgleicher Eigenbau.
 
 ### Polling-Protokoll (spaltengenau, ohne --watch)
 
 | Zeit (UTC) | databaseId | status | conclusion |
 |---|---|---|---|
 | 2026-12-31 21:52 | 53041687385 | in_progress | – |
-| 2026-12-31 22:0x | 53041687385 | in_progress (build & test) | – |
+| 2026-12-31 22:09 | 53041687385 | in_progress (build & test: E2E) | – |
+| 2026-12-31 22:17–22:37 | 53041687385 | in_progress | – |
+| 2026-12-31 22:40 | 53041687385 | **completed** | **success** |
 
 ## Bezug zum Verifikationsprotokoll
 

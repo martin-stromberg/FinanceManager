@@ -48,3 +48,12 @@ Schritt 5 nach Abnahme „Anforderung erfüllt – externe Verifikation ausstehe
 Schritt 6 nach Abnahme „Anforderung erfüllt – externe Verifikation ausstehend" mit `--no-ff` gemergt (ohne vorherige Korrekturrunde — einziger Schritt bisher ohne Abweichungsbefund). Integrationsbuild auf dem Basisbranch: 0 Fehler. Vollregression in der Abnahme selbst ausgeführt: 4339/4339 Unit, 308/308 Integration. Schritt-Branch gelöscht. Verifikation: ausstehend — EUR-Referenzrechnung produktiv in pending-verification.md registriert, Verifikationsschritt 7 zugeordnet. **Projektleiter-Entscheidung:** Fortsetzung trotz ausstehender Verifikation, da das Kriterium per Projektplan ausdrücklich Schritt 7 vorbehalten ist.
 
 Zusätzlich am selben Tag: CI-Testinfrastruktur-Härtung `3facc3bb` (UserMaintenanceGate-Tests gegen Thread-Scheduling-Race, dritte Instanz dieser Fehlerklasse — Prozesslehre: neue Konkurrenztests verwenden Bedingungs-Polling statt Timing-Annahmen).
+
+
+## 2026-12-31 – Integration des Phase-1-Gesamtstands nach staging (PR #756)
+
+Im Rahmen der Schritt-7-Verifikation hat der Anwender (martin-stromberg) den gemeinsamen Projekt-PR #756 um 21:32 UTC **per Admin-Merge** nach `staging` gemergt (Merge-Commit `ad6319565359cf7adc6ea656e978acda1eb905f4`). Der Merge erfolgte auf ausdrückliche Anweisung des Anwenders zur Auflösung des Merge-Blockers C3 — die ursprüngliche Projektregel „Draft, nicht mergen" wurde durch den Anwender für diesen Phase-1-Abschluss aufgehoben. Alle PR-Checks waren zuvor erfolgreich (build & test 58m55s, static checks, Coverage-Gate).
+
+Der Pre-Release-Workflow (Run 53041687385) generierte um 22:38 UTC erfolgreich **Pre-Release v1.40.0-rc.15**; der Tag zeigt exakt auf den Merge-Commit (targetCommitish deckungsgleich). Assets: linux-x64/win-x64 zip + update.json — die produktive Auto-Update-Kette (includePrereleases=true, Installationsfenster 03:00 UTC) wird den Stand übernehmen. Die Schritt-7-Verifikation wurde auf dem originalen win-x64-Release-Artefakt wiederholt und bestätigte die Dress-Rehearsal-Ergebnisse numerisch identisch. Details: Schritt-7-Verzeichnis, integration-evidence.md.
+
+**Konsequenz für das Projekt:** staging enthält nun den integrierten Stand der Schritte 2, 3, 5, 6 und 4 (Phase 1 + Abstimmungsaggregation). Für die verbleibenden Schritte 8–12 ist ein neuer gemeinsamer Draft-PR zu eröffnen, sobald der nächste Schritt-Branch push-reif ist — die Projektregel (ein gemeinsamer Draft-PR) gilt fort.
