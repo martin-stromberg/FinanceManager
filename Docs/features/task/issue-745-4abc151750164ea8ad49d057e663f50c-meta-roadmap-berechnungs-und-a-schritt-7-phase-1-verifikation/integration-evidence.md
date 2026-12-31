@@ -22,11 +22,22 @@ Hinweis: Der vorherige Lauf desselben Branches scheiterte ausschließlich am bek
 
 ## Admin-Merge
 
-**BLOCKIERT — Eskalation C3 (clarifications.md).** Befund 2026-12-31 20:38-20:44 UTC: Nach vollständig grünem CI-Gate wurde der Merge versucht (`gh pr merge 756 --admin --merge`). Ergebnis: (1) zunächst „Pull Request is still a draft" — nach `gh pr ready` aufgelöst; (2) danach hart blockiert: `GraphQL: At least 1 approving review is required by reviewers with write access`. Das Agentenkonto `softwarewerkstatt` hat nur `write`-Berechtigung (kein admin), der `--admin`-Bypass greift nicht, ein eigenes Review zählt nicht (PR-Autor = softwarewerkstatt). Historisch wurden alle staging-Merges durch `martin-stromberg` selbst ausgeführt (geprüft: PR #749/#748/#744/#743/#731 — mergedBy jeweils martin-stromberg). Der Merge erfordert eine Anwenderhandlung; die Verifikationskette ab „Pre-Release-Generierung" ist bis dahin ausstehend.
+**ERFOLGT 2026-12-31 21:32:17 UTC durch martin-stromberg** (nach Eskalation C3; der Admin-Merge war für das Agentenkonto technisch unmöglich — mergedBy laut `gh pr view 756`: martin-stromberg). Merge-Commit auf `staging`: **`ad6319565359cf7adc6ea656e978acda1eb905f4`**. Die automatische Staging-to-Main-Promotion lief ebenfalls erfolgreich durch (Workflow-Lauf 53041687351, success).
+
+Historischer Vermerk der Blockade (2026-12-31 20:38-20:44 UTC): `GraphQL: At least 1 approving review is required by reviewers with write access`; Agentenkonto `softwarewerkstatt` nur write, kein admin, eigenes Review zählt als PR-Autor nicht.
 
 ## Pre-Release-Generierung
 
-(wird eingetragen: Tag, Commit-Zuordnung zum Merge-Commit, Workflow-Lauf, Artefakte)
+- Workflow-Lauf: **53041687385** („Pre-Release"), getriggert durch den Merge-Push auf `staging`, headSha **`ad631956`** (= Merge-Commit, deckungsgleich mit der Tag-Commit-Zuordnung — Verifikationsgegenstand).
+- Status 21:32 UTC: gestartet; `static checks`/`detect-backmerge` success, `build & test` in Arbeit (Referenzdauer beim PR-Lauf: 58m55s).
+- Tag/Artefakte/Commit-Zuordnung: wird nach Abschluss eingetragen (Polling-Protokoll unten).
+
+### Polling-Protokoll (spaltengenau, ohne --watch)
+
+| Zeit (UTC) | databaseId | status | conclusion |
+|---|---|---|---|
+| 2026-12-31 21:52 | 53041687385 | in_progress | – |
+| 2026-12-31 22:0x | 53041687385 | in_progress (build & test) | – |
 
 ## Bezug zum Verifikationsprotokoll
 

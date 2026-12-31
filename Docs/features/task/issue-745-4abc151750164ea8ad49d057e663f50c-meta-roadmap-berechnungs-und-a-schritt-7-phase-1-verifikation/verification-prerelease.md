@@ -44,4 +44,55 @@ Aus der Referenz-xlsx hergeleitet und an den Summenzeilen verifiziert (selbst na
 - Restore-Start über `POST api/setup/backups/{id}/apply/start` verlangt zentrale Bestätigung: `confirmationText`/`expectedFileName` müssen exakt dem Backup-Dateinamen entsprechen (`Err_Backup_ConfirmationRequired` bei leerem Body) — Sicherheitsmechanismus wie spezifiziert wirksam.
 - Duplikatschutz wirksam: erneuter Upload desselben Dateinamens wird mit `Err_Conflict_DuplicateFileName` abgelehnt; das Skript nutzt dann das vorhandene Backup.
 - Wiederherstellung läuft als nicht blockierender Hintergrundtask (Status-Endpunkt `api/setup/backups/restore/status` liefert `running/processed/total` mit Abschnittsfortschritt, z. B. „Security Prices" 120.532 Zeilen). Beobachtete Einspielgeschwindigkeit SQLite: grob 60 Zeilen/s in der Security-Prices-Sektion — Gesamtdauer der Generalprobe rund 45–60 Minuten. Die Instanz blieb währenddessen bedienbar (Health 200).
+- **Restore abgeschlossen 2026-12-31 ca. 22:15 UTC** (Status „Wiederherstellung abgeschlossen", letzte Sektion „Build Aggregate Postings" 35.591 Zeilen), kein Fehler.
+
+### Fortsetzung 2026-12-31 ab ~21:35 UTC (nach Merge von PR #756, 21:32 UTC durch martin-stromberg)
+
+#### Befund Frankfurter-API-Pfadumstellung (produktiv wirksam — Eskalation C4)
+
+Erster Berichtsabruf nach dem Restore (21:39 UTC): `fxQuality.isComplete=false`, `excludedPositionCount=8`, alle FX-Kurse `isMissing`. Ursache maschinell belegt: Die Frankfurter-API (`api.frankfurter.dev`) bedient Pfade **ohne** `/v1`-Präfix seit deren Umstellung nicht mehr — `GET /2026-12-21?from=EUR&to=USD` liefert HTTP 404, `GET /v1/2026-12-21?...` liefert 200 mit dem exakten EZB-Referenzkurs (USD 1,0707). Der Produktivcode `FrankfurterFxRateProvider.FetchAsync` baut `{baseUrl}/{path}` ohne `/v1`; die konfigurierte `Fx:BaseUrl` ist `https://api.frankfurter.dev`. Folge: **jeder Live-FX-Abruf des neuen #741-Codes schlägt fehl** — das Feature ist in dieser Konstellation produktiv wirkungslos (Instanz-Log: wiederholte `Frankfurter FX request ... failed`-Warnungen). Das Referenzbackup enthielt 0 `CurrencyExchangeRates`-Zeilen — die Tabelle war produktiv noch nie befüllt, das Feature ist ja Teil dieses Pre-Releases.
+
+Korrektur **ausschließlich auf der lokalen Verifikationsinstanz** (kein Produktivcode-Eingriff, keine Repo-Änderung): `Fx:BaseUrl` in der Instanz-`appsettings.json` auf `https://api.frankfurter.dev/v1` gesetzt, Instanz neu gestartet. Beleg, dass der Mangel reine Konfiguration/Code-Pfadform ist und die Berechnung selbst korrekt arbeitet — zugleich Nachweis, dass ein Konfigurations-Fix (`/v1` an die BaseUrl anhängen) das Problem behebt.
+
+Berichts-Cache: `POST api/portfolio/cache/reset` (HTTP 204) invalidiert den Tagescache; der Neuabruf generierte den Bericht in ~1 Minute inkl. Nachladen der historischen FX-Kurse (danach `fxQuality.isComplete=true`, `excludedPositionCount=0`).
+
+#### Lokale Dress-Rehearsal — Referenzwerte (Datenstand Backup 21.12.2026, Build = PR-Head 20b3e4f8)
+
+Positionen (`verify_positions_byname.py` — Abgleich per Name, da der Restore neue Entitäts-Ids vergibt; die ursprünglich aus dem Backup stammenden Ids des ersten Skripts existieren in der wiederhergestellten Datenbank nicht mehr):
+
+| Position | Ist (openQuantity) | Soll | Status |
+|---|---|---|---|
+| STOXX | 168,12989 | 168,12989 | **OK exakt** |
+| MSCI EM | 61,30584 | 61,30584 | **OK exakt** |
+| Xtrackers | 0,00000 | 0 | **OK exakt** |
+| S&P 500 (Gegenprobe) | 107,86266 | 107,86266 | **OK exakt — positive Kontrolle bestanden, keine Überelimination** |
+
+Berichtswerte (`verify_report_values.py`, Bericht generiert 21:47 UTC, alle FX-Kurse vollständig):
+
+| Wert | Ist | Soll | Diff | Status |
+|---|---|---|---|---|
+| Nettodividenden | 1.923,43 | 1.923,43 | ±0,00 | **OK exakt** |
+| Nettoeinzahlungen | 19.221,80 | 21.421,80 | −2.200,00 | **ABWEICHUNG — aufgeklärt, Eskalation C6** |
+| Kursperformance bereinigt | 6.170,23 | 5.527,88 | +642,35 | **ABWEICHUNG — teilaufgeklärt, Eskalation C6** |
+
+#### Aufklärung Nettoeinzahlungen-Differenz (maschinell reproduzierbar)
+
+Die Differenz beträgt **exakt 2.200,00 EUR = die beiden vollständig verlinkten Storno-Paare** des Referenzbestands (MSCI EM 2×1.000 am 08.06.2026; STOXX 2×100 am 07.08.2026). Nachrechnung am Backup (selbst ausgeführt): naive Summe aller 2026er-Käufe betragsmäßig abzüglich Verkäufe inklusive eliminierter Paare = **21.421,80** (exakt der xlsx-Referenzwert); kanonisch um die Paare bereinigt = **19.221,80** (exakt der Systemwert). Das System implementiert damit exakt die verbindliche `referenzdefinition.md` Kapitel 4 („Betragsmäßig in Netto-Einzahlungen … wird erst auf die nach Kapitel 2, 3 und 5 **wirksamen** Buchungen angewendet" — eliminierte Paare sind nicht wirksam). Der xlsx-Referenzwert 21.421,80 entstand dagegen aus der naiven Vor-Fix-Zählweise (die Python-Replikation bestätigte ihn zirkulär, weil sie dieselbe naive Semantik abbildet) und ist **mit der verbindlichen Storno-Spezifikation unvereinbar**. Zusatzkontrolle: die einzige Fremdwährungs-Trade-Buchung 2026 (RTX Corp, Kauf 8 Stück, 30.10.2026, EUR-Abrechnungsbetrag 1.451,20) ist im Systemwert korrekt enthalten — die FX-Seite der Einzahlungen ist nicht mehr Teil der Differenz.
+
+Fachliche Bewertung: Das System ist hier mit hoher Wahrscheinlichkeit **spezifikationskonform korrekt** und der Referenzwert müsste auf 19.221,80 korrigiert werden — das ist jedoch ausdrücklich Anwenderentscheidung, keine Verifikationsautonomie. Eskalation in clarifications.md C6.
+
+#### Aufklärung Kursperformance-Differenz (Teilanalyse)
+
+Komponenten der Differenz +642,35 (System 6.170,23 vs. Referenz 5.527,88), soweit maschinell belegt:
+
+1. **NetFlow-Konvention** (dominant, invers zur obigen): Die Referenzperformance 5.527,88 rechnet mit der naiven Einzahlungssumme; bei spezifikationskonform kanonischem NetFlow (19.221,80 statt 21.421,80) steigt die bereinigte Performance rechnerisch um dieselben 2.200 — die beiden Abweichungen sind also **keine unabhängigen Fehler, sondern ein einziger Konventionskonflikt** (im Systemwert bereits enthalten).
+2. **FX-Stichtag der Bewertung**: Das System bewertet Fremdwährungspositionen im Bericht mit dem EZB-Kurs des **Berichtsdatums** (31.12.2026: USD 1,0585 — selbst aus der Frankfurter-API gelesen), die Referenz mit dem Kurs ihres Validierungsstichtags 21.12.2026 (USD 1,0707). Größenordnung des Effekts auf die USD/GBP-Positionen (~14.700 USD + 1.239 GBP nativ): grob +150 EUR zugunsten des Systemwerts — legitime Zeitdrift im Sinne von C2, weil der Bericht am 31.12. läuft, die Referenz aber am 21.12. eingefroren wurde.
+3. Methodische Differenz: Die xlsx-Referenz rechnet positionsweise (Spalten L/M je Position, Summen 68.655,59 → 93.466,69), der Bericht aggregatbasiert (`YearEndValue − YearStartValue − NetFlow` über den Bestandsverlauf); positionsweise Einzahlungszuordnung (inkl. Verkaufserlöse negativpositionierter Bestände, Gebührenbehandlung) ist in der Kompaktheit nicht vollständig rekonstruierbar — Restaufklärung erfordert die Anwenderentscheidung zur Referenzkonvention aus C6, weil jede weitere Zerlegung von der gewählten Einzahlungssemantik abhängt.
+
+Diese Teilaufklärung erklärt die Abweichung **nicht vollständig** und stellt keine stille Korrektur dar — sie ist Grundlage der Eskalation C6.
+
+#### Verifikationsumgebung Ist-Zustand (fortlaufend)
+
+- Lokale Instanz: selbst publizierter win-x64-Build des PR-Heads, `D:\temp\FinanceManager\verify-prerelease`, Port 5003, SQLite-DB `data/financemanager.db` mit vollständig wiederhergestelltem Referenzbestand; Instanz nach FX-Konfigurationskorrektur und Bootstrap-Marker-Reset (nur Testinstanz) voll funktionsfähig. Startparameter dokumentiert: `ASPNETCORE_ENVIRONMENT=Production`, `ConnectionStrings__Default` absolut auf die Datenbank, eigengenerierter Test-JWT-Key (nicht versioniert, nur Instanz).
+- Der Berichtsabruf nach dem Restore benötigte zwingend `POST api/portfolio/cache/reset` — der Tagescache war mit dem FX-unvollständigen Erststand befüllt worden.
 

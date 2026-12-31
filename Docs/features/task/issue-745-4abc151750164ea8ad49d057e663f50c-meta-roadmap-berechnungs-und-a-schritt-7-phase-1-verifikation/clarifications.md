@@ -30,3 +30,31 @@ Erforderliche Anwenderhandlung (eine von):
 3. temporäre Admin-Berechtigung für `softwarewerkstatt` bzw. Anpassung der Branch-Protection.
 
 Bis dahin: Die Verifikation läuft auf der inhaltsidentischen lokalen Verifikationsinstanz (Commit `20b3e4f8` = PR-Head) weiter; der Nachweis „gegen den tatsächlich im Pre-Release verfügbaren Stand" samt Pre-Release-Tag/Commit-Zuordnung bleibt bis zum Merge ausstehend und ist als unbewiesen ausgewiesen.
+
+**ERLEDIGT 2026-12-31 21:32 UTC:** Der Anwender hat PR #756 selbst gemergt (Merge-Commit `ad631956`, mergedBy martin-stromberg) — Variante 1 der geforderten Anwenderhandlungen.
+
+## C4: Frankfurter-API-Pfadumstellung bricht FX-Live-Abruf — produktiv wirksamer Defekt im frisch gemergten Stand (blockierend für #741-Produktivnutzen)
+
+Befund 2026-12-31, maschinell belegt: Die Frankfurter-API bedient nur noch Pfade **mit** `/v1`-Präfix. `GET https://api.frankfurter.dev/2026-12-21?from=EUR&to=USD` → HTTP 404; `GET https://api.frankfurter.dev/v1/2026-12-21?...` → HTTP 200 mit exaktem EZB-Referenzkurs. Der Produktivcode (`FinanceManager.Web/Services/FrankfurterFxRateProvider.cs`, `FetchAsync` baut `{baseUrl}/{path}`) und die Konfiguration (`Fx:BaseUrl = https://api.frankfurter.dev` in `Web/appsettings.json`) erzeugen Aufrufe ohne `/v1`. Folge: **sämtliche Live-FX-Abrufe des #741-Codes schlagen fehl**, Fremdwährungspositionen werden aus der EUR-Bewertung ausgeschlossen (`fxQuality.isComplete=false` — die Qualitätstransparenz funktioniert wie spezifiziert, das Feature selbst aber nicht).
+
+Lokal belegter Fix: `Fx:BaseUrl` auf `https://api.frankfurter.dev/v1` setzen genügt (reine Konfiguration, keine Code-Änderung nötig) — danach lädt das System alle historischen Kurse nach und der Bericht wird vollständig EUR-bewertet. Auswirkung produktiv: Sobald das Pre-Release auf dem Testsystem installiert ist, wird die EUR-Bewertung dort ebenfalls unvollständig sein. Das ist ein echter, wenn auch klein zu behebender Produktdefekt des frisch integrierten Stands — entstanden durch externe API-Drift nach der Schritt-6-Implementierung; die Schritt-6-Abnahme prüfte die Provider-Rufe nicht gegen die reale API.
+
+Erforderliche Entscheidung: Korrektur als eigener kleiner Fix (appsettings-Default und/oder Code-Pfadform, plus Regressionstest gegen die reale API-Struktur) — in diesem Projekt ist keine Implementierung vorgesehen; die Verifikation weist den Befund aus und verifiziert die fachliche Korrektheit der Berechnung über die lokal korrigierte Konfiguration. **Empfehlung: separates Folgeissue oder Schnellkorrektur vor der Main-Promotion**, da die Main-Promotion sonst ein wirkungsloses #741 ausliefert.
+
+## C5: Reconciliationslauf entfällt für Benutzer, die nach dem Bootstrap entstehen — Restore-von-Alt-Daten-in-frische-Instanz betroffen
+
+Befund (Details in verification-reconciliation.md): `EnsureBootstrapAsync` legt Runs nur für zum Bootstrap-Zeitpunkt existierende Benutzer an und markiert sich anschließend endgültig als completed. `CaptureRestoredAsync`/`EnsureCapturedAsync` legen selbst keinen Run an. Folge: Wird ein Benutzer nach dem Bootstrap angelegt — insbesondere per **Restore eines Alt-Backups in eine frisch aufgesetzte Instanz** —, läuft für ihn nie ein Reconciliationslauf, obwohl gerade dieser Fall Alt-Aggregate mitbringt. Für den Produktiv-Hauptfall (Update einer bestehenden Installation mit vorhandenen Benutzern) ist der Pfad korrekt und der Nachweis produktiv noch ausstehend; für Neu-registrierte Benutzer ist das Fehlen fachlich vertretbar (keine Alt-Daten). Die Restore-Rekonstruktion ist jedoch dokumentiertes Szenario (vgl. Schritt-3-Präzisierung „restore-sicher") — Eskalation zur fachlichen Bewertung, ob hier ein Folgeissue nötig ist. Kein Handlungsbedarf für die laufende Verifikation: Die Generalprobe der Mechanik wurde über einen dokumentierten Marker-Reset auf der Wegwerf-Testinstanz erbracht.
+
+## C6: Referenzwerte Nettoeinzahlungen/Kursperformance im Konflikt mit der verbindlichen Storno-Spezifikation — Anwenderentscheidung erforderlich (blockierend für Phasenabschluss)
+
+Maschinell belegt (Details in verification-prerelease.md): Der Systemwert der Nettoeinzahlungen 2026 beträgt exakt **19.221,80**; die Differenz zum Referenzwert 21.421,80 beträgt exakt **2.200,00 = die beiden vollständig verlinkten Storno-Paare** (MSCI EM 2×1.000, STOXX 2×100). Das System folgt exakt der verbindlichen `referenzdefinition.md` Kapitel 4 (nur wirksame Buchungen zählen); der xlsx-Referenzwert summiert die eliminierten Paare mit und ist damit **mit der eigenen Projekt-Spezifikation unvereinbar**. Die „Bestätigung" des Werts durch die Python-Replikation war zirkulär (beide naive Semantik).
+
+Fachliche Sachlage: Eine stornierte Buchung ist real nicht als Einzahlung geflossen (Abbuchung + vollständige Rückerstattung heben sich auf). Die kanonische Summe 19.221,80 bildet den realen Mittelfluss ab; die naive Summe 21.421,80 bläht ihn um die hin-und-zurück-Beträge auf. Die Spezifikation wurde vom Anwender verbindlich bestätigt — die xlsx-Zahl hingegen entstand zeitlich vor dieser Präzisierung aus der damaligen Programmlogik.
+
+Die Kursperformance hängt am selben Konventionspunkt (NetFlow geht invers ein), zusätzlich an der FX-Stichtagsfrage (Berichtsdatum vs. Validierungsstichtag, Zeitdrift ~+150 EUR) und an methodischen Differenzen (positions- vs. aggregatbasiert), die erst nach der Grundsatzentscheidung zerlegbar sind.
+
+**Erforderliche Anwenderentscheidung (eine von):**
+1. Referenzwerte an die verbindliche Spezifikation anpassen (Nettoeinzahlungen 19.221,80; Kursperformance-Referenz entsprechend neu ableiten) — dann ist das System in beiden Punkten voraussichtlich bereits konform und die Verifikation kann mit den korrigierten Referenzen abgeschlossen werden; oder
+2. an der xlsx-Konvention festhalten — dann läge ein Spezifikationswiderspruch vor, der die referenzdefinition.md selbst beträfe und neu entschieden werden müsste (außerhalb dieses Projekts).
+
+Bis zur Entscheidung sind beide Werte als ABWEICHUNG-esklaliert, nicht als verifiziert geführt. Alle übrigen Werte (Nettodividenden exakt, alle vier Positionsbestände exakt, Gegenprobe exakt) sind unabhängig davon bestätigt.
