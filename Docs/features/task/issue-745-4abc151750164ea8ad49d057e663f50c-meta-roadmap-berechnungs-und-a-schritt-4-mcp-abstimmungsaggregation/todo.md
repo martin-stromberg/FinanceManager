@@ -11,20 +11,20 @@ Hinweis: Diese Umgebung kann technisch keine Unteragenten starten (der Orchestri
 | [x] | – | Einstiegspunkt ermitteln | – |
 | [x] | 3 | Anforderung übersetzen | `requirement.md` |
 | [x] | 4 | Bestandsaufnahme | `inventory.md`, `inventory/` |
-| [ ] | 5 | Umsetzungsplanung | `plan.md` |
-| [ ] | 5a | Offene Punkte prüfen | `plan.md` |
-| [ ] | 5b | Plan gegen Anforderung prüfen | `plan-check.md` |
-| [ ] | 5c | Planungscommit | – |
-| [ ] | 6 | Implementierung | Codeänderungen |
-| [ ] | 7 | Plan-Review | `review.md` |
-| [ ] | 8 | Usability-Review | `review-usability.md` |
-| [ ] | 9 | Code-Review | `review-code.md` |
-| [ ] | 9b | Lizenzprüfung | `license-check.md` |
-| [ ] | 10 | Tests ausführen | `test-results.md` |
-| [ ] | – | Iteration oder Abschluss | – |
-| [ ] | 12 | Dokumentation erstellen | `Docs/help/` |
-| [ ] | 12b | README aktualisieren | `README.md` |
-| [ ] | 12c | Release Notes aktualisieren | `Docs/RELEASE_NOTES.md` |
-| [ ] | – | Abschließendes Code-Review | `review-code.md` |
-| [ ] | – | Feature-Verzeichnis löschen | – |
+| [x] | 5 | Umsetzungsplanung | `plan.md` |
+| [x] | 5a | Offene Punkte prüfen | `plan.md` |
+| [x] | 5b | Plan gegen Anforderung prüfen | `plan-check.md` |
+| [x] | 5c | Planungscommit | 4601639b |
+| [x] | 6 | Implementierung | Codeänderungen |
+| [x] | 7 | Plan-Review | `review.md` |
+| [x] | 8 | Usability-Review | entfällt — kein UI-Anteil (Scope-Ausschluss 5) |
+| [x] | 9 | Code-Review | `review-code.md` |
+| [x] | 9b | Lizenzprüfung | `license-check.md` |
+| [x] | 10 | Tests ausführen | `test-results.md` |
+| [x] | – | Iteration oder Abschluss | Abschluss — keine Befunde offen |
+| [x] | 12 | Dokumentation erstellen | `Docs/help/mcp-server/api.md` |
+| [x] | 12b | README aktualisieren | entfällt — README trägt keine Tool-Details |
+| [x] | 12c | Release Notes aktualisieren | `Docs/RELEASE_NOTES.md` |
+| [x] | – | Abschließendes Code-Review | `review-code.md` (Nachtrag) |
+| [x] | – | Feature-Verzeichnis löschen | entfällt — Meta-Projekt-Praxis (#745) committet die Nachweiskette, Präzedenz ec07276b/79a847e8 |
 | [ ] | – | Commit durchführen | – |

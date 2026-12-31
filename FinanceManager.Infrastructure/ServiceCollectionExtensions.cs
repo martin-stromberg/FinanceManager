@@ -120,6 +120,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPostingAggregateService, PostingAggregateService>();
         services.AddScoped<IPostingTimeSeriesService, PostingTimeSeriesService>();
         services.AddScoped<IPostingReversalService, PostingReversalService>();
+        services.AddScoped<IPostingReconciliationService, PostingReconciliationService>();
         services.AddScoped<IReportFavoriteService, ReportFavoriteService>();
         services.AddScoped<IReportSuppressedExpectationService, ReportSuppressedExpectationService>();
         services.AddScoped<IReportAggregationService, ReportAggregationService>();
