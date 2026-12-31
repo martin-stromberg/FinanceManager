@@ -305,6 +305,50 @@ public sealed class PostingReconciliationServiceTests
     }
 
     /// <summary>
+    /// A backup-restored or otherwise historical posting whose valuta date is the system-wide
+    /// unset sentinel (<see cref="DateTime.MinValue"/>) follows the established reporting
+    /// fallback and appears on its booking date in the valuta view.
+    /// </summary>
+    [Fact]
+    public async Task Aggregate_ShouldUseBookingDate_WhenValutaIsMinValue()
+    {
+        await using var db = CreateContext();
+        var (account, ownerId) = await SeedAccountAsync(db);
+        AddPosting(db, account.Id, new DateTime(2026, 1, 10), 123m, valutaDate: DateTime.MinValue);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreateService(db);
+
+        var result = await sut.GetAccountAggregationAsync(account.Id, new DateTime(2026, 1, 1), new DateTime(2026, 1, 31),
+            PostingAggregationInterval.Month, PostingReversalMode.ExcludeReversalPairs, PostingDateKind.Valuta, ownerId, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, result!.Periods[0].Count);
+        Assert.Equal(123m, result.Periods[0].SumAmount);
+    }
+
+    /// <summary>
+    /// The same sentinel fallback keeps the balance history internally reconcilable: the posting
+    /// is a movement on its booking date and the end balance of that day is exactly explained by
+    /// this movement — no phantom balance contribution outside every real period.
+    /// </summary>
+    [Fact]
+    public async Task BalanceHistory_ShouldUseBookingDate_WhenValutaIsMinValue()
+    {
+        await using var db = CreateContext();
+        var (account, ownerId) = await SeedAccountAsync(db);
+        AddPosting(db, account.Id, new DateTime(2026, 1, 10), 123m, valutaDate: DateTime.MinValue);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreateService(db, new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
+
+        var result = await sut.GetAccountBalanceHistoryAsync(account.Id, new DateTime(2026, 1, 1), new DateTime(2026, 1, 31),
+            PostingAggregationInterval.Month, PostingReversalMode.ExcludeReversalPairs, PostingDateKind.Valuta, ownerId, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, result!.Periods[0].Count);
+        Assert.Equal(123m, result.Periods[0].SumAmount);
+        Assert.Equal(123m, result.Periods[0].EndBalance);
+        Assert.False(result.FuturePostingsExcluded);
+    }
+
+    /// <summary>
     /// Ownership: a foreign or unknown account yields null (the handler maps it to the
     /// leak-free empty response).
     /// </summary>

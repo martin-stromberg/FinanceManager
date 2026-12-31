@@ -326,6 +326,64 @@ public sealed class McpPostingReconciliationTests : McpIntegrationTestBase
     }
 
     /// <summary>
+    /// Historical or backup-restored postings can carry the system-wide unset-valuta sentinel
+    /// <see cref="DateTime.MinValue"/>. In the valuta view the aggregation applies the established
+    /// reporting fallback and assigns them to their booking date instead of calendar year 1.
+    /// </summary>
+    [Fact]
+    public async Task FmPostingsAggregate_ShouldUseBookingDate_WhenValutaIsMinValue()
+    {
+        var api = CreateApiClient();
+        var (username, accountId) = await RegisterAndSeedAccountAsync(api, "mcp_agg_minval", seed =>
+        {
+            seed.AddBankPosting(new DateTime(2026, 1, 10), 123m, valutaDate: DateTime.MinValue);
+        });
+
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var pat = await CreateAccessTokenAsync(client, username, level: 3, approvalMode: 0);
+        using var mcpClient = CreateMcpClient(_factory, pat);
+
+        var result = Structured(await CallToolAsync(mcpClient, "fm_postings_aggregate",
+            AggregateArgs(accountId, "2026-01-01", "2026-01-31", dateKind: "valuta"), id: 1));
+
+        var january = result.GetProperty("periods")[0];
+        Assert.Equal(1, january.GetProperty("count").GetInt32());
+        Assert.Equal(123m, january.GetProperty("sumAmount").GetDecimal());
+    }
+
+    /// <summary>
+    /// The balance history uses the same sentinel fallback and therefore stays internally
+    /// reconcilable: the posting appears as a movement on its booking date and that movement
+    /// explains the end balance — no contribution may reach the balance while missing from every
+    /// movement period.
+    /// </summary>
+    [Fact]
+    public async Task FmAccountBalanceHistory_ShouldUseBookingDate_WhenValutaIsMinValue()
+    {
+        var api = CreateApiClient();
+        var today = DateTime.UtcNow.Date;
+        var bookingDate = today.AddDays(-5);
+        var (username, accountId) = await RegisterAndSeedAccountAsync(api, "mcp_bal_minval", seed =>
+        {
+            seed.AddBankPosting(bookingDate, 123m, valutaDate: DateTime.MinValue);
+        });
+
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var pat = await CreateAccessTokenAsync(client, username, level: 3, approvalMode: 0);
+        using var mcpClient = CreateMcpClient(_factory, pat);
+
+        var result = Structured(await CallToolAsync(mcpClient, "fm_account_balance_history",
+            AggregateArgs(accountId, bookingDate.AddDays(-1).ToString("yyyy-MM-dd"), today.ToString("yyyy-MM-dd"), interval: "day", dateKind: "valuta"), id: 1));
+
+        var bookingPeriod = result.GetProperty("periods").EnumerateArray()
+            .Single(p => p.GetProperty("periodStart").GetString() == bookingDate.ToString("yyyy-MM-dd"));
+        Assert.Equal(1, bookingPeriod.GetProperty("count").GetInt32());
+        Assert.Equal(123m, bookingPeriod.GetProperty("sumAmount").GetDecimal());
+        Assert.Equal(123m, bookingPeriod.GetProperty("endBalance").GetDecimal());
+        Assert.False(result.GetProperty("futurePostingsExcluded").GetBoolean());
+    }
+
+    /// <summary>
     /// The balance history accumulates the pure posting sum since data begin cent-exact across
     /// the periods; months without movement carry the unchanged end balance.
     /// </summary>

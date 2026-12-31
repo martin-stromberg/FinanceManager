@@ -132,8 +132,23 @@ public sealed class PostingReconciliationService : IPostingReconciliationService
         return localNow.Date;
     }
 
+    /// <summary>
+    /// Selects the effective calendar day of a posting. <see cref="DateTime.MinValue"/> is the
+    /// system-wide sentinel for an unset valuta date (legacy rows and exact restores of old
+    /// backups); matching the established reporting semantics it falls back to the booking date.
+    /// Keeping this fallback in the read path covers every persistence source without requiring
+    /// a data migration or normalization during backup restore.
+    /// </summary>
+    /// <param name="posting">Raw posting projection.</param>
+    /// <param name="dateKind">Requested posting date kind.</param>
+    /// <returns>The effective calendar day without a time component.</returns>
     private static DateTime SelectDate(RawPosting posting, PostingDateKind dateKind)
-        => (dateKind == PostingDateKind.Valuta ? posting.ValutaDate : posting.BookingDate).Date;
+    {
+        var selected = dateKind == PostingDateKind.Valuta && posting.ValutaDate != DateTime.MinValue
+            ? posting.ValutaDate
+            : posting.BookingDate;
+        return selected.Date;
+    }
 
     /// <summary>
     /// Resolves the effective posting set for the reversal mode. Complete pairs are strictly

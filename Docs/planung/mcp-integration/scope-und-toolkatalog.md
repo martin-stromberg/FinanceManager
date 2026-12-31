@@ -156,6 +156,9 @@ vollständig verfügbar.
   inklusive Kalendertage), `interval` ∈ `day|month|year` (Default `month`),
   `dateKind` ∈ `booking|valuta` (Default `booking`), `reversalMode` ∈
   `excludeReversalPairs|includeAll|netted` (Default `excludeReversalPairs`).
+  In der Valutasicht gilt die systemweite Bestandssemantik: Eine nicht
+  initialisierte Valuta (`0001-01-01`) fällt auf das Buchungsdatum zurück;
+  sie wird nicht als reales Kalenderjahr 1 aggregiert.
   *Stornosemantik:* `excludeReversalPairs` eliminiert vollständige, strikt
   bidirektional verlinkte Zwei-Postings-Paare auf beiden Seiten — auch über
   Perioden- und Fenstergrenzen, weil die Auflösung über alle Postings des

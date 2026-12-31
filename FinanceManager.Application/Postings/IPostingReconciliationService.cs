@@ -26,7 +26,7 @@ public interface IPostingReconciliationService
     /// <param name="to">Inclusive last calendar day of the queried range.</param>
     /// <param name="interval">Calendar interval of the emitted periods.</param>
     /// <param name="reversalMode">Reversal handling mode.</param>
-    /// <param name="dateKind">Posting date used for range filtering and period assignment.</param>
+    /// <param name="dateKind">Posting date used for range filtering and period assignment; in the valuta view the unset-valuta sentinel <see cref="DateTime.MinValue"/> falls back to the booking date.</param>
     /// <param name="ownerUserId">Owner user id from the access context.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
@@ -53,7 +53,7 @@ public interface IPostingReconciliationService
     /// <param name="to">Inclusive last calendar day of the queried range.</param>
     /// <param name="interval">Calendar interval of the emitted periods.</param>
     /// <param name="reversalMode">Reversal handling mode.</param>
-    /// <param name="dateKind">Posting date used for range filtering and period assignment.</param>
+    /// <param name="dateKind">Posting date used for range filtering, period assignment and the "today" horizon; in the valuta view the unset-valuta sentinel <see cref="DateTime.MinValue"/> falls back to the booking date.</param>
     /// <param name="ownerUserId">Owner user id from the access context.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
