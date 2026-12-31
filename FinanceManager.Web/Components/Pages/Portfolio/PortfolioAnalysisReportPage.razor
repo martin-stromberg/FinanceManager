@@ -54,6 +54,11 @@
     else if (_vm.PortfolioReportData != null && _vm.CurrentConfiguration != null)
     {
         <PortfolioDataQualityNotice Data="_vm.PortfolioReportData.DataQuality" />
+        @if (_vm.PortfolioReportData.FxQuality != null)
+        {
+            <PortfolioFxQualityNotice Data="_vm.PortfolioReportData.FxQuality" />
+        }
+        <PortfolioManualFxRatesPanel ViewModel="_vm" />
 
         <div class="portfolio-tile-grid">
             @foreach (var tile in _vm.CurrentConfiguration.TileOrder.Where(t => _vm.CurrentConfiguration.ActiveTileIds.Contains(t)))

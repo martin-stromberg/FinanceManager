@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228233706_AddAccountReconciliation";
+    public override string LastMigrationId => "20261231171354_AddManualCurrencyExchangeRates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1870,6 +1870,41 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("CurrencyExchangeRates");
+            });
+
+        modelBuilder.Entity("FinanceManager.Domain.Securities.ManualCurrencyExchangeRate", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("CurrencyCode")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("Date")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("ModifiedUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("OwnerUserId")
+                    .HasColumnType("TEXT");
+
+                b.Property<decimal>("RatePerEur")
+                    .HasPrecision(18, 6)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OwnerUserId", "CurrencyCode", "Date")
+                    .IsUnique();
+
+                b.ToTable("ManualCurrencyExchangeRates");
             });
 
         modelBuilder.Entity("FinanceManager.Domain.Securities.Security", b =>

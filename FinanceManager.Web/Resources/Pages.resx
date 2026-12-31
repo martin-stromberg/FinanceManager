@@ -4093,4 +4093,100 @@
   <data name="Err_Rebuild_AbortedBeforeChanges" xml:space="preserve">
     <value>The rebuild of the aggregate data was aborted before any financial or derived evaluation data was changed because concurrent write operations prevented the complete evidence of the initial values. At most internal reconciliation evidence entries were added. Please start the rebuild again once the concurrent operations have finished.</value>
   </data>
+  <data name="PortfolioReport_FxQuality_Title" xml:space="preserve">
+    <value>FX valuation quality</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_IncompleteTitle" xml:space="preserve">
+    <value>FX valuation incomplete</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_CompleteSummary" xml:space="preserve">
+    <value>All positions were valued with usable FX rates. Fallback or manual rates used are disclosed below.</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_IncompleteSummary" xml:space="preserve">
+    <value>{0} position(s) were excluded. At least one required FX rate is missing; affected positions and rate usages are marked below.</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_PositionDetails" xml:space="preserve">
+    <value>Position valuation details</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_RateUsageDetails" xml:space="preserve">
+    <value>FX rates used</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Security" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Currency" xml:space="preserve">
+    <value>Currency</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_PriceDate" xml:space="preserve">
+    <value>Price date</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_NativeValue" xml:space="preserve">
+    <value>Value (native)</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_FxRate" xml:space="preserve">
+    <value>FX rate</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_EurValue" xml:space="preserve">
+    <value>Value (EUR)</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_RequestedDate" xml:space="preserve">
+    <value>Valuation date</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_RateDate" xml:space="preserve">
+    <value>Rate date</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Source" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Th_Staleness" xml:space="preserve">
+    <value>Age (days)</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Status_Missing" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Status_Manual" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Status_Fallback" xml:space="preserve">
+    <value>Fallback rate</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_Status_Exact" xml:space="preserve">
+    <value>On-date</value>
+  </data>
+  <data name="PortfolioReport_FxQuality_MoreUsages" xml:space="preserve">
+    <value>{0} additional usages are not displayed</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Title" xml:space="preserve">
+    <value>Manual FX rates</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Help" xml:space="preserve">
+    <value>Rates are entered as foreign currency units per 1 EUR. An existing entry for the same currency and date is corrected. Manual rates are only used when no objective reference rate is available.</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Currency" xml:space="preserve">
+    <value>Currency</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_RatePerEur" xml:space="preserve">
+    <value>Rate per 1 EUR</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Save" xml:space="preserve">
+    <value>Save rate</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Empty" xml:space="preserve">
+    <value>No manual rates available.</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_Modified" xml:space="preserve">
+    <value>Modified</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_InvalidInput" xml:space="preserve">
+    <value>Enter a valid non-EUR currency, a date not in the future and a positive rate.</value>
+  </data>
+  <data name="PortfolioReport_ManualFx_SaveFailed" xml:space="preserve">
+    <value>The manual FX rate could not be saved.</value>
+  </data>
 </root>

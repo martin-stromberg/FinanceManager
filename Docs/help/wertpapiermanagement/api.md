@@ -72,7 +72,47 @@ monatlichen Cache; bei Cache-Miss wird der Bericht neu berechnet.
 
 | Typ | Beschreibung |
 |-----|--------------|
-| `PortfolioAnalysisReportDto` | Enthält `Structure`, `Performance`, `Cashflow`, `Risk`, `DepotDevelopment`, `GeneratedUtc`, `CacheValidUntilUtc`, `DataQuality`. |
+| `PortfolioAnalysisReportDto` | Enthält `Structure`, `Performance`, `Cashflow`, `Risk`, `DepotDevelopment`, `GeneratedUtc`, `CacheValidUntilUtc`, `DataQuality`, `FxQuality`. Marktwerte in `Structure`, `Performance` und `DepotDevelopment` sind positionsweise nach EUR umgerechnet; Buchungsbeträge sind unveränderte EUR-Abrechnungsbeträge. |
+
+**DTO-Struktur `PortfolioFxQualityDto` (in `PortfolioAnalysisReportDto.FxQuality`, Issue #741):**
+
+| Feld | Typ | Beschreibung |
+|------|-----|--------------|
+| `IsComplete` | `bool` | `true`, wenn alle Positionen und historischen FX-Verwendungen einen verwendbaren Kurs hatten; sonst `false` |
+| `ExcludedPositionCount` | `int` | Anzahl aktueller Positionen, die wegen fehlendem verwendbaren FX-Kurs aus allen Berichtsaggregaten ausgenommen wurden |
+| `Positions` | `IReadOnlyList<PortfolioFxPositionQualityDto>` | Aktuelle positionsbezogene Bewertungsmetadaten |
+| `RateUsages` | `IReadOnlyList<PortfolioFxRateUsageDto>` | Deduplizierte FX-Kursverwendungen oder Fehlstellen je Währung und Stichtag |
+
+**DTO-Struktur `PortfolioFxPositionQualityDto`:**
+
+| Feld | Typ | Beschreibung |
+|------|-----|--------------|
+| `SecurityId` / `SecurityName` | `Guid` / `string` | Betroffenes Wertpapier |
+| `CurrencyCode` | `string` | Heimatwährung des Wertpapierkurses |
+| `CurrentSecurityPrice` | `decimal` | Verwendeter aktueller Wertpapierkurs in Heimatwährung |
+| `SecurityPriceDate` | `DateTime?` | Datum dieses Wertpapierkurses; `null`, wenn kein Kurs existiert |
+| `NativeMarketValue` | `decimal` | Aktueller Marktwert vor FX-Umrechnung in Heimatwährung |
+| `FxRatePerEur` | `decimal?` | Verwendeter Kurs in Fremdwährungseinheiten je 1 EUR; `null` bei Fehlstelle |
+| `FxRateDate` / `FxRateSource` | `DateTime?` / `string?` | Datum und Quelle des verwendeten FX-Kurses |
+| `FxRateIsManual` | `bool` | `true` bei benutzerbezogenem manuellem Fallback-Kurs |
+| `FxRateIsFallback` | `bool` | `true`, wenn der FX-Kurs älter als der Berichtstag ist |
+| `EurMarketValue` | `decimal?` | Aktueller Marktwert in EUR; `null`, wenn die Position ausgeschlossen wurde |
+| `IsExcluded` | `bool` | `true`, wenn die Position wegen fehlender aktueller FX-Abdeckung aus allen Aggregaten ausgenommen wurde |
+| `MissingFxRate` | `bool` | `true`, wenn kein verwendbarer FX-Kurs existiert |
+
+**DTO-Struktur `PortfolioFxRateUsageDto`:**
+
+| Feld | Typ | Beschreibung |
+|------|-----|--------------|
+| `CurrencyCode` | `string` | Fremdwährung |
+| `RequestedDate` | `DateTime` | Angeforderter Bewertungsstichtag |
+| `RateDate` | `DateTime?` | Tatsächliches FX-Kursdatum; `null` bei Fehlstelle |
+| `RatePerEur` | `decimal?` | Fremdwährungseinheiten je 1 EUR; `null` bei Fehlstelle |
+| `Source` | `string?` | Kursquelle oder `Manual` |
+| `IsManual` | `bool` | `true` bei manuellem Benutzerkurs |
+| `IsFallback` | `bool` | `true`, wenn `RateDate < RequestedDate` |
+| `StalenessDays` | `int?` | Alter des verwendeten Kurses in Tagen |
+| `IsMissing` | `bool` | `true`, wenn kein verwendbarer Kurs vorlag |
 
 **DTO-Struktur `PortfolioCashflowDto` (in `PortfolioAnalysisReportDto.Cashflow`):**
 
@@ -221,3 +261,60 @@ aktuellen Benutzers und invalidiert anschließend den Berichts-Cache.
 `GET /api/portfolio/analysis-report` berechnet den Bericht neu.
 
 **Rückgabe:** `204 No Content`.
+
+## Manuelle FX-Kurse
+
+Die folgenden Endpunkte werden über `ManualCurrencyExchangeRatesController`
+bereitgestellt, erfordern JWT-Authentifizierung und wirken ausschließlich auf
+Datensätze des authentifizierten Benutzers.
+
+### `GET /api/currency-exchange-rates/manual`
+
+**Beschreibung:** Liefert alle manuellen FX-Kurse des aktuellen Benutzers,
+sortiert nach Währung und Datum.
+
+**Rückgabe:**
+
+| Typ | Beschreibung |
+|-----|--------------|
+| `IReadOnlyList<ManualCurrencyExchangeRateDto>` | Benutzerbezogene manuelle FX-Kurse mit `Id`, `CurrencyCode`, `Date`, `RatePerEur`, `CreatedUtc`, `ModifiedUtc`. |
+
+### `PUT /api/currency-exchange-rates/manual`
+
+**Beschreibung:** Legt einen manuellen FX-Kurs an oder korrigiert den
+bestehenden Kurs desselben Benutzers für `(CurrencyCode, Date)`. Nach
+erfolgreichem Speichern wird der Depotberichts-Cache des Benutzers gelöscht.
+
+**Parameter:**
+
+| Name | Typ | Pflicht | Beschreibung |
+|------|-----|---------|--------------|
+| `CurrencyCode` | `string` | Ja | Genau drei ASCII-Buchstaben; wird uppercase normalisiert. `EUR` ist nicht zulässig. |
+| `Date` | `DateTime` | Ja | Datum des Kurses; nicht in der Zukunft. |
+| `RatePerEur` | `decimal` | Ja | Positive Fremdwährungseinheiten je 1 EUR. |
+
+**Rückgabe:**
+
+| Typ | Beschreibung |
+|-----|--------------|
+| `ManualCurrencyExchangeRateDto` | Der persistierte manuelle Kurs. |
+
+**Beispiel:**
+
+```http
+PUT /api/currency-exchange-rates/manual
+Content-Type: application/json
+
+{
+  "currencyCode": "USD",
+  "date": "2026-12-31",
+  "ratePerEur": 1.25
+}
+```
+
+**Fehler:**
+
+| Code / Exception | Ursache |
+|-------------------|---------|
+| `400 Bad Request` | Währung ungültig oder `EUR`, Datum in der Zukunft oder Kurs nicht positiv. |
+| `401 Unauthorized` | Fehlende oder ungültige Authentifizierung. |

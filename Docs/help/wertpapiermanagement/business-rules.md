@@ -123,7 +123,7 @@ berechnet wurde.
 **Verhalten:**
 - `CacheValidUntilUtc` des Eintrags liegt in der Zukunft,
   `NeedsRefresh == false` und `Parameter` entspricht der aktuellen
-  `CacheSchemaVersion` (aktuell `"9"`): der gecachte Bericht wird
+  `CacheSchemaVersion` (aktuell `"10"`): der gecachte Bericht wird
   unverändert zurückgegeben.
 - `CacheValidUntilUtc` ist überschritten (Monatswechsel), der Eintrag fehlt,
   `NeedsRefresh == true` oder `Parameter` stammt aus einer älteren
@@ -150,6 +150,8 @@ regulären Monatswechsel zu warten.
   Wertpapier-Postings erzeugt.
 - Die Kachel-Konfiguration wird gespeichert
   (`PortfolioAnalysisReportController.SaveKpiConfigurationAsync`).
+- Ein manueller FX-Kurs wird gespeichert oder korrigiert
+  (`ManualCurrencyExchangeRatesController.UpsertAsync`).
 - Der Benutzer löst manuell "Aktualisieren" aus
   (`POST /api/portfolio/cache/reset`).
 
@@ -161,6 +163,106 @@ aufgerufen aus `SecurityPriceService.CreateAsync`,
 `SecurityPriceService.UpsertDailyPricesAsync`,
 `PostingReversalService.ReversePostingAsync` und
 `StatementDraftService.BookAsync`.
+
+## Depot-Analysebericht: Positionsweise EUR-Bewertung vor jeder Aggregation
+
+**Beschreibung:** Alle positionsübergreifenden Marktwerte des
+Depot-Analyseberichts werden in EUR berechnet. Fremdwährungspositionen werden
+einzeln umgerechnet, bevor Struktur, Top-Positionen, Allokationen,
+Performance, Cashflow-Gegenüberstellung oder Depotentwicklung aggregiert
+werden.
+
+**Bedingungen:**
+- Das Wertpapier trägt eine `CurrencyCode`-Angabe; EUR hat fest den Faktor 1.
+- `RatePerEur` bedeutet Fremdwährungseinheiten je 1 EUR.
+
+**Verhalten:**
+- Aktueller nativer Marktwert = aktuelle Positionsmenge × letzter bekannter
+  Wertpapierkurs am oder vor dem Berichtstag.
+- Aktueller EUR-Marktwert = nativer Marktwert ÷ verwendeter `RatePerEur`.
+- Historische Stichtagswerte verwenden analog den letzten bekannten
+  Wertpapierkurs und den FX-Kurs am oder vor dem jeweiligen historischen
+  Stichtag.
+- Buchungsbeträge (`Posting.Amount`) sind bei Wertpapiergeschäften bereits
+  EUR-Abrechnungs- oder Kontobeträge. FIFO-Kosten, investiertes Kapital,
+  Cashflows, Dividenden, Gebühren, Steuern und realisierte Gewinne werden
+  deshalb nicht erneut umgerechnet.
+- Es wird niemals still 1:1 über unterschiedliche Währungen summiert.
+
+**Umsetzung:** `PortfolioAnalysisReportService.EvaluateCurrentPositionsAsync`,
+`GetPortfolioValueOnDateAsync`, `BuildStructure` und
+`PortfolioFxRateResolver`.
+
+## Depot-Analysebericht: FX-Ersatzkurse und Unvollständigkeit
+
+**Beschreibung:** Fehlende tagesgenaue FX-Kurse werden nur durch ältere
+Kurse ersetzt. Die Ergebnisqualität ist maschinell im Berichts-DTO und
+sichtbar oberhalb der Kacheln ausgewiesen.
+
+**Bedingungen:**
+- Der objektive Referenzbestand oder Provider liefert keinen Kurs exakt zum
+  angefragten Stichtag.
+- Ein objektiver Kurs mit `RateDate <= RequestedDate` hat Vorrang vor
+  manuellen Kursen.
+- Spätere Kurse (`RateDate > RequestedDate`) sind im Bericht unzulässig, auch
+  wenn die generische FX-Infrastruktur sie als letzte Rückfallebene kennt.
+
+**Verhalten:**
+- Ein älterer verwendbarer Kurs wird als Ersatzkurs verwendet; Kursdatum,
+  Quelle und Alter in Tagen werden in `PortfolioFxRateUsageDto` ausgewiesen.
+- Ein manueller Kurs wird nur verwendet, wenn kein verwendbarer objektiver
+  Kurs vorliegt. Der jüngste manuelle Kurs am oder vor dem Stichtag gilt
+  dabei für den Stichtag und spätere Anfragen, nicht rückwirkend vor sein
+  eigenes Datum.
+- Fehlt für die aktuelle Berichtsbewertung jeder verwendbare Kurs, wird die
+  betroffene Position aus den EUR-Marktwert-Aggregaten ausgenommen. Der
+  Bericht wird als unvollständig markiert (`FxQuality.IsComplete == false`)
+  und die Position erscheint in der Qualitätsanzeige als ausgeschlossen.
+- Fehlt nur für einzelne historische Stichtage ein Kurs, bleibt dieser
+  historische Wertbeitrag aus der Summe ausgenommen und wird als fehlende
+  FX-Verwendung ausgewiesen; die aktuelle Position kann dennoch bewertet
+  sein.
+- Wiederholte Auflösungen derselben Währung und desselben Stichtags werden
+  innerhalb einer Berichtsberechnung zwischengepuffert.
+
+**Umsetzung:** `PortfolioFxRateResolver.ResolveAsync`,
+`PortfolioAnalysisReportService.BuildFxQuality` und
+`PortfolioFxQualityNotice.razor`.
+
+## Manuelle FX-Kurse sind benutzerbezogen, korrigierbar und backup-fähig
+
+**Beschreibung:** Für Währungen ohne objektiven Referenzkurs kann jeder
+Benutzer eigene FX-Kurse speichern. Diese Daten sind subjektive Eingaben und
+werden bewusst getrennt vom globalen `CurrencyExchangeRate`-Referenzpool
+gehalten.
+
+**Bedingungen:**
+- `CurrencyCode` besteht aus genau drei ASCII-Buchstaben und wird in
+  Großbuchstaben normalisiert.
+- `EUR` ist nicht zulässig, weil EUR fest mit Faktor 1 bewertet wird.
+- Das Datum darf nicht in der Zukunft liegen.
+- `RatePerEur` muss positiv sein.
+
+**Verhalten:**
+- Je Benutzer, Währung und Datum existiert höchstens ein Datensatz; ein
+  erneutes Speichern desselben Schlüssels korrigiert den Kurs.
+- Die Sätze tragen `OwnerUserId` und werden ausschließlich im Kontext des
+  authentifizierten Besitzers gelesen oder geschrieben.
+- Nach jedem erfolgreichen Speichern wird der eigene Depotberichts-Cache
+  gelöscht, damit die nächste Anzeige die neue Information verwendet.
+- Die Sätze werden im Benutzer-Backup in der optionalen Sektion
+  `ManualCurrencyExchangeRates` exportiert und beim Restore mit
+  `TryGetProperty`-Guard wieder eingelesen; alte Backups ohne diese Sektion
+  bleiben lesbar. Beim Import werden Duplikate innerhalb der Sicherung auf
+  denselben Schlüssel zusammengeführt und bereits vorhandene Sätze desselben
+  Benutzers aktualisiert.
+- Der globale Referenzdatenpool `CurrencyExchangeRates` wird durch manuelle
+  Eingaben weder verändert noch benutzerübergreifend überschrieben.
+
+**Umsetzung:** `ManualCurrencyExchangeRate`,
+`ManualCurrencyExchangeRateService`,
+`ManualCurrencyExchangeRatesController`, `BackupService`,
+`SetupImportService` und `AppDbContext.ClearUserDataAsync`.
 
 ## Depot-Analysebericht: Liquiditätsquote
 
@@ -337,9 +439,12 @@ Netto-Dividenden und kumuliert eingezahltem Kapital.
 - Stichtag je Jahr ist der 31.12.; für das laufende Jahr mit gehaltenen
   Beständen das Tagesdatum — diese Zeile trägt `IsYtd = true` und wird
   in der UI mit "*" markiert.
-- `YearEndValue` ist der Marktwert aller Positionen zum Stichtag; je
-  Position zählt der letzte bekannte Kurs am oder vor dem Stichtag,
-  Positionen ganz ohne Kurs tragen 0 bei.
+- `YearEndValue` ist der EUR-Marktwert aller einbezogenen Positionen zum
+  Stichtag; je Position zählt der letzte bekannte Wertpapierkurs am oder
+  vor dem Stichtag, positionsweise mit dem verwendbaren FX-Kurs des
+  Stichtags nach EUR umgerechnet. Positionen ganz ohne Wertpapierkurs oder
+  ohne verwendbaren FX-Kurs tragen 0 bei; fehlende FX-Verwendungen werden
+  in der FX-Qualität ausgewiesen.
 - `NetDividends` = Summe der `Dividend`-Buchungen des Jahres minus der
   Absolutbeträge aller `Tax`-Buchungen des Jahres.
 - `CumulativeInvestedCapital` = FIFO-Anschaffungskostenbasis
@@ -352,10 +457,10 @@ Netto-Dividenden und kumuliert eingezahltem Kapital.
 - Der Depotwert umfasst nur den Wertpapier-Marktwert, nicht den Saldo
   von Verrechnungskonten.
 
-**Umsetzung:** `PortfolioAnalysisReportService.BuildDepotDevelopment`
+**Umsetzung:** `PortfolioAnalysisReportService.BuildDepotDevelopmentAsync`
 unter Verwendung von `GetSeriesYearRange`, `GetYearReferenceDate`,
-`GetPortfolioValueOnDate`, `SecurityValuationHelper` und
-`IFifoCostBasisCalculator.Calculate`.
+`GetPortfolioValueOnDateAsync`, `SecurityValuationHelper`,
+`PortfolioFxRateResolver` und `IFifoCostBasisCalculator.Calculate`.
 
 ## Depot-Analysebericht: Rendite-Basis der Depotentwicklung
 

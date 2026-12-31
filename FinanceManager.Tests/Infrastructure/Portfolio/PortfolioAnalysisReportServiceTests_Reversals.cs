@@ -36,7 +36,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         var fifo = new FifoCostBasisCalculator(NullLogger<FifoCostBasisCalculator>.Instance);
         var calc = new ReturnCalculationService(NullLogger<ReturnCalculationService>.Instance);
         var effectiveTransactions = new EffectiveSecurityTransactionService(_db, NullLogger<EffectiveSecurityTransactionService>.Instance);
-        _sut = new PortfolioAnalysisReportService(_db, fifo, calc, effectiveTransactions);
+        _sut = new PortfolioAnalysisReportService(_db, fifo, calc, effectiveTransactions, FinanceManager.Tests.TestHelpers.TestFxRateService.EurIdentity());
     }
 
     /// <summary>Releases the in-memory <see cref="AppDbContext"/> used by each test.</summary>

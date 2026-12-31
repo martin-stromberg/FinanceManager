@@ -18,10 +18,11 @@ bis Monatsende. Beteiligt sind `PortfolioAnalysisReportService` (Berechnung),
 
 `PortfolioAnalysisReportPage.razor` erstellt beim Initialisieren ein
 `PortfolioAnalysisReportPageViewModel` und ruft `LoadReportAsync()` auf. Diese
-Methode ruft zwei Endpunkte parallel-sequenziell ab:
+Methode ruft drei Endpunkte nacheinander ab:
 
 - `GET /api/portfolio/analysis-report` (`PortfolioAnalysisReportController.GetAnalysisReportAsync`)
 - `GET /api/portfolio/kpi-configuration` (`PortfolioAnalysisReportController.GetKpiConfigurationAsync`)
+- `GET /api/currency-exchange-rates/manual` (`ManualCurrencyExchangeRatesController.ListAsync`)
 
 Beteiligte Komponenten:
 - `PortfolioAnalysisReportPageViewModel.LoadReportAsync` — orchestriert den Ladevorgang, setzt `PortfolioReportData` und `CurrentConfiguration`
@@ -35,8 +36,8 @@ Beteiligte Komponenten:
 
 - Ist ein Eintrag vorhanden, `NeedsRefresh == false`,
   `CacheValidUntilUtc >= DateTime.UtcNow` und
-  `entry.Parameter == CacheSchemaVersion` (aktuell `"9"`, zuletzt angehoben
-  mit der kanonischen Storno-/Positionssemantik aus Issue #734), wird der gecachte, als JSON
+  `entry.Parameter == CacheSchemaVersion` (aktuell `"10"`, zuletzt angehoben
+  mit der positionsweisen EUR-Bewertung und FX-Qualität aus Issue #741), wird der gecachte, als JSON
   gespeicherte `PortfolioAnalysisReportDto` deserialisiert und zurückgegeben.
   Ein abweichender `Parameter`-Wert gilt als Cache-Miss — so werden Einträge
   verworfen, die unter einer älteren DTO-Form oder einem älteren
@@ -44,40 +45,55 @@ Beteiligte Komponenten:
 - Andernfalls berechnet `PortfolioAnalysisReportService.GetPortfolioAnalysisReportAsync`
   den Bericht neu:
   - `LoadPositionsAsync` lädt alle `Security`-Datensätze des Benutzers samt
-    `Region`, `Sector`, `CategoryId` sowie alle `SecurityPrice`-Datensätze.
-    Die Wertpapierbuchungen selbst bezieht es nicht mehr direkt, sondern über
-    `IEffectiveSecurityTransactionService.LoadAsync`, das je Wertpapier
-    `SecurityReversalResolver.Resolve` anwendet (siehe Abschnitt
-    „Storno-Elimination und Datenqualitätshinweis" unten) und eine bereits um
-    vollständige Storno-Paare bereinigte Buchungsbasis liefert. Pro Wertpapier
-    wird `IFifoCostBasisCalculator.Calculate` auf dieser Basis aufgerufen;
-    liefert es `HasPhantomLots == true`, entsteht für dieses Wertpapier keine
-    Position (siehe unten).
-  - `BuildStructure` summiert Marktwert (`TotalSharesHeld * CurrentPrice`) und
-    investiertes Kapital (`TotalCostBasis - StandaloneFeeTotal`) je Position,
-    gruppiert nach Kategorie/Region/Sektor (fehlende Werte werden als
-    "Ohne Kategorie" bzw. "Unbekannt" gruppiert) und bildet zwei Listen:
-    `TopPositions` (Top 10) und `AllPositions` (vollständig, gedeckelt auf
-    200 Einträge mit „und N weitere"-Hinweis). Zusätzlich wird pro Wertpapier
-    der `InvestedCapitalBreakdown` (FIFO-Lots, ebenfalls gedeckelt auf 200
+    `CurrencyCode`, `Region`, `Sector`, `CategoryId` sowie alle
+    `SecurityPrice`-Datensätze. Die Wertpapierbuchungen selbst bezieht es nicht
+    mehr direkt, sondern über `IEffectiveSecurityTransactionService.LoadAsync`,
+    das je Wertpapier `SecurityReversalResolver.Resolve` anwendet (siehe
+    Abschnitt „Storno-Elimination und Datenqualitätshinweis" unten) und eine
+    bereits um vollständige Storno-Paare bereinigte Buchungsbasis liefert. Pro
+    Wertpapier wird `IFifoCostBasisCalculator.Calculate` auf dieser Basis
+    aufgerufen; zusätzlich bestimmt der Snapshot den letzten Wertpapierkurs am
+    oder vor dem Berichtstag samt `CurrentPriceDate`.
+  - Der Service lädt die `ManualCurrencyExchangeRates` des Benutzers einmal und
+    erzeugt einen berechnungslokalen `PortfolioFxRateResolver`. Dieser löst
+    `RatePerEur` je Währung/Stichtag über `IFxRateService` auf, akzeptiert nur
+    Kurse am oder vor dem Stichtag, nutzt manuelle Kurse nur als Fallback,
+    puffert wiederholte `(Währung, Datum)`-Auflösungen und protokolliert jede
+    Verwendung als `PortfolioFxRateUsageDto`.
+  - `EvaluateCurrentPositionsAsync` bestimmt je Position den nativen Marktwert
+    (`TotalSharesHeld * CurrentPrice`) und rechnet ihn per Division durch den
+    aufgelösten `RatePerEur` positionsweise nach EUR um. Positionen ohne
+    verwendbaren aktuellen FX-Kurs werden nicht mit 1:1 bewertet, sondern aus
+    allen Berichtspositionen ausgeschlossen und später in `FxQuality` als
+    ausgenommen geführt.
+  - `BuildStructure` summiert ausschließlich diese vorberechneten
+    EUR-Marktwerte und das unveränderte, bereits EUR-abgerechnete investierte
+    Kapital (`TotalCostBasis - StandaloneFeeTotal`) je Position, gruppiert nach
+    Kategorie/Region/Sektor (fehlende Werte werden als "Ohne Kategorie" bzw.
+    "Unbekannt" gruppiert) und bildet zwei Listen: `TopPositions` (Top 10) und
+    `AllPositions` (vollständig, gedeckelt auf 200 Einträge mit „und N
+    weitere"-Hinweis). Zusätzlich wird pro Wertpapier der
+    `InvestedCapitalBreakdown` (FIFO-Lots, ebenfalls gedeckelt auf 200
     Einträge) berechnet.
-  - `BuildPerformance` berechnet je Kalenderjahr und je Kalendermonat eine
-    Modified-Dietz-Periodenrendite (`ComputePeriodMetrics`) und verkettet die
-    Jahreswerte über `IReturnCalculationService.CalculateTwr` zur
-    Gesamtrendite seit Beginn.
+  - `BuildPerformanceAsync` berechnet je Kalenderjahr und je Kalendermonat eine
+    Modified-Dietz-Periodenrendite (`ComputePeriodMetricsAsync`) und verkettet
+    die Jahreswerte über `IReturnCalculationService.CalculateTwr` zur
+    Gesamtrendite seit Beginn. Start- und Endwerte kommen aus
+    `GetPortfolioValueOnDateAsync` und werden positionsweise mit dem jeweiligen
+    Stichtags-FX-Kurs nach EUR umgerechnet, bevor sie summiert werden.
   - `BuildCashflow` summiert Käufe/Verkäufe des laufenden Jahres sowie
     Netto-Dividenden (`SecurityCashflowHelper.NetDividends`: Dividenden
     abzüglich aller Steuern des Jahres, seit Issue #740 statt brutto) sowie
     realisierte Gewinne (Differenz der FIFO-Ergebnisse mit/ohne
     Transaktionen vor Jahresbeginn).
-  - `BuildDepotDevelopment` erzeugt je Kalenderjahr vom ersten
+  - `BuildDepotDevelopmentAsync` erzeugt je Kalenderjahr vom ersten
     Transaktionsjahr bis zum letzten Serienjahr eine
     `PortfolioDepotDevelopmentYear`-Zeile. Die Seriengrenzen liefert
     `GetSeriesYearRange` (letztes Jahr = laufendes Jahr, solange heute
     Bestände gehalten werden, sonst Jahr der jüngsten Transaktion);
     `GetYearReferenceDate` bestimmt `IsYtd` und den Stichtag (Tagesdatum
     im laufenden Jahr, sonst der 31.12.). `YearEndValue` kommt aus
-    `GetPortfolioValueOnDate` zum Stichtag, `NetDividends` als Summe der
+    `GetPortfolioValueOnDateAsync` zum Stichtag in EUR, `NetDividends` als Summe der
     `Dividend`-Buchungen minus Summe der `|Amount|` der `Tax`-Buchungen
     des Jahres, `NetFlow` als Summe der `|Amount|` der `Buy`-Buchungen
     minus Summe der `Sell`-Buchungsbeträge des Jahres und
@@ -88,13 +104,19 @@ Beteiligte Komponenten:
     eigene `CumulativeInvestedCapital` als Startwert.
   - `Risk` wird als `PortfolioRiskDto` mit ausschließlich `null`-Werten
     zurückgegeben (Platzhalter für Phase 2).
+  - `BuildFxQuality` erzeugt aus den aktuellen Positionsbewertungen und den
+    deduplizierten Resolver-Verwendungen das maschinell lesbare
+    `PortfolioFxQualityDto`. Es enthält Vollständigkeit, Anzahl ausgeschlossener
+    Positionen, positionsbezogene Wertpapierkurs-/FX-/EUR-Metadaten und die
+    FX-Verwendungen inklusive Ersatzkurs-Alter und manueller Quelle.
   - `CacheValidUntilUtc` wird auf das Monatsende (`EndOfMonthUtc`) gesetzt.
 - Das Ergebnis wird als JSON in einem neuen oder bestehenden
   `ReportCacheEntry` gespeichert (`entry.Update` bzw. `new ReportCacheEntry(...)`).
 
 Beteiligte Komponenten:
 - `PortfolioAnalysisReportCacheService.GetPortfolioReportAsync`
-- `PortfolioAnalysisReportService.GetPortfolioAnalysisReportAsync`, `LoadPositionsAsync`, `BuildStructure`, `BuildPerformance`, `BuildCashflow`, `BuildDepotDevelopment`, `GetSeriesYearRange`, `GetYearReferenceDate`, `GetPortfolioValueOnDate`
+- `PortfolioAnalysisReportService.GetPortfolioAnalysisReportAsync`, `LoadPositionsAsync`, `EvaluateCurrentPositionsAsync`, `BuildStructure`, `BuildPerformanceAsync`, `BuildCashflow`, `BuildDepotDevelopmentAsync`, `GetSeriesYearRange`, `GetYearReferenceDate`, `GetPortfolioValueOnDateAsync`, `BuildFxQuality`
+- `PortfolioFxRateResolver.ResolveAsync`, `GetUsages`
 - `IEffectiveSecurityTransactionService.LoadAsync`, `SecurityReversalResolver.Resolve`
 - `IFifoCostBasisCalculator.Calculate`, `IReturnCalculationService.CalculateTwr`
 - `SecurityValuationHelper.SharesHeldOnDate`, `SecurityValuationHelper.LatestPriceOnOrBefore`
@@ -154,15 +176,35 @@ und damit auch für die öffentliche API und das MCP-Wertpapier-Tool.
 
 ### 3. Kacheln rendern
 
-Oberhalb des Kachelrasters rendert `PortfolioAnalysisReportPage.razor` die
-Komponente `PortfolioDataQualityNotice` mit `PortfolioAnalysisReportDto.DataQuality`.
-Sind sowohl `EliminatedPairs` als auch `Inconsistencies` leer, rendert die
-Komponente nichts. Sonst zeigt sie bei vorhandenen `EliminatedPairs` eine
-neutrale Infozeile mit Anzahl je Buchungsart und bei vorhandenen
-`Inconsistencies` zusätzlich eine Warnung mit einer Tabellenzeile je
-Wertpapier, Inkonsistenzart und Wirksamkeitszustand (Spalten Wertpapier, Art,
-Anzahl Buchungen, Wirkung, Zeitraum); der Wertpapiername verlinkt relativ auf
-`card/securities/{id}`.
+Oberhalb des Kachelrasters rendert `PortfolioAnalysisReportPage.razor` zuerst
+`PortfolioDataQualityNotice` mit `PortfolioAnalysisReportDto.DataQuality`, danach
+`PortfolioFxQualityNotice` mit `PortfolioAnalysisReportDto.FxQuality` und anschließend
+`PortfolioManualFxRatesPanel`.
+
+`PortfolioFxQualityNotice` zeigt bei vorhandenen FX-Metadaten immer eine
+Zusammenfassung (vollständig oder unvollständig), weil auch Ersatzkurse und
+Wertpapierkursdaten transparent bleiben sollen. In aufklappbaren
+`<details>`-Bereichen rendert die Komponente eine Positionsbewertungstabelle
+(Wertpapier, Währung, Wertpapierkursdatum, nativer Wert, FX-Kurs, EUR-Wert,
+Status) sowie eine begrenzte Tabelle der deduplizierten FX-Verwendungen
+(Stichtag, Kursdatum, Kurs, Quelle, Alter/Status). Manuelle, stichtagsgenaue,
+Ersatz- und fehlende Kurse werden über die Statuswerte unterschieden.
+
+`PortfolioManualFxRatesPanel` bindet Währung, Datum und `RatePerEur` an das
+ViewModel und ruft `SaveManualFxRateAsync` auf. Das ViewModel validiert
+minimale Eingaben, sendet `PUT /api/currency-exchange-rates/manual` über
+`IApiClient.CurrencyExchangeRates_UpsertManualAsync`, lädt danach manuelle
+Kurse und Bericht neu und zeigt Fehler lokalisiert an. Vorhandene manuelle
+Kurse werden darunter tabellarisch mit Währung, Datum, Kurs und optionaler
+Änderungszeit angezeigt.
+
+Sind bei `PortfolioDataQualityNotice` sowohl `EliminatedPairs` als auch
+`Inconsistencies` leer, rendert diese Komponente nichts. Sonst zeigt sie bei
+vorhandenen `EliminatedPairs` eine neutrale Infozeile mit Anzahl je Buchungsart
+und bei vorhandenen `Inconsistencies` zusätzlich eine Warnung mit einer
+Tabellenzeile je Wertpapier, Inkonsistenzart und Wirksamkeitszustand (Spalten
+Wertpapier, Art, Anzahl Buchungen, Wirkung, Zeitraum); der Wertpapiername
+verlinkt relativ auf `card/securities/{id}`.
 Ein `KpiInfoButton` zeigt die zu den vorhandenen Arten passenden
 Erläuterungstexte.
 
@@ -280,7 +322,7 @@ Beteiligte Komponenten: `PortfolioAnalysisReportPage.razor`,
 ### 5. Cache-Invalidierung durch andere Vorgänge
 
 Zusätzlich zur expliziten Invalidierung beim Speichern der Konfiguration wird
-der Cache an zwei Stellen automatisch verworfen:
+der Cache an mehreren Stellen automatisch verworfen:
 
 - `SecurityPriceService.CreateAsync` und `SecurityPriceService.UpsertDailyPricesAsync`
   rufen nach dem Speichern neuer/geänderter Kurse
@@ -289,6 +331,10 @@ der Cache an zwei Stellen automatisch verworfen:
 - `PostingReversalService.ReversePostingAsync` ruft nach erfolgreichem
   Commit der Stornobuchungen `InvalidateCacheAsync` auf, wenn mindestens eine
   der betroffenen Buchungen `Kind == PostingKind.Security` ist.
+- `ManualCurrencyExchangeRatesController.UpsertAsync` invalidiert nach dem
+  erfolgreichen benutzerbezogenen Upsert den Berichts-Cache desselben
+  Benutzers, damit der neue manuelle Fallback-Kurs bei der nächsten Anzeige
+  wirksam wird.
 
 Der Ribbon-Button "Aktualisieren" auf der Berichtsseite
 (`PortfolioAnalysisReportPageViewModel.RefreshReportAsync`) ruft
@@ -312,6 +358,7 @@ flowchart TD
     F[Preis-Import/-Eingabe] --> G[InvalidateCacheAsync]
     H[Buchungsstorno mit Security-Buchung] --> G
     I[KPI-Konfiguration speichern] --> G
+    M[Manuellen FX-Kurs speichern] --> G
     J[Ribbon 'Aktualisieren'] --> G
     G --> K[ReportCacheEntry geloescht]
     K --> A
@@ -329,6 +376,13 @@ flowchart TD
 - Kann der gecachte JSON-Wert nicht deserialisiert werden (`null` nach
   `JsonSerializer.Deserialize`), wird der Bericht wie bei einem Cache-Miss neu
   berechnet.
+- `ManualCurrencyExchangeRatesController.UpsertAsync` liefert
+  `400 Bad Request` (`ValidationProblem`) bei ungültiger Währung, `EUR`,
+  zukünftigem Datum oder nicht positivem Kurs. Der globale Referenzpool bleibt
+  in jedem Fall unverändert.
+- Fehlen FX-Kurse, wirft der Bericht keine Ausnahme. Er rechnet die übrigen
+  Positionen weiter und markiert die fehlende Bewertung in `FxQuality`; ein
+  stiller 1:1-Fallback ist ausdrücklich nicht vorgesehen.
 
 ## Goldenes Kreuz
 

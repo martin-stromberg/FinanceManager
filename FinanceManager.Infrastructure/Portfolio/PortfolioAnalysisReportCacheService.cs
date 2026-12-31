@@ -22,7 +22,7 @@ public sealed class PortfolioAnalysisReportCacheService : IPortfolioAnalysisRepo
     /// under an older shape or computed with an older rule are treated as a miss instead of being
     /// deserialized into a partially-null or stale DTO.
     /// </summary>
-    private const string CacheSchemaVersion = "9";
+    private const string CacheSchemaVersion = "10";
 
     private readonly AppDbContext _db;
     private readonly IPortfolioAnalysisReportService _service;
