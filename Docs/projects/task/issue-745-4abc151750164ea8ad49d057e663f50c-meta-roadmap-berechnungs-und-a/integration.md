@@ -26,3 +26,8 @@
 | Datum | Lauf | Ergebnis | Befund und nächste Aktion |
 |-------|------|----------|---------------------------|
 | 2026-12-28 | `52378719328` für PR #756 auf `627c30ba` | erfolgreich | Alle PR-Checks erfolgreich; Coverage-Gate 88,9 % gegen 70 %. Damit ist die registrierte Schritt-2-Coverage-Verifikation erfüllt. Der best-effort-E2E-Schritt enthielt einen nicht projektverursachten sprachabhängigen Einzelfehler (340/341); kein neuer Fehler in den blockierenden Checks. Keine weitere Aktion vor Schritt 3 erforderlich. |
+
+
+## 2026-12-31 – Upstream-Abgleich vor Schritt 4
+
+`git fetch origin staging`: origin/staging ist gegenüber dem Projekt-Basisbranch nicht fortgeschritten (`git rev-list --count HEAD..origin/staging` = 0). Kein Merge erforderlich. CI-Stand des Basisbranches: PR-CI-Lauf 52854756663 vollständig grün (build & test 51m31s pass, static checks pass).
