@@ -47,8 +47,12 @@ public sealed class FmPostingsQueryDescriptor : McpToolDescriptorBase
 /// <see cref="IPostingsQueryService"/>. Exactly one context id is required; anchors not
 /// owned by the access owner yield an empty list (404 semantics). Posting text fields are
 /// untrusted content and are emitted inside the marked <c>untrusted_data</c> wrapper.
-/// Record-level filters act through the anchor aggregate (berechtigungsmodell.md §6):
-/// a bank posting carries the account type, a security posting the security category etc.
+/// Record-level filters act through the uniform anchor judgment of the queried context
+/// (berechtigungsmodell.md §6, reconciliation contract #739): one verdict over the context
+/// anchor — account type, contact category, savings-plan category or security category —
+/// decides the whole response instead of a row-wise post-filtering after the paging.
+/// The response carries the completeness metadata <c>totalCount</c> and <c>hasMore</c>;
+/// the count runs on the identical SQL filter as the page.
 /// </summary>
 public sealed class FmPostingsQueryHandler : IMcpToolHandler
 {
@@ -113,27 +117,40 @@ public sealed class FmPostingsQueryHandler : IMcpToolHandler
         var skip = McpToolArguments.Skip(arguments);
         var take = McpToolArguments.Take(arguments);
 
+        // Uniform anchor judgment of the context before any data access: a negative verdict
+        // yields the leak-free empty page with totalCount 0 — no existence information and no
+        // amounts of filtered records leak through the completeness metadata.
+        var contextVisible = await IsContextVisibleAsync(context, accountId, contactId, savingsPlanId, securityId, owner, ct);
+
         IReadOnlyList<PostingServiceDto> postings;
-        if (accountId.HasValue)
+        int totalCount;
+        if (!contextVisible)
+        {
+            postings = Array.Empty<PostingServiceDto>();
+            totalCount = 0;
+        }
+        else if (accountId.HasValue)
         {
             postings = await _postings.GetAccountPostingsAsync(accountId.Value, skip, take, q, from, to, owner, ct);
+            totalCount = await _postings.CountAccountPostingsAsync(accountId.Value, q, from, to, owner, ct);
         }
         else if (contactId.HasValue)
         {
             postings = await _postings.GetContactPostingsAsync(contactId.Value, skip, take, q, from, to, owner, ct);
+            totalCount = await _postings.CountContactPostingsAsync(contactId.Value, q, from, to, owner, ct);
         }
         else if (savingsPlanId.HasValue)
         {
             postings = await _postings.GetSavingsPlanPostingsAsync(savingsPlanId.Value, skip, take, q, from, to, owner, ct);
+            totalCount = await _postings.CountSavingsPlanPostingsAsync(savingsPlanId.Value, q, from, to, owner, ct);
         }
         else
         {
             postings = await _postings.GetSecurityPostingsAsync(securityId!.Value, skip, take, from, to, owner, ct);
+            totalCount = await _postings.CountSecurityPostingsAsync(securityId!.Value, from, to, owner, ct);
         }
 
-        var filtered = await ApplyRecordFilterAsync(context, postings, owner, ct);
-
-        var result = filtered.Select(p => (object)new
+        var result = postings.Select(p => (object)new
         {
             id = p.Id,
             bookingDate = p.BookingDate,
@@ -172,78 +189,43 @@ public sealed class FmPostingsQueryHandler : IMcpToolHandler
             }
         }).ToList();
 
-        return new { postings = result };
+        return new
+        {
+            postings = result,
+            totalCount,
+            hasMore = skip + postings.Count < totalCount
+        };
     }
 
-    private async Task<IReadOnlyList<PostingServiceDto>> ApplyRecordFilterAsync(
-        McpToolCallContext context, IReadOnlyList<PostingServiceDto> postings, Guid owner, CancellationToken ct)
+    private async Task<bool> IsContextVisibleAsync(
+        McpToolCallContext context,
+        Guid? accountId, Guid? contactId, Guid? savingsPlanId, Guid? securityId,
+        Guid owner, CancellationToken ct)
     {
-        var scopes = await _recordFilter.GetReadScopesAsync(context.Access, McpDataType.Postings, ct);
-        if (!McpRecordScopeFilter.RequiresRecordFilter(scopes))
+        // The uniform anchor judgment resolves the classification values of the queried context
+        // once. An unowned/unknown anchor resolves to null values, which never match a filtered
+        // scope row — the leak-free negative verdict covers both cases identically.
+        McpRecordContext record;
+        if (accountId.HasValue)
         {
-            return postings;
+            var type = (short?)((await _accounts.GetAsync(accountId.Value, owner, ct))?.Type);
+            record = new McpRecordContext { AccountTypeValue = type };
         }
-
-        // Resolve classification values through the kind-anchor aggregate only for the
-        // filter dimensions actually set (filter "through the aggregate", §6 of the
-        // permission model). Results are cached per call to avoid repeated lookups.
-        var needAccountType = scopes.Any(s => !string.IsNullOrWhiteSpace(s.AccountTypesCsv));
-        var needContactCategory = scopes.Any(s => !string.IsNullOrWhiteSpace(s.ContactCategoryIdsCsv));
-        var needSecurityCategory = scopes.Any(s => !string.IsNullOrWhiteSpace(s.SecurityCategoryIdsCsv));
-        var needSavingsCategory = scopes.Any(s => !string.IsNullOrWhiteSpace(s.SavingsPlanCategoryIdsCsv));
-        var accountTypes = new Dictionary<Guid, short?>();
-        var contactCategories = new Dictionary<Guid, Guid?>();
-        var securityCategories = new Dictionary<Guid, Guid?>();
-        var savingsCategories = new Dictionary<Guid, Guid?>();
-
-        var visible = new List<PostingServiceDto>(postings.Count);
-        foreach (var p in postings)
+        else if (contactId.HasValue)
         {
-            short? accountTypeValue = null;
-            Guid? contactCategoryId = null;
-            Guid? securityCategoryId = null;
-            Guid? savingsCategoryId = null;
-            switch (p.Kind)
-            {
-                case PostingKind.Bank when p.AccountId.HasValue && needAccountType:
-                    accountTypeValue = await ResolveAsync(accountTypes, p.AccountId.Value,
-                        async id => (short?)(await _accounts.GetAsync(id, owner, ct))?.Type, ct);
-                    break;
-                case PostingKind.Contact when p.ContactId.HasValue && needContactCategory:
-                    contactCategoryId = await ResolveAsync(contactCategories, p.ContactId.Value,
-                        async id => (await _contacts.GetAsync(id, owner, ct))?.CategoryId, ct);
-                    break;
-                case PostingKind.SavingsPlan when p.SavingsPlanId.HasValue && needSavingsCategory:
-                    savingsCategoryId = await ResolveAsync(savingsCategories, p.SavingsPlanId.Value,
-                        async id => (await _savingsPlans.GetAsync(id, owner, ct))?.CategoryId, ct);
-                    break;
-                case PostingKind.Security when p.SecurityId.HasValue && needSecurityCategory:
-                    securityCategoryId = await ResolveAsync(securityCategories, p.SecurityId.Value,
-                        async id => (await _securities.GetAsync(id, owner, ct))?.CategoryId, ct);
-                    break;
-            }
-            var record = new McpRecordContext
-            {
-                AccountTypeValue = accountTypeValue,
-                ContactCategoryId = contactCategoryId,
-                SecurityCategoryId = securityCategoryId,
-                SavingsPlanCategoryId = savingsCategoryId
-            };
-            if (McpRecordScopeFilter.IsAllowed(scopes, record))
-            {
-                visible.Add(p);
-            }
+            var category = (await _contacts.GetAsync(contactId.Value, owner, ct))?.CategoryId;
+            record = new McpRecordContext { ContactCategoryId = category };
         }
-        return visible;
-    }
-
-    private static async Task<T?> ResolveAsync<T>(Dictionary<Guid, T?> cache, Guid key, Func<Guid, Task<T?>> resolver, CancellationToken ct)
-    {
-        if (!cache.TryGetValue(key, out var value))
+        else if (savingsPlanId.HasValue)
         {
-            value = await resolver(key);
-            cache[key] = value;
+            var category = (await _savingsPlans.GetAsync(savingsPlanId.Value, owner, ct))?.CategoryId;
+            record = new McpRecordContext { SavingsPlanCategoryId = category };
         }
-        return value;
+        else
+        {
+            var category = (await _securities.GetAsync(securityId!.Value, owner, ct))?.CategoryId;
+            record = new McpRecordContext { SecurityCategoryId = category };
+        }
+        return await _recordFilter.IsVisibleAsync(context.Access, McpDataType.Postings, record, ct);
     }
 }

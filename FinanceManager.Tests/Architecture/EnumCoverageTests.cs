@@ -711,4 +711,32 @@ public sealed class EnumCoverageTests
         => AssertValues<FinanceManager.Application.Accounts.AccountBaselineCaptureAbortStage>(
             nameof(FinanceManager.Application.Accounts.AccountBaselineCaptureAbortStage.BeforeDataChanges),
             nameof(FinanceManager.Application.Accounts.AccountBaselineCaptureAbortStage.AfterDataImport));
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void PostingReversalMode_Values()
+        => AssertValues<FinanceManager.Domain.Postings.PostingReversalMode>(
+            nameof(FinanceManager.Domain.Postings.PostingReversalMode.ExcludeReversalPairs),
+            nameof(FinanceManager.Domain.Postings.PostingReversalMode.IncludeAll),
+            nameof(FinanceManager.Domain.Postings.PostingReversalMode.Netted));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void PostingAggregationInterval_Values()
+        => AssertValues<FinanceManager.Domain.Postings.PostingAggregationInterval>(
+            nameof(FinanceManager.Domain.Postings.PostingAggregationInterval.Day),
+            nameof(FinanceManager.Domain.Postings.PostingAggregationInterval.Month),
+            nameof(FinanceManager.Domain.Postings.PostingAggregationInterval.Year));
+
+    /// <summary>
+    /// Verifies the declared values of the enum covered by this test.
+    /// </summary>
+    [Fact]
+    public void PostingDateKind_Values()
+        => AssertValues<FinanceManager.Domain.Postings.PostingDateKind>(
+            nameof(FinanceManager.Domain.Postings.PostingDateKind.Booking),
+            nameof(FinanceManager.Domain.Postings.PostingDateKind.Valuta));
 }
