@@ -29,7 +29,9 @@ Ergebnis (Auszug, maschinell erzeugt):
 | ISHV-S+500INF.T.SECT.DLA (IE00B3WJKG14) | 107,86266 |
 | Xtrackers | nicht in Positionszeilen enthalten — Nullbestand |
 
-Summenzeilen der xlsx: Kursperformance bereinigt gesamt 5.527,88; Dividenden je Währung 1.596,08 (EUR) + 18,21 (GBP) + 309,14 (USD) = 1.923,43 netto. Beide Werte decken sich exakt mit den verbindlichen Referenzwerten. Nettoeinzahlungen 21.421,80 werden zusätzlich durch die Python-Replikation bestätigt (s. u.).
+Summenzeilen der xlsx: Kursperformance bereinigt gesamt 5.527,88; Dividenden je Währungsgruppe 1.596,08 (EUR-Positionen) + 18,21 (GBP-Positionen) + 309,14 (USD-Positionen) = 1.923,43 netto. Beide Werte decken sich exakt mit den verbindlichen Referenzwerten. Nettoeinzahlungen 21.421,80 werden zusätzlich durch die Python-Replikation bestätigt (s. u.).
+
+FX-Konvention der Referenz (xlsx-Zeilen 37-44, selbst gelesen): Die Währungsgruppen-Summen sind bereits in EUR umgerechnet („Werte in EUR") — die Referenz ist also währungsrein und nach dem #741-Fix exakt zu erwarten, kein 1:1-Mischwert. FX-Hinweis der xlsx (Zeile 42, Originalwortlaut): „EUR-Umrechnung mit EZB-Referenzkursen (Frankfurter-API) — 31.12.2025: 1 EUR = 1,175 USD / 0,8726 GBP; 21.12.2026: 1 EUR = 1,0707 USD / 0,83743 GBP. Kursperformance bereinigt enthält damit den Währungseffekt." Das bestätigt zwei Dinge: (1) Die Referenz nutzt exakt die #741-Kurskonvention (Fremdwährungseinheiten je 1 EUR, EZB/Frankfurter) — die Pre-Release-Verifikation kann exakte Übereinstimmung erwarten, sofern die EZB-Kurse der beiden Stichtage im System vorliegen; (2) die bewusste Vermischung von Kurs- und Währungseffekt in dieser Kennzahl ist dokumentierter Referenzbestandteil und begründet das Folgeissue #762 (FX-/Kurseffekt-Trennung).
 
 ## 2. Python-Replikation als Oracle ausgeführt
 
