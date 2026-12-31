@@ -41,3 +41,10 @@ Schritt 4 nach finaler Abnahme „Anforderung vollständig erfüllt" (dritte Run
 ## 2026-12-31 – Merge Schritt 5
 
 Schritt 5 nach Abnahme „Anforderung erfüllt – externe Verifikation ausstehend" mit `--no-ff` gemergt. Integrationsbuild auf dem Basisbranch: 0 Fehler. Vollregression des Schrittstands: 4312/4312 Unit, 308/308 Integration (beide in der Abnahme selbst erneut ausgeführt). Schritt-Branch gelöscht. Verifikation: ausstehend — die externen Referenzbestände (STOXX/MSCI EM/Xtrackers, Gegenprobe ohne Storno) sind bereits in pending-verification.md registriert und Verifikationsschritt 7 zugeordnet. **Projektleiter-Entscheidung:** Fortsetzung des Projekts trotz ausstehender Verifikation, weil die externe Verifikation per Projektplan ausdrücklich dem Verifikationsschritt 7 vorbehalten ist und alle lokal prüfbaren Kriterien erfüllt sind; sie erscheint nicht als vollständige Verifikation.
+
+
+## 2026-12-31 – Merge Schritt 6
+
+Schritt 6 nach Abnahme „Anforderung erfüllt – externe Verifikation ausstehend" mit `--no-ff` gemergt (ohne vorherige Korrekturrunde — einziger Schritt bisher ohne Abweichungsbefund). Integrationsbuild auf dem Basisbranch: 0 Fehler. Vollregression in der Abnahme selbst ausgeführt: 4339/4339 Unit, 308/308 Integration. Schritt-Branch gelöscht. Verifikation: ausstehend — EUR-Referenzrechnung produktiv in pending-verification.md registriert, Verifikationsschritt 7 zugeordnet. **Projektleiter-Entscheidung:** Fortsetzung trotz ausstehender Verifikation, da das Kriterium per Projektplan ausdrücklich Schritt 7 vorbehalten ist.
+
+Zusätzlich am selben Tag: CI-Testinfrastruktur-Härtung `3facc3bb` (UserMaintenanceGate-Tests gegen Thread-Scheduling-Race, dritte Instanz dieser Fehlerklasse — Prozesslehre: neue Konkurrenztests verwenden Bedingungs-Polling statt Timing-Annahmen).
