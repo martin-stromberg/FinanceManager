@@ -1,0 +1,35 @@
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft 7691024a-919c-49dd-8ce3-ad2e4d18a859, entry (null), owner 96dc278b-c3f0-49f9-940a-1fc30fca3571, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 96dc278b-c3f0-49f9-940a-1fc30fca3571 from 2026-11 to 2026-11
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft c6e7e1e8-9ab7-4a89-8be5-6cda444d760d, entry (null), owner 96dc278b-c3f0-49f9-940a-1fc30fca3571, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 96dc278b-c3f0-49f9-940a-1fc30fca3571 from 2026-11 to 2026-11
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft 3268e699-b3e5-40d7-bf97-8a4a416fa90a, entry (null), owner 96dc278b-c3f0-49f9-940a-1fc30fca3571, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 96dc278b-c3f0-49f9-940a-1fc30fca3571 from 2026-12 to 2026-12
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft 278f7882-8feb-48c6-8ca6-1ce3af7ea009, entry (null), owner 96dc278b-c3f0-49f9-940a-1fc30fca3571, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 96dc278b-c3f0-49f9-940a-1fc30fca3571 from 2026-12 to 2026-12
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft a414b21c-a928-4c79-b359-35020949dabf, entry (null), owner 96dc278b-c3f0-49f9-940a-1fc30fca3571, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 96dc278b-c3f0-49f9-940a-1fc30fca3571 from 2026-12 to 2026-12
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft 21c39b60-bdd3-4296-8e68-083ecaa7923c, entry (null), owner 96dc278b-c3f0-49f9-940a-1fc30fca3571, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 96dc278b-c3f0-49f9-940a-1fc30fca3571 from 2026-12 to 2026-12
+D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\FinanceManager.Tests.Integration\bin\Debug\net11.0\FinanceManager.Tests.Integration.dll (net11.0|x64) erfolgreich [+309/x0/?0] (9m 47s 449ms)
+
+  In Bearbeitung Dateiartefakte erstellt:
+    - D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\FinanceManager.Tests.Integration\TestResults\final-step8\final-integration.trx
+
+Testlaufzusammenfassung: Bestanden!
+  gesamt: 309
+  fehlgeschlagen: 0
+  erfolgreich: 309
+  übersprungen: 0
+  Dauer: 9m 47s 742ms

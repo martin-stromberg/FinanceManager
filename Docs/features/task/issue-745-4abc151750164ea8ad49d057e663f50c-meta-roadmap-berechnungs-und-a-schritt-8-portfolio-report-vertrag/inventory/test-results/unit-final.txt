@@ -1,0 +1,13 @@
+Ausführen von Tests von D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\FinanceManager.Tests\bin\Debug\net11.0\FinanceManager.Tests.dll (net11.0|x64)
+D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\FinanceManager.Tests\bin\Debug\net11.0\FinanceManager.Tests.dll (net11.0|x64) erfolgreich [+4361/x0/?0] (3m 52s 131ms)
+
+  In Bearbeitung Dateiartefakte erstellt:
+    - D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\FinanceManager.Tests\TestResults\final-step8\final-unit.trx
+    - D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\FinanceManager.Tests\TestResults\final-step8\coverage.cobertura.xml
+
+Testlaufzusammenfassung: Bestanden!
+  gesamt: 4361
+  fehlgeschlagen: 0
+  erfolgreich: 4361
+  übersprungen: 0
+  Dauer: 3m 53s 065ms

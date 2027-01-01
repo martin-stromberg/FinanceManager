@@ -19,6 +19,17 @@ public interface IPortfolioAnalysisReportCacheService
     Task<PortfolioAnalysisReportDto> GetPortfolioReportAsync(Guid ownerUserId, CancellationToken ct);
 
     /// <summary>
+    /// Returns the cached portfolio analysis report together with cache provenance metadata. When
+    /// <paramref name="forceRefresh"/> is <c>true</c>, any existing entry is bypassed and the report is
+    /// recomputed through the same shared calculation service and cache write path; no business data is changed.
+    /// </summary>
+    /// <param name="ownerUserId">Owner user identifier.</param>
+    /// <param name="forceRefresh">Whether to bypass the readable cache entry and force a recalculation.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The report and its cache provenance metadata.</returns>
+    Task<PortfolioAnalysisReportCacheResult> GetPortfolioReportDetailedAsync(Guid ownerUserId, bool forceRefresh, CancellationToken ct);
+
+    /// <summary>
     /// Deletes the cached portfolio analysis report entry for the given user, forcing recalculation on the next request.
     /// </summary>
     /// <param name="ownerUserId">Owner user identifier.</param>

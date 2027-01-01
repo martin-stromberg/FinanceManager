@@ -11,17 +11,18 @@ Ein verbindlich dokumentierter, direkt testbarer aber produktiv nicht registrier
 - Neuen internen Ergebnistyp `PortfolioAnalysisReportCacheResult` in `FinanceManager.Application/Portfolio/` einführen: `Report`, `CacheHit`, `RefreshForced`.
 - `IPortfolioAnalysisReportCacheService` um `GetPortfolioReportDetailedAsync(ownerUserId, forceRefresh, ct)` erweitern.
 - `PortfolioAnalysisReportCacheService` intern auf einen einzigen Get-or-Compute-Pfad umstellen:
-  - liest weiterhin denselben `ReportCacheEntry` und Schemaversion `"10"`;
+  - liest weiterhin denselben `ReportCacheEntry`;
   - `forceRefresh=false` + gültigem deserialisierbarem Eintrag → Cachehit;
   - sonst Neuberechnung über `IPortfolioAnalysisReportService` und Update/Insert desselben Cacheeintrags;
   - die bestehende REST-Methode delegiert mit `forceRefresh=false` und bleibt API-kompatibel.
-- Keine Änderung an `InvalidateCacheAsync`, Schemaversion oder fachlicher Berechnung.
+- Keine Änderung an `InvalidateCacheAsync` oder fachlicher Berechnung.
+- **Implementierungspräzisierung:** Der verbindlich geforderte Bewertungsstichtag kann bei einer Berechnung um Mitternacht nicht zuverlässig aus `GeneratedUtc` abgeleitet werden. Deshalb erhält das gemeinsame `PortfolioAnalysisReportDto` das additive, nullable Feld `ValuationDate`; der Produktivservice befüllt es immer mit dem echten internen Bewertungsdatum. Weil bereits gültig geschriebene Cachepayloads dieses Feld nicht besitzen, wird die gemeinsame — nicht MCP-spezifische — Cacheschemaversion von `"10"` auf `"11"` erhöht. Dadurch bleibt das REST-Antwortschema rückwärtskompatibel erweitert, aber es werden keine Altpayloads ohne verbindliche Stichtagsmetadaten als MCP-Cachehit wiederverwendet.
 
 ### 2. Vertrags-Descriptor und nicht registrierter Handler
 
 - Neue Datei `FinanceManager.Web/Mcp/Tools/FmPortfolioAnalysisReportTool.cs` mit:
-  - Descriptor `FmPortfolioAnalysisReportToolDescriptor`, Name `fm_portfolio_analysis_report`, lesend, RequiredScopes ausschließlich `(Reports, Lesen)`, SinceVersion bewusst als unveröffentlichter Vertragsstand dokumentiert;
-  - JSON-Schema mit `sections` (Array, Enum der sechs kanonischen Werte, uniqueItems, minItems 1, nullable) und `forceRefresh` (boolean, default false), `additionalProperties=false`;
+  - Descriptor `FmPortfolioAnalysisReportDescriptor` (Benennung nach dem Bestandsmuster der übrigen MCP-Descriptor), Name `fm_portfolio_analysis_report`, lesend, RequiredScopes ausschließlich `(Reports, Lesen)`, SinceVersion bewusst als unveröffentlichter Vertragsstand dokumentiert;
+  - JSON-Schema mit `sections` (Array, Enum der sechs kanonischen Werte, uniqueItems, minItems 1, nullable) und `forceRefresh` (nullable boolean, default false), `additionalProperties=false`;
   - Handler `FmPortfolioAnalysisReportToolHandler`, nicht in `McpServiceExtensions` registriert.
 - Handlervalidierung:
   - nur Objektargumente; unbekannte Properties, falsche Typen, leeres/duplikatbehaftetes/unbekanntes `sections` → `Err_Mcp_InvalidArguments`;
@@ -32,7 +33,7 @@ Ein verbindlich dokumentierter, direkt testbarer aber produktiv nicht registrier
 
 ### 3. JSON-Projektion
 
-- Neue eigenständige Projektionsklasse im MCP-Transportbereich; keine Shared-DTO-Änderung.
+- Neue eigenständige Projektionsklasse im MCP-Transportbereich. Abgesehen von der oben begründeten additiven `ValuationDate`-Metadaten-Erweiterung keine Shared-DTO-Änderung; insbesondere wird `Risk` nicht verändert.
 - Top-Level-Felder: `contractVersion`, `reportingCurrency`, `valuationDate`, `generatedUtc`, `cacheValidUntilUtc`, `cacheHit`, `refreshForced`, `sections`, danach nur die ausgewählten Bereichs-Keys.
 - `risk` niemals ausgeben.
 - Canonical Reihenfolge und vollständige unpaginierte Arrays.

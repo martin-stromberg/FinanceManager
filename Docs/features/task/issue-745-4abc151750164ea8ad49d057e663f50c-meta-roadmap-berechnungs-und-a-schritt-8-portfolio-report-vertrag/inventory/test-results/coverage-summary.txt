@@ -1,0 +1,41 @@
+Coverage-Quelle: FinanceManager.Tests/TestResults/final-step8/coverage.cobertura.xml
+Gesamt-Line-Rate: 86.3 %
+Gesamt-Branch-Rate: 61.9 %
+CI-Schwelle: 70 % Line-Coverage (bestanden bereits auf Basis der Unit-Coverage; Integrationscoverage kann die Vereinigungsmenge nicht senken)
+
+Relevante geänderte Kerndateien (Klassen/Closures einzeln im Cobertura-XML):
+- FmPortfolioAnalysisReportTool.cs / FinanceManager.Web.Mcp.Tools.FmPortfolioAnalysisReportDescriptor: Line 90.0 %, Branch 100.0 %
+- FmPortfolioAnalysisReportTool.cs / FinanceManager.Web.Mcp.Tools.FmPortfolioAnalysisReportToolHandler: Line 91.3 %, Branch 80.8 %
+- FmPortfolioAnalysisReportTool.cs / FinanceManager.Web.Mcp.Tools.FmPortfolioAnalysisReportToolHandler.<>c: Line 100.0 %, Branch 100.0 %
+- FmPortfolioAnalysisReportTool.cs / FinanceManager.Web.Mcp.Tools.FmPortfolioAnalysisReportToolHandler.<EnsureFullVisibilityAsync>d__11: Line 100.0 %, Branch 100.0 %
+- FmPortfolioAnalysisReportTool.cs / FinanceManager.Web.Mcp.Tools.FmPortfolioAnalysisReportToolHandler.<InvokeAsync>d__7: Line 100.0 %, Branch 100.0 %
+- McpPortfolioAnalysisReportProjection.cs / FinanceManager.Web.Mcp.Tools.McpPortfolioAnalysisReportProjection: Line 100.0 %, Branch 91.3 %
+- McpPortfolioAnalysisReportProjection.cs / FinanceManager.Web.Mcp.Tools.McpPortfolioAnalysisReportProjection.<>c: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportCacheResult.cs / FinanceManager.Application.Portfolio.PortfolioAnalysisReportCacheResult: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportCacheService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportCacheService: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportCacheService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportCacheService.<GetPortfolioReportAsync>d__5: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportCacheService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportCacheService.<GetPortfolioReportDetailedAsync>d__6: Line 96.3 %, Branch 93.8 %
+- PortfolioAnalysisReportCacheService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportCacheService.<InvalidateCacheAsync>d__7: Line 100.0 %, Branch 50.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService: Line 100.0 %, Branch 98.7 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<>c: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<>c__DisplayClass14_0: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<>c__DisplayClass15_0: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<>c__DisplayClass18_0: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<>c__DisplayClass19_0: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<>c__DisplayClass23_0: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<>c__DisplayClass26_0: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<>c__DisplayClass28_0: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<>c__DisplayClass29_0: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<>c__DisplayClass29_1: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<BuildDepotDevelopmentAsync>d__29: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<BuildPerformanceAsync>d__21: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<ComputePeriodMetricsAsync>d__25: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<EvaluateCurrentPositionsAsync>d__13: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<GetPortfolioAnalysisReportAsync>d__11: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<GetPortfolioValueOnDateAsync>d__22: Line 87.5 %, Branch 80.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<LoadDepotCashBalanceAsync>d__17: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.<LoadPositionsAsync>d__15: Line 100.0 %, Branch 97.2 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.DataQualityAccumulator: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.DataQualityAccumulator.<>c: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.PositionSnapshot: Line 100.0 %, Branch 100.0 %
+- PortfolioAnalysisReportService.cs / FinanceManager.Infrastructure.Portfolio.PortfolioAnalysisReportService.PositionValuation: Line 100.0 %, Branch 100.0 %

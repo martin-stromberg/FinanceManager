@@ -43,7 +43,7 @@ Goldenes-Kreuz-Hinweise auf der Startseite erzeugt werden.
 
 | Eigenschaft | Typ | Beschreibung |
 |-------------|-----|--------------|
-| `CacheValidUntilUtc` | `DateTime?` | Zeitpunkt, bis zu dem der Cache-Eintrag gültig ist (z. B. Monatsende für den Depot-Analysebericht); `null` bedeutet keine zeitliche Begrenzung (bestehendes Verhalten anderer Berichte). Der Depot-Analysebericht wird unter dem Schlüssel `portfolio-analysis-report-{OwnerUserId:N}` abgelegt; `Parameter` trägt dabei die DTO-Schema-Version (`CacheSchemaVersion`, aktuell `"10"`, zuletzt angehoben mit der positionsweisen EUR-Bewertung und FX-Qualität aus Issue #741) — abweichende Versionen gelten als Cache-Miss. |
+| `CacheValidUntilUtc` | `DateTime?` | Zeitpunkt, bis zu dem der Cache-Eintrag gültig ist (z. B. Monatsende für den Depot-Analysebericht); `null` bedeutet keine zeitliche Begrenzung (bestehendes Verhalten anderer Berichte). Der Depot-Analysebericht wird unter dem Schlüssel `portfolio-analysis-report-{OwnerUserId:N}` abgelegt; `Parameter` trägt dabei die DTO-Schema-Version (`CacheSchemaVersion`, aktuell `"11"`, zuletzt angehoben mit dem expliziten `ValuationDate` aus Issue #742) — abweichende Versionen gelten als Cache-Miss. |
 
 ### `SecurityPrice`
 

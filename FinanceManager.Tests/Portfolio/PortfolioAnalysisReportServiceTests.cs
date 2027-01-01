@@ -691,12 +691,15 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
     {
         var user = CreateUser();
         var security = CreateSecurity(user.Id, "Closed US Stock", currencyCode: "USD");
-        AddBuyPosting(security.Id, DateTime.Today.AddDays(-10), 1000m, 10m);
-        AddSellPosting(security.Id, DateTime.Today.AddDays(-5), 1100m, 10m);
-        AddPrice(security.Id, DateTime.Today.AddDays(-10), 100m);
+        // Use the current UTC day rather than dates a fixed number of days in the past. At the start of a
+        // year those relative dates fall into the previous year and no longer exercise current-year cashflow.
+        var bookingDate = DateTime.UtcNow.Date;
+        AddBuyPosting(security.Id, bookingDate, 1000m, 10m);
+        AddSellPosting(security.Id, bookingDate, 1100m, 10m);
+        AddPrice(security.Id, bookingDate, 100m);
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var sut = CreateSut(new FinanceManager.Tests.TestHelpers.TestFxRateService((currency, date) =>
-            currency == "USD" && date < DateTime.Today
+            currency == "USD" && date <= bookingDate
                 ? new FinanceManager.Application.Securities.FxRate(date, 1.25m, "Test")
                 : null));
 

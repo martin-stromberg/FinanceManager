@@ -218,12 +218,11 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Buy-Sell-Reversed");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var buyDate = new DateTime(currentYear, 1, 10);
-        var sellDate = new DateTime(currentYear, 2, 10);
-        // Priced on the buy date itself (not an arbitrary later date): the report values the current
-        // year's row as of today, so a price dated after the buy but before "today" would make the
-        // year-end value calendar-dependent, reading 0 for part of the year.
+        // Keep every effective posting and the price on the current UTC day. Fixed future month/day
+        // values made this test date-dependent around the first weeks of a year: the report correctly
+        // ignores future bookings/prices, so the active position collapsed to zero.
+        var buyDate = DateTime.UtcNow.Date;
+        var sellDate = buyDate;
         var priceDate = buyDate;
 
         var buy = SecurityReversalTestData.CreatePosting(security.Id, buyDate, SecurityPostingSubType.Buy, -400m, 40m);
@@ -346,8 +345,8 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         var reversedSecurity = CreateSecurityFor(user.Id, "Reversed-Only");
         var activeSecurity = CreateSecurityFor(user.Id, "Active");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var date = new DateTime(currentYear, 2, 1);
+        // Same calendar-safety as above: a fixed February date is in the future at the start of a year.
+        var date = DateTime.UtcNow.Date;
 
         var (buy, reversal) = SecurityReversalTestData.CreateLinkedPair(
             reversedSecurity.Id, date, SecurityPostingSubType.Buy, -500m, 50m, user.Id);
@@ -359,7 +358,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
 
         var activeBuy = SecurityReversalTestData.CreatePosting(activeSecurity.Id, date, SecurityPostingSubType.Buy, -100m, 10m);
         _db.Postings.Add(activeBuy);
-        _db.SecurityPrices.Add(new SecurityPrice(activeSecurity.Id, date.AddDays(10), 20m));
+        _db.SecurityPrices.Add(new SecurityPrice(activeSecurity.Id, date, 20m));
 
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, TestContext.Current.CancellationToken);
@@ -714,11 +713,9 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Preliminary-Replaced");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var bookingDate = new DateTime(currentYear, 2, 1);
-        // Priced on the booking date itself (not an arbitrary later date): the report values the current
-        // year's row as of today, so a price dated after the booking but before "today" would make the
-        // year-end value calendar-dependent, reading 0 for part of the year.
+        // Same calendar-safety as above: the effective booking and its price must never be future-dated
+        // relative to the report calculation, including on the first day of a year.
+        var bookingDate = DateTime.UtcNow.Date;
         var priceDate = bookingDate;
 
         var (preliminary, replacement) = SecurityReversalTestData.CreatePreliminaryReplacement(
@@ -744,7 +741,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         Assert.Equal(5m, lot.Quantity);
         Assert.Equal(250m, lot.TotalCost);
 
-        var currentYearRow = report.DepotDevelopment.Years.Single(y => y.Year == currentYear);
+        var currentYearRow = report.DepotDevelopment.Years.Single(y => y.Year == bookingDate.Year);
         Assert.Equal(300m, currentYearRow.YearEndValue); // 5 shares * 60, from the real buy alone
     }
 

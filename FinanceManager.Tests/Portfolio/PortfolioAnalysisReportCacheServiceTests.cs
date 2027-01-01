@@ -34,7 +34,7 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
     /// <summary>Releases the in-memory <see cref="AppDbContext"/> used by each test.</summary>
     public void Dispose() => _db.Dispose();
 
-    private static PortfolioAnalysisReportDto CreateReport(decimal marketValue, DateTime generatedUtc, DateTime validUntilUtc)
+    private static PortfolioAnalysisReportDto CreateReport(decimal marketValue, DateTime generatedUtc, DateTime validUntilUtc, bool includeValuationDate = true)
         => new(
             new PortfolioStructureDto(marketValue, 0m, marketValue, [], [], [], [], [], []),
             new PortfolioPerformanceDto(null, null, [], []),
@@ -43,7 +43,9 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
             new PortfolioDepotDevelopmentDto([]),
             generatedUtc,
             validUntilUtc,
-            new PortfolioDataQualityDto([], []));
+            new PortfolioDataQualityDto([], []),
+            FxQuality: null,
+            ValuationDate: includeValuationDate ? generatedUtc.Date : null);
 
     /// <summary>
     /// Verifies that a second request within the same cache validity window returns the previously
@@ -101,13 +103,15 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
 
     /// <summary>
     /// Regression guard for cache schema transitions: entries written under previous calculation
-    /// versions ("7" before reversal resolution, "9" before EUR-FX conversion) must be treated as a
-    /// miss and recalculated, with the new entry stamped with the current version ("10").
+    /// versions ("7" before reversal resolution, "9" before EUR-FX conversion, "10" before
+    /// valuation-date cache metadata) must be treated as a miss and recalculated, with the new
+    /// entry stamped with the current version ("11").
     /// </summary>
     /// <param name="previousVersion">Older cache schema version under test.</param>
     [Theory]
     [InlineData("7")]
     [InlineData("9")]
+    [InlineData("10")]
     public async Task GetPortfolioReportAsync_ShouldRecalculate_WhenEntryHasPreviousCalculationVersion(string previousVersion)
     {
         var userId = Guid.NewGuid();
@@ -117,7 +121,7 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
         var entry = new Domain.Reports.ReportCacheEntry(
             userId,
             $"portfolio-analysis-report-{userId:N}",
-            System.Text.Json.JsonSerializer.Serialize(CreateReport(500m, now, validUntil)),
+            System.Text.Json.JsonSerializer.Serialize(CreateReport(500m, now, validUntil, includeValuationDate: false)),
             parameter: previousVersion,
             needsRefresh: false,
             cacheValidUntilUtc: validUntil);
@@ -135,7 +139,7 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
 
         var storedEntry = await _db.ReportCacheEntries.AsNoTracking()
             .SingleAsync(e => e.OwnerUserId == userId, TestContext.Current.CancellationToken);
-        Assert.Equal("10", storedEntry.Parameter);
+        Assert.Equal("11", storedEntry.Parameter);
     }
 
     /// <summary>
@@ -158,7 +162,7 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
         var entry = new Domain.Reports.ReportCacheEntry(
             userId,
             $"portfolio-analysis-report-{userId:N}",
-            System.Text.Json.JsonSerializer.Serialize(CreateReport(500m, now, validUntil)),
+            System.Text.Json.JsonSerializer.Serialize(CreateReport(500m, now, validUntil, includeValuationDate: false)),
             parameter: null,
             needsRefresh: false,
             cacheValidUntilUtc: validUntil);
@@ -197,6 +201,58 @@ public sealed class PortfolioAnalysisReportCacheServiceTests : IDisposable
         Assert.Equal(0, (await _db.ReportCacheEntries.CountAsync(e => e.OwnerUserId == userId, cancellationToken: TestContext.Current.CancellationToken)));
 
         await _sut.GetPortfolioReportAsync(userId, CancellationToken.None);
+        _serviceMock.Verify(s => s.GetPortfolioAnalysisReportAsync(userId, It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    /// <summary>
+    /// Verifies that the detailed shared cache query reports cache provenance honestly: the first
+    /// call computes and stores the report, while the second call within validity is a cache hit
+    /// without another calculation.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioReportDetailedAsync_ShouldReportCacheHit_WhenValidEntryExists()
+    {
+        var userId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        var validUntil = PortfolioAnalysisReportService.EndOfMonthUtc(now);
+        _serviceMock.Setup(s => s.GetPortfolioAnalysisReportAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateReport(1000m, now, validUntil));
+
+        var first = await _sut.GetPortfolioReportDetailedAsync(userId, forceRefresh: false, CancellationToken.None);
+        var second = await _sut.GetPortfolioReportDetailedAsync(userId, forceRefresh: false, CancellationToken.None);
+
+        Assert.False(first.CacheHit);
+        Assert.False(first.RefreshForced);
+        Assert.True(second.CacheHit);
+        Assert.False(second.RefreshForced);
+        _serviceMock.Verify(s => s.GetPortfolioAnalysisReportAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Verifies that forceRefresh bypasses a valid entry, recomputes through the same shared service
+    /// and rewrites the same cache row instead of creating an MCP- or caller-specific cache variant.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioReportDetailedAsync_ShouldRecomputeAndRewriteSharedEntry_WhenForceRefreshIsTrue()
+    {
+        var userId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        var validUntil = PortfolioAnalysisReportService.EndOfMonthUtc(now);
+        _serviceMock.SetupSequence(s => s.GetPortfolioAnalysisReportAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateReport(1000m, now, validUntil))
+            .ReturnsAsync(CreateReport(1200m, now, validUntil));
+
+        var first = await _sut.GetPortfolioReportDetailedAsync(userId, forceRefresh: false, CancellationToken.None);
+        var refreshed = await _sut.GetPortfolioReportDetailedAsync(userId, forceRefresh: true, CancellationToken.None);
+        var cachedAfterRefresh = await _sut.GetPortfolioReportDetailedAsync(userId, forceRefresh: false, CancellationToken.None);
+
+        Assert.False(first.CacheHit);
+        Assert.False(refreshed.CacheHit);
+        Assert.True(refreshed.RefreshForced);
+        Assert.Equal(1200m, refreshed.Report.Structure.TotalMarketValue);
+        Assert.True(cachedAfterRefresh.CacheHit);
+        Assert.Equal(1200m, cachedAfterRefresh.Report.Structure.TotalMarketValue);
+        Assert.Equal(1, await _db.ReportCacheEntries.CountAsync(e => e.OwnerUserId == userId, TestContext.Current.CancellationToken));
         _serviceMock.Verify(s => s.GetPortfolioAnalysisReportAsync(userId, It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 }

@@ -1,0 +1,20 @@
+## dotnet
+11.0.101
+
+## sdks
+11.0.101 [C:\Program Files\dotnet\sdk]
+
+## node
+v24.15.0
+## npm
+11.10.0
+
+## os
+Microsoft Windows NT 10.0.26300.0
+
+## git
+task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a-schritt-8-portfolio-report-vertrag
+5edef72f6abf3e46fc48d4abdcf06afa125e6924
+
+## environment-desc
+Y:\Development\Entwicklungsumgebung\FinanceManager.md, Stand r2 (verbindlicher externer Stand; nicht ins Repository kopiert)
