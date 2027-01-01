@@ -19,20 +19,28 @@ public sealed class ListPageGateway
 
     /// <summary>
     /// Navigates to the accounts list page and waits (up to 30s) for at least one row/card to be visible,
-    /// so callers can rely on the list being populated before interacting with it.
+    /// so callers can rely on the list being populated before interacting with it. The wait completes only
+    /// after the interactive circuit has attached and the list DOM has settled, because the prerendered
+    /// rows are replaced when the circuit re-renders its initial loading state.
     /// </summary>
     public async Task OpenAccountsAsync()
     {
         await _page.GotoAsync("/list/accounts");
+        await WaitForStableInteractiveListAsync();
         await _page.Locator(".generic-list-mobile-card:visible, tbody tr:visible").First.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30000 });
     }
 
     /// <summary>
     /// Navigates to the accounts list page without requiring a row, useful for empty-list scenarios.
+    /// The wait completes only after the interactive circuit has attached and the final list rendering
+    /// has stabilized: the prerendered statistics tile alone is not proof, because the interactive
+    /// circuit first replaces the prerendered rows with its transient empty loading state. Negative
+    /// row counts measured in that window would be false-green.
     /// </summary>
     public async Task OpenAccountsExpectingEmptyAsync()
     {
         await _page.GotoAsync("/list/accounts");
+        await WaitForStableInteractiveListAsync();
         await StatisticsTile.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30000 });
     }
 
@@ -174,6 +182,7 @@ public sealed class ListPageGateway
     /// </summary>
     public async Task AssertNoTableHorizontalOverflowAsync()
     {
+        await WaitForStableInteractiveListAsync();
         var wrap = _page.Locator(".generic-list-table-wrap").First;
         await wrap.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30000 });
 
@@ -210,6 +219,28 @@ public sealed class ListPageGateway
         var hasOverflow = payload.GetProperty("overflow").GetBoolean();
         var diagnostics = payload.GetProperty("diagnostics").GetString();
         TestAssert.WithContext(diagnostics, () => Assert.False(hasOverflow));
+    }
+
+    /// <summary>
+    /// Waits until the generic list is the final interactive rendering rather than the prerendered
+    /// snapshot. The prerendered document already contains rows, but the interactive circuit re-creates
+    /// the component with empty items, so the diff removes <c>.generic-list-table-wrap</c> for the loading
+    /// state and re-inserts it once the data arrives. Measuring in that window finds no wrap at all —
+    /// or, for negative row counting, a transient empty list that hides entries which are still loading.
+    /// Because the wrap renders in the non-loading branch even for an empty final list, the same wait
+    /// covers populated and empty entry points. The wait therefore first requires the interactive
+    /// renderer to be attached (no pending prerender markers) and then the same wrap element instance
+    /// to be continuously present in the DOM for a short quiet interval — a state-based stability
+    /// proof, not a fixed delay.
+    /// </summary>
+    private async Task WaitForStableInteractiveListAsync()
+    {
+        await BlazorServerSync.WaitForBlazorInteractivityAsync(_page);
+        await BlazorServerSync.WaitForStableElementAsync(
+            _page,
+            ".generic-list-table-wrap",
+            "__e2eStableWrap",
+            "The interactive list table did not stabilize");
     }
 
     private ILocator GetAccountRowLocator(string text)

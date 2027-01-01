@@ -411,6 +411,90 @@ public sealed class PortfolioAnalysisReportE2ETests
         Assert.Equal(0, (await page.Locator(".portfolio-dev-filters").CountAsync()));
     }
 
+    /// <summary>
+    /// Happy path for manual FX input: a position in an unknown currency first makes the report
+    /// incomplete; after entering a manual rate the rate is listed and the position is valued with it.
+    /// </summary>
+    [Fact]
+    public async Task ManualFxRateScenario_ShouldSaveRateAndRefreshFxQuality()
+    {
+        await using var session = await _fixture.CreateSessionAsync();
+        var page = session.Page;
+        var auth = new AuthGateway(page, _fixture.BaseUrl);
+        var seeder = new TestUserSeeder(_fixture.DatabasePath);
+
+        var username = $"portfolio-manual-fx-{Guid.NewGuid():N}";
+        const string password = "Secret123";
+        var user = await seeder.EnsureUserAsync(username, password);
+        await SeedUnknownCurrencyPositionAsync(user.Id);
+        await auth.LoginAsync(username, password);
+
+        await page.GotoAsync("/portfolio/analysis-report");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        var warning = page.Locator(".portfolio-fx-quality-notice.warning");
+        await warning.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 20_000 });
+
+        // Panel acceptance criterion: the complete input form must remain geometrically inside
+        // the manual FX panel instead of bleeding into surrounding report content on narrow layouts.
+        var manualPanel = page.Locator(".portfolio-manual-fx-panel");
+        await manualPanel.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 20_000 });
+        var panelBox = await manualPanel.BoundingBoxAsync();
+        var formBox = await page.Locator(".portfolio-manual-fx-form").BoundingBoxAsync();
+        AssertContainedInPanel(formBox, panelBox, "manual FX input form");
+
+        await page.Locator(".portfolio-manual-fx-form input[type='text']").FillAsync("XTS");
+        await page.Locator(".portfolio-manual-fx-form input[type='date']").FillAsync(DateTime.Today.ToString("yyyy-MM-dd"));
+        await page.Locator(".portfolio-manual-fx-form input[type='date']").PressAsync("Tab");
+        await page.Locator(".portfolio-manual-fx-form input[type='number']").FillAsync("1.25");
+        // Blazor's date/number bindings are change-based: explicitly leave the number input before
+        // clicking save so the bound values are committed deterministically instead of racing the click.
+        await page.Locator(".portfolio-manual-fx-form input[type='number']").PressAsync("Tab");
+        // Blazor Server performs ApiClient HTTP calls on the server, not in the browser. Therefore
+        // no browser response event exists here; the persisted row and the refreshed FX-quality state
+        // below are the correct end-to-end evidence for the save roundtrip.
+        await page.Locator(".portfolio-manual-fx-form button").ClickAsync();
+
+        var manualRow = page.Locator(".portfolio-manual-fx-table tbody tr", new() { HasText = "XTS" });
+        await manualRow.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 20_000 });
+        var tableScrollBox = await page.Locator(".portfolio-manual-fx-panel .portfolio-table-scroll").BoundingBoxAsync();
+        // Reacquire the panel bounds after the table appears: the panel legitimately grows with
+        // its content, while the pre-save box only covered the empty state.
+        var panelBoxAfterSave = await manualPanel.BoundingBoxAsync();
+        AssertContainedInPanel(tableScrollBox, panelBoxAfterSave, "manual FX table viewport");
+
+        var infoNotice = page.Locator(".portfolio-fx-quality-notice.info");
+        await infoNotice.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 20_000 });
+        Assert.Contains("XTS", await page.Locator(".portfolio-fx-quality-table").TextContentAsync() ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    private static void AssertContainedInPanel(LocatorBoundingBoxResult? contentBox, LocatorBoundingBoxResult? panelBox, string contentName)
+    {
+        Assert.NotNull(panelBox);
+        Assert.NotNull(contentBox);
+        TestAssert.WithContext($"the {contentName} must not overflow the left edge of its panel", () => TestAssert.GreaterThanOrEqualTo(contentBox!.X, panelBox!.X - 0.5f));
+        TestAssert.WithContext($"the {contentName} must not overflow the right edge of its panel", () => TestAssert.LessThanOrEqualTo((contentBox.X + contentBox.Width), panelBox.X + panelBox.Width + 0.5f));
+        TestAssert.WithContext($"the {contentName} must not overflow the top edge of its panel", () => TestAssert.GreaterThanOrEqualTo(contentBox.Y, panelBox.Y - 0.5f));
+        TestAssert.WithContext($"the {contentName} must not overflow the bottom edge of its panel", () => TestAssert.LessThanOrEqualTo((contentBox.Y + contentBox.Height), panelBox.Y + panelBox.Height + 0.5f));
+    }
+
+    /// <summary>Seeds one current-day position in the intentionally unknown XTS currency.</summary>
+    /// <param name="userId">Owner user id of the seeded position.</param>
+    private async Task SeedUnknownCurrencyPositionAsync(Guid userId)
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite($"Data Source={_fixture.DatabasePath}")
+            .Options;
+        await using var db = new AppDbContext(options);
+
+        var security = new Security(userId, "Unknown FX Stock", $"XTS{Guid.NewGuid():N}"[..8].ToUpperInvariant(), null, null, "XTS", null);
+        db.Securities.Add(security);
+        db.Postings.Add(new Posting(Guid.NewGuid(), PostingKind.Security, null, null, null, security.Id,
+            DateTime.Today, -1000m, null, null, null, SecurityPostingSubType.Buy, 10m));
+        db.SecurityPrices.Add(new SecurityPrice(security.Id, DateTime.Today, 100m));
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>Seeds one security with yearly buys, dividends and December prices for the given year range.</summary>
     /// <param name="userId">Owner user id of the seeded security.</param>
     /// <param name="firstYear">First calendar year to seed postings for; years up to the previous year are included.</param>

@@ -478,12 +478,26 @@ public sealed class StatementDraftEntry : Entity
     }
 
     /// <summary>
+    /// Whether the contact assignment was made explicitly by the user and therefore must not be
+    /// overwritten or removed by automatic (re-)classification.
+    /// </summary>
+    public bool IsContactManual { get; private set; }
+
+    /// <summary>
     /// Marks the entry as accounted and assigns the contact id.
+    /// Provenance rule: an explicit <paramref name="manual"/> of <c>true</c> always marks the assignment manual;
+    /// a changed contact id adopts the passed value; an unchanged contact id with <c>false</c> keeps the previous provenance.
     /// </summary>
     /// <param name="contactId">Contact id that the entry was accounted to.</param>
-    public void MarkAccounted(Guid contactId)
+    /// <param name="manual"><c>true</c> when the contact was explicitly chosen by the user; otherwise <c>false</c>.</param>
+    public void MarkAccounted(Guid contactId, bool manual = false)
     {
+        var changed = ContactId != contactId;
         ContactId = contactId;
+        if (manual || changed)
+        {
+            IsContactManual = manual;
+        }
         Status = StatementDraftEntryStatus.Accounted;
         Touch();
     }
@@ -494,6 +508,7 @@ public sealed class StatementDraftEntry : Entity
     public void ClearContact()
     {
         ContactId = null;
+        IsContactManual = false;
         if (Status != StatementDraftEntryStatus.AlreadyBooked)
         {
             Status = IsAnnounced ? StatementDraftEntryStatus.Announced : StatementDraftEntryStatus.Open;
@@ -565,11 +580,18 @@ public sealed class StatementDraftEntry : Entity
 
     /// <summary>
     /// Assigns a contact id to the entry without marking it as accounted.
+    /// Uses the same provenance rule as <see cref="MarkAccounted(Guid, bool)"/>.
     /// </summary>
     /// <param name="contactId">Contact GUID to assign.</param>
-    public void AssignContactWithoutAccounting(Guid contactId)
+    /// <param name="manual"><c>true</c> when the contact was explicitly chosen by the user; otherwise <c>false</c>.</param>
+    public void AssignContactWithoutAccounting(Guid contactId, bool manual = false)
     {
+        var changed = ContactId != contactId;
         ContactId = contactId;
+        if (manual || changed)
+        {
+            IsContactManual = manual;
+        }
         // Keep existing status (stay Open/Announced) — do not mark accounted yet.
         Touch();
     }
@@ -639,15 +661,16 @@ public sealed class StatementDraftEntry : Entity
     /// <param name="SecurityTaxAmount">Optional tax amount for security transaction.</param>
     /// <param name="PostingType">Optional posting type; <c>null</c> in backups created before the posting type existed.</param>
     /// <param name="IsPostingTypeManual">Whether the posting type was set manually.</param>
+    /// <param name="IsContactManual">Whether the contact assignment was made explicitly by the user. <c>false</c> in backups created before the provenance flag existed.</param>
     /// <returns>The result.</returns>
-    public sealed record StatementDraftEntryBackupDto(Guid Id, Guid DraftId, DateTime CreatedUtc, DateTime? ModifiedUtc, DateTime BookingDate, DateTime? ValutaDate, decimal Amount, string Subject, string? RecipientName, string CurrencyCode, string? BookingDescription, bool IsAnnounced, bool IsCostNeutral, StatementDraftEntryStatus Status, Guid? ContactId, Guid? SavingsPlanId, bool ArchiveSavingsPlanOnBooking, Guid? SplitDraftId, Guid? SecurityId, SecurityTransactionType? SecurityTransactionType, decimal? SecurityQuantity, decimal? SecurityFeeAmount, decimal? SecurityTaxAmount, BankPostingType? PostingType = null, bool IsPostingTypeManual = false);
+    public sealed record StatementDraftEntryBackupDto(Guid Id, Guid DraftId, DateTime CreatedUtc, DateTime? ModifiedUtc, DateTime BookingDate, DateTime? ValutaDate, decimal Amount, string Subject, string? RecipientName, string CurrencyCode, string? BookingDescription, bool IsAnnounced, bool IsCostNeutral, StatementDraftEntryStatus Status, Guid? ContactId, Guid? SavingsPlanId, bool ArchiveSavingsPlanOnBooking, Guid? SplitDraftId, Guid? SecurityId, SecurityTransactionType? SecurityTransactionType, decimal? SecurityQuantity, decimal? SecurityFeeAmount, decimal? SecurityTaxAmount, BankPostingType? PostingType = null, bool IsPostingTypeManual = false, bool IsContactManual = false);
 
     /// <summary>
     /// Creates a backup DTO representing this draft entry.
     /// </summary>
     /// <returns>A <see cref="StatementDraftEntryBackupDto"/> with the serializable state.</returns>
     public StatementDraftEntryBackupDto ToBackupDto()
-        => new StatementDraftEntryBackupDto(Id, DraftId, CreatedUtc, ModifiedUtc, BookingDate, ValutaDate, Amount, Subject, RecipientName, CurrencyCode, BookingDescription, IsAnnounced, IsCostNeutral, Status, ContactId, SavingsPlanId, ArchiveSavingsPlanOnBooking, SplitDraftId, SecurityId, SecurityTransactionType, SecurityQuantity, SecurityFeeAmount, SecurityTaxAmount, PostingType, IsPostingTypeManual);
+        => new StatementDraftEntryBackupDto(Id, DraftId, CreatedUtc, ModifiedUtc, BookingDate, ValutaDate, Amount, Subject, RecipientName, CurrencyCode, BookingDescription, IsAnnounced, IsCostNeutral, Status, ContactId, SavingsPlanId, ArchiveSavingsPlanOnBooking, SplitDraftId, SecurityId, SecurityTransactionType, SecurityQuantity, SecurityFeeAmount, SecurityTaxAmount, PostingType, IsPostingTypeManual, IsContactManual);
 
     /// <summary>
     /// Assigns values from the provided backup DTO to this draft entry instance.
@@ -679,6 +702,7 @@ public sealed class StatementDraftEntry : Entity
         SecurityTaxAmount = dto.SecurityTaxAmount;
         PostingType = dto.PostingType ?? Postings.PostingTypeEvaluator.EvaluateByAmountSign(dto.Amount);
         IsPostingTypeManual = dto.IsPostingTypeManual;
+        IsContactManual = dto.IsContactManual;
         SetDates(dto.CreatedUtc, dto.ModifiedUtc);
     }
 }

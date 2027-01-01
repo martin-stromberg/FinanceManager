@@ -34,13 +34,19 @@ public sealed class SavingsPlanCategoryListViewModel : BaseListViewModel<Savings
     /// This implementation ignores paging and loads all categories.
     /// </summary>
     /// <param name="resetPaging">When true the paging state should be reset; ignored in this implementation.</param>
+    /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
     /// <returns>A task that completes when the page has been loaded.</returns>
     /// <exception cref="OperationCanceledException">May be thrown if the underlying API call is cancelled by a caller that passes a cancellation token (not used here).</exception>
-    protected override async Task LoadPageAsync(bool resetPaging)
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
         try
         {
             var list = await _api.SavingsPlanCategories_ListAsync();
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             Items.Clear();
             if (list != null)
             {
@@ -50,6 +56,11 @@ public sealed class SavingsPlanCategoryListViewModel : BaseListViewModel<Savings
         }
         catch (Exception ex)
         {
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             SetError(_api.LastErrorCode ?? null, _api.LastError ?? ex.Message);
             CanLoadMore = false;
         }

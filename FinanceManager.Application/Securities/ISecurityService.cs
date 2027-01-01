@@ -6,7 +6,9 @@ namespace FinanceManager.Application.Securities;
 public interface ISecurityService
 {
     /// <summary>
-    /// Lists securities for the specified owner, optionally filtering by active state.
+    /// Lists securities for the specified owner, optionally filtering by active state. The returned
+    /// <c>SecurityDto.OpenQuantity</c> uses the canonical reversal-resolved position semantics shared
+    /// with the analysis chain.
     /// </summary>
     /// <param name="ownerUserId">Identifier of the owner whose securities should be listed.</param>
     /// <param name="onlyActive">If <c>true</c>, returns only active securities; if <c>false</c>, returns only inactive securities; if <c>null</c>, returns all securities.</param>
@@ -15,7 +17,9 @@ public interface ISecurityService
     Task<IReadOnlyList<SecurityDto>> ListAsync(Guid ownerUserId, bool onlyActive, CancellationToken ct);
 
     /// <summary>
-    /// Gets a security by its identifier for the specified owner.
+    /// Gets a security by its identifier for the specified owner. The returned
+    /// <c>SecurityDto.OpenQuantity</c> uses the canonical reversal-resolved position semantics shared
+    /// with the analysis chain.
     /// </summary>
     /// <param name="id">Identifier of the security to retrieve.</param>
     /// <param name="ownerUserId">Identifier of the owner requesting the security.</param>
@@ -61,13 +65,15 @@ public interface ISecurityService
     Task<SecurityDto?> UpdateAsync(Guid id, Guid ownerUserId, string name, string identifier, string? description, string? alphaVantageCode, string currencyCode, Guid? categoryId, CancellationToken ct, string? region = null, string? sector = null);
 
     /// <summary>
-    /// Archives (marks as inactive) the specified security.
+    /// Archives (marks as inactive) the specified security. Archiving is blocked for every non-zero
+    /// canonical position quantity, including negative booking inconsistencies.
     /// </summary>
     /// <param name="id">Identifier of the security to archive.</param>
     /// <param name="ownerUserId">Identifier of the owner performing the archive action.</param>
     /// <param name="ct">Cancellation token to cancel the operation.</param>
     /// <returns><c>true</c> when the security was archived; otherwise <c>false</c> (for example, when not found).</returns>
     /// <exception cref="ArgumentException">Thrown when <paramref name="id"/> is <see cref="Guid.Empty"/>.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the canonical position quantity is not zero.</exception>
     Task<bool> ArchiveAsync(Guid id, Guid ownerUserId, CancellationToken ct);
 
     /// <summary>

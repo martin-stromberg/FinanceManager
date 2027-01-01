@@ -1,5 +1,8 @@
-﻿using FinanceManager.Application.Backups;
+﻿using FinanceManager.Application;
+using FinanceManager.Application.Accounts;
+using FinanceManager.Application.Backups;
 using FinanceManager.Application.Statements;
+using FinanceManager.Domain.Accounts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -320,14 +323,25 @@ public sealed class BackupService : IBackupService
             return BackupApplyResult.InvalidBackup(ex.Message);
         }
 
-        // Resolve services scoped to this operation
+        // Resolve services scoped to this operation. The baseline service and the process-wide
+        // maintenance gate are mandatory on the productive path: without them the restore must fail
+        // before changing any data because balances and aggregates could otherwise be overwritten
+        // without durable evidence or without serialization against the reconciliation run.
         using var scope = _services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var draftSvc = scope.ServiceProvider.GetRequiredService<IStatementDraftService>();
         var aggSvc = scope.ServiceProvider.GetRequiredService<FinanceManager.Application.Aggregates.IPostingAggregateService>();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<SetupImportService>>();
+        var reconciliationBaseline = scope.ServiceProvider.GetRequiredService<IAccountReconciliationBaselineService>();
+        var maintenanceGate = scope.ServiceProvider.GetRequiredService<IUserMaintenanceGate>();
         var reportCache = scope.ServiceProvider.GetService<FinanceManager.Application.Budget.IReportCacheService>();
-        var importerLegacy = new SetupImportService(db, draftSvc, aggSvc, logger);
+        var importerLegacy = new SetupImportService(
+            db,
+            draftSvc,
+            aggSvc,
+            logger,
+            reconciliationBaselineService: reconciliationBaseline,
+            maintenanceGate: maintenanceGate);
 
         // propagate nested progress: main step 1 = reading, step 2 = importing (with subprogress)
         importerLegacy.ProgressChanged += (sender, e) =>
@@ -336,31 +350,83 @@ public sealed class BackupService : IBackupService
         };
         try
         {
-            await importerLegacy.ImportAsync(userId, validation.Stream, replaceExisting: true, ct);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogError(ex, "BackupRestoreAudit Operation={Operation} Result={Result} Reason={Reason} UserId={UserId} BackupId={BackupId} FileName={FileName}", "Restore", "Failed", "ImportFailed", userId, id, rec.FileName);
-            return BackupApplyResult.ImportFailed(ex.Message);
-        }
+            try
+            {
+                await importerLegacy.ImportAsync(userId, validation.Stream, replaceExisting: true, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "BackupRestoreAudit Operation={Operation} Result={Result} Reason={Reason} UserId={UserId} BackupId={BackupId} FileName={FileName}", "Restore", "Failed", "ImportFailed", userId, id, rec.FileName);
+                // The capture-incomplete abort carries a machine-readable stage so the API boundary
+                // can answer with the state-truthful localized user message instead of the technical
+                // diagnostic text: before the first mutation nothing was changed, after the import
+                // the backup data is applied and only the final rebuild is outstanding.
+                var errorCode = ex is FinanceManager.Application.Accounts.AccountBaselineCaptureIncompleteException captureEx
+                    ? captureEx.RestoreErrorCode
+                    : null;
+                return BackupApplyResult.ImportFailed(ex.Message, errorCode);
+            }
 
-        if (reportCache != null)
-        {
-            await reportCache.MarkAllReportCacheEntriesForUpdateAsync(userId, ct);
-            reportCache.EnqueueBudgetReportCacheRefresh(userId);
+            if (reportCache != null)
+            {
+                await reportCache.MarkAllReportCacheEntriesForUpdateAsync(userId, ct);
+                reportCache.EnqueueBudgetReportCacheRefresh(userId);
+            }
+            _logger.LogInformation(
+                "BackupRestoreAudit Operation={Operation} Result={Result} UserId={UserId} BackupId={BackupId} FileName={FileName} EntryName={EntryName} CompressedBytes={CompressedBytes} UncompressedBytes={UncompressedBytes} Version={Version}",
+                "Restore",
+                "Succeeded",
+                userId,
+                id,
+                rec.FileName,
+                validation.EntryName,
+                validation.CompressedBytes,
+                validation.UncompressedBytes,
+                validation.Version);
+            return BackupApplyResult.Succeeded();
         }
-        _logger.LogInformation(
-            "BackupRestoreAudit Operation={Operation} Result={Result} UserId={UserId} BackupId={BackupId} FileName={FileName} EntryName={EntryName} CompressedBytes={CompressedBytes} UncompressedBytes={UncompressedBytes} Version={Version}",
-            "Restore",
-            "Succeeded",
-            userId,
-            id,
-            rec.FileName,
-            validation.EntryName,
-            validation.CompressedBytes,
-            validation.UncompressedBytes,
-            validation.Version);
-        return BackupApplyResult.Succeeded();
+        finally
+        {
+            // A restore can leave an open reconciliation run behind in every outcome (success,
+            // import failure and cancellation). Re-enqueue it in the in-memory queue after each
+            // end; completed runs intentionally do not produce a task. This must also run when
+            // the restore token is already cancelled, therefore no request cancellation is used.
+            await ReenqueueOpenReconciliationAsync(userId, scope.ServiceProvider);
+        }
+    }
+
+    /// <summary>
+    /// Re-enqueues an unfinished reconciliation run after a restore attempt. Uses no request
+    /// cancellation token because the continuation is required especially after cancellation.
+    /// Queue or database failures are logged and never mask the restore result.
+    /// </summary>
+    /// <param name="userId">Owner user identifier.</param>
+    /// <param name="services">Scope services used to resolve the background task manager.</param>
+    private async Task ReenqueueOpenReconciliationAsync(Guid userId, IServiceProvider services)
+    {
+        try
+        {
+            var hasOpenRun = await _db.AccountReconciliationRuns.AsNoTracking()
+                .AnyAsync(r => r.OwnerUserId == userId && r.Status != AccountReconciliationStatus.Completed, CancellationToken.None);
+            if (!hasOpenRun)
+            {
+                return;
+            }
+
+            var taskManager = services.GetService<IBackgroundTaskManager>();
+            if (taskManager == null)
+            {
+                _logger.LogWarning("Open account reconciliation of user {UserId} could not be re-enqueued after restore: BackgroundTaskManager unavailable", userId);
+                return;
+            }
+
+            var info = taskManager.Enqueue(BackgroundTaskType.AccountReconciliation, userId, null, allowDuplicate: false);
+            _logger.LogInformation("Re-enqueued AccountReconciliation task {TaskId} for user {UserId} after restore", info.Id, userId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to re-enqueue open account reconciliation for user {UserId} after restore", userId);
+        }
     }
 
     private async Task<BackupValidationResult> ValidateAndReadBackupAsync(string filePath, BackupValidationPurpose purpose, CancellationToken ct)
@@ -794,6 +860,35 @@ public sealed class BackupService : IBackupService
             .ToListAsync(ct);
         var currencyExchangeRates = currencyExchangeRateEntities.Select(r => r.ToBackupDto()).ToList();
 
+        // Manual currency exchange rates are subjective user-owned fallback data and therefore
+        // separate from the global reference pool above. The section is optional so older backups stay readable.
+        var manualCurrencyExchangeRateEntities = await _db.ManualCurrencyExchangeRates.AsNoTracking()
+            .Where(r => r.OwnerUserId == userId)
+            .ToListAsync(ct);
+        var manualCurrencyExchangeRates = manualCurrencyExchangeRateEntities.Select(r => r.ToBackupDto()).ToList();
+
+        // Account reconciliation protocol: user-owned evidence of the one-time correction.
+        // The sections are optional in the backup schema so backups predating this feature stay readable.
+        var reconciliationRunEntities = await _db.AccountReconciliationRuns.AsNoTracking()
+            .Where(r => r.OwnerUserId == userId)
+            .ToListAsync(ct);
+        var accountReconciliationRuns = reconciliationRunEntities.Select(r => r.ToBackupDto()).ToList();
+
+        var reconciliationEntryEntities = await _db.AccountReconciliationEntries.AsNoTracking()
+            .Where(e => e.OwnerUserId == userId)
+            .ToListAsync(ct);
+        var accountReconciliationEntries = reconciliationEntryEntities.Select(e => e.ToBackupDto()).ToList();
+
+        var reconciliationAggregateEntities = await _db.AccountReconciliationAggregateEntries.AsNoTracking()
+            .Where(e => e.OwnerUserId == userId)
+            .ToListAsync(ct);
+        var accountReconciliationAggregateEntries = reconciliationAggregateEntities.Select(e => e.ToBackupDto()).ToList();
+
+        // The bootstrap marker is installation-wide operational state. It is exported for
+        // operational completeness, but deliberately never imported by a user backup (see importer).
+        var accountReconciliationBootstrap = (await _db.AccountReconciliationBootstraps.AsNoTracking()
+            .SingleOrDefaultAsync(b => b.Id == AccountReconciliationBootstrap.SingletonId, ct))?.ToBackupDto();
+
         return new
         {
             Accounts = accounts,
@@ -845,7 +940,16 @@ public sealed class BackupService : IBackupService
             ReportSuppressedExpectations = suppressedExpectations,
             // Optional payload section (global reference data, not user-owned): backups
             // created before the FX feature simply omit it - the restore treats it as empty.
-            CurrencyExchangeRates = currencyExchangeRates
+            CurrencyExchangeRates = currencyExchangeRates,
+            // Optional payload section (user-owned manual fallback rates): backups created before
+            // the manual FX-rate feature simply omit it - the restore treats it as empty.
+            ManualCurrencyExchangeRates = manualCurrencyExchangeRates,
+            // Optional reconciliation sections: backups created before the reconciliation
+            // feature omit them - the restore then keeps the existing protocol untouched.
+            AccountReconciliationRuns = accountReconciliationRuns,
+            AccountReconciliationEntries = accountReconciliationEntries,
+            AccountReconciliationAggregateEntries = accountReconciliationAggregateEntries,
+            AccountReconciliationBootstrap = accountReconciliationBootstrap
         };
     }
 

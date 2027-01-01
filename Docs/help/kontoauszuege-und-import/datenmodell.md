@@ -25,12 +25,15 @@
 | `Amount` | `decimal` | Betrag |
 | `Subject` | `string` | Verwendungszweck |
 | `ContactId` | `Guid?` | Zugeordneter Kontakt |
+| `IsContactManual` | `bool` | Provenienz der Kontaktzuordnung: `true` bei expliziter Benutzer-/Auftragszuordnung, die bei erneuter Klassifizierung geschützt ist; `false` für automatische Zuordnungen und Altdaten ohne Provenienzangabe |
 | `SavingsPlanId` | `Guid?` | Zugeordneter Sparplan |
 | `SecurityId` | `Guid?` | Zugeordnetes Wertpapier |
 | `SplitDraftId` | `Guid?` | Verweis auf den Split-Entwurf (Kind-Entwurf, z. B. Kreditkartenabrechnung), der indirekt über diese Eltern-Zeile gebucht wird — die Verknüpfung liegt auf der Zeile, nicht auf dem Entwurf |
 | `PostingType` | `BankPostingType` | Ermittelte/gesetzte Postenart (`Inflow`, `Outflow`, `Interest`, `Tax`); `Unspecified` vor der ersten Klassifizierung |
 | `IsPostingTypeManual` | `bool` | `true`, wenn die Postenart manuell gesetzt wurde — schützt vor Überschreiben durch Klassifizierung |
 | `Status` | `StatementDraftEntryStatus` | Bearbeitungsstatus |
+
+Die Spalte `IsContactManual` wird durch die EF-Migration `AddStatementDraftEntryContactManual` mit Default `false` eingeführt. `StatementDraftEntryBackupDto` exportiert und importiert das Feld; beim Einlesen alter Backups ohne diese Angabe greift der DTO-Default `false`. Kontaktkandidaten einer Mehrdeutigkeit sind dagegen bewusst nicht persistent und erscheinen nicht als Tabelle oder Kindentität — sie werden bei Bedarf aktuell neu berechnet.
 
 ## Beziehungen
 

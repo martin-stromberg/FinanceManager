@@ -25,7 +25,7 @@ namespace FinanceManager.Web.Services
         /// <param name="scopeFactory">Factory used to create an <see cref="IServiceScope"/> for resolving scoped services during execution.</param>
         /// <param name="logger">Logger for reporting warnings and errors.</param>
         /// <param name="localizer">Localizer used to produce localized progress messages.</param>
-        public ClassificationTaskExecutor(IServiceScopeFactory scopeFactory, ILogger<ClassificationTaskExecutor> logger, IStringLocalizer<Pages> localizer)
+        public ClassificationTaskExecutor(IServiceScopeFactory scopeFactory, ILogger<ClassificationTaskExecutor> logger, IStringLocalizer<ClassificationTaskExecutor> localizer)
         {
             _scopeFactory = scopeFactory;
             _logger = logger;

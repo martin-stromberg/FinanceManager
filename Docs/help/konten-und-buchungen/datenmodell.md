@@ -45,6 +45,7 @@ Kontierungsregel eines Bankkontos: ordnet einer Buchung eine Postenart zu, wenn 
 | Eigenschaft | Typ | Beschreibung |
 |-------------|-----|--------------|
 | `Id` | `Guid` | Buchungs-ID |
+| `GroupId` | `Guid` | Fachliche Buchungsgruppe; `Guid.Empty` kennzeichnet einen ungroupierten Einzelposten |
 | `Kind` | `PostingKind` | Art der Buchung |
 | `AccountId` | `Guid?` | Zugeordnetes Konto |
 | `ContactId` | `Guid?` | Zugeordneter Kontakt |
@@ -54,7 +55,10 @@ Kontierungsregel eines Bankkontos: ordnet einer Buchung eine Postenart zu, wenn 
 | `ValutaDate` | `DateTime` | Valutadatum |
 | `Amount` | `decimal` | Betrag |
 | `PostingType` | `BankPostingType` | Postenart des Bankpostens (`Inflow`, `Outflow`, `Interest`, `Tax`); `Unspecified` bei Nicht-Bankpostings |
+| `ReversedByPostingId` | `Guid?` | Referenz auf die Gegenbuchung, wenn dieser Originalposten storniert wurde |
 | `ReversalForPostingId` | `Guid?` | Referenz auf Original bei Storno |
+| `ReversedByUserId` | `Guid?` | Benutzer, der die Stornierung des Originalpostens ausgelöst hat |
+| `ReversedAtUtc` | `DateTime?` | UTC-Zeitpunkt der Stornierung des Originalpostens |
 
 Invariante: Mindestens eine der vier Zielreferenzen `AccountId`, `ContactId`, `SavingsPlanId` oder `SecurityId` muss gesetzt sein. Der `Posting`-Konstruktor wirft bei vier `null`-Referenzen eine `ArgumentException`, und der Datenbank-Check-Constraint `CK_Postings_HasReference` lehnt `INSERT`/`UPDATE` mit vier `NULL`-Referenzspalten ab. Der Besitzerbezug ergibt sich indirekt über die referenzierten Aggregate (alle mit `OwnerUserId`); ein `Posting` trägt selbst kein `OwnerUserId`.
 
@@ -65,6 +69,8 @@ Invariante: Mindestens eine der vier Zielreferenzen `AccountId`, `ContactId`, `S
 - Ein `Account` kann mehrere `AccountPostingRule`-Einträge besitzen (kaskadierendes Löschen mit dem Konto).
 - Ein `Account` kann über `SavingsPlanAccountLink` mit mehreren Sparplänen verknüpft sein (n:m; ein Sparplan kann umgekehrt mehrere Konten bedienen lassen).
 - Eine `Posting`-Zeile kann optional auf Kontakt, Sparplan oder Wertpapier verweisen.
+- Alle `Posting`-Zeilen mit derselben nicht-leeren `GroupId` bilden eine fachliche Buchungsgruppe, die bei einer Stornierung vollständig gemeinsam umgekehrt wird.
+- `ReversedByPostingId` verweist vom Original auf seine Gegenbuchung; `ReversalForPostingId` verweist umgekehrt von der Gegenbuchung auf das Original.
 
 ## Diagramm
 
@@ -78,4 +84,5 @@ erDiagram
     CONTACT ||--o{ POSTING : "optional"
     SAVINGS_PLAN ||--o{ POSTING : "optional"
     SECURITY ||--o{ POSTING : "optional"
+    POSTING ||--o| POSTING : "storniert"
 ```

@@ -64,8 +64,9 @@ public sealed class McpAccessListViewModel : BaseListViewModel<McpAccessListItem
     /// Loads a page of MCP accesses from the API. Search text is forwarded to the server.
     /// </summary>
     /// <param name="resetPaging">When <c>true</c> the paging offset is reset; otherwise the next page is appended.</param>
+    /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
     /// <returns>A task that completes when loading has finished.</returns>
-    protected override async Task LoadPageAsync(bool resetPaging)
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
         IsMcpDisabled = false;
         try
@@ -73,6 +74,11 @@ public sealed class McpAccessListViewModel : BaseListViewModel<McpAccessListItem
             try
             {
                 var status = await ApiClient.Mcp_GetStatusAsync(CancellationToken.None);
+                if (!IsCurrentLoadGeneration(loadGeneration))
+                {
+                    return;
+                }
+
                 IsMcpDisabled = !status.Enabled;
             }
             catch { /* status is best-effort; the list load reports real failures */ }
@@ -88,12 +94,22 @@ public sealed class McpAccessListViewModel : BaseListViewModel<McpAccessListItem
                 skip,
                 100,
                 CancellationToken.None);
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             Items.AddRange(list.Select(d => new McpAccessListItem(
                 d.Id, d.Name, d.Level, d.Status, d.IsExpired, d.ExpiresUtc, d.LastUsedUtc)));
             CanLoadMore = list.Count >= 100;
         }
         catch (Exception ex)
         {
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             CanLoadMore = false;
             if (string.Equals(ApiClient.LastErrorCode, "Err_Mcp_Disabled", StringComparison.Ordinal))
             {

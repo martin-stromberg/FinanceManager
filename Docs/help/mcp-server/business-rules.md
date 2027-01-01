@@ -80,6 +80,39 @@
 
 **Umsetzung:** `McpToolSecurityClass`, `IMcpApprovalGate`, `McpApprovalMode`, `AiActionRequest.ParameterSnapshot`.
 
+## Storno-Werkzeuge prüfen zweiphasig und klassifizieren stabil
+
+**Beschreibung:** `fm_posting_reverse` ist eine finale Gruppenoperation und darf deshalb nicht allein auf die zum Genehmigungszeitpunkt geprüfte Lage vertrauen. Das Werkzeug prüft die Stornierbarkeit sowohl beim Einreihen der Anforderung als auch erneut bei der genehmigten Ausführung; beide Phasen verwenden denselben `IPostingReversalService` wie die REST-API und die Oberfläche.
+
+**Bedingungen:**
+- Erforderlicher Scope: `(Buchungen, Löschung)`; `fm_posting_reversal_check` erfordert `(Buchungen, Lesen)`.
+- Die Buchungsgruppe muss fachlich stornierbar sein, einen eindeutig auflösbaren Besitzer haben und eine Bankbuchung mit Konto als Grundlage des Reversal-Entwurfs enthalten.
+
+**Verhalten:**
+- Kontolose Wertpapier-, Kontakt- und Sparplanposten sind zulässige Ziele, weil die Besitzer- und Bankbuchungsprüfung gruppenbasiert erfolgt.
+- Die Validierungsklassifikation von `fm_posting_reverse` basiert auf den maschinenlesbaren `ErrorKinds` des `ReversalValidationDto`, nicht auf dem frei umformulierbaren Fehlertext: `NotFound`/`NotAuthorized` sowie die fail-closed-Fälle `OwnerNotResolvable`/`InconsistentOwners` (nicht verifizierbare Eigentümerschaft) werden als `Err_TargetGone` ohne Existenzoffenbarung und ohne interne Detailtexte behandelt, `AlreadyReversed` als `Err_AlreadyReversed`, übrige fachliche Ablehnungen als `Err_ValidationFailed`.
+- Ändert sich die Lage zwischen Genehmigung und Ausführung, wird die erneute Prüfung wirksam. Wird die Ausführung durch eine `PostingReversalTargetNotVerifiableException` (Existenz oder Besitz sind bei der Ausführung nicht mehr verifizierbar) oder eine bei der Ausführung erkannte `PostingAlreadyReversedException` verhindert, werden zuvor gestufte Audit-Daten verworfen; der Fehler wird als `Err_TargetGone` beziehungsweise `Err_AlreadyReversed` klassifiziert statt als unklassifizierte Ausführungsstörung.
+- Ein vorübergehender Datenbank-Schreibkonflikt ist von diesen Endlagen getrennt: Nach dem vollständigen Rollback werden gestufte Audit-Daten verworfen und die Ausführung als `Err_ConcurrencyConflict` mit expliziter Wiederholbarkeit klassifiziert. Der Agent darf denselben fachlichen Auftrag später erneut ausführen beziehungsweise einreichen, ohne einen Teilstorno anzunehmen.
+- `fm_posting_reversal_check` bleibt ein reiner Lesewerkzeugvertrag: Er gibt `found`, `canReverse`, menschenlesbare `errors` und die sichtbaren Gruppenmitglieder zurück; fehlende und fremde Postings werden bewusst gemeinsam als `found: false` normalisiert. Die zusätzlichen `ErrorKinds` des internen DTO werden in dieser Werkzeugantwort derzeit nicht ausgegeben.
+
+**Umsetzung:** `FmPostingReverseHandler.ValidateRequestAsync`/`InvokeAsync`, `FmPostingReverseHandler.ThrowClassified`, `FmPostingReversalCheckHandler.InvokeAsync` und `PostingReversalService`; fachliche Details siehe [Konten und Buchungen — Business Rules](../konten-und-buchungen/business-rules.md).
+
+## Wiederholbare Ausführungsfehler sind additiv gekennzeichnet
+
+**Beschreibung:** Definierte Werkzeugfehler in der Genehmigungswarteschlange müssen ihre Wiederholbarkeit eindeutig von fachlichen Endlagen unterscheiden, ohne das bestehende Fehlerobjekt für alle Clients umzubrechen.
+
+**Bedingungen:**
+- Die Ausführung eines `AiActionRequest` endet mit einer `McpToolException`.
+- Die Fehlermeldung ist für den Client freigegeben und enthält keine internen Details.
+
+**Verhalten:**
+- Das Fehlerobjekt in `fm_task_status` liegt unter `untrusted_data.error` und enthält mindestens `code` und `message`.
+- Nur wenn das Werkzeug den Fehler ausdrücklich als vorübergehend deklariert, enthält es zusätzlich `retryable: true`. Für nicht wiederholbare Fehler wird kein `retryable`-Feld ausgegeben; das Fehlen des Feldes ist daher als nicht wiederholbar beziehungsweise nicht zugesichert wiederholbar zu lesen.
+- `Err_ConcurrencyConflict` ist die stabile Kennzeichnung eines vollständig zurückgerollten Schreibkonflikts. Er entsteht derzeit insbesondere bei konkurrierender Auszugsbuchung, Stornierung und Istmeldung eines Sparplans. `Err_AlreadyReversed`, `Err_ValidationFailed` und `Err_Mcp_InvalidState` bleiben davon getrennte fachliche Endlagen.
+- Direkte fachliche Werkzeugfehler (`isError: true` ohne Genehmigungswarteschlange) tragen den stabilen Code und die Meldung, aber derzeit kein zusätzliches strukturiertes `retryable`-Feld; das additive Flag ist ein Detail des Warteschlangen-Ausführungsergebnisses.
+
+**Umsetzung:** `AiActionExecutionEngine.FailAsync` und `FmTaskStatusTool`; die fachliche Klassifizierung liegt in den jeweiligen Werkzeug-Handlern.
+
 ## Token-Sicherheit
 
 **Beschreibung:** Das Zugriffstoken ist ein Personal Access Token mit striktem Lebenszyklus; der Klartext wird nie persistiert.
@@ -153,6 +186,41 @@
 
 **Umsetzung:** `McpAuditRetentionService`/`McpAuditRetentionExecutor`, `McpOptions.Retention`.
 
+## Kontaktvorschläge folgen der Pipeline-Eindeutigkeit
+
+**Beschreibung:** MCP darf bei mehrdeutiger Kontakterkennung keine automatische Einzelzuordnung suggerieren, die die Oberflächenpipeline selbst nicht vornehmen würde. Analyse- und Kontaktauflösungswerkzeuge verwenden deshalb denselben zentralen `ContactMatcher` wie die Klassifikation.
+
+**Bedingungen:**
+- `fm_statement_draft_analyze` bewertet `RecipientName` im Modus `Recipient` und `Subject` im Modus `PaymentSubject`; die historische Pipeline-Asymmetrie (Umlautumschreibung nur im Recipient-Suchtext) ist dabei verbindlich.
+- Der resolution mode von `fm_contacts_suggest` bewertet den übergebenen `referenceText` im `Recipient`-Modus.
+- Eintrag und Kontakte müssen den üblichen Besitz-, Scope- und Record-Filter-Prüfungen genügen; die Werkzeuge bleiben read-only.
+
+**Verhalten:**
+- Genau ein distinkter Kandidat erzeugt weiterhin einen hochkonfidenten Vorschlag (`fm_statement_draft_analyze`: `kind = "contact"`; `fm_contacts_suggest`: `kind = "resolve_contact"`).
+- Mehrere distinkte Kandidaten erzeugen je Kandidat einen Vorschlag mit `confidence = "low"` und `ambiguous = true`; `fm_statement_draft_analyze` kennzeichnet die Grundlage als `ambiguousRecipient` oder `ambiguousPaymentIntermediarySubject`.
+- Im Mehrdeutigkeitsfall werden kein hochkonfidenter Einzelvorschlag, kein `add_alias`-Vorschlag und kein `new_contact`-/Known-Contact-Vorschlag ausgegeben. Hintergrund: Auch die Pipeline unterdrückt dann das Known-Contact-Auto-Create, damit die erforderliche manuelle Eindeutigkeitsentscheidung nicht über einen MCP-Vorschlag umgangen wird.
+- Sagt die Mehrdeutigkeitsprognose das Entfernen einer vorhandenen nicht manuellen Kontaktzuordnung voraus, wird der effektive Kontakt in der Analyse als leer behandelt; die Daten selbst bleiben unverändert.
+- Manuell geschützte Kontakte (`IsContactManual && ContactId != null`) sind maßgeblich. Der Analyzer überspringt für sie die automatische Kontaktprognose, genau wie die Pipeline die automatische Suche auslässt.
+
+**Umsetzung:** `FmStatementDraftAnalyzeTool` und `FmContactsSuggestTool` über `ContactMatcher.ResolveAssignment`/`FindCandidates`; `McpSuggestionMatching` enthält keine Kontaktmatching-Replik mehr. Die fachlichen Matching-Regeln stehen in [Kontoauszüge und Import — Business Rules](../kontoauszuege-und-import/business-rules.md).
+
+## MCP-gefüllte Kontakte sind reklassifikationsfest
+
+**Beschreibung:** Eine Kontaktlücke, die ein Agent über `fm_statement_draft_complete` bewusst füllt, ist ein expliziter Schreibauftrag und keine Pipeline-Automatik. Sie erhält daher dieselbe manuelle Provenienz wie eine Benutzerauswahl in der Oberfläche.
+
+**Bedingungen:**
+- Der Aufruf besitzt die erforderlichen Schreibrechte und passiert die Vorabvalidierung des Werkzeugs.
+- Das Entry-Item enthält eine `contactId` für eine bislang leere Kontaktzuordnung.
+
+**Verhalten:**
+- Das Werkzeug schreibt über `IStatementDraftService.SaveEntryAllAsync`; die dortige Regel markiert die gefüllte nicht-leere Kontakt-Id als `IsContactManual = true`.
+- Ein unverändert mitgesendeter effektiver Kontakt behält seine bisherige Provenienz, weil der atomare Speicherpfad kein bewusstes erneutes Bestätigen derselben Id erkennen kann.
+- Ein bereits belegter abweichender Kontakt ist für das Completion-Werkzeug keine Lücke: Der Wert wird nicht überschrieben, sondern als `skipped` mit `reason = "alreadySet"` ausgewiesen.
+- Spätere Reklassifikationen überschreiben oder entfernen den so geschützten Kontakt nicht; die Zeile wird mit ihm erneut kontiert.
+- Die Regel gilt nur für die Zuordnung selbst. Bereits gebuchte oder vorgemerkte Entries folgen weiterhin ihren eigenen Pipeline-Sperrregeln.
+
+**Umsetzung:** `FmStatementDraftCompleteTool.ApplyEntryPlanAsync` → `StatementDraftService.SaveEntryAllAsync` → `StatementDraftEntry.MarkAccounted(contactId, manual)`; Details siehe [Kontoauszüge und Import — Business Rules](../kontoauszuege-und-import/business-rules.md).
+
 ## Kreditkarten-Abrechnungen buchen nur indirekt
 
 **Beschreibung:** Konten vom Typ `CreditCard` kennzeichnen Kreditkarten-Abrechnungen; deren Auszugsentwürfe dürfen nie eigenständig gebucht oder committet werden — nur indirekt als Split einer Eltern-Auszugszeile (Giro-Abbuchung).
@@ -219,9 +287,25 @@
 - Fehler protokolliert → `hasPriceError: true`, `priceErrorSinceUtc` = Zeitstempel, `untrusted_data.priceErrorMessage` = Text; `hasPriceError` wird erst mit einem erfolgreichen Abruf zurückgesetzt, der letzte gespeicherte Kurs bleibt nutzbar.
 - Kein Fehler → alle drei Felder `false`/`null` (Explizit-`null`, kein Weglassen).
 - Ein leeres `prices`-Array ist kein Fehlersignal: mögliche Ursachen sind fehlender `alphaVantageCode`, Provider ohne Daten oder kein gespeicherter Kurs im Zeitraum.
-- Ein negatives `openQuantity` bedeutet Buchungsinkonsistenz (verkauft > gekauft), kein Short-Exposure.
+- `openQuantity` nutzt die kanonische stornoaufgelöste Positionsmenge: Vollständige Storno-Paare sind eliminiert, unvollständige oder widersprüchliche Reste bleiben wirksam, Käufe zählen mit gespeichertem Vorzeichen und Verkäufe betragsmäßig als Abgang. Negative Werte werden nicht geklemmt und bedeuten eine Buchungsinkonsistenz (verkauft > gekauft bzw. wirksame negative Storno-Reste), kein Short-Exposure; eine Phantomposition wird als `0` ausgewiesen.
 
 **Umsetzung:** `SecurityDto`-Felder `PriceErrorMessage`/`PriceErrorSinceUtc`, Mapping in `SecurityService.MapToDtoAsync`, Projektion in `FmSecuritiesAnalysisHandler` (Listen- und Einzelpfad teilen dieselbe Objektprojektion), Semantik im `FmSecuritiesAnalysisDescriptor.Description` dokumentiert.
+
+## Wertpapier-openQuantity nutzt die stornoaufgelöste Positionsbasis
+
+**Beschreibung:** `fm_securities_analysis` übernimmt `openQuantity` unverändert aus `SecurityDto` und damit aus demselben effektiven Transaktionspfad wie Wertpapier-API und Analyseberichte.
+
+**Bedingungen:**
+- Vollständige, isolierte und bidirektional verknüpfte Storno-Paare sind vor der Mengenberechnung eliminiert — auch anomale Paare.
+- Unvollständige, einseitige, mehrfach verknüpfte oder unverknüpfte negative Storno-Reste bleiben wirksam; es gibt kein Matching, Trimmen oder Ausschließen.
+- Käufe zählen mit gespeichertem Mengenvorzeichen, Verkäufe betragsmäßig als Abgang.
+
+**Verhalten:**
+- Negative Positionsmengen bleiben als Buchungsinkonsistenz sichtbar und werden nicht auf `0` geklemmt.
+- Bei einer Phantomposition (positive offene FIFO-Lots, aber null oder negative Nettomenge) wird `openQuantity` als `0` ausgewiesen.
+- Statistik, Marktwert und `valueEur` verwenden denselben Wert ohne eigene Neuberechnung.
+
+**Umsetzung:** `SecurityService` mit `IEffectiveSecurityTransactionService` und `SecurityValuationHelper.PositionQuantity`; Projektion in `FmSecuritiesAnalysisHandler`.
 
 ## Wertpapier-Statistik aggregiert serverseitig über die sichtbare Menge
 
@@ -247,7 +331,7 @@
 
 **Bedingungen:**
 - Bewertungsbasis bleibt `openQuantity` × letzter **gespeicherter** Schlusskurs; der Wechselkurs gilt zum Kursdatum (`latestPrice.date`), nicht zum Abrufzeitpunkt — der Wert ist ein Stichtagswert, kein Live-Marktwert.
-- Der Kurs wird aus dem globalen `CurrencyExchangeRates`-Referenzpool (kein `OwnerUserId` — dokumentierte Ausnahme, Kurse sind für alle Benutzer identisch) bedient: neuster gespeicherter Kurs ≤ Kursdatum gewinnt; fehlt ein passender, fragt `FxRateService` den Frankfurter-Provider (EZB-Referenzkurse, „Fremdwährung je 1 EUR", konfigurierbar über `Fx:*`, `Enabled: false` = kein Provider-Verkehr) einmalig an und persistiert die Antwort; bei Provider-Ausfall greift der früheste gespeicherte Kurs der Währung als Fallback, sonst `null` — der Dienst wirft nie.
+- Der Kurs wird aus dem globalen `CurrencyExchangeRates`-Referenzpool (kein `OwnerUserId` — dokumentierte Ausnahme, Kurse sind für alle Benutzer identisch) bedient: neuster gespeicherter Kurs ≤ Kursdatum gewinnt; fehlt ein passender, fragt `FxRateService` den Frankfurter-Provider (EZB-Referenzkurse, „Fremdwährung je 1 EUR", konfigurierbar über `Fx:*`, `Enabled: false` = kein Provider-Verkehr; `Fx:BaseUrl` benennt die Server-Wurzel (Default `https://api.frankfurter.dev`) — das API-Versionsegment `/v1` ergänzt der Provider selbst, ein versehentlich konfiguriertes abschließendes `/v1` wird normalisiert) einmalig an und persistiert die Antwort; bei Provider-Ausfall greift der früheste gespeicherte Kurs der Währung als Fallback, sonst `null` — der Dienst wirft nie.
 - Kurskonvention „Fremdwährung je 1 EUR": `valueEur = openQuantity × close / ratePerEur` (Division); EUR-Positionen rechnen 1:1 ohne `fxRate`-Objekt (`fxRate: null` — keine Umrechnung).
 
 **Verhalten:**

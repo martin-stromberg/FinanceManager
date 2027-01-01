@@ -63,6 +63,10 @@ public sealed class FmContactsSuggestHandler : IMcpToolHandler
     private readonly McpRecordScopeFilter _recordFilter;
 
     /// <summary>Creates the handler.</summary>
+    /// <param name="contacts">The contact service used to read contacts and aliases.</param>
+    /// <param name="categories">The category service used in maintenance mode.</param>
+    /// <param name="knownContacts">The known-contact catalog used for fallback proposals.</param>
+    /// <param name="recordFilter">The MCP record-level scope filter.</param>
     public FmContactsSuggestHandler(
         IContactService contacts,
         IContactCategoryService categories,
@@ -158,23 +162,30 @@ public sealed class FmContactsSuggestHandler : IMcpToolHandler
     /// name/alias priority as the pipeline classification) and proposes a new contact via
     /// <see cref="IKnownContactCatalog"/> when nothing matches.
     /// </summary>
+    /// <param name="contacts">The record-filtered contacts available for resolution.</param>
+    /// <param name="aliasLookup">Alias patterns grouped by contact id.</param>
+    /// <param name="referenceText">The untrusted counterparty text to resolve.</param>
+    /// <param name="maxSuggestions">The maximum number of suggestions to return.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The deterministic resolution suggestions.</returns>
     private async Task<IReadOnlyList<object>> BuildResolutionSuggestionsAsync(
         IReadOnlyList<ContactDto> contacts,
         IReadOnlyDictionary<Guid, IReadOnlyList<AliasNameDto>> aliasLookup,
         string referenceText, int maxSuggestions, CancellationToken ct)
     {
         var suggestions = new List<object>();
-        var searchText = McpSuggestionMatching.NormalizeSearchText(referenceText);
-        var tuples = contacts.Select(c => (c.Id, c.Name)).ToList();
-        var patternLookup = aliasLookup.ToDictionary(
-            kvp => kvp.Key, kvp => (IReadOnlyList<string>)kvp.Value.Select(a => a.Pattern).ToList());
+        var sources = FinanceManager.Domain.Contacts.ContactMatchSource.CreateMany(contacts,
+            c => aliasLookup.TryGetValue(c.Id, out var cAliases) ? cAliases.Select(a => a.Pattern).ToList() : null);
+        // Resolution mode uses the Recipient normalization mode — exactly matching its
+        // historical behavior of umlaut-normalizing the reference text.
+        var candidates = FinanceManager.Domain.Contacts.ContactMatcher.FindCandidates(
+            sources, referenceText, FinanceManager.Domain.Contacts.ContactMatchNormalizationMode.Recipient);
 
-        var matchedId = McpSuggestionMatching.MatchContactId(tuples, patternLookup, searchText);
-        var matched = matchedId.HasValue ? contacts.FirstOrDefault(c => c.Id == matchedId.Value) : null;
-        if (matched is not null)
+        if (candidates.Count == 1)
         {
-            var aliasCovered = aliasLookup.TryGetValue(matched.Id, out var ownAliases)
-                               && ownAliases.Any(a => McpSuggestionMatching.AliasPatternMatches(a.Pattern, searchText));
+            var candidate = candidates[0];
+            var matched = contacts.First(c => c.Id == candidate.ContactId);
+            var aliasCovered = candidate.MatchedByAlias;
             var basis = aliasCovered ? "aliasPattern" : "nameMatch";
             suggestions.Add(new
             {
@@ -199,6 +210,26 @@ public sealed class FmContactsSuggestHandler : IMcpToolHandler
                     confidence = "medium",
                     reason = "The reference text resolved via name matching only — an explicit alias pattern would make future matching deterministic.",
                     untrusted_data = new { contactName = matched.Name, proposedPattern = referenceText }
+                });
+            }
+        }
+        else if (candidates.Count > 1)
+        {
+            // Ambiguity: all candidates low-confidence and flagged; no add_alias and no
+            // known-contact new-contact suggestion — the resolution requires a manual choice.
+            foreach (var candidate in candidates)
+            {
+                suggestions.Add(new
+                {
+                    kind = "resolve_contact",
+                    field = "ContactId",
+                    targetContactId = candidate.ContactId,
+                    proposedContactId = candidate.ContactId,
+                    matchBasis = candidate.MatchedByAlias ? "aliasPattern" : "nameMatch",
+                    confidence = "low",
+                    ambiguous = (bool?)true,
+                    reason = "Multiple distinct contacts match the reference text; automatic resolution would be ambiguous — a manual choice is required.",
+                    untrusted_data = new { contactName = candidate.Name }
                 });
             }
         }
@@ -243,6 +274,10 @@ public sealed class FmContactsSuggestHandler : IMcpToolHandler
     /// Maintenance mode: missing category assignments, duplicate candidates, alias
     /// conflicts and redundant alias patterns — all with the rule basis that produced them.
     /// </summary>
+    /// <param name="page">The requested page of record-filtered contacts.</param>
+    /// <param name="aliasLookup">Alias patterns grouped by contact id.</param>
+    /// <param name="maxSuggestions">The maximum number of suggestions to return.</param>
+    /// <returns>The deterministic maintenance suggestions.</returns>
     private static IReadOnlyList<object> BuildMaintenanceSuggestions(
         IReadOnlyList<ContactDto> page,
         IReadOnlyDictionary<Guid, IReadOnlyList<AliasNameDto>> aliasLookup,

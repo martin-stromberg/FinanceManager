@@ -10,7 +10,10 @@ namespace FinanceManager.Tests.Infrastructure;
 /// <summary>
 /// Covers the controlled recovery of historical SQLite databases that cannot be upgraded by
 /// EF Core migrations (no usable <c>__EFMigrationsHistory</c>): detection, path resolution,
-/// file renaming, data copy and the <c>Users</c>/<c>Username</c> → <c>AspNetUsers</c>/<c>UserName</c> mapping.
+/// file renaming, data copy, the <c>Users</c>/<c>Username</c> → <c>AspNetUsers</c>/<c>UserName</c> mapping
+/// and the cleanup of the resumable-recovery state file in the success and failure paths.
+/// The interrupted-recovery resume logic itself is covered in
+/// <c>FinanceManager.Tests.Infrastructure.Setup.LegacyRecoveryResumeTests</c>.
 /// </summary>
 public sealed class LegacySqliteDatabaseRecoveryTests
 {
@@ -186,6 +189,9 @@ public sealed class LegacySqliteDatabaseRecoveryTests
             Assert.Equal(1, ScalarLong(dbPath, $"SELECT COUNT(*) FROM AspNetUsers WHERE Id = '{userId}'"));
             Assert.Equal("legacy-user", ScalarString(dbPath, $"SELECT UserName FROM AspNetUsers WHERE Id = '{userId}'"));
             Assert.Contains(report.Tables, t => t.TargetTable == "AspNetUsers" && t.RowsCopied == 1);
+
+            // State file of the resumable recovery: written before the rename, removed after the committed copy.
+            Assert.False(File.Exists(dbPath + ".recovery-state"));
         }
         finally { try { Directory.Delete(temp, true); } catch { } }
     }
@@ -270,6 +276,8 @@ public sealed class LegacySqliteDatabaseRecoveryTests
             Assert.Contains("fresh migrated database", ex.Message);
             Assert.True(File.Exists(dbPath));
             Assert.Equal(1, ScalarLong(dbPath, "SELECT COUNT(*) FROM Users"));
+            // the restore of the original also removed the resume state file: no interrupted state is left behind
+            Assert.False(File.Exists(dbPath + ".recovery-state"));
         }
         finally { try { Directory.Delete(temp, true); } catch { } }
     }
@@ -298,6 +306,8 @@ public sealed class LegacySqliteDatabaseRecoveryTests
             Assert.True(File.Exists(dbPath));
             Assert.Equal(1, ScalarLong(dbPath, "SELECT COUNT(*) FROM Foo"));
             Assert.True(LegacySqliteDatabaseRecovery.IsLegacyDatabase(dbPath));
+            // no leftover state file: the next start treats the database as a fresh legacy candidate again
+            Assert.False(File.Exists(dbPath + ".recovery-state"));
         }
         finally { try { Directory.Delete(temp, true); } catch { } }
     }

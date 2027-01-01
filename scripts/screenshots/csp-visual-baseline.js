@@ -37,7 +37,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
-const { chromium, firefox, webkit } = require('playwright');
+const { firefox, webkit } = require('playwright');
+const { launchChromium } = require('./lib/browser-launch');
 const {
   startApp,
   registerFirstUser,
@@ -167,11 +168,7 @@ const LOADING_BAR_DETERMINISM_STUB = `(() => {
 
 async function launchEngine(engine) {
   if (engine === 'chromium') {
-    try {
-      return await chromium.launch({ headless: true, channel: 'msedge' });
-    } catch {
-      return await chromium.launch({ headless: true });
-    }
+    return await launchChromium({ headless: true, channelFallback: true });
   }
   if (engine === 'firefox') {
     return await firefox.launch({ headless: true });

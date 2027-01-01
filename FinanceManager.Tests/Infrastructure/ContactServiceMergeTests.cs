@@ -1,7 +1,16 @@
+using FinanceManager.Domain.Contacts;
+using FinanceManager.Domain.Statements;
+using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
+using FinanceManager.Infrastructure.Aggregates;
 using FinanceManager.Infrastructure.Contacts;
+using FinanceManager.Infrastructure.Statements;
+using FinanceManager.Infrastructure.Statements.Files;
+using FinanceManager.Shared.Dtos.Statements;
+using FinanceManager.Tests.TestHelpers;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanceManager.Tests.Infrastructure;
 
@@ -12,6 +21,19 @@ namespace FinanceManager.Tests.Infrastructure;
 /// </summary>
 public sealed class ContactServiceMergeTests
 {
+    private sealed class StubStatementFileFactory : IStatementFileFactory
+    {
+        public IStatementFile? Load(string fileName, byte[] fileBytes) => null;
+    }
+
+    private static StatementDraftService CreateStatementDraftService(AppDbContext db)
+        => new(db,
+            new PostingAggregateService(db),
+            new StubAccountService(),
+            new StubStatementFileFactory(),
+            null,
+            NullLogger<StatementDraftService>.Instance);
+
     private static AppDbContext CreateSqliteContext()
     {
         var conn = new SqliteConnection("DataSource=:memory:");
@@ -137,5 +159,57 @@ public sealed class ContactServiceMergeTests
         // The other source agg should be reassigned to target
         Assert.DoesNotContain(aggs, a => a.ContactId == src.Id);
         Assert.Contains(aggs, a => a.ContactId == tgt.Id && a.PeriodStart == new DateTime(2024, 2, 1));
+    }
+
+    /// <summary>
+    /// Merging a contact changes only the target id of draft-entry assignments, not their provenance:
+    /// a manual assignment remains manual on the target and survives reclassification, while an automatic
+    /// assignment remains automatic and is therefore still removed when the reclassification is ambiguous.
+    /// </summary>
+    [Fact]
+    public async Task ContactMerge_PreservesManualProvenance_OnTargetContact()
+    {
+        using var db = CreateSqliteContext();
+        var ownerUser = new User("merge-owner", "hash", false);
+        db.Users.Add(ownerUser);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var owner = ownerUser.Id;
+
+        var self = new Contact(owner, "Ich", ContactType.Self, null, null, false);
+        var src = new Contact(owner, "Source", ContactType.Person, null, null, false);
+        var tgt = new Contact(owner, "Target", ContactType.Person, null, null, false);
+        var otto = new Contact(owner, "Otto", ContactType.Organization, null, null, false);
+        var westlotto = new Contact(owner, "Westlotto", ContactType.Organization, null, null, false);
+        db.Contacts.AddRange(self, src, tgt, otto, westlotto);
+
+        var draft = new StatementDraft(owner, "merge.csv", null, null);
+        var manualEntry = draft.AddEntry(DateTime.Today, 10m, "Manual", "otto westlotto zahlung", DateTime.Today, "EUR", null, false);
+        manualEntry.AssignContactWithoutAccounting(src.Id, manual: true);
+        var automaticEntry = draft.AddEntry(DateTime.Today.AddDays(1), 20m, "Automatic", "otto westlotto zahlung", DateTime.Today, "EUR", null, false);
+        automaticEntry.AssignContactWithoutAccounting(src.Id, manual: false);
+        db.StatementDrafts.Add(draft);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var svc = new ContactService(db);
+        await svc.MergeAsync(owner, src.Id, tgt.Id, TestContext.Current.CancellationToken);
+
+        var manualAfterMerge = await db.StatementDraftEntries.AsNoTracking().SingleAsync(e => e.Id == manualEntry.Id, cancellationToken: TestContext.Current.CancellationToken);
+        var automaticAfterMerge = await db.StatementDraftEntries.AsNoTracking().SingleAsync(e => e.Id == automaticEntry.Id, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(tgt.Id, manualAfterMerge.ContactId);
+        Assert.True(manualAfterMerge.IsContactManual);
+        Assert.Equal(tgt.Id, automaticAfterMerge.ContactId);
+        Assert.False(automaticAfterMerge.IsContactManual);
+
+        var classification = CreateStatementDraftService(db);
+        await classification.ClassifyAsync(draft.Id, null, owner, TestContext.Current.CancellationToken);
+
+        manualAfterMerge = await db.StatementDraftEntries.AsNoTracking().SingleAsync(e => e.Id == manualEntry.Id, cancellationToken: TestContext.Current.CancellationToken);
+        automaticAfterMerge = await db.StatementDraftEntries.AsNoTracking().SingleAsync(e => e.Id == automaticEntry.Id, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(tgt.Id, manualAfterMerge.ContactId);
+        Assert.True(manualAfterMerge.IsContactManual);
+        Assert.Equal(StatementDraftEntryStatus.Accounted, manualAfterMerge.Status);
+        Assert.Null(automaticAfterMerge.ContactId);
+        Assert.False(automaticAfterMerge.IsContactManual);
+        Assert.NotEqual(StatementDraftEntryStatus.Accounted, automaticAfterMerge.Status);
     }
 }

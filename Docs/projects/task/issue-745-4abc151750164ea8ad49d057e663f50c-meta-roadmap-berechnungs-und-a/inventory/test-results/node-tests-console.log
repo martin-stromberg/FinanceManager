@@ -1,0 +1,161 @@
+npm audit security scan
+Threshold: high
+Status: FAIL
+
+Error: npm audit output is not valid JSON: Unexpected token 'o', "not-json" is not valid JSON
+
+Gate-relevant packages: 0
+Unmitigated high/critical advisories: 0
+Excepted high/critical advisories: 0
+Report-only advisories: 0
+
+Active exceptions:
+- none
+
+Remaining high/critical gate findings:
+- none
+
+Moderate/low report-only findings:
+- none
+✔ extractAdvisoryId extracts GHSA IDs and rejects invalid formats (0.7906ms)
+✔ loadExceptions accepts a valid exception file (3.1214ms)
+✔ loadExceptions accepts UTC datetimes with high-precision second fractions (1.9598ms)
+✔ loadExceptions rejects malformed entries (18.7369ms)
+✔ high advisory without exception fails (0.5631ms)
+✔ exact exception passes and is rendered as active (0.2792ms)
+✔ wrong package or advisory does not apply an exception (0.1479ms)
+✔ dependency-chain propagation clears dependents only after the high cause is fully excepted (1.0588ms)
+✔ moderate-only dependency cycle does not trigger the high gate (0.2314ms)
+✔ dependency cycle with an unmitigated high advisory fails until fully excepted (0.2776ms)
+✔ moderate-only report passes and remains visible (0.1237ms)
+✔ unparsable audit output or missing audit data is a configuration error (5.0175ms)
+Wrote update.json
+✔ creates update manifest with release notes and platform assets (3.7849ms)
+✔ builds asset URLs from an explicit tag instead of reconstructing it from version (3.2259ms)
+✔ rejects blank publishedAt (1.6521ms)
+✔ main falls back to current ISO timestamp when RELEASE_PUBLISHED_AT is blank (4.8106ms)
+✔ accepts strict manual release tags (1.0408ms)
+✔ rejects non-semantic manual tags (0.2619ms)
+✔ accepts only main for automatic releases (0.1269ms)
+✔ extracts a version only when Semantic Release announces one (0.269ms)
+✔ extracts a prerelease version announced for the staging RC channel (0.1067ms)
+✔ creates a release for a manual tag without an existing release (0.3519ms)
+✔ skips a manual tag whose release already has the expected asset (0.2612ms)
+✔ repairs a manual release whose expected asset is still in starter state (0.158ms)
+✔ repairs a manual release whose uploaded asset has zero size (0.1261ms)
+✔ treats an uploaded asset with positive size as complete (0.2099ms)
+✔ repairs a manual release whose expected asset is missing (0.1354ms)
+✔ creates an automatic release when Semantic Release resolves a new version (0.124ms)
+✔ creates an automatic release even when older releases are missing expected assets (0.5973ms)
+✔ repairs one automatic release whose expected asset is missing when no new release is pending (0.1613ms)
+✔ never repairs a prerelease, even if it is missing its expected asset and no new release is pending (0.1435ms)
+✔ skips automatic releases without releasable commits (0.0841ms)
+✔ rejects an automatic release when its tag already exists (0.1511ms)
+✔ rejects an automatic release when its complete release already exists (0.1073ms)
+✔ lists GitHub releases across all pages (0.2188ms)
+✔ uses one repository-wide release concurrency group (0.5982ms)
+✔ checks out the release tag before repairing an existing release asset (0.5181ms)
+✔ expects windows, linux and update manifest release assets (0.1471ms)
+✔ no direct chromium launch outside the central browser-launch module (15.8646ms)
+✔ central browser-launch module exists and carries both central chromium switches (0.5047ms)
+✖ launchChromium without fallback calls chromium.launch exactly once with merged args in pinned order (5.1383ms)
+✖ launchChromium sets headless only when defined (0.3938ms)
+✖ launchChromium with channelFallback retries without channel after a failure, both attempts carrying the same args (0.3851ms)
+✖ launchChromium with channelFallback does not retry after a successful channel launch (0.2905ms)
+✔ mergeChromiumArgs keeps base switch first and preserves script-specific args (0.9711ms)
+✔ guard scan fixture: dot/bracket/destructuring bypass vectors match, allowed constructs do not (0.1092ms)
+✔ external uses are pinned to full SHAs with exact version comments (7.6342ms)
+✔ local composite action uses remain allowed (5.8532ms)
+✔ workflows do not use an ad hoc playwright version (4.5042ms)
+✔ node playwright version matches the Microsoft.Playwright package version (18.1015ms)
+✔ npm gate is enabled only in the weekly security scan (4.4257ms)
+✔ NuGet scan uses machine-readable JSON and fails closed before parsing (0.5176ms)
+✔ NuGet scan evaluator counts structured top-level and transitive vulnerability entries (356.1965ms)
+✔ NuGet scan evaluator accepts missing empty result sections and rejects invalid scan data (1924.5916ms)
+ℹ tests 54
+ℹ suites 0
+ℹ pass 50
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2396.3991
+
+✖ failing tests:
+
+test at scripts\screenshots\lib\browser-launch.test.mjs:196:1
+✖ launchChromium without fallback calls chromium.launch exactly once with merged args in pinned order (5.1383ms)
+  Error: Cannot find module 'playwright'
+  Require stack:
+  - D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\scripts\screenshots\lib\browser-launch.test.mjs
+      at Module._resolveFilename (node:internal/modules/cjs/loader:1476:15)
+      at wrapResolveFilename (node:internal/modules/cjs/loader:1049:27)
+      at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1094:12)
+      at require.resolve (node:internal/modules/helpers:171:31)
+      at withMockedPlaywright (file:///D:/Repositories/softwareschmiede/4abc1517-5016-4ea8-ad49-d057e663f50c/scripts/screenshots/lib/browser-launch.test.mjs:115:28)
+      at TestContext.<anonymous> (file:///D:/Repositories/softwareschmiede/4abc1517-5016-4ea8-ad49-d057e663f50c/scripts/screenshots/lib/browser-launch.test.mjs:198:9)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19) {
+    code: 'MODULE_NOT_FOUND',
+    requireStack: [ 'D:\\Repositories\\softwareschmiede\\4abc1517-5016-4ea8-ad49-d057e663f50c\\scripts\\screenshots\\lib\\browser-launch.test.mjs' ]
+  }
+
+test at scripts\screenshots\lib\browser-launch.test.mjs:223:1
+✖ launchChromium sets headless only when defined (0.3938ms)
+  Error: Cannot find module 'playwright'
+  Require stack:
+  - D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\scripts\screenshots\lib\browser-launch.test.mjs
+      at Module._resolveFilename (node:internal/modules/cjs/loader:1476:15)
+      at wrapResolveFilename (node:internal/modules/cjs/loader:1049:27)
+      at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1094:12)
+      at require.resolve (node:internal/modules/helpers:171:31)
+      at withMockedPlaywright (file:///D:/Repositories/softwareschmiede/4abc1517-5016-4ea8-ad49-d057e663f50c/scripts/screenshots/lib/browser-launch.test.mjs:115:28)
+      at TestContext.<anonymous> (file:///D:/Repositories/softwareschmiede/4abc1517-5016-4ea8-ad49-d057e663f50c/scripts/screenshots/lib/browser-launch.test.mjs:225:9)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19) {
+    code: 'MODULE_NOT_FOUND',
+    requireStack: [ 'D:\\Repositories\\softwareschmiede\\4abc1517-5016-4ea8-ad49-d057e663f50c\\scripts\\screenshots\\lib\\browser-launch.test.mjs' ]
+  }
+
+test at scripts\screenshots\lib\browser-launch.test.mjs:241:1
+✖ launchChromium with channelFallback retries without channel after a failure, both attempts carrying the same args (0.3851ms)
+  Error: Cannot find module 'playwright'
+  Require stack:
+  - D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\scripts\screenshots\lib\browser-launch.test.mjs
+      at Module._resolveFilename (node:internal/modules/cjs/loader:1476:15)
+      at wrapResolveFilename (node:internal/modules/cjs/loader:1049:27)
+      at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1094:12)
+      at require.resolve (node:internal/modules/helpers:171:31)
+      at withMockedPlaywright (file:///D:/Repositories/softwareschmiede/4abc1517-5016-4ea8-ad49-d057e663f50c/scripts/screenshots/lib/browser-launch.test.mjs:115:28)
+      at TestContext.<anonymous> (file:///D:/Repositories/softwareschmiede/4abc1517-5016-4ea8-ad49-d057e663f50c/scripts/screenshots/lib/browser-launch.test.mjs:244:9)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19) {
+    code: 'MODULE_NOT_FOUND',
+    requireStack: [ 'D:\\Repositories\\softwareschmiede\\4abc1517-5016-4ea8-ad49-d057e663f50c\\scripts\\screenshots\\lib\\browser-launch.test.mjs' ]
+  }
+
+test at scripts\screenshots\lib\browser-launch.test.mjs:262:1
+✖ launchChromium with channelFallback does not retry after a successful channel launch (0.2905ms)
+  Error: Cannot find module 'playwright'
+  Require stack:
+  - D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\scripts\screenshots\lib\browser-launch.test.mjs
+      at Module._resolveFilename (node:internal/modules/cjs/loader:1476:15)
+      at wrapResolveFilename (node:internal/modules/cjs/loader:1049:27)
+      at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1094:12)
+      at require.resolve (node:internal/modules/helpers:171:31)
+      at withMockedPlaywright (file:///D:/Repositories/softwareschmiede/4abc1517-5016-4ea8-ad49-d057e663f50c/scripts/screenshots/lib/browser-launch.test.mjs:115:28)
+      at TestContext.<anonymous> (file:///D:/Repositories/softwareschmiede/4abc1517-5016-4ea8-ad49-d057e663f50c/scripts/screenshots/lib/browser-launch.test.mjs:264:9)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19) {
+    code: 'MODULE_NOT_FOUND',
+    requireStack: [ 'D:\\Repositories\\softwareschmiede\\4abc1517-5016-4ea8-ad49-d057e663f50c\\scripts\\screenshots\\lib\\browser-launch.test.mjs' ]
+  }
+EXIT:1

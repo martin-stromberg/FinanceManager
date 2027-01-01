@@ -81,6 +81,28 @@ public sealed class ConfirmDialogTests : BunitContext
     }
 
     /// <summary>
+    /// Verifies that a posting-reversal confirmation request renders its resource keys through the
+    /// passthrough localizer and carries the <c>confirm-severity-warning</c> CSS class.
+    /// </summary>
+    [Fact]
+    public void ConfirmDialog_RendersReversePostingRequest_WithWarningSeverity()
+    {
+        RegisterServices();
+
+        var request = new ConfirmationRequest(
+            "Confirmation_ReversePosting_Title",
+            "Confirmation_ReversePosting_Message",
+            ContextId: $"ReversePosting:{Guid.NewGuid()}",
+            Severity: ConfirmationSeverity.Warning);
+        var cut = Render<ConfirmDialog>(parameters => parameters.Add(p => p.Request, request));
+
+        Assert.Contains("Confirmation_ReversePosting_Title", cut.Markup);
+        Assert.Contains("Confirmation_ReversePosting_Message", cut.Markup);
+        var dialog = cut.Find("div.confirm-dialog");
+        Assert.Contains("confirm-severity-warning", dialog.ClassList);
+    }
+
+    /// <summary>
     /// Registers the services required to render <see cref="ConfirmDialog"/> in a bUnit test context.
     /// </summary>
     /// <param name="confirmationService">Optional confirmation service mock; a default mock is used when null.</param>

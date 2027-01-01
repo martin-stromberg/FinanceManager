@@ -30,6 +30,7 @@ public sealed class QuickEditSessionExpiryPlaywrightTests(SessionExpiryWebAppFix
     {
         await using var session = await fixture.CreateSessionAsync();
         var page = session.Page;
+        var circuit = new BlazorCircuitObserver(page);
         await InitializationVisibilityProbe.InstallAsync(page.Context);
         var probe = new SessionExpiryProbe(fixture, page);
         var login = await probe.LoginAsync(newRow ? "new-row" : "existing-row");
@@ -51,6 +52,7 @@ public sealed class QuickEditSessionExpiryPlaywrightTests(SessionExpiryWebAppFix
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         var subject = newRow ? page.Locator("input[id^='qe_subject_']").Last : page.Locator($"#qe_subject_{existingId}");
         await subject.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15_000 });
+        await circuit.WaitForReadyAsync(timeoutMilliseconds: 15_000);
         var id = (await subject.GetAttributeAsync("id"))!;
         subject = page.Locator($"#{id}");
         var rowId = Guid.Parse(id["qe_subject_".Length..]);
@@ -106,7 +108,9 @@ public sealed class QuickEditSessionExpiryPlaywrightTests(SessionExpiryWebAppFix
         }
         await InitializationVisibilityProbe.AssertVisibleAsync(page);
         var sequence = fixture.ReadObservations().Max(e => e.Sequence);
-        await page.Locator("button#SaveQuickEdit").ClickAsync();
+        await circuit.WaitForQuiescenceAsync(quietMilliseconds: 250, timeoutMilliseconds: 15_000);
+        var saveQuickEdit = page.Locator("button#SaveQuickEdit");
+        await saveQuickEdit.ClickAsync();
         var saved = await probe.ExpectApiAsync($"/api/statement-drafts/{draft.DraftId}/entries/batch-update", sequence, login.UserId);
         Assert.Equal(200, saved.Status);
         await using (var db = CreateContext())

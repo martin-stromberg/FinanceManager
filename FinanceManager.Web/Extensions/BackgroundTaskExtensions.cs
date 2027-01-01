@@ -66,12 +66,37 @@ namespace FinanceManager.Web
             builder.Services.AddSingleton<IBackgroundTaskExecutor, ReportCacheRefreshTaskExecutor>();
             builder.Services.AddSingleton<IBackgroundTaskExecutor, DemoDataTaskExecutor>();
             builder.Services.AddSingleton<IBackgroundTaskExecutor, PostingTypeReevaluationTaskExecutor>();
+            builder.Services.AddSingleton<IBackgroundTaskExecutor, FinanceManager.Web.Services.Accounts.AccountReconciliationTaskExecutor>();
             // Conditionally enable BackgroundTaskRunner via config flag
             var enableTaskRunner = builder.Configuration.GetValue<bool?>("BackgroundTasks:Enabled") ?? true;
             if (enableTaskRunner)
             {
                 builder.Services.AddHostedService<BackgroundTaskRunner>();
             }
+        }
+
+        /// <summary>
+        /// Registers the account integrity monitor, its watchdog, the shared runtime state,
+        /// both notifiers and the validated monitor options. Monitor and watchdog read
+        /// <c>Workers:AccountIntegrityMonitor:Enabled</c> when their execution starts, so test
+        /// hosts can still override the value after service registration.
+        /// </summary>
+        /// <param name="builder">The web application builder.</param>
+        internal static void AddAccountIntegrityServices(this WebApplicationBuilder builder)
+        {
+            builder.Services.AddOptions<FinanceManager.Web.Services.Accounts.AccountIntegrityMonitorOptions>()
+                .Bind(builder.Configuration.GetSection(FinanceManager.Web.Services.Accounts.AccountIntegrityMonitorOptions.SectionName))
+                .ValidateOnStart();
+            builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<FinanceManager.Web.Services.Accounts.AccountIntegrityMonitorOptions>,
+                FinanceManager.Web.Services.Accounts.AccountIntegrityMonitorOptionsValidator>();
+
+            builder.Services.AddSingleton<FinanceManager.Web.Services.Accounts.AccountIntegrityMonitorState>();
+            builder.Services.AddScoped<FinanceManager.Web.Services.Accounts.IAccountReconciliationNotifier,
+                FinanceManager.Web.Services.Accounts.AccountReconciliationNotifier>();
+            builder.Services.AddScoped<FinanceManager.Web.Services.Accounts.IAccountIntegrityNotifier,
+                FinanceManager.Web.Services.Accounts.AccountIntegrityNotifier>();
+            builder.Services.AddHostedService<FinanceManager.Web.Services.Accounts.AccountIntegrityMonitor>();
+            builder.Services.AddHostedService<FinanceManager.Web.Services.Accounts.AccountIntegrityMonitorWatchdog>();
         }
 
         /// <summary>

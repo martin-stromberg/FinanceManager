@@ -141,6 +141,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Node guard tests
+        # Runs the Node-based repository guards (release-version/workflow-security/browser-launch
+        # scan for issue #705). Cheap and independent of the dotnet build, so it runs right after
+        # the dependency install inside the existing build & test job.
+        run: npm run test:release-version
+
       - name: Install Playwright Browsers
         run: node node_modules/playwright/cli.js install --with-deps
 

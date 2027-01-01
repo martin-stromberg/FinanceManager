@@ -16,6 +16,36 @@ public sealed class PlaywrightTestOptions
     public string BrowserChannel { get; init; } = Environment.GetEnvironmentVariable("PLAYWRIGHT_BROWSER_CHANNEL") ?? "msedge";
 
     /// <summary>
+    /// The browser engine used for sessions that do not explicitly request one, read from the
+    /// <c>PLAYWRIGHT_BROWSER_ENGINE</c> environment variable (<c>Chromium</c>, <c>Firefox</c> or
+    /// <c>WebKit</c>, case-insensitive) and defaulting to <see cref="PlaywrightBrowserEngine.Chromium"/>.
+    /// The switch exists so hosts with a broken Chromium frame pipeline (no timely
+    /// <c>requestAnimationFrame</c> callbacks, clicks stuck at "visible, enabled and stable") can
+    /// still produce browser evidence through Firefox or WebKit without removing Chromium support:
+    /// tests that explicitly pass an engine keep their classification untouched. An unrecognized
+    /// value fails fast instead of silently testing the wrong engine.
+    /// </summary>
+    /// <returns>The configured default engine.</returns>
+    public PlaywrightBrowserEngine DefaultEngine { get; init; } = ParseDefaultEngine();
+
+    private static PlaywrightBrowserEngine ParseDefaultEngine()
+    {
+        var raw = Environment.GetEnvironmentVariable("PLAYWRIGHT_BROWSER_ENGINE");
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return PlaywrightBrowserEngine.Chromium;
+        }
+
+        if (Enum.TryParse<PlaywrightBrowserEngine>(raw, ignoreCase: true, out var engine))
+        {
+            return engine;
+        }
+
+        throw new InvalidOperationException(
+            $"PLAYWRIGHT_BROWSER_ENGINE value '{raw}' is not a supported engine. Use one of: Chromium, Firefox, WebKit.");
+    }
+
+    /// <summary>
     /// Whether the browser is launched headless. Defaults to <see langword="true"/> unless the
     /// <c>PLAYWRIGHT_HEADED</c> environment variable is set to "true", which lets a developer watch a test
     /// run in an actual browser window while debugging locally.

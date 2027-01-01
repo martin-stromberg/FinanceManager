@@ -4,13 +4,13 @@
 
 ## Zweck
 
-Die Anwendung kann vor kritischen Aktionen wie dem Löschen oder Verbuchen eine Nachfrage einblenden. Ob diese Bestätigungsdialoge erscheinen, legt eine persönliche Einstellung fest.
+Die Anwendung kann vor kritischen Aktionen wie dem Löschen, Verbuchen oder Stornieren eine Nachfrage einblenden. Ob diese Bestätigungsdialoge erscheinen, legt eine persönliche Einstellung fest.
 
 ## Einstellungen
 
 | Einstellung | Bedeutung |
 |-------------|-----------|
-| Bestätigungsdialoge anzeigen | Vor kritischen Aktionen wie Löschen oder Verbuchen nachfragen. Aktiviert (Standard): Es erscheint ein Bestätigungsdialog. Deaktiviert: Die Aktion wird ohne Nachfrage sofort ausgeführt. |
+| Bestätigungsdialoge anzeigen | Vor kritischen Aktionen wie Löschen, Verbuchen oder Stornieren nachfragen. Aktiviert (Standard): Es erscheint ein Bestätigungsdialog. Deaktiviert: Eine grundsätzlich ausführbare Aktion wird ohne Nachfrage sofort ausgeführt. |
 
 ## Vorgehen
 
@@ -22,5 +22,5 @@ Die Anwendung kann vor kritischen Aktionen wie dem Löschen oder Verbuchen eine 
 ## Hinweise
 
 - Die Einstellung gilt für das eigene Benutzerkonto und wirkt auf alle Bestätigungsdialoge, nicht nur auf einzelne Bereiche. Sie ist unmittelbar nach dem Speichern aktiv.
-- Bei deaktivierter Einstellung werden Einträge beim Löschen sofort entfernt — ohne Möglichkeit, die Aktion über einen Dialog abzubrechen.
+- Bei deaktivierter Einstellung werden Einträge beim Löschen sofort entfernt beziehungsweise stornierbare Buchungen sofort storniert — ohne Möglichkeit, die Aktion über einen Dialog abzubrechen.
 - Bestätigungsdialoge liegen immer oberhalb geöffneter Bereiche, sodass sie auch dann bedienbar bleiben, wenn z. B. die Anhangsliste geöffnet ist.

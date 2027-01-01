@@ -76,9 +76,11 @@ public partial class ApiClient : IApiClient
             return true;
         }
 
+        var isHtmlError = false;
         try
         {
             var content = await resp.Content.ReadAsStringAsync();
+            isHtmlError = !string.IsNullOrWhiteSpace(content) && IsHtmlErrorContent(resp, content);
             if (!string.IsNullOrWhiteSpace(content))
             {
                 try
@@ -119,7 +121,10 @@ public partial class ApiClient : IApiClient
                 }
                 catch
                 {
-                    LastError = content;
+                    if (!isHtmlError)
+                    {
+                        LastError = content;
+                    }
                 }
             }
         }
@@ -133,11 +138,80 @@ public partial class ApiClient : IApiClient
             LastError = resp.ReasonPhrase ?? $"HTTP {(int)resp.StatusCode}";
         }
 
+        if (isHtmlError && (int)resp.StatusCode >= 500)
+        {
+            LastErrorCode ??= "Error_Unhandled";
+        }
+
+        if ((int)resp.StatusCode == 413)
+        {
+            LastErrorCode ??= "Err_RequestEntityTooLarge";
+        }
+
         if (requestAuthentication && IsAuthenticationFailure(resp))
         {
             AuthenticationRequired?.Invoke(this, new ApiAuthenticationRequiredEventArgs(resp.StatusCode, LastErrorCode, LastError));
         }
 
+        return false;
+    }
+
+    /// <summary>
+    /// Detects HTML error pages by content type or by unmistakable HTML markup so their source
+    /// is never surfaced as an end-user error message.
+    /// </summary>
+    /// <param name="resp">The HTTP response whose content type is inspected.</param>
+    /// <param name="content">The response body text inspected for HTML markup.</param>
+    /// <returns><see langword="true"/> when the content is an HTML error page; otherwise <see langword="false"/>.</returns>
+    private static bool IsHtmlErrorContent(HttpResponseMessage resp, string content)
+    {
+        if (string.Equals(resp.Content.Headers.ContentType?.MediaType, "text/html", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var trimmed = content.TrimStart();
+        if (trimmed.StartsWith("<!DOCTYPE", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("<html", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return trimmed.StartsWith("<", StringComparison.Ordinal)
+            && (ContainsHtmlTag(trimmed, "head")
+                || ContainsHtmlTag(trimmed, "body")
+                || trimmed.Contains("</html>", StringComparison.OrdinalIgnoreCase)
+                || ContainsHtmlTag(trimmed, "title")
+                || ContainsHtmlTag(trimmed, "div")
+                || ContainsHtmlTag(trimmed, "main")
+                || ContainsHtmlTag(trimmed, "section")
+                || ContainsHtmlTag(trimmed, "h1")
+                || ContainsHtmlTag(trimmed, "p"));
+    }
+
+    /// <summary>
+    /// Determines whether the content contains the opening tag of the specified HTML element.
+    /// The character after the tag name must be a valid tag boundary so XML-ish payloads such as
+    /// <c>&lt;path&gt;</c> are not mistaken for an HTML paragraph.
+    /// </summary>
+    /// <param name="content">The text inspected for the HTML tag.</param>
+    /// <param name="tagName">The HTML element name (without angle brackets) to look for.</param>
+    /// <returns><see langword="true"/> when an opening tag with a valid tag boundary is found; otherwise <see langword="false"/>.</returns>
+    private static bool ContainsHtmlTag(string content, string tagName)
+    {
+        var needle = "<" + tagName;
+        var index = content.IndexOf(needle, StringComparison.OrdinalIgnoreCase);
+        while (index >= 0)
+        {
+            var boundaryIndex = index + needle.Length;
+            if (boundaryIndex >= content.Length
+                || char.IsWhiteSpace(content[boundaryIndex])
+                || content[boundaryIndex] is '>' or '/')
+            {
+                return true;
+            }
+            index = content.IndexOf(needle, boundaryIndex, StringComparison.OrdinalIgnoreCase);
+        }
         return false;
     }
 

@@ -84,6 +84,10 @@
 
 **Verhalten:**
 - Es entsteht eine Plan-Buchung in Höhe `gemeldeter Saldo − accumulated` mit `SavingsPlanSubType = ActualReport` und ohne `AccountId` — keine Kontobewegung.
+- Die Korrekturbuchung und die zugehörige Aggregatfortschreibung werden in derselben Datenbanktransaktion persistiert. Ein Fehler verwirft beide Teile gemeinsam; die Plan-Buchung kann daher nicht ohne ihre Auswertungssummen dauerhaft entstehen oder umgekehrt.
+- Bei relationalen Datenbanken beginnt die Transaktion bereits vor der Ermittlung des bisherigen `accumulated`-Bestands. Eine konkurrierende Istmeldung wartet deshalb zuerst und berechnet ihre Differenz anschließend gegen den endgültig fortgeschriebenen Bestand; beide Läufe dürfen nicht dieselbe veraltete Basis verwenden.
+- Ein vorübergehender Schreibkonflikt wird nach vollständigem Rollback als wiederholbarer Konflikt gemeldet (REST: `409`, `code = "Err_ConcurrencyConflict"`, `retryable = true`). Die fachliche Ablehnung bei verknüpften Konten bleibt dagegen nicht wiederholbar (`400`, `Err_ActualReport_NotAllowed`).
+- Kann die Oberfläche den Verknüpfungsstatus nicht laden, aktiviert sie die Istmeldung nicht und bietet auch keine Konten zum Hinzufügen an. Stattdessen zeigt sie den Ladefehler mit „Erneut laden" an, damit ein unbekannter Verknüpfungszustand nicht als leerer Zustand ausgewertet wird.
 - Istmeldungen sind in Liste und Detail als Korrektur gekennzeichnet, gelten nicht als informell und fließen nicht in Budget-Actuals.
 
 **Umsetzung:** `SavingsPlanService.ReportActualBalanceAsync`, Endpunkt `…/actual-reports`, Ribbon-Aktion „Istmeldung" + Overlay `SavingsPlanActualReportPanel`.

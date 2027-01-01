@@ -35,7 +35,7 @@ namespace FinanceManager.Web.Services
         /// <param name="scopeFactory">Factory to create a scoped service provider for resolving scoped services during execution.</param>
         /// <param name="logger">Logger used to record errors and informational events.</param>
         /// <param name="localizer">Localizer used to produce localized progress messages.</param>
-        public BookingTaskExecutor(IServiceScopeFactory scopeFactory, ILogger<BookingTaskExecutor> logger, IStringLocalizer<Pages> localizer)
+        public BookingTaskExecutor(IServiceScopeFactory scopeFactory, ILogger<BookingTaskExecutor> logger, IStringLocalizer<BookingTaskExecutor> localizer)
         {
             _scopeFactory = scopeFactory;
             _logger = logger;

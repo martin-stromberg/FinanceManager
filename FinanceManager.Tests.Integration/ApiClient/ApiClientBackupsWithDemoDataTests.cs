@@ -686,7 +686,7 @@ public class ApiClientBackupsWithDemoDataTests : IClassFixture<TestWebApplicatio
         }).ToList();
 
         // Remap postings references
-        // Build lookup for after postings by business-key (without SourceId, which may change during restore).
+        // Build lookup for after postings by business-key (SourceId is aligned separately below).
         string PostingKey(FinanceManager.Domain.Postings.Posting.PostingBackupDto p)
             => $"{p.BookingDate.Ticks}|{p.ValutaDate.Ticks}|{p.Kind}|{p.AccountId}|{p.ContactId}|{p.SavingsPlanId}|{p.SecurityId}|{p.Amount}|{p.OriginalAmount}|{p.Subject}|{p.RecipientName}|{p.Description}|{p.SecuritySubType}|{p.Quantity}|{p.IsPreliminary}";
 
@@ -695,6 +695,54 @@ public class ApiClientBackupsWithDemoDataTests : IClassFixture<TestWebApplicatio
         {
             var key = PostingKey(ap);
             if (!afterPostingMap.ContainsKey(key)) afterPostingMap[key] = ap.Id;
+        }
+
+        // Posting.SourceId references the originating statement entry for statement-backed postings.
+        // The restore regenerates entry ids and remaps the reference, so the comparison must align it
+        // structurally through the same correspondence (entries match by their globally unique RawHash)
+        // instead of ignoring the field. Source values that never named a statement entry stay untouched.
+        var afterEntryIdByHash = after.StatementEntries
+            .GroupBy(e => e.RawHash)
+            .ToDictionary(g => g.Key, g => g.First().Id);
+        var beforeEntryIdToAfterEntryId = new Dictionary<Guid, Guid>();
+        foreach (var be in before.StatementEntries)
+        {
+            if (afterEntryIdByHash.TryGetValue(be.RawHash, out var mappedEntryId))
+            {
+                beforeEntryIdToAfterEntryId[be.Id] = mappedEntryId;
+            }
+        }
+
+        // Posting.SourceId may alternatively reference the originating statement draft entry for
+        // postings booked from a statement draft — the restore regenerates those entry ids and remaps
+        // the reference as well. Build the same before->after correspondence through the draft-entry
+        // business key (entries match within their remapped draft by content), mirroring the draft
+        // entry alignment below.
+        string SourceDraftEntryKey(FinanceManager.Domain.Statements.StatementDraftEntry.StatementDraftEntryBackupDto e)
+            => $"{e.DraftId}|{e.BookingDate.Ticks}|{(e.ValutaDate.HasValue ? e.ValutaDate.Value.Ticks : 0)}|{e.Amount}|{e.Subject}|{e.RecipientName}|{e.CurrencyCode}|{e.IsAnnounced}|{e.IsCostNeutral}|{e.Status}|{e.ContactId}|{e.SavingsPlanId}|{e.ArchiveSavingsPlanOnBooking}|{e.SecurityId}|{e.SecurityTransactionType}|{e.SecurityQuantity}|{e.SecurityFeeAmount}|{e.SecurityTaxAmount}";
+        var afterDraftEntryIdByKey = new Dictionary<string, Guid>();
+        foreach (var ade in after.StatementDraftEntries)
+        {
+            var key = SourceDraftEntryKey(ade);
+            if (!afterDraftEntryIdByKey.ContainsKey(key)) afterDraftEntryIdByKey[key] = ade.Id;
+        }
+        var beforeDraftEntryIdToAfterDraftEntryId = new Dictionary<Guid, Guid>();
+        foreach (var bde in before.StatementDraftEntries)
+        {
+            var mappedDraftId = draftIdMap.TryGetValue(bde.DraftId, out var nd) ? nd : bde.DraftId;
+            var mappedSavingsPlanId = bde.SavingsPlanId.HasValue && savingsPlanNameToId.TryGetValue(before.SavingsPlans.FirstOrDefault(sp => sp.Id == bde.SavingsPlanId)?.Name ?? string.Empty, out var nsp) ? nsp : bde.SavingsPlanId;
+            var mappedContactId = bde.ContactId.HasValue && contactIdMap.TryGetValue(bde.ContactId.Value, out var nc) ? nc : bde.ContactId;
+            var mappedSecurityId = bde.SecurityId;
+            if (bde.SecurityId.HasValue)
+            {
+                var beforeSecurityName = before.Securities.FirstOrDefault(s => s.Id == bde.SecurityId.Value)?.Name;
+                if (!string.IsNullOrEmpty(beforeSecurityName) && securityNameToId.TryGetValue(beforeSecurityName, out var mappedSec)) mappedSecurityId = mappedSec;
+            }
+            var key = SourceDraftEntryKey(bde with { DraftId = mappedDraftId, SavingsPlanId = mappedSavingsPlanId, ContactId = mappedContactId, SecurityId = mappedSecurityId });
+            if (afterDraftEntryIdByKey.TryGetValue(key, out var mappedDraftEntryId))
+            {
+                beforeDraftEntryIdToAfterDraftEntryId[bde.Id] = mappedDraftEntryId;
+            }
         }
 
         var postings = before.Postings.Select(p =>
@@ -710,7 +758,11 @@ public class ApiClientBackupsWithDemoDataTests : IClassFixture<TestWebApplicatio
                 if (!string.IsNullOrEmpty(beforeSecName) && securityNameToId.TryGetValue(beforeSecName, out var mappedSec)) securityId = mappedSec;
             }
 
-            var adjusted = p with { AccountId = accountId, ContactId = contactId, SavingsPlanId = savingsPlanId, SecurityId = securityId };
+            var sourceId = beforeEntryIdToAfterEntryId.TryGetValue(p.SourceId, out var mappedSourceEntryId) ? mappedSourceEntryId
+                : beforeDraftEntryIdToAfterDraftEntryId.TryGetValue(p.SourceId, out var mappedSourceDraftEntryId) ? mappedSourceDraftEntryId
+                : p.SourceId;
+
+            var adjusted = p with { SourceId = sourceId, AccountId = accountId, ContactId = contactId, SavingsPlanId = savingsPlanId, SecurityId = securityId };
 
             // build key using adjusted values
             var key = PostingKey(adjusted);
@@ -725,8 +777,52 @@ public class ApiClientBackupsWithDemoDataTests : IClassFixture<TestWebApplicatio
         var postingIdMap = new Dictionary<Guid, Guid>();
         for (var i = 0; i < before.Postings.Count; i++)
         {
-            if (before.Postings[i].Id != postings[i].Id) postingIdMap[before.Postings[i].Id] = postings[i].Id;
+            postingIdMap[before.Postings[i].Id] = postings[i].Id;
         }
+
+        // Posting-to-posting references and posting group ids are intentionally regenerated on
+        // restore. Align them structurally through the posting correspondence established above:
+        // references must point to the corresponding restored posting, and every member of one
+        // before-group must belong to the same after-group. The concrete group GUID itself is not
+        // expected to survive the round trip.
+        postings = postings.Select(p => p with
+        {
+            ReversedByPostingId = p.ReversedByPostingId.HasValue && postingIdMap.TryGetValue(p.ReversedByPostingId.Value, out var mappedReversedBy) ? mappedReversedBy : null,
+            ReversalForPostingId = p.ReversalForPostingId.HasValue && postingIdMap.TryGetValue(p.ReversalForPostingId.Value, out var mappedReversalFor) ? mappedReversalFor : null,
+            ParentId = p.ParentId.HasValue && postingIdMap.TryGetValue(p.ParentId.Value, out var mappedParent) ? mappedParent : null,
+            LinkedPostingId = p.LinkedPostingId.HasValue && postingIdMap.TryGetValue(p.LinkedPostingId.Value, out var mappedLinked) ? mappedLinked : null
+        }).ToList();
+
+        var postingGroupIdMap = new Dictionary<Guid, Guid>();
+        foreach (var beforeGroup in before.Postings
+            .Where(p => p.GroupId.HasValue && p.GroupId.Value != Guid.Empty)
+            .GroupBy(p => p.GroupId!.Value))
+        {
+            var mappedMemberIds = beforeGroup
+                .Select(p => postingIdMap[p.Id])
+                .OrderBy(id => id)
+                .ToArray();
+            var afterGroupIds = mappedMemberIds
+                .Select(id => after.Postings.SingleOrDefault(p => p.Id == id)?.GroupId)
+                .Distinct()
+                .ToArray();
+
+            // The concrete replacement GUID is irrelevant, but the group partition must be exact:
+            // all members of the source group share one target group and that target group has no
+            // missing or additional members.
+            var afterGroupId = Assert.Single(afterGroupIds);
+            Assert.True(afterGroupId.HasValue && afterGroupId.Value != Guid.Empty, "A restored posting lost its posting group.");
+            var actualMemberIds = after.Postings
+                .Where(p => p.GroupId == afterGroupId.Value)
+                .Select(p => p.Id)
+                .OrderBy(id => id)
+                .ToArray();
+            Assert.Equal(mappedMemberIds, actualMemberIds);
+            postingGroupIdMap[beforeGroup.Key] = afterGroupId.Value;
+        }
+        postings = postings.Select(p => p.GroupId.HasValue && p.GroupId.Value != Guid.Empty && postingGroupIdMap.TryGetValue(p.GroupId.Value, out var mappedGroupId)
+            ? p with { GroupId = mappedGroupId }
+            : p).ToList();
 
         // Remap statement imports: account via account map, id via business key
         string ImportKey(FinanceManager.Domain.Statements.StatementImport.StatementImportBackupDto i)

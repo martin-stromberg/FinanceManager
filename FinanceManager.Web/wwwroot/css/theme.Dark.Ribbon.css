@@ -58,6 +58,10 @@
     outline: var(--rb-focus-outline);
 }
 
+.fm-ribbon-disabled-reason {
+    color: var(--muted);
+}
+
 /* Primary-Optik fuer Large-Aktionen (erste Kachel je Gruppe
    wirkt durch Teal-Hover betont, ohne DOM-Aenderung) */
 .fm-ribbon-btn.large {
@@ -114,7 +118,8 @@
         border-color: var(--accent);
     }
 
-    .fm-ribbon-group-desktop.desktop-collapsed + .fm-ribbon-mobile-group-panel .fm-ribbon-mobile-menu-item:disabled {
+    .fm-ribbon-group-desktop.desktop-collapsed + .fm-ribbon-mobile-group-panel .fm-ribbon-mobile-menu-item:disabled .icon,
+    .fm-ribbon-group-desktop.desktop-collapsed + .fm-ribbon-mobile-group-panel .fm-ribbon-mobile-menu-item:disabled .text-inline {
         opacity: .45;
     }
 }
@@ -170,7 +175,8 @@
         border-color: var(--accent);
     }
 
-    .fm-ribbon-mobile-menu-item:disabled {
+    .fm-ribbon-mobile-menu-item:disabled .icon,
+    .fm-ribbon-mobile-menu-item:disabled .text-inline {
         opacity: .45;
     }
 

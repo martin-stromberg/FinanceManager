@@ -95,6 +95,8 @@ vollständig verfügbar.
 |---|---|---|---|---|
 | T01 | `fm_accounts_overview` | Kontenübersicht: Liste mit Salden, Typ (`AccountType` Giro/Savings/CreditCard), IBAN, verknüpften Unter-IBANs (`AccountLinkedIban`), Kontostatistik | (Konten, Lesen), (Kontotypen, Lesen) | `IAccountService.ListAsync`/`GetAsync`/`GetStatisticsAsync`/`GetLinkedIbansAsync` |
 | T02 | `fm_postings_query` | Buchungsabfrage je Kontext (Konto, Kontakt, Sparplan, Wertpapier) mit Zeitraum- und Volltextfilter – Kern-Tool für „Was lief wann mit wem?" | (Buchungen, Lesen) | `IPostingsQueryService.GetAccountPostingsAsync`/`GetContactPostingsAsync`/`GetSavingsPlanPostingsAsync`/`GetSecurityPostingsAsync` |
+| T39 | `fm_postings_aggregate` | Abstimmungsaggregation: serverseitige Periodenwerte der rohen Bankpostings eines Kontos für die Kontenabstimmung gegen externe Bankwahrheit — keine Report-Semantik, keine Posting-Objekte (finaler Vertrag siehe Vertragsdetail, Issue #739) | (Buchungen, Lesen) | `IPostingReconciliationService.GetAccountAggregationAsync` |
+| T40 | `fm_account_balance_history` | Saldenverlauf: je Periode Bewegungswerte plus Endsaldo als reine Posting-Summe seit Datenbeginn für den Bankauszug-Vergleich (finaler Vertrag siehe Vertragsdetail, Issue #739) | (Buchungen, Lesen), (Konten, Lesen) | `IPostingReconciliationService.GetAccountBalanceHistoryAsync` |
 | T03 | `fm_reporting_aggregate` | Aggregierte Auswertungen und Zeitreihen über Buchungen (Summen, Perioden, `PostingKind`, `SecuritySubType`) sowie Ausführung gespeicherter Report-Favoriten; optionales `year`-Argument + `coverage`-Feld (Vertragsdetail siehe Ein-/Ausgaben) | (Buchungen, Lesen), (Reports, Lesen) | `IReportAggregationService.QueryAsync`, `IPostingTimeSeriesService`, `IPostingAggregateService`, `IReportFavoriteService.GetAsync`, `IPostingExportService` |
 | T04 | `fm_contacts_lookup` | Kontakte suchen/ansehen inkl. Alias-Muster (`AliasName.Pattern`) und Kategorie (`ContactCategory`) | (Kontakte, Lesen), (Kontaktgruppen, Lesen) | `IContactService.ListAsync`/`GetAsync`/`ListAliases`/`CountAsync`, `IContactCategoryService` |
 | T05 | `fm_budget_overview` | Budgetlage: Zwecke (`BudgetPurpose`), Regeln (`BudgetRule` inkl. `PurposePattern`), Überschreibungen (`BudgetOverride`), Auslastung/Planung je Kategorie; je Zweck zusätzlich `parentBudget` (vererbte Regeln der Budgetkategorie), damit „keine eigene Regel" nicht mit „kein Budget" verwechselt wird | (Budgets, Lesen), (Budgetregeln, Lesen), (Budgetkategorien, Lesen) | `IBudgetPurposeService.ListAsync`/`ListOverviewAsync`, `IBudgetRuleService.ListByPurpose*`/`ListByCategoryAsync`, `IBudgetOverrideService`, `IBudgetPlanningService`, `IBudgetReportService` |
@@ -134,6 +136,67 @@ vollständig verfügbar.
   Gesamtwert. Praxisbeispiel „aktuelles Jahr": `interval:'Ytd'` +
   `year:2026` oder `interval:'Year'` mit clientseitigem
   `periodStart`-Filter.
+- *Vertragsdetail (T02, ergänzt 2026-12-31, Issue #739):* `fm_postings_query`
+  trägt die Vollständigkeitsmetadaten `totalCount` (effektive Treffermenge
+  unter dem identischen SQL-Filter wie die gelieferte Seite, nach allen
+  fachlichen und Record-Level-Filtern) und `hasMore`
+  (`skip` + gelieferte Anzahl < `totalCount`); Offset-Paging ohne stabilen
+  Cursor ist die verbindliche Blättersemantik. Record-Level-Filter wirken
+  als einheitliches Anker-Urteil des Kontexts vor dem Paging: Ein
+  ausgefilterter Kontext liefert die leere Seite mit `totalCount: 0` —
+  nicht Existenz oder Trefferzahl gefilterter Datensätze. Bestehende
+  Clients bleiben kompatibel (additive Erweiterung, `skip`/`take` und die
+  serverseitige Obergrenze unverändert).
+- *Finaler Vertrag (T39/T40, 2026-12-31, Issue #739 — Abstimmungsvertrag):*
+  Beide Tools sind eigenständige Abstimmungswerkzeuge mit eigenen
+  Invarianten und hängen weder vom Reportpfad von T03 noch von
+  vorberechneten `PostingAggregate`-/`Account.CurrentBalance`-Daten ab —
+  sie rechnen stets über den wirksamen rohen Bankpostings des Kontos.
+  *Argumente (beide):* `accountId` (verbindlich), `from`/`to` (verbindliche
+  inklusive Kalendertage), `interval` ∈ `day|month|year` (Default `month`),
+  `dateKind` ∈ `booking|valuta` (Default `booking`), `reversalMode` ∈
+  `excludeReversalPairs|includeAll|netted` (Default `excludeReversalPairs`).
+  In der Valutasicht gilt die systemweite Bestandssemantik: Eine nicht
+  initialisierte Valuta (`0001-01-01`) fällt auf das Buchungsdatum zurück;
+  sie wird nicht als reales Kalenderjahr 1 aggregiert.
+  *Stornosemantik:* `excludeReversalPairs` eliminiert vollständige, strikt
+  bidirektional verlinkte Zwei-Postings-Paare auf beiden Seiten — auch über
+  Perioden- und Fenstergrenzen, weil die Auflösung über alle Postings des
+  Kontos läuft; `includeAll` ungefiltert; `netted` die Rohsumme ohne
+  Paarprüfung (numerisch identisch zu `includeAll`, weil Stornopostings in
+  diesem System bereits den negierten Betrag tragen — der Unterschied ist
+  vertragliche Absicht). Unvollständige Verlinkungen werden nie geraten: Sie
+  bleiben wirksam und setzen `incompleteReversalsDetected: true`
+  (Datenqualitätsauskunft in allen Modi). Ein strukturell vollständiges Paar
+  wird allein aufgrund seiner Verknüpfungsstruktur eliminiert; sind seine
+  Beträge nicht exakt negiert, ist es widersprüchlich, bleibt im Default dennoch
+  eliminiert und setzt denselben Warnhinweis in allen Modi. *Leere Perioden* erscheinen
+  mit `count: 0`/`sumAmount: 0`. *Vorläufige Buchungen* sind in den Summen
+  enthalten und über `preliminaryCount`/`preliminarySum` je Periode separat
+  ausgewiesen. *Kalendertage* werden als `yyyy-MM-dd` serialisiert; die
+  Benutzerzeitzone ist nur für „heute" des Saldenverlaufs maßgeblich
+  (`asOfDate` in der Antwort). *T39-Response:* `accountId`, `from`, `to`,
+  `interval`, `dateKind`, `reversalMode`, `incompleteReversalsDetected`,
+  `periods[]` je mit `periodStart`, `count`, `sumAmount`, `preliminaryCount`,
+  `preliminarySum`. *T40-Response:* dieselben Felder plus `asOfDate`,
+  `futurePostingsExcluded`, `futurePostingsCount`, `futurePostingsSum` und
+  je Periode zusätzlich `endBalance` (reine Posting-Summe seit Datenbeginn —
+  es gibt bewusst kein Eröffnungssaldo-Feld; Anfangsbestände existieren
+  ausschließlich als Buchungen; Perioden ohne Bewegung tragen den
+  unveränderten Endsaldo). Nach „heute" datierte wirksame Buchungen gehen in
+  keinen Endsaldo und keinen Bewegungswert ein und werden über die
+  Future-Felder ausgewiesen. Die Paareliminierung des Saldenverlaufs
+  überschreitet diese Heute-Grenze nicht: Ein zukünftiges Gegenstück eliminiert
+  kein bereits wirksames Original; vollständig auf einer Seite der Grenze
+  liegende Paare folgen dagegen der normalen Stornosemantik des gewählten Modus.
+  *Berechtigung:* T39 benötigt nur `(Buchungen,
+  Lesen)` — `(Reports, Lesen)` ist nicht Teil des Vertrags; T40 zusätzlich
+  `(Konten, Lesen)`. Record-Level-Filter wirken als einheitliches
+  Anker-Urteil über den Kontotyp; bei T40 muss der Anker sowohl unter den
+  Buchungen- als auch unter den Konten-Leseregeln sichtbar sein. Fremde,
+  unbekannte oder in einer der wirksamen Scope-Zeilen ausgefilterte
+  Konten liefern die leckfreie Null-Response gleicher Form (genullte
+  Perioden) ohne Existenzsignal.
 - *Offene Referenz (T08):* `fm_statement_imports_review` setzt einen
   dedizierten Lese-Contract `IStatementImportQueryService` voraus, der
   `StatementImport`/`StatementEntry` revisionssicher lesbar exponiert
@@ -593,7 +656,7 @@ als „✓" markierten Rechtearten adressierbar:
 | Kontotypen | T01 (Lesen) | nur Enum-Werte, kein Schreibpfad |
 | Kontoauszüge | T08 (Lesen) | Belege: kein Schreib-/Lösch-Tool – bewusste Lücke, keine versehentliche; Lesezugriff über neu zu schaffenden `IStatementImportQueryService` (siehe 3.1) |
 | Kontoauszugsentwürfe | T13–T21 | kompletter F7-Workflow |
-| Buchungen | T02, T03 (Lesen), T30/T31 (Storno) | kein Erstellungs-/Änderungstool – Invariante |
+| Buchungen | T02, T03, T39, T40 (Lesen), T30/T31 (Storno) | kein Erstellungs-/Änderungstool – Invariante |
 | Kontakte | T04 (Lesen), T11 (Vorschlag), T22 (Pflege) | inkl. `AliasName` |
 | Kontaktgruppen | T04 (Lesen), T11 (Vorschlag), T27 (Pflege) | |
 | Sparpläne | T06 (Lesen), T24 (Pflege) | Löschen = Archivieren |

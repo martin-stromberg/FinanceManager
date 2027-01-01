@@ -1,6 +1,7 @@
 using FinanceManager.Application.Mcp;
 using FinanceManager.Application.Postings;
 using FinanceManager.Domain.Mcp;
+using FinanceManager.Shared.Dtos.Postings;
 using System.Text.Json;
 
 namespace FinanceManager.Web.Mcp.Tools;
@@ -40,22 +41,32 @@ public sealed class FmPostingReversalCheckDescriptor : McpToolDescriptorBase
 /// <summary>
 /// Handler of <c>fm_posting_reversal_check</c>: adapts
 /// <see cref="IPostingReversalService.CanReverseAsync"/> and
-/// <see cref="IPostingReversalService.GetRelatedPostingsAsync"/>. Postings that do not exist
-/// or do not belong to the access owner are normalized to <c>found: false</c> — the
-/// service's distinct "not found"/"not authorized" reasons are deliberately collapsed so
-/// no existence information leaks (404 semantics). Posting texts of the related group are
-/// untrusted content (<c>untrusted_data</c>).
+/// <see cref="IPostingReversalService.GetPostingGroupAsync"/>. Postings that do not exist,
+/// do not belong to the access owner or are not covered by the record-level read scope are
+/// normalized to <c>found: false</c> — the service's distinct "not found"/"not authorized"
+/// reasons are deliberately collapsed so no existence information leaks (404 semantics).
+/// The target posting itself is checked record-sharp with (Buchungen, Lesen) before any
+/// existence or validation detail is emitted; group members are checked with the same
+/// fully resolved record contexts. The fachliche validation runs only when the complete
+/// group is readable; a single filtered or undecidable member collapses the whole answer to
+/// <c>found: false</c> — indistinguishable from a missing or foreign target and consistent
+/// with the <c>Err_TargetGone</c> classification of <c>fm_posting_reverse</c>. Posting
+/// texts of the related group are untrusted content (<c>untrusted_data</c>).
 /// </summary>
 public sealed class FmPostingReversalCheckHandler : IMcpToolHandler
 {
     private readonly IPostingReversalService _reversals;
-    private readonly IMcpScopeEvaluator _scopeEvaluator;
+    private readonly McpPostingRecordScopeGuard _recordGuard;
 
     /// <summary>Creates the handler.</summary>
-    public FmPostingReversalCheckHandler(IPostingReversalService reversals, IMcpScopeEvaluator scopeEvaluator)
+    /// <param name="reversals">The posting reversal service.</param>
+    /// <param name="recordGuard">Record-level scope guard resolving posting record contexts.</param>
+    public FmPostingReversalCheckHandler(
+        IPostingReversalService reversals,
+        McpPostingRecordScopeGuard recordGuard)
     {
         _reversals = reversals;
-        _scopeEvaluator = scopeEvaluator;
+        _recordGuard = recordGuard;
     }
 
     /// <inheritdoc />
@@ -66,37 +77,41 @@ public sealed class FmPostingReversalCheckHandler : IMcpToolHandler
     {
         var owner = context.Access.OwnerUserId;
         var postingId = McpToolArguments.RequiredGuid(arguments, "postingId");
-
-        var validation = await _reversals.CanReverseAsync(postingId, owner, ct);
-
-        // Normalize the existence outcomes: "not found" and "not authorized" are collapsed
-        // so the client cannot distinguish a foreign posting from a missing one.
-        var inaccessible = validation.Errors.Any(e =>
-            e.Contains("not found", StringComparison.OrdinalIgnoreCase)
-            || e.Contains("not authorized", StringComparison.OrdinalIgnoreCase));
-        if (inaccessible)
-        {
-            return new
-            {
-                postingId,
-                found = false,
-                canReverse = false,
-                errors = Array.Empty<string>(),
-                relatedPostings = Array.Empty<object>()
-            };
-        }
-
-        var related = await _reversals.GetRelatedPostingsAsync(postingId, ct);
         var access = context.Access.Access
             ?? throw new McpToolException("Err_Mcp_Unauthorized", "No MCP access context.");
-        var relatedOut = new List<object>(related.Count);
-        foreach (var p in related)
+
+        // Record-level read check of the target posting itself: a filtered-out or
+        // undecidable target must behave exactly like a missing posting — already the
+        // found/canReverse distinction would leak existence and state information.
+        var group = await _reversals.GetPostingGroupAsync(postingId, ct);
+        var target = group.FirstOrDefault(p => p.Id == postingId);
+        if (target is null)
         {
-            // Full record-level check (stages 0–3): a group's related postings may anchor
-            // to aggregates the access owner cannot see — those entries are dropped.
-            if (!await RelatedVisibleAsync(p, access, ct))
+            return NotFoundResult(postingId);
+        }
+        var targetVerdict = await _recordGuard.CheckPostingAsync(access, McpRightKind.Read, target, owner, ct);
+        if (targetVerdict != McpAccessVerdict.Allowed)
+        {
+            return NotFoundResult(postingId);
+        }
+
+        var relatedOut = new List<object>(group.Count);
+        foreach (var p in group)
+        {
+            if (p.Id == postingId)
             {
                 continue;
+            }
+            // Full record-level check (stages 0–3) with the fully resolved record context:
+            // a single member that is filtered out or not decidable as visible collapses the
+            // whole answer to the same normalized not-found form as a missing or foreign target.
+            // Any distinguishable answer (found: true with reduced details) would leak that the
+            // target exists and that the group contains hidden members — consistent with the
+            // Err_TargetGone classification of fm_posting_reverse.
+            var verdict = await _recordGuard.CheckPostingAsync(access, McpRightKind.Read, p, owner, ct);
+            if (verdict != McpAccessVerdict.Allowed)
+            {
+                return NotFoundResult(postingId);
             }
             relatedOut.Add(new
             {
@@ -115,6 +130,25 @@ public sealed class FmPostingReversalCheckHandler : IMcpToolHandler
             });
         }
 
+        // Fachliche validation is deliberately reached only after every member of the complete
+        // group passed the record-level read check. Otherwise a filtered bank or already reversed
+        // member could indirectly control IsValid, NoBankDraftSource, PartiallyReversedGroup or
+        // another distinguishable validation detail.
+        var validation = await _reversals.CanReverseAsync(postingId, owner, ct);
+
+        // Normalize the existence outcomes by their machine-readable kinds: missing and
+        // foreign postings are collapsed, and fail-closed owner resolution outcomes must
+        // never confirm the existence of a group whose ownership cannot be verified.
+        var inaccessible = validation.ErrorKinds.Any(kind =>
+            kind is ReversalValidationErrorKind.NotFound
+                or ReversalValidationErrorKind.NotAuthorized
+                or ReversalValidationErrorKind.OwnerNotResolvable
+                or ReversalValidationErrorKind.InconsistentOwners);
+        if (inaccessible)
+        {
+            return NotFoundResult(postingId);
+        }
+
         return new
         {
             postingId,
@@ -125,18 +159,13 @@ public sealed class FmPostingReversalCheckHandler : IMcpToolHandler
         };
     }
 
-    private async Task<bool> RelatedVisibleAsync(
-        FinanceManager.Domain.Postings.Posting posting, FinanceManager.Domain.Mcp.McpAccess access, CancellationToken ct)
-    {
-        var record = new McpRecordContext
+    private static object NotFoundResult(Guid postingId)
+        => new
         {
-            AccountId = posting.Kind == FinanceManager.Shared.Dtos.Postings.PostingKind.Bank ? posting.AccountId : null,
-            ContactId = posting.Kind == FinanceManager.Shared.Dtos.Postings.PostingKind.Contact ? posting.ContactId : null,
-            SavingsPlanId = posting.Kind == FinanceManager.Shared.Dtos.Postings.PostingKind.SavingsPlan ? posting.SavingsPlanId : null,
-            SecurityId = posting.Kind == FinanceManager.Shared.Dtos.Postings.PostingKind.Security ? posting.SecurityId : null
+            postingId,
+            found = false,
+            canReverse = false,
+            errors = Array.Empty<string>(),
+            relatedPostings = Array.Empty<object>()
         };
-        var verdict = await _scopeEvaluator.CheckRecordAccessAsync(
-            access, McpDataType.Postings, McpRightKind.Read, record, ct);
-        return verdict == McpAccessVerdict.Allowed;
-    }
 }

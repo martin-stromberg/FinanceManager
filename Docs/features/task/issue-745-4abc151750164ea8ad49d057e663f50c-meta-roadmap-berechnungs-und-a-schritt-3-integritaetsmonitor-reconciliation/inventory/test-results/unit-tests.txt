@@ -1,0 +1,12 @@
+Ausführen von Tests von D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\FinanceManager.Tests\bin\Debug\net11.0\FinanceManager.Tests.dll (net11.0|x64)
+D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\FinanceManager.Tests\bin\Debug\net11.0\FinanceManager.Tests.dll (net11.0|x64) erfolgreich [+3990/x0/?0] (34s 838ms)
+
+  In Bearbeitung Dateiartefakte erstellt:
+    - D:\Repositories\softwareschmiede\4abc1517-5016-4ea8-ad49-d057e663f50c\FinanceManager.Tests\TestResults\test-results-regular-tests.trx
+
+Testlaufzusammenfassung: Bestanden!
+  gesamt: 3990
+  fehlgeschlagen: 0
+  erfolgreich: 3990
+  übersprungen: 0
+  Dauer: 36s 627ms

@@ -34,7 +34,8 @@ public sealed class PortfolioAnalysisReportControllerTests
             new PortfolioRiskDto(null, null, null, null, null),
             new PortfolioDepotDevelopmentDto([]),
             DateTime.UtcNow,
-            DateTime.UtcNow.AddDays(10));
+            DateTime.UtcNow.AddDays(10),
+            new PortfolioDataQualityDto([], []));
 
     /// <summary>
     /// Verifies that a successful report fetch from the cache service returns 200 with the report DTO.

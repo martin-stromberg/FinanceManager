@@ -3,6 +3,7 @@ using FinanceManager.Application.Attachments;
 using FinanceManager.Application.Budget;
 using FinanceManager.Application.Contacts;
 using FinanceManager.Application.Mcp;
+using FinanceManager.Application.Exceptions;
 using FinanceManager.Application.Reports;
 using FinanceManager.Application.Savings;
 using FinanceManager.Application.Securities;
@@ -1058,6 +1059,33 @@ public sealed class McpMasterDataWriteToolsTests : McpToolTestBase
             Args($"{{\"operation\":\"reportActualBalance\",\"savingsPlanId\":\"{planId}\",\"reportedBalance\":50}}"),
             NewCallContext(NewAccessContext(owner).Object), CancellationToken.None),
             "Err_Mcp_InvalidState");
+    }
+
+
+    /// <summary>
+    /// A transient database concurrency conflict of reportActualBalance is controlled and explicitly
+    /// retryable instead of being misclassified as a non-retryable invalid state or an internal error.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_ShouldThrowConcurrencyConflictForSavingsPlanActualReport_WhenDatabaseConcurrencyConflictOccurs()
+    {
+        var owner = Guid.NewGuid();
+        var planId = Guid.NewGuid();
+        var plans = new Mock<ISavingsPlanService>();
+        plans.Setup(p => p.GetAsync(planId, owner, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(NewPlan(planId));
+        plans.Setup(p => p.ReportActualBalanceAsync(planId, owner, It.IsAny<decimal>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DatabaseConcurrencyConflictException(
+                "The report conflicted with concurrent database work.",
+                new InvalidOperationException("provider detail")));
+
+        var handler = PlansHandler(plans);
+        var ex = await Assert.ThrowsAsync<McpToolException>(() => handler.InvokeAsync(
+            Args($"{{\"operation\":\"reportActualBalance\",\"savingsPlanId\":\"{planId}\",\"reportedBalance\":50}}"),
+            NewCallContext(NewAccessContext(owner).Object), CancellationToken.None));
+
+        Assert.Equal("Err_ConcurrencyConflict", ex.Code);
+        Assert.True(ex.Retryable);
     }
 
     // ------------------------------------------------------------------

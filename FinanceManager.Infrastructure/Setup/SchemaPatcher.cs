@@ -1,4 +1,5 @@
 using FinanceManager.Application;
+using FinanceManager.Application.Accounts;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -44,6 +45,27 @@ public static class SchemaPatcher
             // Post-migration task: move legacy flat backup files into the per-user backup directories.
             await MigrateBackupStorageAsync(serviceProvider, db, logger);
 
+            // One-time reconciliation bootstrap. It deliberately does not depend on the task
+            // manager: even in a minimal host the durable baseline must be attempted first. The
+            // operation is non-fatal; the marker then stays open and the next start, rebuild or
+            // restore retries it.
+            try
+            {
+                var baselineService = serviceProvider.GetService(typeof(IAccountReconciliationBaselineService)) as IAccountReconciliationBaselineService;
+                if (baselineService == null)
+                {
+                    logger.LogCritical("Account reconciliation baseline service is not registered; bootstrap cannot run.");
+                }
+                else
+                {
+                    await baselineService.EnsureBootstrapAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogCritical(ex, "Account reconciliation bootstrap failed; startup continues and the next maintenance operation retries it.");
+            }
+
             var taskManager = serviceProvider.GetService(typeof(IBackgroundTaskManager)) as IBackgroundTaskManager;
             if (taskManager == null)
             {
@@ -51,13 +73,21 @@ public static class SchemaPatcher
                 return;
             }
 
-            // Check whether PostingAggregates has any Valuta aggregates already. If the column is not present
-            // querying may throw (older DB without migration). In that case skip.
+            await EnqueuePendingReconciliationsAsync(db, taskManager, logger);
+
+            // Check whether PostingAggregates has Valuta aggregates already. If the column is not present
+            // querying may throw (older DB without migration). In that case skip. The check must also
+            // cover non-bank postings: the reconciliation itself creates bank Valuta rows, so their mere
+            // existence must not suppress the rebuild of contact, savings-plan and security aggregates.
             bool hasAnyValuta = false;
+            bool hasNonBankValuta = false;
+            bool hasNonBankPostings = false;
             try
             {
                 // If table empty or column absent this may throw for SQLite; catch below
                 hasAnyValuta = await db.PostingAggregates.AsNoTracking().AnyAsync(a => a.DateKind != 0);
+                hasNonBankValuta = await db.PostingAggregates.AsNoTracking().AnyAsync(a => a.DateKind != 0 && a.Kind != PostingKind.Bank);
+                hasNonBankPostings = await db.Postings.AsNoTracking().AnyAsync(p => p.Kind != PostingKind.Bank);
             }
             catch (SqliteException ex)
             {
@@ -70,7 +100,8 @@ public static class SchemaPatcher
                 return;
             }
 
-            if (hasAnyValuta)
+            var rebuildRequired = !hasAnyValuta || (hasNonBankPostings && !hasNonBankValuta);
+            if (!rebuildRequired)
             {
                 logger.LogInformation("Valuta aggregates appear to exist already; no rebuild enqueued.");
                 return;
@@ -100,6 +131,40 @@ public static class SchemaPatcher
         catch (Exception ex)
         {
             logger.LogError(ex, "Post-migration patching failed");
+        }
+    }
+
+    /// <summary>
+    /// Enqueues one continuation task for every reconciliation run that is not completed.
+    /// Failures are critical diagnostics but must not block startup.
+    /// </summary>
+    /// <param name="db">The application database context.</param>
+    /// <param name="taskManager">The background task manager.</param>
+    /// <param name="logger">The logger for diagnostics.</param>
+    private static async Task EnqueuePendingReconciliationsAsync(AppDbContext db, IBackgroundTaskManager taskManager, ILogger logger)
+    {
+        try
+        {
+            var ownerIds = await db.AccountReconciliationRuns.AsNoTracking()
+                .Where(r => r.Status != AccountReconciliationStatus.Completed)
+                .Select(r => r.OwnerUserId)
+                .ToListAsync();
+            foreach (var ownerId in ownerIds)
+            {
+                try
+                {
+                    var info = taskManager.Enqueue(BackgroundTaskType.AccountReconciliation, ownerId, null, allowDuplicate: false);
+                    logger.LogInformation("Enqueued AccountReconciliation task {TaskId} for user {UserId}", info.Id, ownerId);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogCritical(ex, "Failed to enqueue account reconciliation for user {UserId}; startup continues.", ownerId);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogCritical(ex, "Unable to enumerate open account reconciliation runs; startup continues.");
         }
     }
 

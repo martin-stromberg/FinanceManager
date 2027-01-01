@@ -70,7 +70,8 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             _fifoMock.Object,
             _cache,
             NullLogger<ReturnAnalysisService>.Instance,
-            new TestReturnAnalysisLocalizer());
+            new TestReturnAnalysisLocalizer(),
+            new EffectiveSecurityTransactionService(_db, NullLogger<EffectiveSecurityTransactionService>.Instance));
     }
 
     /// <inheritdoc/>
@@ -159,6 +160,56 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
     }
 
     /// <summary>
+    /// Reversed original postings (with <c>ReversedByPostingId</c>) and their reversal counter-postings
+    /// (with <c>ReversalForPostingId</c>) must not enter the return calculation at all: a reversal voids the
+    /// original transaction factually. Only the still-active posting may be passed to the FIFO calculator.
+    /// Red before the central reversal filtering in <c>LoadPostingsAsync</c>.
+    /// </summary>
+    [Fact]
+    public async Task GetReturnSummaryAsync_WithReversedPostings_UsesOnlyActiveTransactions()
+    {
+        // Arrange – one active buy plus a fully linked reversal pair (original + counter-posting)
+        var (security, user) = SetupSecurityAndUser();
+
+        var active = CreateBuyPosting(security.Id, DateTime.Today.AddDays(-40), -1_000m, 10m);
+        _db.Postings.Add(active);
+
+        var reversedOriginal = CreateBuyPosting(security.Id, DateTime.Today.AddDays(-30), -1_000m, 10m);
+        var reversal = new Posting(
+            Guid.NewGuid(),
+            PostingKind.Security,
+            null, null, null,
+            security.Id,
+            DateTime.Today.AddDays(-29),
+            1_000m,
+            null, null, null,
+            SecurityPostingSubType.Buy,
+            -10m);
+        reversedOriginal.SetReversedBy(reversal, user.Id);
+        reversal.SetReversalFor(reversedOriginal);
+        _db.Postings.Add(reversedOriginal);
+        _db.Postings.Add(reversal);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        IReadOnlyList<SecurityTransaction>? captured = null;
+        _fifoMock
+            .Setup(f => f.Calculate(It.IsAny<IReadOnlyList<SecurityTransaction>>()))
+            .Callback<IReadOnlyList<SecurityTransaction>>(t => captured = t.ToList())
+            .Returns(new FifoCostBasisResult(1_000m, 0m, Array.Empty<FifoLot>(), 10m, false, null, 0m));
+
+        // Act
+        var result = await _sut.GetReturnSummaryAsync(security.Id, user.Id, TestContext.Current.CancellationToken);
+
+        // Assert – only the active transaction reaches the calculation
+        Assert.NotNull(result);
+        Assert.NotNull(captured);
+        var capturedIds = captured!.Select(t => t.Id).ToList();
+        Assert.DoesNotContain(reversedOriginal.Id, capturedIds);
+        Assert.DoesNotContain(reversal.Id, capturedIds);
+        Assert.Equal(active.Id, Assert.Single(captured!).Id);
+    }
+
+    /// <summary>
     /// When there are transactions but no current price data available,
     /// HasMissingPrices must be true and MissingPricesHint must be set.
     /// </summary>
@@ -235,7 +286,8 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
         var sut = new ReturnAnalysisService(
             _db, _calcMock.Object, realFifo, _cache,
             NullLogger<ReturnAnalysisService>.Instance,
-            new TestReturnAnalysisLocalizer());
+            new TestReturnAnalysisLocalizer(),
+            new EffectiveSecurityTransactionService(_db, NullLogger<EffectiveSecurityTransactionService>.Instance));
 
         var groupBuy = new Guid("9be20b76-c600-4ab5-b388-e02a2b89bffa");
         var groupSell = new Guid("ca09994a-decd-40a7-9eff-a51d1ba581ed");
@@ -521,7 +573,8 @@ public sealed class ReturnAnalysisServiceTests : IDisposable
             _fifoMock.Object,
             cacheMock.Object,
             NullLogger<ReturnAnalysisService>.Instance,
-            new TestReturnAnalysisLocalizer());
+            new TestReturnAnalysisLocalizer(),
+            new EffectiveSecurityTransactionService(_db, NullLogger<EffectiveSecurityTransactionService>.Instance));
 
         var secId = Guid.NewGuid();
         var userId = Guid.NewGuid();

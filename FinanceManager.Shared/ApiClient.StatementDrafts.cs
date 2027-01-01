@@ -5,6 +5,17 @@ namespace FinanceManager.Shared;
 
 public partial class ApiClient
 {
+    /// <summary>Returns assignment candidates for an owned parent draft.</summary>
+    /// <param name="draftId">Parent identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Eligible candidates.</returns>
+    public async Task<IReadOnlyList<StatementDraftAssignmentCandidateDto>> StatementDrafts_GetAssignmentCandidatesAsync(Guid draftId, CancellationToken ct = default)
+    {
+        using var resp = await _http.GetAsync($"api/statement-drafts/{draftId}/assignment-candidates", ct);
+        await EnsureSuccessOrSetErrorAsync(resp);
+        return await resp.Content.ReadFromJsonAsync<IReadOnlyList<StatementDraftAssignmentCandidateDto>>(cancellationToken: ct) ?? Array.Empty<StatementDraftAssignmentCandidateDto>();
+    }
+
     #region Statement Drafts
 
     /// <summary>
@@ -60,10 +71,16 @@ public partial class ApiClient
     /// <exception cref="ArgumentNullException">When <paramref name="stream"/> or <paramref name="fileName"/> is null.</exception>
     public async Task<StatementDraftUploadResult?> StatementDrafts_UploadAsync(Stream stream, string fileName, CancellationToken ct = default)
     {
+        LastError = null;
+        LastErrorCode = null;
         using var content = new MultipartFormDataContent();
         content.Add(new StreamContent(stream), "file", fileName);
         var resp = await _http.PostAsync("api/statement-drafts/upload", content, ct);
-        if (!resp.IsSuccessStatusCode) return null;
+        if (!resp.IsSuccessStatusCode)
+        {
+            await TrySetErrorFromResponseAsync(resp);
+            return null;
+        }
         var primary = await resp.Content.ReadFromJsonAsync<StatementDraftUploadResult>(cancellationToken: ct);
         if (primary != null) return primary;
         var wrapper = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
@@ -355,7 +372,11 @@ public partial class ApiClient
     public async Task<StatementDraftDto?> StatementDrafts_CreatePreliminaryAsync(CreatePreliminaryStatementDraftRequest request, CancellationToken ct = default)
     {
         var resp = await _http.PostAsJsonAsync("api/statement-drafts/preliminary", request, ct);
-        if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            await TrySetErrorFromResponseAsync(resp);
+            return null;
+        }
         await EnsureSuccessOrSetErrorAsync(resp);
         return await resp.Content.ReadFromJsonAsync<StatementDraftDto>(cancellationToken: ct);
     }

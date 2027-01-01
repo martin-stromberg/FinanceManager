@@ -15,12 +15,21 @@ internal static class CultureTestHelper
     /// number formatting assertions are deterministic regardless of the environment's default culture.
     /// </summary>
     /// <param name="action">The test body to execute under the pinned culture.</param>
-    public static void WithInvariantCulture(Action action)
+    public static void WithInvariantCulture(Action action) => WithCulture(CultureInfo.InvariantCulture.Name, action);
+
+    /// <summary>
+    /// Runs <paramref name="action"/> with the thread culture (and UI culture) pinned to <paramref name="culture"/>,
+    /// restoring the original culture afterwards even if <paramref name="action"/> throws.
+    /// </summary>
+    /// <param name="culture">The culture name to pin, e.g. <c>"de-DE"</c> or <c>""</c> for invariant.</param>
+    /// <param name="action">The test body to execute under the pinned culture.</param>
+    public static void WithCulture(string culture, Action action)
     {
         var originalCulture = CultureInfo.CurrentCulture;
         var originalUiCulture = CultureInfo.CurrentUICulture;
-        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
+        var pinned = new CultureInfo(culture);
+        CultureInfo.CurrentCulture = pinned;
+        CultureInfo.CurrentUICulture = pinned;
         try
         {
             action();

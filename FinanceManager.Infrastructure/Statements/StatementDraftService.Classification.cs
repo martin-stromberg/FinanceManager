@@ -253,8 +253,9 @@ public sealed partial class StatementDraftService
                 continue;
             }
 
-            TryAutoAssignContact(contacts, aliasLookup, bankContactId, selfContact, entry);
-            if (entry.ContactId is null && knownContactAutoCreateEnabled)
+            var contactDecision = TryAutoAssignContact(contacts, aliasLookup, bankContactId, selfContact, entry);
+            if (entry.ContactId is null && knownContactAutoCreateEnabled
+                && contactDecision is not { Kind: ContactAssignmentMatchKind.AmbiguousRecipient or ContactAssignmentMatchKind.AmbiguousPaymentIntermediarySubject })
             {
                 await TryAutoCreateKnownContactAsync(contacts, aliasLookup, ownerUserId, bankContactId, selfContact, entry, ct);
             }
@@ -385,116 +386,71 @@ public sealed partial class StatementDraftService
     }
 
     /// <summary>
-    /// Attempts to match and assign a contact to the provided draft entry based on name, aliases and heuristics.
-    /// If a match is found the entry is marked as accounted or assigned accordingly.
+    /// Attempts to match and assign a contact to the provided draft entry using the central, pure
+    /// <see cref="ContactMatcher"/> decision. Manually assigned contacts are protected: the automatic
+    /// search is skipped and the entry is re-accounted with its existing contact. Ambiguous matches
+    /// remove a non-manual existing assignment and never account the entry.
     /// </summary>
     /// <param name="contacts">List of contacts belonging to the owner to search in.</param>
     /// <param name="aliasLookup">Precomputed dictionary of alias patterns per contact id.</param>
     /// <param name="bankContactId">Optional bank contact id used for internal bank postings.</param>
     /// <param name="selfContact">The owner's self contact used for special rules.</param>
     /// <param name="entry">The draft entry that should be assigned. Must not be <c>null</c>.</param>
+    /// <returns>The decision of the central matcher; <c>null</c> when the entry carries a protected manual contact.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="contacts"/>, <paramref name="aliasLookup"/>, or <paramref name="entry"/> is <c>null</c>.</exception>
-    private static void TryAutoAssignContact(List<Contact> contacts, Dictionary<Guid, List<string>> aliasLookup, Guid? bankContactId, Contact selfContact, StatementDraftEntry entry)
+    private static ContactAssignmentDecision? TryAutoAssignContact(List<Contact> contacts, Dictionary<Guid, List<string>> aliasLookup, Guid? bankContactId, Contact selfContact, StatementDraftEntry entry)
     {
         if (contacts == null) throw new ArgumentNullException(nameof(contacts));
         if (aliasLookup == null) throw new ArgumentNullException(nameof(aliasLookup));
         if (entry == null) throw new ArgumentNullException(nameof(entry));
 
-        var normalizedRecipient = NormalizeUmlauts((entry.RecipientName ?? string.Empty).ToLowerInvariant().TrimEnd());
-        Guid? matchedContactId = AssignContact(contacts, aliasLookup, bankContactId, entry, normalizedRecipient);
-        var matchedContact = contacts.FirstOrDefault(c => c.Id == matchedContactId);
-        if (matchedContact != null && matchedContact.IsPaymentIntermediary)
+        if (entry.IsContactManual && entry.ContactId.HasValue)
         {
-            var normalizedSubject = (entry.Subject ?? string.Empty).ToLowerInvariant().TrimEnd();
-            matchedContactId = AssignContact(contacts, aliasLookup, bankContactId, entry, normalizedSubject);
-        }
-        else if (matchedContact != null && matchedContact.Type == ContactType.Bank && bankContactId != null && matchedContact.Id != bankContactId)
-        {
-            entry.MarkCostNeutral(true);
-            entry.MarkAccounted(selfContact.Id);
-        }
-        else if (matchedContact != null)
-        {
-            if (matchedContact.Id == selfContact.Id)
+            // Manual contact choices are authoritative: no automatic search, no foreign-bank/self redirect.
+            entry.MarkAccounted(entry.ContactId.Value, manual: true);
+            if (entry.ContactId == selfContact.Id)
             {
                 entry.MarkCostNeutral(true);
             }
-            entry.MarkAccounted(matchedContact.Id);
+            return null;
         }
-    }
 
-    /// <summary>
-    /// Attempts to find a matching contact id for the provided search text using exact/contains matches and alias patterns.
-    /// When a matching contact id is determined the entry may be marked/accounted by the caller.
-    /// </summary>
-    /// <param name="contacts">List of contacts to search in.</param>
-    /// <param name="aliasLookup">Dictionary mapping contact ids to alias patterns.</param>
-    /// <param name="bankContactId">Optional bank contact id used to automatically account bank-related postings when recipient is empty.</param>
-    /// <param name="entry">The draft entry used to decide default behaviors when matches are found.</param>
-    /// <param name="searchText">Normalized search text used for matching.</param>
-    /// <returns>The matched contact id when found; otherwise <c>null</c>.</returns>
-    private static Guid? AssignContact(
-        List<Contact> contacts,
-        Dictionary<Guid, List<string>> aliasLookup,
-        Guid? bankContactId,
-        StatementDraftEntry entry,
-        string searchText)
-    {
-        Guid? matchedContactId = contacts
-            .Where(c => string.Equals(NormalizeUmlauts(c.Name), searchText, StringComparison.OrdinalIgnoreCase))
-            .Select(c => c.Id)
-            .FirstOrDefault();
-        Guid? secondaryContactId = matchedContactId = contacts
-                .Where(c => searchText.Contains(NormalizeUmlauts(c.Name), StringComparison.OrdinalIgnoreCase))
-                .Select(c => c.Id)
-                .FirstOrDefault();
+        var sources = ContactMatchSource.CreateMany(contacts,
+            c => aliasLookup.TryGetValue(c.Id, out var aliases) ? aliases : null);
 
-        for (int idxMode = 0; idxMode < 2; idxMode++)
+        var decision = ContactMatcher.ResolveAssignment(sources, entry.RecipientName, entry.Subject, bankContactId, selfContact.Id);
+        switch (decision.Kind)
         {
-            if (matchedContactId != Guid.Empty) { break; }
-
-            if (idxMode == 1)
-            {
-                searchText = Regex.Replace(searchText, "\\s+", string.Empty);
-            }
-
-            foreach (var kvp in aliasLookup)
-            {
-                foreach (var pattern in kvp.Value.Select(val => val.ToLowerInvariant()))
+            case ContactAssignmentMatchKind.AmbiguousRecipient:
+            case ContactAssignmentMatchKind.AmbiguousPaymentIntermediarySubject:
+                // Ambiguity removes a non-manual existing assignment so stale first-match results do not survive.
+                if (entry.ContactId != null)
                 {
-                    if (string.IsNullOrWhiteSpace(pattern)) { continue; }
-                    var regexPattern = "^" + Regex.Escape(pattern)
-                        .Replace("\\*", ".*")
-                        .Replace("\\?", ".") + "$";
-                    if (Regex.IsMatch(searchText, regexPattern, RegexOptions.IgnoreCase))
+                    entry.ClearContact();
+                }
+                break;
+            case ContactAssignmentMatchKind.None:
+                // No match: an existing non-manual assignment is kept with its reset status (unchanged behavior).
+                break;
+            default:
+                if (decision.ContactId.HasValue)
+                {
+                    if (decision.AssignWithoutAccounting)
                     {
-                        matchedContactId = kvp.Key;
-                        break;
+                        entry.AssignContactWithoutAccounting(decision.ContactId.Value, manual: false);
+                    }
+                    else
+                    {
+                        entry.MarkAccounted(decision.ContactId.Value, manual: false);
+                    }
+                    if (decision.IsCostNeutral)
+                    {
+                        entry.MarkCostNeutral(true);
                     }
                 }
-                if (matchedContactId != Guid.Empty) { break; }
-            }
+                break;
         }
-        if (matchedContactId == null || matchedContactId == Guid.Empty) { matchedContactId = secondaryContactId; }
-
-        var matchedContact = contacts.FirstOrDefault(c => c.Id == matchedContactId);
-        if (string.IsNullOrWhiteSpace(entry.RecipientName) && bankContactId != null && bankContactId != Guid.Empty)
-        {
-            entry.MarkAccounted(bankContactId.Value);
-        }
-        else if (matchedContactId != null && matchedContactId != Guid.Empty)
-        {
-            if (matchedContact != null && matchedContact.IsPaymentIntermediary)
-            {
-                entry.AssignContactWithoutAccounting(matchedContact.Id);
-            }
-            else
-            {
-                entry.MarkAccounted(matchedContactId.Value);
-            }
-        }
-
-        return matchedContactId;
+        return decision;
     }
 
     /// <summary>

@@ -1,4 +1,6 @@
+﻿using FinanceManager.Application;
 using FinanceManager.Application.Aggregates;
+using FinanceManager.Application.Accounts;
 using FinanceManager.Application.Attachments; // new
 using FinanceManager.Application.Setup;
 using FinanceManager.Application.Statements;
@@ -13,6 +15,8 @@ using FinanceManager.Domain.Securities;
 using FinanceManager.Domain.Statements; // for StatementDraft
 using FinanceManager.Shared.Dtos.Budget;
 using FinanceManager.Infrastructure;
+using FinanceManager.Infrastructure.Accounts;
+using FinanceManager.Infrastructure.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query.Internal;
 using Microsoft.Extensions.Logging;
@@ -32,6 +36,8 @@ public sealed class SetupImportService : ISetupImportService
     private readonly IStatementDraftService _statementDraftService;
     private readonly IPostingAggregateService _aggregateService;
     private readonly IAttachmentService _attachments;
+    private readonly IAccountReconciliationBaselineService _reconciliationBaselineService;
+    private readonly IUserMaintenanceGate _maintenanceGate;
     private readonly ILogger<SetupImportService> _logger;
 
     /// <summary>
@@ -42,13 +48,28 @@ public sealed class SetupImportService : ISetupImportService
     /// <param name="aggregateService">Aggregate posting service used to rebuild posting aggregates after import.</param>
     /// <param name="attachments">Optional attachment service used to persist embedded files; when null a no-op implementation is used.</param>
     /// <param name="logger">Optional logger for progress and diagnostics.</param>
-    public SetupImportService(AppDbContext db, IStatementDraftService statementDraftService, IPostingAggregateService aggregateService, ILogger<SetupImportService> logger, IAttachmentService? attachments = null)
+    /// <param name="reconciliationBaselineService">Optional baseline capture service. Productively the registered
+    /// context-factory variant is injected by the restore wiring. Only without injection (direct construction
+    /// outside dependency injection) a shared-context capture service on the same context is used, so no
+    /// unprotected import path exists.</param>
+    /// <param name="maintenanceGate">Optional process-wide maintenance gate. Without injection an instance-private gate is used; productive restores pass the shared singleton.</param>
+    public SetupImportService(
+        AppDbContext db,
+        IStatementDraftService statementDraftService,
+        IPostingAggregateService aggregateService,
+        ILogger<SetupImportService> logger,
+        IAttachmentService? attachments = null,
+        IAccountReconciliationBaselineService? reconciliationBaselineService = null,
+        IUserMaintenanceGate? maintenanceGate = null)
     {
         _db = db;
         _statementDraftService = statementDraftService;
         _aggregateService = aggregateService;
         _attachments = attachments ?? new NoopAttachmentService();
         _logger = logger;
+        _reconciliationBaselineService = reconciliationBaselineService
+            ?? new AccountReconciliationBaselineService(db, NullLogger<AccountReconciliationBaselineService>.Instance);
+        _maintenanceGate = maintenanceGate ?? new UserMaintenanceGate();
     }
 
     private sealed class NoopAttachmentService : IAttachmentService
@@ -173,6 +194,9 @@ public sealed class SetupImportService : ISetupImportService
     /// <exception cref="InvalidOperationException">Thrown when the provided stream does not contain valid backup metadata or unsupported version.</exception>
     public async Task ImportAsync(Guid userId, Stream fileStream, bool replaceExisting, CancellationToken ct)
     {
+        // Serialize the complete import against reconciliation and rebuilds of the same user.
+        // The gate is intentionally not reentrant; the nested baseline capture does not acquire it.
+        await using var maintenanceLease = await _maintenanceGate.AcquireAsync(userId, ct).ConfigureAwait(false);
         using var reader = new StreamReader(fileStream, Encoding.UTF8);
 
         // Erste Zeile: Metadaten-Objekt
@@ -201,13 +225,47 @@ public sealed class SetupImportService : ISetupImportService
         {
             StepDescription = "",
             Step = 0,
-            // Total must match the number of progress.Inc() calls below (currently 43);
+            // Total must match the number of progress.Inc() calls below (currently 45);
             // the "Clearing user data" step only runs when replaceExisting is true.
-            Total = 43 - (replaceExisting ? 0 : 1),
+            Total = 45 - (replaceExisting ? 0 : 1),
             SubStep = 0,
             SubTotal = 0
         };
         ProgressChanged?.Invoke(this, progress);
+
+        // Capture every existing account before the import can overwrite balances or aggregates.
+        // Without durable evidence the operation aborts here, before ClearUserDataAsync or any other
+        // data change. This also covers merge imports because their final aggregate rebuild rewrites
+        // existing aggregate rows too. Completeness is an enforceable contract: the capture retries
+        // conflicted accounts in bounded rounds inside the call; whatever is still missing afterwards
+        // means sustained concurrent writes on exactly those accounts, and the import must not mutate
+        // anything without the evidence. The abort is safe because no mutation of the restore has run
+        // yet — neither the restore marker nor any user data has been touched — and the caller may
+        // simply retry the restore once the conflicting writes end.
+        var preCapture = await _reconciliationBaselineService.EnsureCapturedAsync(userId, ct).ConfigureAwait(false);
+        if (preCapture.AccountsMissingCapture.Count > 0)
+        {
+            throw new AccountBaselineCaptureIncompleteException(userId, preCapture.AccountsMissingCapture.Count, AccountBaselineCaptureAbortStage.BeforeDataChanges);
+        }
+
+        // Mark the restore before deletion/mutation. When the protocol is later replaced by the
+        // backup, this timestamp is transferred to the imported open run; when the existing protocol
+        // survives (old backup), it remains on the existing run. Completed runs are final and are not
+        // mutated, but an open run imported over them still receives the local timestamp below.
+        var currentRestoreStartedUtc = DateTime.UtcNow;
+        var openExistingRun = await _db.AccountReconciliationRuns
+            .SingleOrDefaultAsync(r => r.OwnerUserId == userId && r.Status != AccountReconciliationStatus.Completed, ct)
+            .ConfigureAwait(false);
+        if (openExistingRun != null)
+        {
+            openExistingRun.SetRestoreStarted();
+            await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+            currentRestoreStartedUtc = openExistingRun.RestoreStartedUtc ?? currentRestoreStartedUtc;
+            // Detach the protocol row after storing the marker. CaptureRestoredAsync intentionally
+            // clears the marker through a separate short-lived context in the productive path; a stale
+            // tracked row in this long import context must not write the old value back later.
+            _db.Entry(openExistingRun).State = EntityState.Detached;
+        }
 
         if (replaceExisting)
         {
@@ -235,6 +293,19 @@ public sealed class SetupImportService : ISetupImportService
         var draftMap = new Dictionary<Guid, Guid>();
         var draftEntryMap = new Dictionary<Guid, Guid>();
         var postingMap = new Dictionary<Guid, Guid>();
+        // Statement-entry id remapping for Posting.SourceId: postings created from statement entries
+        // carry the entry id as their source reference — after the restore the entry has a new id and the
+        // reference must follow it, exactly like the posting-to-posting references. Ids of entries that
+        // exist in the backup but could not be imported (duplicate RawHash, unmappable import) count as
+        // unresolvable: the reference is reset to a non-referential id instead of keeping the dangling
+        // backup id (the null-equivalent — SourceId is a required, non-empty value on postings).
+        var statementEntryIdMap = new Dictionary<Guid, Guid>();
+        var backupStatementEntryIds = new HashSet<Guid>();
+        // Same remapping contract for statement draft entries: productively, postings booked from a
+        // statement draft carry the StatementDraftEntry id as their SourceId, so the reference must
+        // follow the restored draft entry. Backup draft entry ids that could not be imported count as
+        // unresolvable and are reset to a non-referential id just like unresolvable statement entries.
+        var backupDraftEntryIds = new HashSet<Guid>();
         var favoriteMap = new Dictionary<Guid, Guid>();
         var reportMap = new Dictionary<Guid, Guid>();
         var attachmentCatMap = new Dictionary<Guid, Guid>();
@@ -436,6 +507,10 @@ public sealed class SetupImportService : ISetupImportService
                     mappedBankContact = bank.Id;
                 }
                 var entity = new Account(userId, dto.Type, dto.Name, dto.Iban, mappedBankContact);
+                // Persist the backup balance already at creation time. If the restore is interrupted
+                // later, the account must never appear with a misleading balance of zero; the later
+                // AssignBackupDto step still applies the exact same value together with the metadata.
+                entity.AdjustBalance(dto.CurrentBalance);
                 _db.Accounts.Add(entity);
                 await _db.SaveChangesAsync(ct);
                 accountMap[dto.Id] = entity.Id;
@@ -746,6 +821,10 @@ public sealed class SetupImportService : ISetupImportService
         var postingCount = 0;
         ProgressChanged?.Invoke(this, progress.SetDescription("Postings"));
         Dictionary<Guid, Posting> postingMapCollection = new Dictionary<Guid, Posting>();
+        // GroupIds are remapped per import just like every entity id: identical backups imported by
+        // different users (or twice by the same user) must not form cross-import posting groups,
+        // because a group is always reversed as a whole.
+        var postingGroupIdMap = new Dictionary<Guid, Guid>();
         if (root.TryGetProperty("Postings", out var postArr) && postArr.ValueKind == JsonValueKind.Array)
         {
             var list = JsonSerializer.Deserialize<List<FinanceManager.Domain.Postings.Posting.PostingBackupDto>>(postArr.GetRawText(), jsonOptions) ?? new List<FinanceManager.Domain.Postings.Posting.PostingBackupDto>();
@@ -778,7 +857,15 @@ public sealed class SetupImportService : ISetupImportService
                     dto.Description,
                     dto.SecuritySubType,
                     dto.Quantity);
-                if (dto.GroupId.HasValue && dto.GroupId != Guid.Empty) entity.SetGroup(dto.GroupId.Value);
+                if (dto.GroupId.HasValue && dto.GroupId != Guid.Empty)
+                {
+                    if (!postingGroupIdMap.TryGetValue(dto.GroupId.Value, out var mappedGroupId))
+                    {
+                        mappedGroupId = Guid.NewGuid();
+                        postingGroupIdMap[dto.GroupId.Value] = mappedGroupId;
+                    }
+                    entity.SetGroup(mappedGroupId);
+                }
                 if (dto.SavingsPlanSubType.HasValue) entity.SetSavingsPlanSubType(dto.SavingsPlanSubType.Value);
                 _db.Postings.Add(entity);
                 postingMapCollection.Add(dto.Id, entity);
@@ -803,6 +890,10 @@ public sealed class SetupImportService : ISetupImportService
         if (root.TryGetProperty("StatementEntries", out var stmtEntriesEl) && stmtEntriesEl.ValueKind == JsonValueKind.Array)
         {
             var list = JsonSerializer.Deserialize<List<FinanceManager.Domain.Statements.StatementEntry.StatementEntryBackupDto>>(stmtEntriesEl.GetRawText(), jsonOptions) ?? new List<FinanceManager.Domain.Statements.StatementEntry.StatementEntryBackupDto>();
+            foreach (var dto in list)
+            {
+                backupStatementEntryIds.Add(dto.Id);
+            }
             ProgressChanged?.Invoke(this, progress.InitSub(list.Count));
             foreach (var dto in list)
             {
@@ -815,10 +906,30 @@ public sealed class SetupImportService : ISetupImportService
                     continue;
                 }
                 // RawHash has a global unique index - tolerate duplicates so a merge import
-                // (replaceExisting: false) stays resilient.
+                // (replaceExisting: false) stays resilient. A duplicate is not automatically
+                // unresolvable: when the existing, fachlich identical entry belongs to the importing
+                // user (owner path StatementEntry → StatementImport → Account.OwnerUserId), the backup
+                // id is mapped onto that existing target row, so statement-backed postings keep their
+                // entry reference across the merge. Foreign or not fully resolvable duplicates stay
+                // unresolvable — merging across tenants is never allowed — and their posting SourceId
+                // is reset to a non-referential id in the apply pass.
                 if (await _db.StatementEntries.AnyAsync(e => e.RawHash == dto.RawHash, ct))
                 {
-                    _logger.LogWarning("ImportVersion3: StatementEntry skipped - duplicate RawHash {RawHash} (BackupId={BackupId})", dto.RawHash, dto.Id);
+                    var existingDuplicate = await (
+                        from existing in _db.StatementEntries
+                        where existing.RawHash == dto.RawHash
+                        join import in _db.StatementImports on existing.StatementImportId equals import.Id
+                        join account in _db.Accounts on import.AccountId equals account.Id
+                        select new { EntryId = existing.Id, account.OwnerUserId }).FirstOrDefaultAsync(ct);
+                    if (existingDuplicate != null && existingDuplicate.OwnerUserId == userId)
+                    {
+                        statementEntryIdMap[dto.Id] = existingDuplicate.EntryId;
+                        _logger.LogInformation("ImportVersion3: StatementEntry merged - duplicate RawHash {RawHash} maps to existing own entry {ExistingId} (BackupId={BackupId})", dto.RawHash, existingDuplicate.EntryId, dto.Id);
+                    }
+                    else
+                    {
+                        _logger.LogWarning("ImportVersion3: StatementEntry skipped - duplicate RawHash {RawHash} (BackupId={BackupId})", dto.RawHash, dto.Id);
+                    }
                     ProgressChanged?.Invoke(this, progress.IncSub());
                     continue;
                 }
@@ -830,6 +941,7 @@ public sealed class SetupImportService : ISetupImportService
                 var entity = new StatementEntry(mappedImportId, dto.BookingDate, dto.Amount, dto.Subject, dto.RawHash, dto.RecipientName, dto.ValutaDate, dto.CurrencyCode, dto.BookingDescription, dto.IsAnnounced, dto.IsCostNeutral);
                 entity.AssignBackupDto(dto with { StatementImportId = mappedImportId, ContactId = contactId, SavingsPlanId = savingsPlanId, SecurityTransactionId = securityTransactionId });
                 _db.StatementEntries.Add(entity);
+                statementEntryIdMap[dto.Id] = entity.Id;
                 if (progress.SubStep % 100 == 0)
                 {
                     await _db.SaveChangesAsync(ct);
@@ -866,6 +978,10 @@ public sealed class SetupImportService : ISetupImportService
         if (root.TryGetProperty("StatementDraftEntries", out var draftEntries) && draftEntries.ValueKind == JsonValueKind.Array)
         {
             var list = JsonSerializer.Deserialize<List<FinanceManager.Domain.Statements.StatementDraftEntry.StatementDraftEntryBackupDto>>(draftEntries.GetRawText(), jsonOptions) ?? new List<FinanceManager.Domain.Statements.StatementDraftEntry.StatementDraftEntryBackupDto>();
+            foreach (var dto in list)
+            {
+                backupDraftEntryIds.Add(dto.Id);
+            }
             ProgressChanged?.Invoke(this, progress.InitSub(list.Count));
             var entryNo = 0;
             foreach (var dto in list)
@@ -887,7 +1003,7 @@ public sealed class SetupImportService : ISetupImportService
                     dto.IsAnnounced,
                     dto.IsCostNeutral,
                     dto.Status);
-                if (dto.ContactId.HasValue && contactMap.TryGetValue(dto.ContactId.Value, out var mappedC)) entry.AssignContactWithoutAccounting(mappedC);
+                if (dto.ContactId.HasValue && contactMap.TryGetValue(dto.ContactId.Value, out var mappedC)) entry.AssignContactWithoutAccounting(mappedC, manual: dto.IsContactManual);
                 if (dto.SavingsPlanId.HasValue && savingsMap.TryGetValue(dto.SavingsPlanId.Value, out var mappedS)) entry.AssignSavingsPlan(mappedS);
                 if (dto.ArchiveSavingsPlanOnBooking) entry.SetArchiveSavingsPlanOnBooking(true);
                 if (dto.SplitDraftId.HasValue && draftMap.TryGetValue(dto.SplitDraftId.Value, out var mappedSplit)) entry.AssignSplitDraft(mappedSplit);
@@ -1019,8 +1135,27 @@ public sealed class SetupImportService : ISetupImportService
                     ProgressChanged?.Invoke(this, progress.IncSub());
                     continue;
                 }
+                var adjusted = dto;
+                if (!string.IsNullOrWhiteSpace(dto.TriggerEventKey)
+                    && dto.TriggerEventKey.StartsWith("account-integrity:", StringComparison.Ordinal))
+                {
+                    var parts = dto.TriggerEventKey.Split(':');
+                    if (parts.Length >= 3
+                        && Guid.TryParse(parts[1], out var oldAccountId)
+                        && accountMap.TryGetValue(oldAccountId, out var mappedAccountId))
+                    {
+                        parts[1] = mappedAccountId.ToString();
+                        adjusted = adjusted with { TriggerEventKey = string.Join(':', parts) };
+                    }
+                    else
+                    {
+                        // Without an account mapping the key would point nowhere and create a
+                        // dead notification action. Remove it instead of retaining a stale id.
+                        adjusted = adjusted with { TriggerEventKey = null };
+                    }
+                }
                 var entity = new FinanceManager.Domain.Notifications.Notification();
-                entity.AssignBackupDto(dto);
+                entity.AssignBackupDto(adjusted);
                 // AssignBackupDto intentionally does not carry OwnerUserId - bind the notification
                 // to the importing user so it does not become global.
                 entity.OwnerUserId = userId;
@@ -1405,7 +1540,55 @@ public sealed class SetupImportService : ISetupImportService
                 Guid? contactId = dto.ContactId.HasValue && contactMap.TryGetValue(dto.ContactId.Value, out var c) ? c : null;
                 Guid? savingsPlanId = dto.SavingsPlanId.HasValue && savingsMap.TryGetValue(dto.SavingsPlanId.Value, out var s) ? s : null;
                 Guid? securityId = dto.SecurityId.HasValue && securityMap.TryGetValue(dto.SecurityId.Value, out var sd) ? sd : null;
-                adjusted = adjusted with { AccountId = accountId, ContactId = contactId, SavingsPlanId = savingsPlanId, SecurityId = securityId };
+                Guid? groupId = dto.GroupId;
+                if (dto.GroupId.HasValue && dto.GroupId != Guid.Empty)
+                {
+                    groupId = postingGroupIdMap.TryGetValue(dto.GroupId.Value, out var mappedGroup) ? mappedGroup : null;
+                }
+                Guid? reversedByPostingId = dto.ReversedByPostingId.HasValue && postingMap.TryGetValue(dto.ReversedByPostingId.Value, out var mappedReversedBy) ? mappedReversedBy : null;
+                Guid? reversalForPostingId = dto.ReversalForPostingId.HasValue && postingMap.TryGetValue(dto.ReversalForPostingId.Value, out var mappedReversalFor) ? mappedReversalFor : null;
+                Guid? parentId = dto.ParentId.HasValue && postingMap.TryGetValue(dto.ParentId.Value, out var mappedParent) ? mappedParent : null;
+                Guid? linkedPostingId = dto.LinkedPostingId.HasValue && postingMap.TryGetValue(dto.LinkedPostingId.Value, out var mappedLinked) ? mappedLinked : null;
+                // SourceId references either a statement entry (posting created from the account
+                // statement import) or a statement draft entry (posting booked from a statement draft).
+                // Remap it to the restored entry id; a backup entry that could not be imported is
+                // unresolvable and the reference is reset to a fresh non-referential id (the
+                // null-equivalent) rather than keeping the dangling backup id. Source values that never
+                // named a backup entry stay untouched — they are opaque lineage markers.
+                var sourceId = dto.SourceId;
+                var isBackupStatementEntry = backupStatementEntryIds.Contains(dto.SourceId);
+                var isBackupDraftEntry = backupDraftEntryIds.Contains(dto.SourceId);
+                if (isBackupStatementEntry && isBackupDraftEntry)
+                {
+                    // Pathological id collision across both backup entity kinds: the source kind cannot
+                    // be determined, so fail closed instead of guessing a wrong reference kind.
+                    sourceId = Guid.NewGuid();
+                }
+                else if (draftEntryMap.TryGetValue(dto.SourceId, out var mappedSourceDraftEntryId))
+                {
+                    sourceId = mappedSourceDraftEntryId;
+                }
+                else if (statementEntryIdMap.TryGetValue(dto.SourceId, out var mappedSourceEntryId))
+                {
+                    sourceId = mappedSourceEntryId;
+                }
+                else if (isBackupStatementEntry || isBackupDraftEntry)
+                {
+                    sourceId = Guid.NewGuid();
+                }
+                adjusted = adjusted with
+                {
+                    SourceId = sourceId,
+                    AccountId = accountId,
+                    ContactId = contactId,
+                    SavingsPlanId = savingsPlanId,
+                    SecurityId = securityId,
+                    GroupId = groupId,
+                    ReversedByPostingId = reversedByPostingId,
+                    ReversalForPostingId = reversalForPostingId,
+                    ParentId = parentId,
+                    LinkedPostingId = linkedPostingId
+                };
 
                 if (postingMap.TryGetValue(dto.Id, out var mappedId))
                 {
@@ -1570,16 +1753,314 @@ public sealed class SetupImportService : ISetupImportService
         }
         ProgressChanged?.Invoke(this, progress.Inc());
 
+        // ManualCurrencyExchangeRates (optional section; user-owned fallback data separate from the
+        // global reference pool). Missing section = empty, so backups predating the feature remain readable.
+        ProgressChanged?.Invoke(this, progress.SetDescription("Manual Currency Exchange Rates"));
+        if (root.TryGetProperty("ManualCurrencyExchangeRates", out var manualFxRatesEl) && manualFxRatesEl.ValueKind == JsonValueKind.Array)
+        {
+            var list = JsonSerializer.Deserialize<List<ManualCurrencyExchangeRate.ManualCurrencyExchangeRateBackupDto>>(manualFxRatesEl.GetRawText(), jsonOptions) ?? new List<ManualCurrencyExchangeRate.ManualCurrencyExchangeRateBackupDto>();
+            ProgressChanged?.Invoke(this, progress.InitSub(list.Count));
+            var pendingByKey = new Dictionary<(string CurrencyCode, DateTime Date), ManualCurrencyExchangeRate>();
+            foreach (var dto in list)
+            {
+                var normalized = (dto.CurrencyCode ?? string.Empty).Trim().ToUpperInvariant();
+                var date = dto.Date.Date;
+                var isValidCurrency = normalized.Length == 3 && normalized.All(c => c is >= 'A' and <= 'Z') && normalized != "EUR";
+                if (!isValidCurrency || dto.RatePerEur <= 0m || date > DateTime.Today)
+                {
+                    ProgressChanged?.Invoke(this, progress.IncSub());
+                    continue;
+                }
+
+                var key = (normalized, date);
+                if (pendingByKey.TryGetValue(key, out var pending))
+                {
+                    // Duplicate rows inside one backup cannot create duplicate database keys; the last row wins,
+                    // matching repeated correction through the public upsert endpoint.
+                    pending.UpdateRate(dto.RatePerEur);
+                    ProgressChanged?.Invoke(this, progress.IncSub());
+                    continue;
+                }
+
+                var adjusted = dto with { OwnerUserId = userId, CurrencyCode = normalized, Date = date };
+                var existing = await _db.ManualCurrencyExchangeRates
+                    .FirstOrDefaultAsync(r => r.OwnerUserId == userId && r.CurrencyCode == normalized && r.Date == date, ct);
+                if (existing is null)
+                {
+                    var entity = new ManualCurrencyExchangeRate(userId, normalized, date, dto.RatePerEur);
+                    entity.AssignBackupDto(adjusted);
+                    _db.ManualCurrencyExchangeRates.Add(entity);
+                    pendingByKey[key] = entity;
+                }
+                else
+                {
+                    // Merge imports can encounter the same owner/currency/date key with a different
+                    // database id. Correct the rate in place instead of mutating the primary key.
+                    existing.UpdateRate(dto.RatePerEur);
+                    pendingByKey[key] = existing;
+                }
+                ProgressChanged?.Invoke(this, progress.IncSub());
+            }
+            await _db.SaveChangesAsync(ct);
+        }
+        ProgressChanged?.Invoke(this, progress.Inc());
+
+        // Account reconciliation protocol: last regular data step, applied atomically. Until this
+        // point the pre-existing protocol and its immutable evidence remain untouched; an old backup
+        // without the optional sections leaves it unchanged as well.
+        ProgressChanged?.Invoke(this, progress.SetDescription("Account Reconciliation Protocol"));
+        await ImportReconciliationProtocolAsync(root, userId, replaceExisting, accountMap, currentRestoreStartedUtc, jsonOptions, ct).ConfigureAwait(false);
+        ProgressChanged?.Invoke(this, progress.Inc());
+
+        // Capture accounts introduced by the restore before the final rebuild may overwrite their
+        // balances or aggregates. The service is a no-op for users without an open run and clears
+        // RestoreStartedUtc only after the capture was durably stored — and only when it is complete.
+        // An incomplete capture here means sustained concurrent writes outlasted every bounded retry;
+        // the restore must then abort before the rebuild, because the rebuild would overwrite balances
+        // and aggregates of the unevidenced accounts. The abort is an interruption like any other:
+        // the restore marker stays set, the open run is re-enqueued after the restore and at every
+        // application start, and the reconciliation continuation captures the missing accounts with
+        // the correct interrupted-restore provenance, corrects them and finishes the state. Without
+        // the abort the rebuild itself would stop at the same invariant — one capture pass later and
+        // with the evidence already at risk.
+        var restoredCapture = await _reconciliationBaselineService.CaptureRestoredAsync(userId, ct).ConfigureAwait(false);
+        if (restoredCapture.AccountsMissingCapture.Count > 0)
+        {
+            throw new AccountBaselineCaptureIncompleteException(userId, restoredCapture.AccountsMissingCapture.Count, AccountBaselineCaptureAbortStage.AfterDataImport);
+        }
 
         ProgressChanged?.Invoke(this, progress.SetDescription("Build Aggregate Postings"));
         ProgressChanged?.Invoke(this, progress.InitSub(postingCount));
-        await _aggregateService.RebuildForUserAsync(userId, (step, count) =>
+        try
         {
-            progress.SubStep = step;
-            progress.SubTotal = count;
-            ProgressChanged?.Invoke(this, progress);
-        }, ct);
+            await _aggregateService.RebuildForUserAsync(userId, (step, count) =>
+            {
+                progress.SubStep = step;
+                progress.SubTotal = count;
+                ProgressChanged?.Invoke(this, progress);
+            }, ct);
+        }
+        catch (AccountBaselineCaptureIncompleteException captureEx)
+        {
+            // The rebuild evaluates its own capture invariant context-free as BeforeDataChanges, because
+            // a standalone rebuild has not mutated anything yet. Embedded as the final step of this restore
+            // the same abort is not state-truthful with that stage: the backup data is already applied and
+            // only the derived data rebuild is outstanding. The import is the only place that knows this
+            // operation context, so the stage is corrected here to AfterDataImport; the machine-readable
+            // error code and the localized user message derive from it. The caught exception is
+            // preserved as the inner exception so the actual inner throw site of the rebuild stays
+            // visible in the logged diagnostics.
+            throw new AccountBaselineCaptureIncompleteException(captureEx.UserId, captureEx.MissingAccountCount, AccountBaselineCaptureAbortStage.AfterDataImport, captureEx);
+        }
         ProgressChanged?.Invoke(this, progress.Inc());
+    }
+
+    /// <summary>
+    /// Imports the optional account reconciliation protocol sections as one atomic data step.
+    /// A replacing restore exchanges the existing protocol only when the backup carries any of the
+    /// protocol sections; backups predating the feature omit them and therefore preserve the current
+    /// evidence. A merging import adopts the protocol only when the user has no run yet, so a
+    /// completed run is never reopened and an existing open evidence chain is never mixed with a
+    /// second one. The installation-wide bootstrap marker is exported but deliberately ignored here:
+    /// it controls the one-time bootstrap of the whole installation and a user backup must not affect
+    /// other users (the same operational-state precedent as the MCP sections).
+    /// </summary>
+    /// <param name="root">Root element of the backup data object.</param>
+    /// <param name="userId">Importing owner user identifier.</param>
+    /// <param name="replaceExisting">Whether the import replaces the user's data.</param>
+    /// <param name="accountMap">Backup account id to imported account id map.</param>
+    /// <param name="restoreStartedUtc">Timestamp of the currently running restore.</param>
+    /// <param name="jsonOptions">Deserializer options.</param>
+    /// <param name="ct">Cancellation token.</param>
+    private async Task ImportReconciliationProtocolAsync(
+        JsonElement root,
+        Guid userId,
+        bool replaceExisting,
+        IReadOnlyDictionary<Guid, Guid> accountMap,
+        DateTime restoreStartedUtc,
+        JsonSerializerOptions jsonOptions,
+        CancellationToken ct)
+    {
+        var hasRunSection = root.TryGetProperty("AccountReconciliationRuns", out var runsEl) && runsEl.ValueKind == JsonValueKind.Array;
+        var hasEntrySection = root.TryGetProperty("AccountReconciliationEntries", out var entriesEl) && entriesEl.ValueKind == JsonValueKind.Array;
+        var hasDetailSection = root.TryGetProperty("AccountReconciliationAggregateEntries", out var detailsEl) && detailsEl.ValueKind == JsonValueKind.Array;
+        if (!hasRunSection && !hasEntrySection && !hasDetailSection)
+        {
+            return;
+        }
+
+        var runDtos = hasRunSection
+            ? JsonSerializer.Deserialize<List<AccountReconciliationRun.AccountReconciliationRunBackupDto>>(runsEl.GetRawText(), jsonOptions) ?? new List<AccountReconciliationRun.AccountReconciliationRunBackupDto>()
+            : new List<AccountReconciliationRun.AccountReconciliationRunBackupDto>();
+        var entryDtos = hasEntrySection
+            ? JsonSerializer.Deserialize<List<AccountReconciliationEntry.AccountReconciliationEntryBackupDto>>(entriesEl.GetRawText(), jsonOptions) ?? new List<AccountReconciliationEntry.AccountReconciliationEntryBackupDto>()
+            : new List<AccountReconciliationEntry.AccountReconciliationEntryBackupDto>();
+        var detailDtos = hasDetailSection
+            ? JsonSerializer.Deserialize<List<AccountReconciliationAggregateEntry.AccountReconciliationAggregateEntryBackupDto>>(detailsEl.GetRawText(), jsonOptions) ?? new List<AccountReconciliationAggregateEntry.AccountReconciliationAggregateEntryBackupDto>()
+            : new List<AccountReconciliationAggregateEntry.AccountReconciliationAggregateEntryBackupDto>();
+
+        if (!replaceExisting && await _db.AccountReconciliationRuns.AsNoTracking().AnyAsync(r => r.OwnerUserId == userId, ct).ConfigureAwait(false))
+        {
+            _logger.LogInformation("Skipping reconciliation protocol import for user {UserId}: merging imports never replace or reopen an existing run", userId);
+            return;
+        }
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        if (replaceExisting)
+        {
+            // Delete and save first inside the same transaction. This avoids primary-key insert/delete
+            // ordering conflicts when the backup legitimately carries the same protocol ids.
+            var existingDetails = await _db.AccountReconciliationAggregateEntries
+                .Where(e => e.OwnerUserId == userId)
+                .ToListAsync(ct).ConfigureAwait(false);
+            var existingEntries = await _db.AccountReconciliationEntries
+                .Where(e => e.OwnerUserId == userId)
+                .ToListAsync(ct).ConfigureAwait(false);
+            var existingRuns = await _db.AccountReconciliationRuns
+                .Where(r => r.OwnerUserId == userId)
+                .ToListAsync(ct).ConfigureAwait(false);
+            _db.AccountReconciliationAggregateEntries.RemoveRange(existingDetails);
+            _db.AccountReconciliationEntries.RemoveRange(existingEntries);
+            _db.AccountReconciliationRuns.RemoveRange(existingRuns);
+            await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+        }
+
+        var existingRunIds = (await _db.AccountReconciliationRuns.AsNoTracking().Select(r => r.Id).ToListAsync(ct).ConfigureAwait(false)).ToHashSet();
+        var existingEntryIds = (await _db.AccountReconciliationEntries.AsNoTracking().Select(e => e.Id).ToListAsync(ct).ConfigureAwait(false)).ToHashSet();
+        var existingDetailIds = (await _db.AccountReconciliationAggregateEntries.AsNoTracking().Select(e => e.Id).ToListAsync(ct).ConfigureAwait(false)).ToHashSet();
+
+        var runMap = new Dictionary<Guid, Guid>();
+        foreach (var dto in runDtos.Take(1))
+        {
+            var importedStatus = dto.Status is AccountReconciliationStatus.Running or AccountReconciliationStatus.Failed
+                ? AccountReconciliationStatus.Pending
+                : dto.Status;
+            // The serialized RestoreStartedUtc of the backup is deliberately not adopted: it describes
+            // an interruption of the exporting installation, not of this import. An open imported run
+            // instead receives the timestamp of the restore currently executing here, so a crash during
+            // this restore remains distinguishable from an old, already processed interruption.
+            var importedRestoreStartedUtc = importedStatus == AccountReconciliationStatus.Completed
+                ? (DateTime?)null
+                : restoreStartedUtc;
+            var entity = new AccountReconciliationRun(userId);
+            entity.AssignBackupDto(dto with
+            {
+                OwnerUserId = userId,
+                Status = importedStatus,
+                RestoreStartedUtc = importedRestoreStartedUtc
+            });
+            var importedId = ChooseImportId(dto.Id, existingRunIds);
+            SetEntityId(entity, importedId);
+            _db.AccountReconciliationRuns.Add(entity);
+            runMap[dto.Id] = importedId;
+        }
+        if (runDtos.Count > 1)
+        {
+            _logger.LogWarning("Backup contains {RunCount} reconciliation runs for one user; only the first was imported because a run is unique per owner", runDtos.Count);
+        }
+        await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+        var entryMap = new Dictionary<Guid, Guid>();
+        foreach (var dto in entryDtos)
+        {
+            if (!runMap.TryGetValue(dto.RunId, out var mappedRunId))
+            {
+                _logger.LogWarning("Skipping reconciliation entry {EntryId}: its run {RunId} is not part of the imported protocol", dto.Id, dto.RunId);
+                continue;
+            }
+
+            var mappedAccountId = accountMap.TryGetValue(dto.AccountId, out var importedAccountId) ? importedAccountId : dto.AccountId;
+            if (mappedAccountId == Guid.Empty)
+            {
+                _logger.LogWarning("Skipping reconciliation entry {EntryId}: the account id is empty", dto.Id);
+                continue;
+            }
+
+            var accountName = string.IsNullOrWhiteSpace(dto.AccountName) ? "Unbenanntes Konto" : dto.AccountName;
+            var entity = new AccountReconciliationEntry(
+                userId,
+                mappedRunId,
+                mappedAccountId,
+                accountName,
+                dto.PreviousBalance,
+                dto.PreviousBalanceRaw,
+                dto.NewBalance,
+                dto.BaselineSource,
+                dto.WrongAggregateCount,
+                dto.MissingAggregateCount,
+                dto.SurplusAggregateCount,
+                dto.UnreadableAggregateCount,
+                dto.LargestAggregateDifference);
+            entity.AssignBackupDto(dto with { AccountName = accountName });
+            var importedId = ChooseImportId(dto.Id, existingEntryIds);
+            SetEntityId(entity, importedId);
+            _db.AccountReconciliationEntries.Add(entity);
+            entryMap[dto.Id] = importedId;
+        }
+        await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+
+        foreach (var dto in detailDtos)
+        {
+            if (!entryMap.TryGetValue(dto.EntryId, out var mappedEntryId))
+            {
+                _logger.LogWarning("Skipping reconciliation aggregate detail {DetailId}: its entry {EntryId} is not part of the imported protocol", dto.Id, dto.EntryId);
+                continue;
+            }
+            if (dto.Kind != AggregateDeviationKind.Unreadable
+                && (!dto.DateKind.HasValue || !dto.Period.HasValue || !dto.PeriodStart.HasValue || !dto.NewAmount.HasValue))
+            {
+                _logger.LogWarning("Skipping reconciliation aggregate detail {DetailId}: readable deviations require date kind, period, period start and corrected amount", dto.Id);
+                continue;
+            }
+
+            var entity = new AccountReconciliationAggregateEntry(
+                userId,
+                mappedEntryId,
+                dto.DateKind,
+                dto.Period,
+                dto.PeriodStart,
+                dto.Kind,
+                dto.PreviousAmount,
+                dto.RawValue,
+                dto.NewAmount);
+            entity.AssignBackupDto(dto);
+            var importedId = ChooseImportId(dto.Id, existingDetailIds);
+            SetEntityId(entity, importedId);
+            _db.AccountReconciliationAggregateEntries.Add(entity);
+        }
+        await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+        await tx.CommitAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Chooses the backup id when it is usable and globally free; otherwise assigns a new id.
+    /// Dependent rows use the mapping built by the caller, so foreign references follow the new id.
+    /// </summary>
+    /// <param name="backupId">Im Backup gespeicherte ID des Datensatzes.</param>
+    /// <param name="existingIds">Bereits in der Zieldatenbank belegte IDs.</param>
+    /// <returns>Die zu verwendende Backup-ID oder eine neu erzeugte kollisionsfreie ID.</returns>
+    private static Guid ChooseImportId(Guid backupId, HashSet<Guid> existingIds)
+    {
+        var id = backupId == Guid.Empty ? Guid.NewGuid() : backupId;
+        while (existingIds.Contains(id))
+        {
+            id = Guid.NewGuid();
+        }
+        existingIds.Add(id);
+        return id;
+    }
+
+    /// <summary>
+    /// Assigns a restored surrogate id through EF's property infrastructure. Backup restore is the
+    /// controlled exception in which persistent identity is preserved when it does not collide with
+    /// another owner's row.
+    /// </summary>
+    /// <typeparam name="TEntity">Konkreter Entitätstyp, dessen persistierte ID gesetzt wird.</typeparam>
+    /// <param name="entity">Entität, deren persistierte ID zugewiesen wird.</param>
+    /// <param name="id">Zuzuweisende persistierte ID.</param>
+    private void SetEntityId<TEntity>(TEntity entity, Guid id) where TEntity : FinanceManager.Domain.Entity
+    {
+        _db.Entry(entity).Property(nameof(FinanceManager.Domain.Entity.Id)).CurrentValue = id;
     }
 
     private static string? RemapCsvIds(string? csv, IReadOnlyDictionary<Guid, Guid> idMap)

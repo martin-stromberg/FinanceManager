@@ -1,7 +1,7 @@
 # Entwickleranleitung: Styling ohne Inline-Styles (Issue #672)
 
 **Status:** Gerüst, eingeführt mit Paket 1 der `style-src`-Migration; wird mit den Migrationspaketen 2–11 vervollständigt.
-**Verbindlicher Plan:** `docs/features/task/issue-672-74e51b308fa24b13b02e36663106090d-csp-style-src-vollstaendig-von/plan.md`
+**Verbindlicher Plan:** [Historischer Migrationsplan](https://github.com/martin-stromberg/FinanceManager/blob/53dc9ab293a05850d6d91ad165e54b3280c59045/Docs/features/task/issue-672-74e51b308fa24b13b02e36663106090d-csp-style-src-vollstaendig-von/plan.md)
 
 Die normale interaktive Blazor-Surface wird auf `style-src 'self'` ohne `'unsafe-inline'` umgestellt. Produktives serverseitig gerendertes Markup darf keine `style`-Attribute und keine `<style>`-Elemente mehr enthalten. Diese Anleitung beschreibt die vier verbindlichen Migrationswege und die Schutzmechanismen.
 

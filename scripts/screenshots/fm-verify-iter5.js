@@ -4,7 +4,7 @@
 // Mobile accordion (<=900px) stays unchanged.
 const path = require('path');
 const fs = require('fs');
-const { chromium } = require('playwright');
+const { launchChromium } = require('./lib/browser-launch');
 const {
   startApp, registerFirstUser, login, waitForDemoData
 } = require('./lib/app-harness');
@@ -36,7 +36,7 @@ const rowInfo = () => {
 
 (async () => {
   const app = await startApp({ tempPrefix: 'fm-iter5-' });
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();

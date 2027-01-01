@@ -15,13 +15,17 @@ namespace FinanceManager.Application.Securities.ReturnAnalysis;
 /// </param>
 /// <param name="RealizedGains">Total realized gains from sells (FIFO).</param>
 /// <param name="RemainingLots">Remaining open lots after all sells.</param>
-/// <param name="TotalSharesHeld">Total shares currently held.</param>
+/// <param name="TotalSharesHeld">Signed shares currently held; negative inconsistencies are preserved, while a phantom position is reported as zero.</param>
 /// <param name="HasOversellWarning">True when sells exceeded available lots (incomplete data).</param>
 /// <param name="OversellWarningMessage">Warning message when HasOversellWarning is true.</param>
 /// <param name="StandaloneFeeTotal">
 /// Sum of all fee amounts whose GroupId did not match any Buy lot (standalone fees).
 /// These are included in <see cref="TotalCostBasis"/> but are tracked separately to allow
 /// detailed cost-basis breakdowns in the UI (e.g. "Kaufpreise + Gebühren = Investiertes Kapital").
+/// </param>
+/// <param name="DiscardedLots">
+/// Lots discarded because the net active quantity (buys minus absolute sells) was not positive despite
+/// open lots remaining (phantom position, Issue #740). <c>null</c> or empty when no phantom lots exist.
 /// </param>
 /// <returns>The result.</returns>
 public sealed record FifoCostBasisResult(
@@ -31,8 +35,12 @@ public sealed record FifoCostBasisResult(
     decimal TotalSharesHeld,
     bool HasOversellWarning,
     string? OversellWarningMessage,
-    decimal StandaloneFeeTotal
-);
+    decimal StandaloneFeeTotal,
+    IReadOnlyList<FifoLot>? DiscardedLots = null)
+{
+    /// <summary>True when <see cref="DiscardedLots"/> contains at least one discarded lot.</summary>
+    public bool HasPhantomLots => DiscardedLots is { Count: > 0 };
+}
 
 /// <summary>A single FIFO lot representing a purchase batch.</summary>
 /// <param name="PurchaseDate">Date of purchase.</param>

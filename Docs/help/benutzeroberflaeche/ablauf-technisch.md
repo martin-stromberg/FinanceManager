@@ -53,7 +53,7 @@ Die Einhaltung der Zielkonfiguration wird durch die neuen `RibbonConfigTests` (G
 Beteiligte Komponenten:
 - `FinanceManager.Web/ViewModels/Common/RibbonModels.cs` — `UiRibbonTab` mit `Sort`-Eigenschaft, `UiRibbonAction` mit `Size` (`UiRibbonItemSize`), `Hidden`, `Disabled` und `MobileShortcut`.
 - `FinanceManager.Web/Components/Shared/Ribbon.razor` — `BuildTabsToRender()` merged Gruppen nach Titel, rendert sie in stabiler Sort-/First-Seen-Reihenfolge und verwirft Gruppen ohne sichtbare Aktionen.
-- `AGENT.md` — dokumentiert die fachliche Gruppenkonvention (Navigation an Position 0, dann Entitätsaktionen, weiterführende Aktionen, `Linked` zuletzt).
+- `AGENTS.md` — dokumentiert die fachliche Gruppenkonvention (Navigation an Position 0, dann Entitätsaktionen, weiterführende Aktionen, `Linked` zuletzt).
 - `FinanceManager.Tests/ViewModels/RibbonConfigTests.cs` — pinnt die Standardkonfiguration repräsentativer ViewModels.
 
 ### 5. Aktionsverdrahtung der Gruppe `Ribbon_Group_Linked`

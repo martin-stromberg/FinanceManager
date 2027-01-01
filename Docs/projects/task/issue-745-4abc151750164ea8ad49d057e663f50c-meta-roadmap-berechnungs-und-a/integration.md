@@ -1,0 +1,50 @@
+# Integrationsziel und Upstream-Abgleich
+
+- Projekt-Basisbranch: `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a`
+- Zielintegrationsbranch: `staging`
+- Quelle: Projektanforderung in `issue.md` (fachliche Einzelissues sollen jeweils per PR gegen `staging` in das Pre-Release einfließen) sowie dokumentierter Repository-Staging-Workflow in `.github/workflows/staging-to-main-promotion.yml` und `CI-CD.md`.
+
+## Upstream-Abgleiche
+
+| Datum | Prüfung / Aktion | Ergebnis | Nachweis |
+|-------|------------------|----------|----------|
+| 2026-12-26 | Ausgangszustand vor erstem Entwicklungsschritt | Projekt-Basisbranch, `staging` und `origin/staging` stehen auf demselben Commit `e1dc59c596a4419472272feb6abf91e4a270330e`; kein Upstream-Nachzug erforderlich. | `git rev-list --left-right --count origin/staging...HEAD` → `0 0` |
+| 2026-12-26 | Nach Merge von Schritt 1: `git fetch origin --prune`, Vergleich `HEAD...origin/staging` | `origin/staging` ist nicht fortgeschritten; Projekt-Basisbranch ist um 11 Commits voraus, Upstream-Differenz 0. Kein Merge erforderlich. | `git rev-list --left-right --count HEAD...origin/staging` → `11 0`; `origin/staging` weiterhin `e1dc59c5` |
+| 2026-12-28 | Nach Merge von Schritt 2: `git fetch origin --prune`, Vergleich `HEAD...origin/staging` | `origin/staging` ist nicht fortgeschritten; Projekt-Basisbranch ist um 17 Commits voraus, Upstream-Differenz 0. Kein Merge erforderlich. | `git rev-list --left-right --count HEAD...origin/staging` → `17 0`; `origin/staging` weiterhin `e1dc59c5` |
+| 2026-12-30 | Nach Merge von Schritt 3: `git fetch origin --prune`, Vergleich `HEAD...origin/staging` | `origin/staging` war durch Dependabot-PRs #748/#749 fortgeschritten (`ad3a1056`); die Softwareschmiede-Orchestrierung hatte staging bereits in den Projekt-Basisbranch gemergt (`779afe5b`). Nachzug in den lokalen Stand (Merge ohne Konflikte, nur csproj-Versionshebungen), Integrationsbuild 0 Fehler. Anschließend Push aller Schritt-3-Commits; drei Pre-Push-Gate-Befunde behoben (Stub-Check-Umstellungen, EmbeddedPanelHost-Registrierung, Whitespace-Formatierung) sowie Hook-Bugfix der Testprojekt-Erkennung im Enum-Coverage-Check. | `git rev-list --left-right --count HEAD...origin/staging` vor Nachzug → `99 5`; Push `779afe5b..85034378` |
+
+## Gemeinsamer Draft-PR
+
+- PR: [#756](https://github.com/martin-stromberg/FinanceManager/pull/756)
+- Head: `task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a`
+- Zielbranch: `staging`
+- Zweck: ein gemeinsamer, ausdrücklich als Draft geführter PR zur frühen CI-, Coverage- und Integrationsprüfung des Meta-Projekts. Der PR wird nach jedem erfolgreich integrierten Entwicklungsschritt erneut aktualisiert; es werden keine Einzel-PRs pro Entwicklungsschritt erzeugt. Er ist nicht als Ready zu markieren und nicht zu mergen, solange diese Projektregel gilt. Der Body verlinkt Einzelissues nur referenzierend und enthält keine Closing-Keywords.
+- Erstellt: 2026-12-28, verifiziert als offener Draft mit Ziel `staging`.
+
+## Draft-PR-Prüfläufe
+
+| Datum | Lauf | Ergebnis | Befund und nächste Aktion |
+|-------|------|----------|---------------------------|
+| 2026-12-28 | `52378719328` für PR #756 auf `627c30ba` | erfolgreich | Alle PR-Checks erfolgreich; Coverage-Gate 88,9 % gegen 70 %. Damit ist die registrierte Schritt-2-Coverage-Verifikation erfüllt. Der best-effort-E2E-Schritt enthielt einen nicht projektverursachten sprachabhängigen Einzelfehler (340/341); kein neuer Fehler in den blockierenden Checks. Keine weitere Aktion vor Schritt 3 erforderlich. |
+
+
+## 2026-12-31 – Upstream-Abgleich vor Schritt 4
+
+`git fetch origin staging`: origin/staging ist gegenüber dem Projekt-Basisbranch nicht fortgeschritten (`git rev-list --count HEAD..origin/staging` = 0). Kein Merge erforderlich. CI-Stand des Basisbranches: PR-CI-Lauf 52854756663 vollständig grün (build & test 51m31s pass, static checks pass).
+
+
+## 2026-12-31 – Merge Schritt 4
+
+Schritt 4 nach finaler Abnahme „Anforderung vollständig erfüllt" (dritte Runde, zwei vorangegangene Korrekturrunden: Rechte-Leck T40, Zukunftsstorno-Horizont, Warnhinweis betragsanomaler Paare, Zeitzonen-Tests, Valuta-Sentinel-Fallback) mit `--no-ff` gemergt. Integrationsbuild auf dem Basisbranch: 0 Fehler. Vollregression des Schrittstands vor Merge: 4317/4317 Unit, 307/307 Integration. Schritt-Branch gelöscht. Verifikation: abgeschlossen (alle Akzeptanzkriterien lokal verifizierbar und belegt, keine externen Verifikationen offen).
+
+
+## 2026-12-31 – Merge Schritt 5
+
+Schritt 5 nach Abnahme „Anforderung erfüllt – externe Verifikation ausstehend" mit `--no-ff` gemergt. Integrationsbuild auf dem Basisbranch: 0 Fehler. Vollregression des Schrittstands: 4312/4312 Unit, 308/308 Integration (beide in der Abnahme selbst erneut ausgeführt). Schritt-Branch gelöscht. Verifikation: ausstehend — die externen Referenzbestände (STOXX/MSCI EM/Xtrackers, Gegenprobe ohne Storno) sind bereits in pending-verification.md registriert und Verifikationsschritt 7 zugeordnet. **Projektleiter-Entscheidung:** Fortsetzung des Projekts trotz ausstehender Verifikation, weil die externe Verifikation per Projektplan ausdrücklich dem Verifikationsschritt 7 vorbehalten ist und alle lokal prüfbaren Kriterien erfüllt sind; sie erscheint nicht als vollständige Verifikation.
+
+
+## 2026-12-31 – Merge Schritt 6
+
+Schritt 6 nach Abnahme „Anforderung erfüllt – externe Verifikation ausstehend" mit `--no-ff` gemergt (ohne vorherige Korrekturrunde — einziger Schritt bisher ohne Abweichungsbefund). Integrationsbuild auf dem Basisbranch: 0 Fehler. Vollregression in der Abnahme selbst ausgeführt: 4339/4339 Unit, 308/308 Integration. Schritt-Branch gelöscht. Verifikation: ausstehend — EUR-Referenzrechnung produktiv in pending-verification.md registriert, Verifikationsschritt 7 zugeordnet. **Projektleiter-Entscheidung:** Fortsetzung trotz ausstehender Verifikation, da das Kriterium per Projektplan ausdrücklich Schritt 7 vorbehalten ist.
+
+Zusätzlich am selben Tag: CI-Testinfrastruktur-Härtung `3facc3bb` (UserMaintenanceGate-Tests gegen Thread-Scheduling-Race, dritte Instanz dieser Fehlerklasse — Prozesslehre: neue Konkurrenztests verwenden Bedingungs-Polling statt Timing-Annahmen).

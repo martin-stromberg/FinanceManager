@@ -123,7 +123,7 @@ berechnet wurde.
 **Verhalten:**
 - `CacheValidUntilUtc` des Eintrags liegt in der Zukunft,
   `NeedsRefresh == false` und `Parameter` entspricht der aktuellen
-  `CacheSchemaVersion` (aktuell `"6"`): der gecachte Bericht wird
+  `CacheSchemaVersion` (aktuell `"10"`): der gecachte Bericht wird
   unverändert zurückgegeben.
 - `CacheValidUntilUtc` ist überschritten (Monatswechsel), der Eintrag fehlt,
   `NeedsRefresh == true` oder `Parameter` stammt aus einer älteren
@@ -150,6 +150,8 @@ regulären Monatswechsel zu warten.
   Wertpapier-Postings erzeugt.
 - Die Kachel-Konfiguration wird gespeichert
   (`PortfolioAnalysisReportController.SaveKpiConfigurationAsync`).
+- Ein manueller FX-Kurs wird gespeichert oder korrigiert
+  (`ManualCurrencyExchangeRatesController.UpsertAsync`).
 - Der Benutzer löst manuell "Aktualisieren" aus
   (`POST /api/portfolio/cache/reset`).
 
@@ -162,13 +164,117 @@ aufgerufen aus `SecurityPriceService.CreateAsync`,
 `PostingReversalService.ReversePostingAsync` und
 `StatementDraftService.BookAsync`.
 
+## Depot-Analysebericht: Positionsweise EUR-Bewertung vor jeder Aggregation
+
+**Beschreibung:** Alle positionsübergreifenden Marktwerte des
+Depot-Analyseberichts werden in EUR berechnet. Fremdwährungspositionen werden
+einzeln umgerechnet, bevor Struktur, Top-Positionen, Allokationen,
+Performance, Cashflow-Gegenüberstellung oder Depotentwicklung aggregiert
+werden.
+
+**Bedingungen:**
+- Das Wertpapier trägt eine `CurrencyCode`-Angabe; EUR hat fest den Faktor 1.
+- `RatePerEur` bedeutet Fremdwährungseinheiten je 1 EUR.
+
+**Verhalten:**
+- Aktueller nativer Marktwert = aktuelle Positionsmenge × letzter bekannter
+  Wertpapierkurs am oder vor dem Berichtstag.
+- Aktueller EUR-Marktwert = nativer Marktwert ÷ verwendeter `RatePerEur`.
+- Historische Stichtagswerte verwenden analog den letzten bekannten
+  Wertpapierkurs und den FX-Kurs am oder vor dem jeweiligen historischen
+  Stichtag.
+- Buchungsbeträge (`Posting.Amount`) sind bei Wertpapiergeschäften bereits
+  EUR-Abrechnungs- oder Kontobeträge. FIFO-Kosten, investiertes Kapital,
+  Cashflows, Dividenden, Gebühren, Steuern und realisierte Gewinne werden
+  deshalb nicht erneut umgerechnet.
+- Es wird niemals still 1:1 über unterschiedliche Währungen summiert.
+
+**Umsetzung:** `PortfolioAnalysisReportService.EvaluateCurrentPositionsAsync`,
+`GetPortfolioValueOnDateAsync`, `BuildStructure` und
+`PortfolioFxRateResolver`.
+
+## Depot-Analysebericht: FX-Ersatzkurse und Unvollständigkeit
+
+**Beschreibung:** Fehlende tagesgenaue FX-Kurse werden nur durch ältere
+Kurse ersetzt. Die Ergebnisqualität ist maschinell im Berichts-DTO und
+sichtbar oberhalb der Kacheln ausgewiesen.
+
+**Bedingungen:**
+- Der objektive Referenzbestand oder Provider liefert keinen Kurs exakt zum
+  angefragten Stichtag.
+- Ein objektiver Kurs mit `RateDate <= RequestedDate` hat Vorrang vor
+  manuellen Kursen.
+- Spätere Kurse (`RateDate > RequestedDate`) sind im Bericht unzulässig, auch
+  wenn die generische FX-Infrastruktur sie als letzte Rückfallebene kennt.
+
+**Verhalten:**
+- Ein älterer verwendbarer Kurs wird als Ersatzkurs verwendet; Kursdatum,
+  Quelle und Alter in Tagen werden in `PortfolioFxRateUsageDto` ausgewiesen.
+- Ein manueller Kurs wird nur verwendet, wenn kein verwendbarer objektiver
+  Kurs vorliegt. Der jüngste manuelle Kurs am oder vor dem Stichtag gilt
+  dabei für den Stichtag und spätere Anfragen, nicht rückwirkend vor sein
+  eigenes Datum.
+- Fehlt für die aktuelle Berichtsbewertung jeder verwendbare Kurs, wird die
+  betroffene Position aus den EUR-Marktwert-Aggregaten ausgenommen. Der
+  Bericht wird als unvollständig markiert (`FxQuality.IsComplete == false`)
+  und die Position erscheint in der Qualitätsanzeige als ausgeschlossen.
+- Fehlt nur für einzelne historische Stichtage ein Kurs, bleibt dieser
+  historische Wertbeitrag aus der Summe ausgenommen und wird als fehlende
+  FX-Verwendung ausgewiesen; die aktuelle Position kann dennoch bewertet
+  sein.
+- Wiederholte Auflösungen derselben Währung und desselben Stichtags werden
+  innerhalb einer Berichtsberechnung zwischengepuffert.
+
+**Umsetzung:** `PortfolioFxRateResolver.ResolveAsync`,
+`PortfolioAnalysisReportService.BuildFxQuality` und
+`PortfolioFxQualityNotice.razor`.
+
+## Manuelle FX-Kurse sind benutzerbezogen, korrigierbar und backup-fähig
+
+**Beschreibung:** Für Währungen ohne objektiven Referenzkurs kann jeder
+Benutzer eigene FX-Kurse speichern. Diese Daten sind subjektive Eingaben und
+werden bewusst getrennt vom globalen `CurrencyExchangeRate`-Referenzpool
+gehalten.
+
+**Bedingungen:**
+- `CurrencyCode` besteht aus genau drei ASCII-Buchstaben und wird in
+  Großbuchstaben normalisiert.
+- `EUR` ist nicht zulässig, weil EUR fest mit Faktor 1 bewertet wird.
+- Das Datum darf nicht in der Zukunft liegen.
+- `RatePerEur` muss positiv sein.
+
+**Verhalten:**
+- Je Benutzer, Währung und Datum existiert höchstens ein Datensatz; ein
+  erneutes Speichern desselben Schlüssels korrigiert den Kurs.
+- Die Sätze tragen `OwnerUserId` und werden ausschließlich im Kontext des
+  authentifizierten Besitzers gelesen oder geschrieben.
+- Nach jedem erfolgreichen Speichern wird der eigene Depotberichts-Cache
+  gelöscht, damit die nächste Anzeige die neue Information verwendet.
+- Die Sätze werden im Benutzer-Backup in der optionalen Sektion
+  `ManualCurrencyExchangeRates` exportiert und beim Restore mit
+  `TryGetProperty`-Guard wieder eingelesen; alte Backups ohne diese Sektion
+  bleiben lesbar. Beim Import werden Duplikate innerhalb der Sicherung auf
+  denselben Schlüssel zusammengeführt und bereits vorhandene Sätze desselben
+  Benutzers aktualisiert.
+- Der globale Referenzdatenpool `CurrencyExchangeRates` wird durch manuelle
+  Eingaben weder verändert noch benutzerübergreifend überschrieben.
+
+**Umsetzung:** `ManualCurrencyExchangeRate`,
+`ManualCurrencyExchangeRateService`,
+`ManualCurrencyExchangeRatesController`, `BackupService`,
+`SetupImportService` und `AppDbContext.ClearUserDataAsync`.
+
 ## Depot-Analysebericht: Liquiditätsquote
 
 **Beschreibung:** Die Cashflow-Kachel weist aus, welcher Anteil des aktuellen
 Depotwerts als abgeleitete Liquidität auf Verrechnungskonten liegt.
 
 **Bedingungen:**
-- Wertpapier-Postings des Benutzers liefern nicht leere `GroupId`-Werte.
+- Wertpapier-Postings des Benutzers liefern nicht leere `GroupId`-Werte. Seit
+  Issue #740 zählen nur Gruppen mit mindestens einer aktiven Buchung (siehe
+  „Storno-Elimination vor der Berechnung"); ein versehentlich auf das falsche
+  Konto gebuchter und vollständig stornierter Kauf fließt nicht mehr in die
+  Liquiditätsquote ein.
 - Bank-Postings derselben Gruppen liefern `AccountId`-Werte.
 - Die gefundenen Konten gehören demselben Benutzer.
 
@@ -182,6 +288,139 @@ Depotwerts als abgeleitete Liquidität auf Verrechnungskonten liegt.
 
 **Umsetzung:** `PortfolioAnalysisReportService.LoadDepotCashBalanceAsync` und
 `PortfolioAnalysisReportService.BuildCashflow`.
+
+## Storno-Auflösung vor der Berechnung (Issue #740/#734)
+
+> **Einordnung:** Dieser Abschnitt beschreibt den implementierten Bestand. Verbindliche Zielsemantik ist die
+> [Referenzdefinition zur Storno- und Filtersemantik](../../planung/wertpapier-storno-filtersemantik/referenzdefinition.md);
+> bei Abweichungen ist sie maßgeblich.
+
+**Beschreibung:** Portfoliobericht, Einzelwertpapier-Renditeanalyse und der
+im Wertpapier-Service/MCP ausgewiesene `openQuantity` verwenden dieselbe
+wirksame Buchungsbasis. Vollständige, isolierte und bidirektional verknüpfte
+Storno-Paare werden als Ganzes eliminiert. Alle übrigen Buchungen bleiben
+wirksam; unvollständige oder widersprüchliche Storno-Reste werden sichtbar
+markiert, aber weder geraten, gekürzt noch ausgeschlossen.
+
+**Bedingungen (vollständiges Paar):**
+- Original und Storno verweisen gegenseitig aufeinander (`ReversedByPostingId`
+  / `ReversalForPostingId`) und sind an keiner weiteren ein- oder ausgehenden
+  Storno-Verknüpfung beteiligt.
+- Diese Verknüpfungsstruktur allein entscheidet über die Elimination.
+  Wertgleichheit ist kein Eliminationskriterium.
+- Ein solches Paar ist wertkonsistent, wenn beide Buchungen denselben
+  `SecuritySubType`, einen exakt negierten Betrag und eine exakt negierte
+  Menge haben (beide `null` ist zulässig), oder wenn der enge Sonderfall einer
+  ersetzten vorläufigen Buchung vorliegt: Das Original ist vorläufig mit
+  Betrag `0`; die nicht vorläufige Gegenbuchung hat Betrag `0` und keine Menge.
+- Ein vollständiges Paar mit abweichenden Werten wird ebenfalls eliminiert,
+  aber zusätzlich als `CounterpartMismatch` gemeldet.
+
+**Wirksame Reste:**
+- Fehlt das Gegenstück, verweist es nicht zurück, liegt eine Kette,
+  Mehrfachverknüpfung oder ein sonst nicht eindeutiger Cluster vor, bleiben
+  alle betroffenen Buchungen wirksam und werden als `CounterpartMissing`,
+  `CounterpartNotLinkedBack` oder `CounterpartMismatch` gemeldet.
+- Ein Kauf mit negativer Menge ohne jede Storno-Verknüpfung bleibt ebenfalls
+  wirksam und wird als `UnlinkedReversal` gemeldet. Es wird nicht über Menge,
+  Betrag oder Datum ein passender Kauf gesucht.
+- Wirksame Käufe zählen mit ihrem gespeicherten Mengenvorzeichen. Wirksame
+  Verkäufe zählen aus Kompatibilitätsgründen betragsmäßig als Abgang, weil
+  historische Bestände positive oder negative Verkaufsmengen enthalten.
+- Die Positionsmenge ist die vorzeichenrichtige Nettomenge und wird nicht auf
+  null geklemmt. Eine negative Menge ist eine sichtbare Buchungsinkonsistenz,
+  keine Short-Position.
+- Gebühren und Steuern folgen der Hauptbuchung ihrer Gruppe. Sie sind nur
+  dann nicht wirksam (`GroupPartiallyReversed`), wenn alle vorhandenen
+  Hauptbuchungen (Kauf, Verkauf, Dividende) dieser Gruppe durch vollständige
+  Paare eliminiert wurden. Ein wirksamer Rest als Hauptbuchung hält sie
+  wirksam.
+
+**Umsetzung:** `SecurityReversalResolver.Resolve` (reine Regel, kein
+Datenbankzugriff), geladen über `IEffectiveSecurityTransactionService` /
+`EffectiveSecurityTransactionService.LoadAsync`; genutzt von
+`PortfolioAnalysisReportService.LoadPositionsAsync`,
+`ReturnAnalysisService.LoadPostingsAsync` und `SecurityService` für
+`SecurityDto.OpenQuantity`.
+
+## Phantomposition: keine Position ohne aktiven Bestand
+
+**Beschreibung:** Bleiben auf der wirksamen Basis offene FIFO-Lots übrig,
+obwohl die vorzeichenrichtige Nettomenge (Käufe mit gespeichertem Vorzeichen
+abzüglich betragsmäßiger Verkaufsmengen) null oder negativ ist, wird für
+dieses Wertpapier keine Position dargestellt.
+
+**Bedingungen:**
+- Die wirksame Nettomenge ist `<= 0`, während mindestens ein positives
+  FIFO-Lot noch eine offene Menge hat.
+
+**Verhalten:**
+- Die offenen Lots werden für die Positionsdarstellung verworfen; das
+  Wertpapier erscheint nicht in Struktur, Top-10 und investiertem Kapital.
+  Die ausgewiesene Positionsmenge ist `0`, auch wenn die Nettomenge negativ
+  ist. Ohne offene Lots bleibt eine negative Nettomenge dagegen als negative
+  Positionsmenge sichtbar.
+- Realisierte Gewinne, Dividenden und die übrigen wirksamen Buchungen bleiben
+  unverändert erhalten.
+- Die verworfenen Lots werden als Dateninkonsistenz vom Typ
+  `PhantomPosition` gemeldet (Anzahl der betroffenen Käufe, Zeitraum von
+  deren Kaufdaten).
+
+**Umsetzung:** `FifoCostBasisCalculator.Calculate`
+(`DiscardedLots`/`HasPhantomLots`) und die gemeinsame Positionslogik in
+`SecurityValuationHelper`, ausgewertet in
+`PortfolioAnalysisReportService.DataQualityAccumulator`.
+
+## Netto-Dividenden ersetzen Brutto-Dividenden in der Cashflow-Kachel
+
+**Beschreibung:** Die Kachel „Netto-Dividenden (dieses Jahr)" zeigt seit
+Issue #740 Dividenden abzüglich aller im selben Jahr gebuchten Steuern, ohne
+Gruppenzuordnung — wie bereits die entsprechende Zeile der Depotentwicklung.
+
+**Bedingungen:**
+- Dividenden- und Steuerbuchungen des laufenden Kalenderjahres liegen auf der
+  bereinigten Buchungsbasis vor.
+
+**Verhalten:**
+- `NetDividendsCurrentYear` = Summe der Dividenden-Beträge minus Summe der
+  Absolutbeträge aller Steuerbuchungen des Jahres. Auch Steuern auf Verkäufe
+  mindern den Wert.
+- Eine durch ein vollständiges Paar eliminierte Dividende oder Steuer trägt
+  nicht zum Wert bei. Wirksame, aber inkonsistente Reste folgen denselben
+  Bewertungsregeln wie andere wirksame Buchungen.
+
+**Umsetzung:** `SecurityCashflowHelper.NetDividends`, genutzt von
+`PortfolioAnalysisReportService.BuildCashflow` und von
+`ReturnAnalysisService`.
+
+## Datenqualitätshinweis im Depot-Analysebericht
+
+**Beschreibung:** Oberhalb des Kachelrasters zeigt der Bericht einen
+kompakten Hinweisbereich, sobald mindestens ein Storno-Paar eliminiert wurde
+oder eine Dateninkonsistenz vorliegt.
+
+**Bedingungen:**
+- `PortfolioDataQualityDto.EliminatedPairs` ist nicht leer: eine neutrale
+  Infozeile nennt die Anzahl eliminierter Paare je Buchungsart.
+- `PortfolioDataQualityDto.Inconsistencies` ist nicht leer: zusätzlich
+  erscheint eine Warnung mit einer Tabellenzeile je Wertpapier, Art und
+  Wirksamkeitszustand (Wertpapier, Art, Anzahl Buchungen, Wirkung, Zeitraum).
+- Liegt weder eine eliminierte Paarung noch eine Inkonsistenz vor, wird
+  nichts gerendert.
+
+**Verhalten:**
+- Infozeile und Warnung sind unabhängig voneinander und erscheinen bei Bedarf
+  gemeinsam.
+- Der Wertpapiername in der Warnungstabelle ist ein Link zur Wertpapierkarte.
+- Die Spalte Wirkung unterscheidet wirksame inkonsistente Reste von nicht
+  wirksamen Befunden (anomale eliminierte Paare, gruppeninaktive
+  Gebühren/Steuern); Phantompositionen sind als positionsbezogene Regel
+  gekennzeichnet.
+- Ein Info-Symbol öffnet eine Erläuterung, passend zu den vorhandenen Arten
+  in der Tabelle.
+
+**Umsetzung:** `PortfolioDataQualityNotice.razor`, eingebunden in
+`PortfolioAnalysisReportPage.razor` oberhalb des Kachelrasters.
 
 ## Depot-Analysebericht: Jahresserie der Depotentwicklung
 
@@ -200,9 +439,12 @@ Netto-Dividenden und kumuliert eingezahltem Kapital.
 - Stichtag je Jahr ist der 31.12.; für das laufende Jahr mit gehaltenen
   Beständen das Tagesdatum — diese Zeile trägt `IsYtd = true` und wird
   in der UI mit "*" markiert.
-- `YearEndValue` ist der Marktwert aller Positionen zum Stichtag; je
-  Position zählt der letzte bekannte Kurs am oder vor dem Stichtag,
-  Positionen ganz ohne Kurs tragen 0 bei.
+- `YearEndValue` ist der EUR-Marktwert aller einbezogenen Positionen zum
+  Stichtag; je Position zählt der letzte bekannte Wertpapierkurs am oder
+  vor dem Stichtag, positionsweise mit dem verwendbaren FX-Kurs des
+  Stichtags nach EUR umgerechnet. Positionen ganz ohne Wertpapierkurs oder
+  ohne verwendbaren FX-Kurs tragen 0 bei; fehlende FX-Verwendungen werden
+  in der FX-Qualität ausgewiesen.
 - `NetDividends` = Summe der `Dividend`-Buchungen des Jahres minus der
   Absolutbeträge aller `Tax`-Buchungen des Jahres.
 - `CumulativeInvestedCapital` = FIFO-Anschaffungskostenbasis
@@ -215,10 +457,10 @@ Netto-Dividenden und kumuliert eingezahltem Kapital.
 - Der Depotwert umfasst nur den Wertpapier-Marktwert, nicht den Saldo
   von Verrechnungskonten.
 
-**Umsetzung:** `PortfolioAnalysisReportService.BuildDepotDevelopment`
+**Umsetzung:** `PortfolioAnalysisReportService.BuildDepotDevelopmentAsync`
 unter Verwendung von `GetSeriesYearRange`, `GetYearReferenceDate`,
-`GetPortfolioValueOnDate`, `SecurityValuationHelper` und
-`IFifoCostBasisCalculator.Calculate`.
+`GetPortfolioValueOnDateAsync`, `SecurityValuationHelper`,
+`PortfolioFxRateResolver` und `IFifoCostBasisCalculator.Calculate`.
 
 ## Depot-Analysebericht: Rendite-Basis der Depotentwicklung
 

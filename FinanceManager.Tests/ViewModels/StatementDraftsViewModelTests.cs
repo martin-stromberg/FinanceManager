@@ -197,6 +197,27 @@ public sealed class StatementDraftsViewModelTests
     }
 
     /// <summary>
+    /// A failed first load of the statement-draft inbox is exposed as a list-load error instead of
+    /// looking like a successfully loaded empty inbox.
+    /// </summary>
+    [Fact]
+    public async Task Initialize_SetsLoadError_WhenDraftListRequestFails()
+    {
+        var client = CreateHttpClient(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError)
+        {
+            Content = new StringContent(string.Empty, Encoding.UTF8, "application/json")
+        });
+        var api = new ApiClient(client);
+        var vm = new FinanceManager.Web.ViewModels.StatementDrafts.StatementDraftsListViewModel(CreateSp(api));
+
+        await vm.InitializeAsync();
+
+        Assert.True(vm.HasLoadError);
+        Assert.NotNull(vm.LastError);
+        Assert.Empty(vm.Items);
+    }
+
+    /// <summary>
     /// Verifies that <c>LoadMoreAsync</c> appends the next page to the existing items and that
     /// <c>CanLoadMore</c> flips to <see langword="false"/> once a page comes back shorter than
     /// the page size, so the UI knows to stop offering "load more".
@@ -238,6 +259,44 @@ public sealed class StatementDraftsViewModelTests
         await vm.LoadMoreAsync();
         Assert.Equal(4, vm.Items.Count);
         Assert.False(vm.CanLoadMore);
+    }
+
+    /// <summary>
+    /// The draft status cell uses the localized status resource for every defined enum value instead of the raw enum name.
+    /// </summary>
+    /// <param name="status">The status returned by the API.</param>
+    /// <param name="expectedText">The expected localized cell text.</param>
+    [Theory]
+    [InlineData(StatementDraftStatus.Draft, "Entwurf")]
+    [InlineData(StatementDraftStatus.Committed, "Gebucht")]
+    [InlineData(StatementDraftStatus.Expired, "Abgelaufen")]
+    public async Task BuildRecords_ShouldUseLocalizedStatusText_WhenDraftStatusIsKnown(StatementDraftStatus status, string expectedText)
+    {
+        // Arrange
+        var list = new[]
+        {
+            new { DraftId = Guid.NewGuid(), OriginalFileName = "a.pdf", Description = "A", Status = status, Entries = Array.Empty<object>() }
+        };
+        var client = CreateHttpClient(req =>
+        {
+            if (req.Method == HttpMethod.Get && req.RequestUri!.AbsolutePath == "/api/statement-drafts")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(Json(list), Encoding.UTF8, "application/json")
+                };
+            }
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+        var api = new ApiClient(client);
+        var vm = new FinanceManager.Web.ViewModels.StatementDrafts.StatementDraftsListViewModel(CreateSp(api));
+
+        // Act
+        await vm.InitializeAsync();
+
+        // Assert
+        var record = Assert.Single(vm.Records);
+        Assert.Equal(expectedText, record.Cells[3].Text);
     }
 
     /// <summary>
@@ -519,6 +578,9 @@ public sealed class TestStringLocalizer<T> : Microsoft.Extensions.Localization.I
             var value = name switch
             {
                 "List_Th_Contact" => "Kontakt",
+                "StatementDraftStatus_Draft" => "Entwurf",
+                "StatementDraftStatus_Committed" => "Gebucht",
+                "StatementDraftStatus_Expired" => "Abgelaufen",
                 _ => name
             };
             return new LocalizedString(name, value, resourceNotFound: false);

@@ -120,6 +120,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPostingAggregateService, PostingAggregateService>();
         services.AddScoped<IPostingTimeSeriesService, PostingTimeSeriesService>();
         services.AddScoped<IPostingReversalService, PostingReversalService>();
+        services.AddScoped<IPostingReconciliationService, PostingReconciliationService>();
         services.AddScoped<IReportFavoriteService, ReportFavoriteService>();
         services.AddScoped<IReportSuppressedExpectationService, ReportSuppressedExpectationService>();
         services.AddScoped<IReportAggregationService, ReportAggregationService>();
@@ -134,6 +135,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDemoDataService, FinanceManager.Infrastructure.Demo.DemoDataService>();
         services.AddScoped<ISecurityPriceService, SecurityPriceService>();
         services.AddScoped<IFxRateService, FxRateService>();
+        services.AddScoped<IManualCurrencyExchangeRateService, ManualCurrencyExchangeRateService>();
         services.AddScoped<ISecurityPriceUpdateService, SecurityPriceUpdateService>();
         services.AddScoped<ISecurityPriceStoreAndEvaluateService, SecurityPriceStoreAndEvaluateService>();
         services.AddScoped<IGoldenCrossService, GoldenCrossService>();
@@ -161,6 +163,20 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<FinanceManager.Application.Common.IParentAssignmentService, FinanceManager.Infrastructure.Common.ParentAssignmentService>();
 
+        // Account reconciliation and integrity: per-user maintenance serialization is a
+        // process-wide singleton shared by reconciliation, restore, rebuild and the monitor.
+        services.AddSingleton<FinanceManager.Application.IUserMaintenanceGate, FinanceManager.Infrastructure.Common.UserMaintenanceGate>();
+        // Registered through a factory because the implementation carries a second public
+        // constructor (shared caller-owned context for rebuild/restore) with the same parameter
+        // count, which the container cannot disambiguate. The productive constructor is the
+        // context-factory one; the shared-context constructor is only used by direct callers.
+        services.AddScoped<FinanceManager.Application.Accounts.IAccountReconciliationBaselineService>(sp =>
+            new FinanceManager.Infrastructure.Accounts.AccountReconciliationBaselineService(
+                sp.GetRequiredService<IDbContextFactory<AppDbContext>>(),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<FinanceManager.Infrastructure.Accounts.AccountReconciliationBaselineService>>()));
+        services.AddScoped<FinanceManager.Application.Accounts.IAccountReconciliationService, FinanceManager.Infrastructure.Accounts.AccountReconciliationService>();
+        services.AddScoped<FinanceManager.Application.Accounts.IAccountIntegrityCheckService, FinanceManager.Infrastructure.Accounts.AccountIntegrityCheckService>();
+
         // Register Identity RoleStore for Guid-based roles (RoleManager is registered by AddIdentity in Program.cs)
         services.AddScoped<IRoleStore<IdentityRole<Guid>>, RoleStore<IdentityRole<Guid>, AppDbContext, Guid>>();
         services.AddScoped<ISecurityReportService, SecurityReportService>();
@@ -171,6 +187,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IReturnCalculationService, ReturnCalculationService>();
         services.AddSingleton<IFifoCostBasisCalculator, FifoCostBasisCalculator>();
         services.AddSingleton<IReturnAnalysisCache, MemoryReturnAnalysisCache>();
+        services.AddScoped<IEffectiveSecurityTransactionService, FinanceManager.Infrastructure.Securities.ReturnAnalysis.EffectiveSecurityTransactionService>();
 
         // Portfolio analysis report services
         services.AddScoped<IPortfolioAnalysisReportService, PortfolioAnalysisReportService>();

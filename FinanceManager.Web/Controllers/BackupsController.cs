@@ -274,8 +274,24 @@ public sealed class BackupsController : ControllerBase
             BackupApplyStatus.NotFound => NotFound(),
             BackupApplyStatus.ConfirmationRequired => BadRequest(ApiErrorDto.Create(Origin, "Err_Backup_ConfirmationRequired", result.Message)),
             BackupApplyStatus.InvalidBackup => BadRequest(ApiErrorDto.Create(Origin, "Err_Backup_Invalid", result.Message)),
-            BackupApplyStatus.ImportFailed => BadRequest(ApiErrorDto.Create(Origin, "Err_Backup_ImportFailed", result.Message)),
+            BackupApplyStatus.ImportFailed => BadRequest(ApiErrorDto.Create(Origin, result.ErrorCode ?? "Err_Backup_ImportFailed", ResolveImportFailedMessage(result))),
             _ => BadRequest(ApiErrorDto.Create(Origin, "Err_Backup_ApplyFailed", result.Message))
         };
+    }
+
+    // A failure with a machine-readable error code (for example the capture-incomplete restore
+    // abort) must not leak the raw technical English diagnostic as the displayable message: the
+    // localized user-facing text is resolved server-side from the controller resources keyed
+    // "{Origin}_{code}". When no resource exists the message is omitted entirely — the client
+    // localizes the code itself (the Blazor client re-resolves it through its own resources).
+    // Only failures without any machine-readable code keep the service diagnostic as fallback.
+    private string? ResolveImportFailedMessage(BackupApplyResult result)
+    {
+        if (string.IsNullOrWhiteSpace(result.ErrorCode))
+        {
+            return result.Message;
+        }
+        var entry = _localizer[$"{Origin}_{result.ErrorCode}"];
+        return entry.ResourceNotFound ? null : entry.Value;
     }
 }

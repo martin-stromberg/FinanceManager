@@ -83,6 +83,7 @@ public sealed class ChangePasswordWellKnownPlaywrightTests
     {
         await using var session = await _fixture.CreateSessionAsync();
         var page = session.Page;
+        var circuit = new BlazorCircuitObserver(page);
         var auth = new AuthGateway(page, _fixture.BaseUrl);
         var seed = new TestUserSeeder(_fixture.DatabasePath);
 
@@ -92,16 +93,20 @@ public sealed class ChangePasswordWellKnownPlaywrightTests
         await seed.EnsureUserAsync(username, oldPassword, isAdmin: false);
         await auth.LoginAsync(username, oldPassword);
 
-        await page.GotoAsync("/change-password");
-        await page.Locator("#change-password-current").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+        await BlazorServerSync.GotoAndWaitForServerRenderedAsync(page, "/change-password", "#change-password-current");
+        await circuit.WaitForReadyAsync(timeoutMilliseconds: 15_000);
+        var cookieBeforeSubmit = await ReadAuthCookieValueAsync(page);
 
-        await SubmitUntilFeedbackAsync(page, oldPassword, newPassword, newPassword);
+        await SubmitFormAsync(page, circuit, oldPassword, newPassword, newPassword);
 
         await page.Locator("div.info").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
+        var cookieAfterSubmit = await ReadAuthCookieValueAsync(page);
+        Assert.False(
+            string.Equals(cookieBeforeSubmit, cookieAfterSubmit, StringComparison.Ordinal),
+            "the browser auth cookie was not replaced after the password change");
 
         // The reissued cookie keeps the session valid after the security-stamp rotation.
-        await page.GotoAsync("/card/setup");
-        await page.Locator("button.setup-section-toggle").First.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
+        await BlazorServerSync.GotoAndWaitForServerRenderedAsync(page, "/card/setup", "button.setup-section-toggle >> nth=0");
         Assert.DoesNotContain("/login", page.Url, StringComparison.Ordinal);
 
         // New password authenticates; old password no longer does.
@@ -119,6 +124,7 @@ public sealed class ChangePasswordWellKnownPlaywrightTests
     {
         await using var session = await _fixture.CreateSessionAsync();
         var page = session.Page;
+        var circuit = new BlazorCircuitObserver(page);
         var auth = new AuthGateway(page, _fixture.BaseUrl);
         var seed = new TestUserSeeder(_fixture.DatabasePath);
 
@@ -127,10 +133,10 @@ public sealed class ChangePasswordWellKnownPlaywrightTests
         await seed.EnsureUserAsync(username, password, isAdmin: false);
         await auth.LoginAsync(username, password);
 
-        await page.GotoAsync("/change-password");
-        await page.Locator("#change-password-current").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+        await BlazorServerSync.GotoAndWaitForServerRenderedAsync(page, "/change-password", "#change-password-current");
+        await circuit.WaitForReadyAsync(timeoutMilliseconds: 15_000);
 
-        await SubmitUntilFeedbackAsync(page, "wrong-password", "NewSecret456", "NewSecret456");
+        await SubmitFormAsync(page, circuit, "wrong-password", "NewSecret456", "NewSecret456");
 
         await page.Locator("div.error").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 15000 });
 
@@ -139,43 +145,36 @@ public sealed class ChangePasswordWellKnownPlaywrightTests
         Assert.DoesNotContain("/login", page.Url, StringComparison.Ordinal);
     }
 
+    /// <summary>Reads the current browser auth cookie without exposing its value in assertion output.</summary>
+    /// <param name="page">The page whose browser context holds the cookie.</param>
+    /// <returns>The cookie value for comparison only.</returns>
+    private static async Task<string> ReadAuthCookieValueAsync(IPage page)
+    {
+        var cookies = await page.Context.CookiesAsync();
+        return cookies.Single(cookie => cookie.Name == "FinanceManager.Auth").Value;
+    }
+
     /// <summary>
-    /// Fills the form and clicks submit until the page shows a success or error feedback element.
-    /// On a freshly loaded page the Blazor Server circuit may not be connected yet, in which case
-    /// early fills and clicks are silently lost and the server-side model stays empty - a submit
-    /// then only renders the <c>ValidationSummary</c>. The loop therefore re-fills whenever a
-    /// previous attempt produced no result, and skips re-clicking while a request is in flight
-    /// (submit button disabled) so a successful change is not overwritten by a duplicate submit.
+    /// Fills the form once after the interactive circuit is ready and submits it only after the final
+    /// field's change event has been processed. Retrying the submit in a loop can otherwise send a
+    /// second password-change request after a successful first one.
     /// </summary>
     /// <param name="page">The Playwright page showing the change-password form.</param>
+    /// <param name="circuit">Observer for the active Blazor Server circuit.</param>
     /// <param name="currentPassword">The value to enter into the current password field.</param>
     /// <param name="newPassword">The value to enter into the new password field.</param>
     /// <param name="confirmPassword">The value to enter into the confirm password field.</param>
-    private static async Task SubmitUntilFeedbackAsync(IPage page, string currentPassword, string newPassword, string confirmPassword)
+    private static async Task SubmitFormAsync(IPage page, BlazorCircuitObserver circuit, string currentPassword, string newPassword, string confirmPassword)
     {
-        var feedback = page.Locator("div.info, div.error");
+        await page.Locator("#change-password-current").FillAsync(currentPassword);
+        await page.Locator("#change-password-new").FillAsync(newPassword);
+        var confirm = page.Locator("#change-password-confirm");
+        await confirm.FillAsync(confirmPassword);
+        await confirm.PressAsync("Tab");
+        await circuit.WaitForQuiescenceAsync(quietMilliseconds: 250, timeoutMilliseconds: 15_000);
+
         // Scoped to the change-password EditForm: the nav rail's logout control is also a
         // button[type=submit] (issue #628) and would otherwise break strict mode.
-        var submit = page.Locator("form:has(#change-password-current) button[type=submit]");
-        for (var attempt = 0; attempt < 15; attempt++)
-        {
-            if (await feedback.CountAsync() > 0)
-            {
-                return;
-            }
-
-            if (!await submit.IsDisabledAsync())
-            {
-                await page.Locator("#change-password-current").FillAsync(currentPassword);
-                await page.Locator("#change-password-new").FillAsync(newPassword);
-                await page.Locator("#change-password-confirm").FillAsync(confirmPassword);
-                await submit.ClickAsync();
-            }
-
-            await page.WaitForTimeoutAsync(700);
-        }
-
-        await TestAssert.WithContextAsync("the form submit produced no feedback", async () =>
-        TestAssert.GreaterThan((await feedback.CountAsync()), 0));
+        await page.Locator("form:has(#change-password-current) button[type=submit]").ClickAsync();
     }
 }

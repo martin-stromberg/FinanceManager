@@ -35,8 +35,9 @@ public sealed class ContactListViewModel : BaseListViewModel<ContactListItem>
     /// Loads a page of contacts from the API and appends them to the internal item collection.
     /// </summary>
     /// <param name="resetPaging">When <c>true</c> the paging offset will be reset and the first page will be loaded.</param>
+    /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
     /// <returns>A task that completes when the page load has finished. Errors are captured via <see cref="FinanceManager.Web.ViewModels.Common.BaseViewModel.SetError(string?, string?)"/> and do not propagate.</returns>
-    protected override async Task LoadPageAsync(bool resetPaging)
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
         if (resetPaging) { _skip = 0; }
         try
@@ -47,6 +48,11 @@ public sealed class ContactListViewModel : BaseListViewModel<ContactListItem>
                 try
                 {
                     var cats = await _api.ContactCategories_ListAsync();
+                    if (!IsCurrentLoadGeneration(loadGeneration))
+                    {
+                        return;
+                    }
+
                     foreach (var c in cats ?? Enumerable.Empty<ContactCategoryDto>())
                     {
                         if (c != null) _categoryNames[c.Id] = c.Name ?? string.Empty;
@@ -59,6 +65,11 @@ public sealed class ContactListViewModel : BaseListViewModel<ContactListItem>
             }
 
             var list = await _api.Contacts_ListAsync(skip: _skip, take: PageSize, type: null, all: false, nameFilter: string.IsNullOrWhiteSpace(Search) ? null : Search);
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             var items = (list ?? Array.Empty<ContactDto>()).Select(c =>
             {
                 var catName = c.CategoryId.HasValue && _categoryNames.TryGetValue(c.CategoryId.Value, out var nm) ? nm : string.Empty;
@@ -71,6 +82,11 @@ public sealed class ContactListViewModel : BaseListViewModel<ContactListItem>
         }
         catch (Exception ex)
         {
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             SetError(_api.LastErrorCode ?? null, _api.LastError ?? ex.Message);
             CanLoadMore = false;
         }

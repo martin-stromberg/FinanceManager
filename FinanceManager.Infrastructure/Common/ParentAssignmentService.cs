@@ -135,7 +135,7 @@ public sealed class ParentAssignmentService : IParentAssignmentService
             return true;
         }
 
-        entry.AssignContactWithoutAccounting(createdId);
+        entry.AssignContactWithoutAccounting(createdId, manual: true);
         await _db.SaveChangesAsync(ct);
         _logger.LogInformation(
             "Contact assigned to statement draft entry: OwnerUserId={OwnerUserId}, DraftId={DraftId}, EntryId={EntryId}, ContactId={ContactId}, AssignmentResult={AssignmentResult}",

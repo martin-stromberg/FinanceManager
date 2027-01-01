@@ -48,7 +48,7 @@ public sealed class HelpPagePlaywrightTests
         });
 
         var featureCards = await page.Locator("#featureList .help-topic-card").CountAsync();
-        Assert.Equal(13, featureCards);
+        Assert.Equal(14, featureCards);
 
         var featureListText = await page.Locator("#featureList").TextContentAsync();
         Assert.Contains("Konten und Buchungen", featureListText, StringComparison.Ordinal);
@@ -182,7 +182,7 @@ public sealed class HelpPagePlaywrightTests
         await Assertions.Expect(shell).ToBeVisibleAsync();
 
         var featureCards = await page.Locator("#featureList .help-topic-card").CountAsync();
-        Assert.Equal(13, featureCards);
+        Assert.Equal(14, featureCards);
 
         // The guest sidebar keeps the login link reachable - anonymous help is not a dead end.
         var loginLink = page.Locator("nav.sidebar .login-status a[href='login']");

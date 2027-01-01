@@ -4,6 +4,8 @@ namespace FinanceManager.Infrastructure.Statements;
 
 public sealed partial class StatementDraftService
 {
+    private sealed record SplitParentReference(Guid ParentDraftId, Guid ParentEntryId, decimal ParentEntryAmount);
+
     private static StatementDraftDto Map(StatementDraft draft)
     {
         var total = draft.Entries.Sum(e => e.Amount);
@@ -50,17 +52,17 @@ public sealed partial class StatementDraftService
             e.SecurityFeeAmount,
             e.SecurityTaxAmount,
             e.PostingType,
-            e.IsPostingTypeManual);
+            e.IsPostingTypeManual,
+            e.IsContactManual);
     }
 
-    private static StatementDraftDto Map(StatementDraft draft, IDictionary<Guid, dynamic> splitRefLookup, AccountDto? account = null)
+    private static StatementDraftDto Map(StatementDraft draft, IDictionary<Guid, SplitParentReference> splitRefLookup, AccountDto? account = null)
     {
         var total = draft.Entries.Sum(e => e.Amount);
-        dynamic? refInfo = null;
-        splitRefLookup.TryGetValue(draft.Id, out refInfo);
-        Guid? parentDraftId = refInfo?.DraftId;
-        Guid? parentEntryId = refInfo?.Id;
-        decimal? parentEntryAmount = refInfo?.Amount;
+        splitRefLookup.TryGetValue(draft.Id, out var refInfo);
+        Guid? parentDraftId = refInfo?.ParentDraftId;
+        Guid? parentEntryId = refInfo?.ParentEntryId;
+        decimal? parentEntryAmount = refInfo?.ParentEntryAmount;
 
         return new StatementDraftDto(
             draft.Id,
@@ -99,7 +101,8 @@ public sealed partial class StatementDraftService
                 e.SecurityFeeAmount,
                 e.SecurityTaxAmount,
                 e.PostingType,
-                e.IsPostingTypeManual)).ToList(),
+                e.IsPostingTypeManual,
+                    e.IsContactManual)).ToList(),
             draft.IsPreliminary);
     }
 }

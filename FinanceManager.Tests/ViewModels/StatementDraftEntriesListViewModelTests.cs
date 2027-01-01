@@ -1,6 +1,10 @@
+using FinanceManager.Shared;
+using FinanceManager.Shared.Dtos.Statements;
 using FinanceManager.Web;
 using FinanceManager.Web.ViewModels.StatementDrafts;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using Moq;
 
 namespace FinanceManager.Tests.ViewModels;
 
@@ -59,6 +63,39 @@ public sealed class StatementDraftEntriesListViewModelTests
     {
         var loc = new MapLocalizer<Pages>(new Dictionary<string, string>());
         Assert.Equal("Tax", StatementDraftEntriesListViewModel.BuildPostingTypeText(BankPostingType.Tax, loc));
+    }
+
+    /// <summary>Split-prefixed entry hints use the same resource and pipe-parameter resolution as the panel.</summary>
+    [Fact]
+    public void ApplyValidationMessages_SplitPrefixedPipeMessage_UsesSharedLocalizedDisplay()
+    {
+        var localizer = new MapLocalizer<Pages>(new Dictionary<string, string>
+        {
+            ["Validation_Severity_Error"] = "Fehler",
+            ["Validation_SplitPrefix"] = "Aufteilung",
+            ["Validation_SAVINGSPLAN_DUE"] = "Plan '{0}' fällig am {1:d}"
+        });
+        var services = new ServiceCollection();
+        services.AddSingleton<IStringLocalizer<Pages>>(localizer);
+        services.AddSingleton(Mock.Of<IApiClient>());
+        var draftId = Guid.NewGuid();
+        var entryId = Guid.NewGuid();
+        var vm = new StatementDraftEntriesListViewModel(services.BuildServiceProvider(), draftId);
+        vm.Items.Add(new StatementDraftEntryItem { Id = entryId, DraftId = draftId, BookingDate = new DateTime(2026, 7, 20) });
+        var validation = new DraftValidationResultDto(
+            draftId,
+            false,
+            new List<DraftValidationMessageDto>
+            {
+                new("SAVINGSPLAN_DUE", "Error", "[Split] Validation_SAVINGSPLAN_DUE|Test Plan|05/01/2025", draftId, entryId)
+            });
+
+        vm.ApplyValidationMessages(validation);
+
+        var record = Assert.Single(vm.Records);
+        Assert.StartsWith("[Fehler] Aufteilung: Plan 'Test Plan' fällig am", record.Hint, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Split]", record.Hint, StringComparison.Ordinal);
+        Assert.DoesNotContain("Validation_SAVINGSPLAN_DUE", record.Hint, StringComparison.Ordinal);
     }
 
     /// <summary>The navigation URL of an entry item must point to its entry card.</summary>

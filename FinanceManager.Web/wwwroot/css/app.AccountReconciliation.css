@@ -1,0 +1,96 @@
+/* =====================================================
+   app.AccountReconciliation.css - Protokollansicht des einmaligen
+   Kontenabgleichs, Periodenwert-Kontext und Integritaetshinweis.
+   ===================================================== */
+
+.account-reconciliation-summary,
+.account-reconciliation-entry-context {
+    margin: 0 0 1rem;
+    padding: .85rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 12px);
+    background: var(--panel-bg, transparent);
+}
+
+.account-reconciliation-summary h4,
+.account-reconciliation-entry-context h4 {
+    margin: 0 0 .6rem;
+}
+
+.account-reconciliation-summary h5 {
+    margin: .8rem 0 .3rem;
+}
+
+.account-reconciliation-summary-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem 1.4rem;
+    margin: 0 0 .6rem;
+}
+
+.account-reconciliation-summary-values > div {
+    min-width: 8rem;
+}
+
+.account-reconciliation-summary-values dt {
+    font-size: .8rem;
+    color: var(--muted);
+}
+
+.account-reconciliation-summary-values dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* Plain-text explanation of special states (unreadable / not reconcilable):
+   visually distinct from neutral text but never dimmed like disabled content. */
+.account-reconciliation-explanation {
+    margin: .5rem 0;
+    padding: .55rem .75rem;
+    border-left: 3px solid var(--warning, #f0b429);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--warning, #f0b429) 10%, transparent);
+    overflow-wrap: anywhere;
+}
+
+.account-reconciliation-summary-restore {
+    padding: .55rem .75rem;
+    border-left: 3px solid var(--warning, #f0b429);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--warning, #f0b429) 10%, transparent);
+    overflow-wrap: anywhere;
+}
+
+/* Contextual integrity notice on the account card (opened from the integrity notification). */
+.account-integrity-hint {
+    margin: 0 0 1rem;
+    padding: .85rem 1rem;
+    border: 1px solid var(--warning, #f0b429);
+    border-left-width: 4px;
+    border-radius: var(--radius, 12px);
+    background: color-mix(in srgb, var(--warning, #f0b429) 10%, transparent);
+}
+
+.account-integrity-hint-title {
+    margin: 0 0 .4rem;
+}
+
+.account-integrity-hint-message {
+    margin: 0 0 .7rem;
+    overflow-wrap: anywhere;
+}
+
+.account-integrity-hint-action {
+    padding: .45rem .9rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-bg, transparent);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.account-integrity-hint-action:hover {
+    border-color: var(--warning, #f0b429);
+}

@@ -58,16 +58,40 @@ public sealed class SecurityCategoriesListViewModel : BaseListViewModel<Security
     /// <exception cref="OperationCanceledException">Thrown when the provided cancellation token requests cancellation.</exception>
     public async Task LoadAsync(CancellationToken ct = default)
     {
+        var loadGeneration = BeginIndependentListLoad();
+        try
+        {
+            await LoadCoreAsync(loadGeneration, ct);
+        }
+        finally
+        {
+            CompleteIndependentListLoad(loadGeneration);
+        }
+    }
+
+    private async Task LoadCoreAsync(long loadGeneration, CancellationToken ct)
+    {
         if (!IsAuthenticated) return;
         try
         {
             var list = await _api.SecurityCategories_ListAsync(ct);
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             Items.Clear();
             Items.AddRange(list.Select(c => new SecurityCategoryItem(c.Id, c.Name ?? string.Empty, c.SymbolAttachmentId)));
         }
-        catch
+        catch (Exception ex)
         {
+            if (!IsCurrentLoadGeneration(loadGeneration))
+            {
+                return;
+            }
+
             Items.Clear();
+            SetError(_api.LastErrorCode ?? "Error_Unhandled", _api.LastError ?? ex.Message);
             RaiseStateChanged();
             return;
         }
@@ -79,12 +103,16 @@ public sealed class SecurityCategoriesListViewModel : BaseListViewModel<Security
     /// Loads a page of categories. Categories are small and therefore the implementation loads all categories.
     /// </summary>
     /// <param name="resetPaging">When true resets paging state. Ignored in this implementation.</param>
+    /// <param name="loadGeneration">Generation assigned centrally to this page load.</param>
     /// <returns>A task that completes when the page has been loaded.</returns>
-    protected override async Task LoadPageAsync(bool resetPaging)
+    protected override async Task LoadPageAsync(bool resetPaging, long loadGeneration)
     {
         // categories are small - load all
-        await LoadAsync();
-        CanLoadMore = false;
+        await LoadCoreAsync(loadGeneration, CancellationToken.None);
+        if (IsCurrentLoadGeneration(loadGeneration))
+        {
+            CanLoadMore = false;
+        }
     }
 
     /// <summary>

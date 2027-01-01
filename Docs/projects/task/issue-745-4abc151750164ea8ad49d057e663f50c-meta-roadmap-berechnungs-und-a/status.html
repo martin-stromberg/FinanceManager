@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meta: Roadmap Berechnungs- und Aggregationsarchitektur – Projektstatus</title>
+<style>
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 2rem; color: #1f2937; line-height: 1.45; }
+h1 { margin-bottom: .25rem; }
+.meta { color: #52606d; margin-bottom: 1.5rem; }
+.summary { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+.card { border: 1px solid #d8dee4; border-radius: 8px; padding: .75rem 1rem; background: #f8fafc; min-width: 9rem; }
+.card strong { display: block; font-size: 1.5rem; }
+.progress { height: 1rem; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin: 1rem 0 2rem; }
+.progress div { height: 100%; width: 17%; background: #2563eb; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0 2rem; }
+th, td { border: 1px solid #d8dee4; padding: .45rem .6rem; vertical-align: top; }
+th { background: #f3f4f6; text-align: left; }
+code { overflow-wrap: anywhere; }
+.status { border-radius: 999px; padding: .1rem .5rem; font-size: .85em; background: #e0f2fe; color: #075985; }
+.ok { border-left: 5px solid #16a34a; background: #f0fdf4; padding: .8rem 1rem; }
+</style>
+</head>
+<body>
+<h1>Meta: Roadmap Berechnungs- und Aggregationsarchitektur</h1>
+<div class="meta">Projektstatus – erzeugt 2026-12-28 21:29:02 +0100<br>
+Basisbranch: <code>task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a</code><br>
+Integrationsziel: <code>staging</code></div>
+
+<section class="summary">
+<div class="card"><strong>12</strong>Schritte gesamt</div>
+<div class="card"><strong>2</strong>Fertig</div>
+<div class="card"><strong>1</strong>In Arbeit</div>
+<div class="card"><strong>0</strong>Blockiert</div>
+<div class="card"><strong>15</strong>Externe Verifikationen offen</div>
+</section>
+
+<h2>Fortschritt</h2>
+<div class="progress" aria-label="Projektfortschritt"><div></div></div>
+<p>17% abgeschlossen</p>
+
+<h2>Aktueller Zwischenstand</h2>
+<p>Die vollständige append-only-Aufzeichnung liegt in <code>step-progress.md</code>. Letzte beobachtete Übergänge:</p>
+<table>
+<thead><tr><th>Zeit</th><th>Projektschritt</th><th>Phase</th><th>Zustand</th><th>Beleg oder Artefakt</th></tr></thead>
+<tbody>
+<tr><td>2026-12-30 22:12:53 +0100</td><td>3</td><td>Merge</td><td>CI static checks fail behoben, neuer Lauf gestartet</td><td>CI-Lauf 52833702076: static checks FAIL — nicht der Format-Check, sondern Gate 3 (TreatWarningsAsErrors). Lokal nie repliziert; Schritt-3-Testinfrastruktur hatte CS8604/EF1002/CS0618/xUnit1051-Verstoesse. Alle behoben (Commit `a7f9d6a2`, exakter CI-Befehl lokal 0 Fehler, betroffene Tests 7/7 und 2/2 gruen). Kein Produktcode betroffen. Prozesslehre: lokale Abnahme muss das CI-Warnings-as-Errors-Profil vor dem Push replizieren. Neuer CI-Lauf 52840972304 laeuft.</td></tr>
+<tr><td>2026-12-30 21:27:09 +0100</td><td>3</td><td>Merge</td><td>Push auf origin abgeschlossen; Pre-Push-Gates nach drei Korrekturen gruen</td><td>Upstream-Abgleich: origin/staging durch Dependabot fortgeschritten; Orchestrierungs-Merge `779afe5b` nachgezogen (konfliktfrei). Pre-Push-Gates verlangten drei echte Korrekturen am Schritt-3-Stand: (1) werfende Testdoubles auf Task.FromException + Domain-Validierung umstrukturiert, (2) dynamische Abgleich-Panels in EmbeddedPanelHost/KnownDynamicComponentTypes registriert (projektkonformes Muster war nicht eingehalten), (3) dotnet-format-Whitespace. Zusaetzlich Bugfix am Enum-Coverage-Hook selbst: Testprojekt-Erkennung um .Tests.Integration/.E2E-Verzeichnisse erweitert. Push `85034378` erfolgreich; CI-Beobachtung PR #756 laeuft.</td></tr>
+<tr><td>2026-12-30 21:10:39 +0100</td><td>3</td><td>Merge</td><td>Schritt 3 in Basisbranch gemergt — SCHRITT 3 FERTIG</td><td>Merge `6b405765` (--no-ff) in `task/...-meta-roadmap-berechnungs-und-a`, Integrationsbuild 0 Fehler, Schritt-Branch geloescht. steps.md: Fertig, Verifikation „ausstehend&quot; (Projektleiter-Entscheidung: Fortsetzung trotz ausstehender externer Verifikation, da AK4 per Projektplan ausdruecklich dem Verifikationsschritt 7 zugeordnet ist und in pending-verification.md registriert bleibt).</td></tr>
+<tr><td>2026-12-30 21:10:39 +0100</td><td>3</td><td>Betriebsabnahme</td><td>Unabhaengige Abnahme: „Anforderung erfuellt – externe Verifikation ausstehend&quot;</td><td>Pruefagent `ca90e605`: 4/5 Muss-Kriterien lokal voll verifiziert mit 171/171 selbst ausgefuehrten Tests (Build 0 Fehler, EF-Migrationsabgleich sauber, kein externer Kanal, Securities/FX/MCP unberuehrt). Keine abnahmewirksamen Abweichungen. Externe Verifikation (AK4) in pending-verification.md registriert. acceptance-schritt-3.md erstellt und committed.</td></tr>
+<tr><td>2026-12-30 20:45:28 +0100</td><td>3</td><td>Betriebsabnahme</td><td>Unabhaengige fachliche Abnahme Schritt 3 gestartet/delegiert</td><td>Gemaess Projektprozess 6.3 prueft ein frischer Pruefagent die urspruengliche Schrittanforderung gegen den Gesamtdiff und die realen Nachweise — Ergebnis acceptance-schritt-3.md. Voraussetzung fuer den Merge auf den Basisbranch.</td></tr>
+<tr><td>2026-12-30 20:45:28 +0100</td><td>3</td><td>Implementierung</td><td>FINALER COMMIT der gesamten Implementierung: `ec07276b`</td><td>Tasks 182-184 erledigt (Kettenmatrix/Snapshots bestaetigt, P3/P4-Restluecken ehrlich ausgewiesen, AK4 in pending-verification.md an Projektschritt 7 uebergeben inkl. Watchdog-Dauerbetrieb-Pruefumfang). Pre-Commit-Hook hatte XML-Dokumentationsluecken in 42 Dateien gefunden — vollstaendig geschlossen (301 Tags, Hook OK, Build 0 Fehler). Finaler Commit enthaelt die gesamte Implementierung, Tests und Feature-/Projektbelege; Arbeitsverzeichnis sauber.</td></tr>
+<tr><td>2026-12-30 20:15:54 +0100</td><td>3</td><td>Betriebsabnahme</td><td>Abschliessendes Code-Review des Gesamtdiffs gestartet/delegiert</td><td>Unteragent `aee4f49e` prueft den endgueltigen uncommitted Gesamtstand inkl. Struktureinbettung, Delta seit letztem gruenem Review, versehentliche Aenderungen/Debug-Reste und Commitbereitschaft. Danach finaler Commit der gesamten Implementierung.</td></tr>
+<tr><td>2026-12-30 20:15:54 +0100</td><td>3</td><td>Betriebsabnahme</td><td>Betriebsvertragliche Nachweise vervollstaendigt</td><td>test-results.md: unbewiesen/kaputt/unbekannt-Bilanz (ehrlich: 8 unbewiesene Restluecken inkl. externer Verifikation in Projektschritt 7), Kettenmatrix Ist-Stand (19 bewiesen, 2 unbewiesen/Projektschritt 7, 0 n/a), Stabilitaetsbilanz mit Interferenznachweis, 5 Umgebungssnapshots mit Nachweiszuordnung, Fehler-Injektions-Bilanz (17/19 voll, 2 teilweise, 1 nicht ausgefuehrt, 3 n/a).</td></tr>
+</tbody>
+</table>
+
+<h2>Blockaden</h2>
+<div class="ok">Keine Blockade vorhanden.</div>
+
+<h2>Entwicklungsschritte</h2>
+<table>
+<thead><tr><th>#</th><th>Titel</th><th>Abhängigkeiten</th><th>Status</th><th>Verifikation</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Kanonische Storno- und Filtersemantik verbindlich dokumentieren</td><td>Keine</td><td><span class="status">Fertig</span></td><td>abgeschlossen</td></tr>
+<tr><td>2</td><td>Buchungs-, Salden- und Aggregatfortschreibung atomar konsistent machen</td><td>Keine</td><td><span class="status">Fertig</span></td><td>ausstehend</td></tr>
+<tr><td>3</td><td>Integritätsmonitor und nicht blockierenden Reconciliationslauf einführen</td><td>2</td><td><span class="status">In Arbeit</span></td><td>ungeprüft</td></tr>
+<tr><td>4</td><td>Serverseitige Abstimmungsaggregation und vollständige Buchungsmetadaten im MCP bereitstellen</td><td>Keine</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
+<tr><td>5</td><td>Wertpapierpositionen auf die kanonische Storno-Semantik ausrichten</td><td>1</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
+<tr><td>6</td><td>Depotanalyse positionsweise währungsrichtig in EUR bewerten</td><td>1, 5</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
+<tr><td>7</td><td>Phase-1-Pre-Release-Verifikation und ersten Phasenabschluss durchführen</td><td>2, 3, 5, 6</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
+<tr><td>8</td><td>Portfolio-Report-Vertrag und JSON-Serialisierung ohne Veröffentlichung vorbereiten</td><td>6</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
+<tr><td>9</td><td>Portfolio-Report im MCP nach erneuter Owner-Freigabe bereitstellen</td><td>6, 7, 8</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
+<tr><td>10</td><td>Phase-2-Abschluss für Verifizierbarkeit und MCP-Nachweise durchführen</td><td>4, 8, 9</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
+<tr><td>11</td><td>Zuordnungsfelder von Kontoauszug-Entwürfen direkt im MCP editierbar machen</td><td>Keine</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
+<tr><td>12</td><td>Phase-3- und Meta-Abschluss inklusive Pre-Release-Nachweis durchführen</td><td>7, 10, 11</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
+</tbody>
+</table>
+
+<h2>Ausstehende externe Verifikationen</h2>
+<p>Die verbindliche Detailtabelle liegt in <code>pending-verification.md</code>. Aktuell sind 14 externe Verifikationen offen; keine ist erfüllt oder freigegeben.</p>
+</body>
+</html>

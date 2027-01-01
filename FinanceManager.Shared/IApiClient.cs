@@ -240,6 +240,47 @@ public interface IApiClient
     /// <returns>True when task was cancelled/removed; false when not found or invalid request.</returns>
     Task<bool> BackgroundTasks_CancelOrRemoveAsync(Guid id, CancellationToken ct = default);
 
+    // Account reconciliation protocol (read-only)
+
+    /// <summary>
+    /// Gets the one-time account reconciliation run of the current user.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The run DTO, or <c>null</c> when no reconciliation was required for the user.</returns>
+    Task<AccountReconciliationRunDto?> AccountReconciliation_GetRunAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Lists a page of the reconciliation protocol entries of the current user, accounts with deviations first.
+    /// </summary>
+    /// <param name="skip">Number of items to skip for paging (>= 0).</param>
+    /// <param name="take">Maximum number of items to return (1..200).</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Read-only list of <see cref="AccountReconciliationEntryDto"/>.</returns>
+    Task<IReadOnlyList<AccountReconciliationEntryDto>> AccountReconciliation_ListEntriesAsync(int skip = 0, int take = 100, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets one reconciliation protocol entry of the current user, including the account context
+    /// (name, balances, difference and deviation counts) of the protocol detail view.
+    /// </summary>
+    /// <param name="entryId">Identifier of the protocol entry.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>
+    /// The <see cref="AccountReconciliationEntryDto"/>, or <c>null</c> when the entry does not exist
+    /// or does not belong to the current user.
+    /// </returns>
+    Task<AccountReconciliationEntryDto?> AccountReconciliation_GetEntryAsync(Guid entryId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lists the diverging aggregate period values of one reconciliation protocol entry of the current user.
+    /// </summary>
+    /// <param name="entryId">Identifier of the protocol entry.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>
+    /// Read-only list of <see cref="AccountReconciliationAggregateEntryDto"/> (empty when no period values
+    /// were corrected), or <c>null</c> when the entry does not exist or does not belong to the current user.
+    /// </returns>
+    Task<IReadOnlyList<AccountReconciliationAggregateEntryDto>?> AccountReconciliation_ListAggregatesAsync(Guid entryId, CancellationToken ct = default);
+
     // Aggregates (Background tasks specialized endpoints)
 
     /// <summary>Starts an aggregates rebuild background task.</summary>
@@ -1719,6 +1760,24 @@ public interface IApiClient
     /// <returns>A task that completes when the cache has been invalidated.</returns>
     Task Portfolio_ResetCacheAsync(CancellationToken ct = default);
 
+    // Manual Currency Exchange Rates
+
+    /// <summary>
+    /// Lists the current user's manually entered foreign-exchange rates.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The user's manual exchange rates.</returns>
+    Task<IReadOnlyList<FinanceManager.Shared.Dtos.Securities.ManualCurrencyExchangeRateDto>> CurrencyExchangeRates_GetManualAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Creates or corrects one of the current user's manual foreign-exchange rates.
+    /// Returns <c>null</c> when the request payload was rejected as invalid.
+    /// </summary>
+    /// <param name="request">Manual exchange-rate payload.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The persisted rate, or <c>null</c> on validation failure.</returns>
+    Task<FinanceManager.Shared.Dtos.Securities.ManualCurrencyExchangeRateDto?> CurrencyExchangeRates_UpsertManualAsync(FinanceManager.Shared.Dtos.Securities.ManualCurrencyExchangeRateRequest request, CancellationToken ct = default);
+
     // MCP Accesses
 
     /// <summary>Returns the lightweight MCP feature status (whether the endpoint is enabled).</summary>
@@ -1933,4 +1992,9 @@ public interface IApiClient
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The monitoring DTO or null when not found.</returns>
     Task<FinanceManager.Shared.Dtos.Mcp.McpAccessMonitoringDto?> Mcp_GetAccessMonitoringAsync(Guid accessId, CancellationToken ct = default);
+    /// <summary>Returns assignment candidates for an owned parent draft.</summary>
+    /// <param name="draftId">Parent identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Eligible candidates.</returns>
+    Task<IReadOnlyList<StatementDraftAssignmentCandidateDto>> StatementDrafts_GetAssignmentCandidatesAsync(Guid draftId, CancellationToken ct = default);
 }

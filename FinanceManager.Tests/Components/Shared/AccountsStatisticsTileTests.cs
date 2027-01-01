@@ -66,10 +66,11 @@ public sealed class AccountsStatisticsTileTests : BunitContext
     }
 
     /// <summary>
-    /// All-zero account groups stay visible in legends but do not render ring segments.
+    /// All-zero account groups stay visible in legends, show the empty text instead of center content
+    /// and do not render ring segments.
     /// </summary>
     [Fact]
-    public void AllZero_RendersGroupsWithoutRingSegments()
+    public void BuildRenderTree_ShouldReplaceCenterContentWithEmptyTextWithoutRingSegments_WhenAllValuesAreZero()
     {
         var vm = CreateVm(Mock.Of<IApiClient>());
         Set(vm, nameof(BankAccountListViewModel.Statistics), new AccountStatisticsDto(
@@ -91,6 +92,7 @@ public sealed class AccountsStatisticsTileTests : BunitContext
         var cut = Render<AccountsStatisticsTile>(builder => builder.Add(c => c.ViewModel, vm));
 
         Assert.Equal(2, cut.FindAll(".donut-empty-text").Count);
+        Assert.Empty(cut.FindAll(".donut-center"));
         Assert.Empty(cut.FindAll(".donut-segment"));
         Assert.Contains("AccountsStatistics_ZeroBalances: 2", cut.Markup);
     }
@@ -112,7 +114,8 @@ public sealed class AccountsStatisticsTileTests : BunitContext
         var cut = Render<AccountsStatisticsTile>(builder => builder.Add(c => c.ViewModel, vm));
 
         Assert.Equal("alert", cut.Find(".accounts-statistics-error").GetAttribute("role"));
-        Assert.Contains("statistics failed", cut.Markup);
+        Assert.Contains("AccountsStatistics_Error", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("statistics failed", cut.Markup, StringComparison.Ordinal);
         cut.Find("button").Click();
         apiMock.Verify(a => a.GetAccountStatisticsAsync("needle", It.IsAny<CancellationToken>()), Times.Once);
     }

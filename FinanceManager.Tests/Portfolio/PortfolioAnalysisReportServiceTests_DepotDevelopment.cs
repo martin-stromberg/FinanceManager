@@ -1,9 +1,11 @@
+using FinanceManager.Application.Securities;
 using FinanceManager.Application.Securities.ReturnAnalysis;
 using FinanceManager.Domain.Postings;
 using FinanceManager.Domain.Securities;
 using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Portfolio;
+using FinanceManager.Infrastructure.Securities.ReturnAnalysis;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -29,9 +31,15 @@ public sealed class PortfolioAnalysisReportServiceTests_DepotDevelopment : IDisp
             .Options;
         _db = new AppDbContext(options);
 
+        _sut = CreateSut(FinanceManager.Tests.TestHelpers.TestFxRateService.EurIdentity());
+    }
+
+    private PortfolioAnalysisReportService CreateSut(IFxRateService fxRates)
+    {
         var fifo = new FifoCostBasisCalculator(NullLogger<FifoCostBasisCalculator>.Instance);
         var calc = new ReturnCalculationService(NullLogger<ReturnCalculationService>.Instance);
-        _sut = new PortfolioAnalysisReportService(_db, fifo, calc);
+        var effectiveTransactions = new EffectiveSecurityTransactionService(_db, NullLogger<EffectiveSecurityTransactionService>.Instance);
+        return new PortfolioAnalysisReportService(_db, fifo, calc, effectiveTransactions, fxRates);
     }
 
     /// <summary>Releases the in-memory <see cref="AppDbContext"/> used by each test.</summary>
@@ -46,9 +54,9 @@ public sealed class PortfolioAnalysisReportServiceTests_DepotDevelopment : IDisp
         return user;
     }
 
-    private Security CreateSecurity(Guid ownerUserId, string name)
+    private Security CreateSecurity(Guid ownerUserId, string name, string currencyCode = "EUR")
     {
-        var security = new Security(ownerUserId, name, name.ToUpperInvariant(), null, null, "EUR", null, null, null);
+        var security = new Security(ownerUserId, name, name.ToUpperInvariant(), null, null, currencyCode, null, null, null);
         _db.Securities.Add(security);
         return security;
     }
@@ -276,4 +284,34 @@ public sealed class PortfolioAnalysisReportServiceTests_DepotDevelopment : IDisp
 
         Assert.Empty(report.DepotDevelopment.Years);
     }
+    /// <summary>
+    /// Verifies that historical foreign-currency year-end values are converted with the rate valid
+    /// at the respective reporting date instead of the current rate.
+    /// </summary>
+    [Fact]
+    public async Task GetPortfolioReport_HistoricalForeignCurrencyValue_UsesHistoricalFxRate()
+    {
+        var user = CreateUser();
+        var security = CreateSecurity(user.Id, "US Stock", "USD");
+        AddBuyPosting(security.Id, new DateTime(CurrentYear - 1, 3, 10), 1000m, 10m);
+        AddPrice(security.Id, new DateTime(CurrentYear - 1, 12, 20), 100m);
+        AddPrice(security.Id, DateTime.UtcNow, 100m);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var currentYearStart = new DateTime(CurrentYear, 1, 1);
+        var sut = CreateSut(new FinanceManager.Tests.TestHelpers.TestFxRateService((currency, date) =>
+        {
+            if (currency != "USD") { return new FxRate(date, 1m, "Fixed"); }
+            return new FxRate(date, date < currentYearStart ? 1.25m : 2.00m, "Test");
+        }));
+
+        var report = await sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
+
+        var priorYear = Assert.Single(report.DepotDevelopment.Years, y => y.Year == CurrentYear - 1);
+        var currentYear = Assert.Single(report.DepotDevelopment.Years, y => y.Year == CurrentYear);
+        Assert.Equal(800m, priorYear.YearEndValue);
+        Assert.Equal(500m, currentYear.YearEndValue);
+        Assert.Contains(report.FxQuality!.RateUsages, u => u.CurrencyCode == "USD" && u.RatePerEur == 1.25m);
+        Assert.Contains(report.FxQuality.RateUsages, u => u.CurrencyCode == "USD" && u.RatePerEur == 2.00m);
+    }
+
 }

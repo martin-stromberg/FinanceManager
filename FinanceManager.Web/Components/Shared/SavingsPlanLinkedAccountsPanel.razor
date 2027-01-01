@@ -32,7 +32,21 @@
                     </td>
                 </tr>
             }
-            @if (Vm?.LinkedAccounts == null || !Vm.LinkedAccounts.Any())
+            @if (Vm?.LinkedAccountsLoadFailed == true)
+            {
+                <tr>
+                    <td colspan="3" class="linked-accounts-load-failed">
+                        <span>@Localizer!["LinkedAccounts_LoadFailed"]</span>
+                        <button type="button"
+                                class="btn btn-sm btn-secondary linked-accounts-retry"
+                                @onclick="RetryLoadAsync"
+                                disabled="@_busy">
+                            @Localizer!["LinkedAccounts_Retry_Button"]
+                        </button>
+                    </td>
+                </tr>
+            }
+            else if (Vm?.LinkedAccounts == null || !Vm.LinkedAccounts.Any())
             {
                 <tr>
                     <td colspan="3" class="linked-accounts-empty">
@@ -98,8 +112,10 @@
                     </tr>
                 }
             }
-            <tr>
-                <td class="linked-accounts-select-cell">
+            @if (Vm?.LinkedAccountsLoadFailed != true)
+            {
+                <tr>
+                    <td class="linked-accounts-select-cell">
                     <select class="card-input"
                             value="@(Vm?.NewLinkedAccountId?.ToString() ?? string.Empty)"
                             @onchange="OnAccountSelected"
@@ -117,15 +133,16 @@
                             }
                         }
                     </select>
-                </td>
-                <td colspan="2" class="linked-accounts-add-cell">
+                    </td>
+                    <td colspan="2" class="linked-accounts-add-cell">
                     <button class="btn btn-sm btn-primary"
                             @onclick="AddLinkAsync"
                             disabled="@(_busy || Vm?.NewLinkedAccountId == null)">
                         @(Localizer?["LinkedAccounts_Add_Button"] ?? "Link")
                     </button>
-                </td>
-            </tr>
+                    </td>
+                </tr>
+            }
         </tbody>
     </table>
 </div>
@@ -153,6 +170,25 @@
     {
         Vm?.OpenLinkedAccount(accountId);
         return Task.CompletedTask;
+    }
+
+    private async Task RetryLoadAsync()
+    {
+        if (Vm == null || _busy)
+        {
+            return;
+        }
+        _busy = true;
+        StateHasChanged();
+        try
+        {
+            await Vm.LoadLinkedAccountsAsync();
+        }
+        finally
+        {
+            _busy = false;
+            StateHasChanged();
+        }
     }
 
     private async Task AddLinkAsync()

@@ -49,7 +49,7 @@ Beim Start der Webanwendung werden in `Program.cs` und `ProgramExtensions.cs` un
 
 Schemaänderungen werden ausschließlich als EF-Core-Migrationen per `dotnet ef migrations add <Name>` erzeugt. Der frühere Laufzeit-`SchemaPatcher` enthält keine schemaändernden SQL-Anweisungen mehr; er führt nur noch die dokumentierten Post-Migration-Tasks für den Backup-Dateiumzug und das Einreihen von Aggregate-Rebuilds aus.
 
-Beim Anwendungsstart prüft `ApplyMigrationsAndSeed` SQLite-Datenbanken zusätzlich auf historische `EnsureCreated`-Bestände ohne verwertbare `__EFMigrationsHistory`. Solche Dateien werden nicht mehr einfach als Startfehler behandelt: Die vorhandene Datei wird unter einem `*.legacy-<zeitstempel>.db`-Namen erhalten, eine neue Datenbank wird vollständig per EF-Migrationen erzeugt und gemeinsame Tabellen/Spalten werden übernommen. Die detaillierte Upgrade-Matrix liegt im Projektartefakt `Docs/projects/task/issue-675-6199ee8ece17477898cd7c1e08733b0d-maintenance-bundle/upgrade-matrix.md`.
+Beim Anwendungsstart prüft `ApplyMigrationsAndSeed` SQLite-Datenbanken zusätzlich auf historische `EnsureCreated`-Bestände ohne verwertbare `__EFMigrationsHistory`. Solche Dateien werden nicht mehr einfach als Startfehler behandelt: Die vorhandene Datei wird unter einem `*.legacy-<zeitstempel>.db`-Namen erhalten, eine neue Datenbank wird vollständig per EF-Migrationen erzeugt und gemeinsame Tabellen/Spalten werden übernommen. Die detaillierte Upgrade-Matrix liegt im [historischen Projektartefakt](https://github.com/martin-stromberg/FinanceManager/blob/53dc9ab293a05850d6d91ad165e54b3280c59045/Docs/projects/task/issue-675-6199ee8ece17477898cd7c1e08733b0d-maintenance-bundle/upgrade-matrix.md).
 
 ## Demodaten lokal testen
 
@@ -173,7 +173,7 @@ Die Controller liegen unter `FinanceManager.Web/Controllers/`.
 
 ## Standardsymbole (globaler Datenpool)
 
-Der `StandardSymbolCatalog` (`FinanceManager.Shared`) ist ein eingebetteter, **benutzerübergreifender** Katalog statischer Symbol-Assets unter `FinanceManager.Web/wwwroot/icons/symbols/`. Jeder Eintrag besitzt eine fest kodierte `Guid`, die direkt als `SymbolAttachmentId` an Entitäten (z. B. Konten) gespeichert werden kann. `GET api/attachments/{id}/download` löst Katalog-GUIDs vor dem Attachment-Service auf die statische Datei auf — es entstehen keine Anhangs-Datensätze oder Dateikopien, und sämtliche Renderpfade funktionieren unverändert. Der Katalog ist damit der einzige definierte globale Datenpool der Anwendung (siehe AGENT.md, „Benutzerbezug der Datensätze" — explizit gefordert und hier dokumentiert).
+Der `StandardSymbolCatalog` (`FinanceManager.Shared`) ist ein eingebetteter, **benutzerübergreifender** Katalog statischer Symbol-Assets unter `FinanceManager.Web/wwwroot/icons/symbols/`. Jeder Eintrag besitzt eine fest kodierte `Guid`, die direkt als `SymbolAttachmentId` an Entitäten (z. B. Konten) gespeichert werden kann. `GET api/attachments/{id}/download` löst Katalog-GUIDs vor dem Attachment-Service auf die statische Datei auf — es entstehen keine Anhangs-Datensätze oder Dateikopien, und sämtliche Renderpfade funktionieren unverändert. Der Katalog ist damit der einzige definierte globale Datenpool der Anwendung (siehe AGENTS.md, „Benutzerbezug der Datensätze" — explizit gefordert und hier dokumentiert).
 
 **Autorisierungsabgrenzung:** Die festen Katalog-GUIDs sind der einzige anonyme Sonderfall des Download-Endpunkts. Benutzerbezogene Attachments erfordern grundsätzlich einen authentifizierten Kontext und Ownership — siehe den folgenden Abschnitt.
 
@@ -228,6 +228,24 @@ Alle Tests der Solution starten:
 ```bash
 dotnet test FinanceManager.sln
 ```
+
+### Opt-in-Livetests gegen externe APIs
+
+Die Suite ist absichtlich vollständig netzwerkunabhängig. Zusätzlich existieren opt-in
+Smoke-Tests, die den realen Vertrag externer APIs prüfen (derzeit die Frankfurter-API für
+Wechselkurse, `FinanceManager.Tests.Integration/ExternalApis/FrankfurterApiSmokeTests`).
+Sie überspringen sich selbst, solange die Umgebungsvariable `FM_LIVE_EXTERNAL_API_TESTS`
+nicht auf `1` gesetzt ist, und laufen in CI daher nie. Manueller Lauf (PowerShell):
+
+```powershell
+$env:FM_LIVE_EXTERNAL_API_TESTS = '1'
+dotnet test FinanceManager.Tests.Integration -- --filter-class FinanceManager.Tests.Integration.ExternalApis.FrankfurterApiSmokeTests
+```
+
+Hintergrund: Gemockte Unit-Tests assertieren die URL-Konstruktion nur gegen eigene
+Annahmen und können externe API-Drift nicht erkennen — die Livetests sind die manuell
+auslösbare Sonde für genau diesen Fehlerfall (z. B. die Umstellung der Frankfurter-API
+auf das Pfadpräfix `/v1`).
 
 Die aktuellen Testdateien enthalten unter anderem Abdeckung für:
 

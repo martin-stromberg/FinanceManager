@@ -13,6 +13,7 @@ using FinanceManager.Domain.Reports;
 using FinanceManager.Domain.Savings;
 using FinanceManager.Domain.Securities;
 using FinanceManager.Domain.Statements;
+using FinanceManager.Domain.Users;
 using FinanceManager.Infrastructure;
 using FinanceManager.Infrastructure.Backups;
 using FinanceManager.Shared.Dtos.Accounts;
@@ -392,7 +393,31 @@ namespace FinanceManager.Tests.Infrastructure
             var share = new AccountShare(account.Id, otherUserId, AccountShareRole.Write);
             share.AssignBackupDto(share.ToBackupDto() with { GrantedUtc = bookingDate, RevokedUtc = bookingDate.AddDays(1) });
             var kpiConfig = new PortfolioKpiConfiguration(userId, "[\"kpi.a\",\"kpi.b\"]", "[\"kpi.b\",\"kpi.a\"]");
+            var reconciliationRun = new AccountReconciliationRun(userId);
+            reconciliationRun.Complete(1, 1, 1, 0);
+            var reconciliationEntry = new AccountReconciliationEntry(
+                userId,
+                reconciliationRun.Id,
+                account.Id,
+                account.Name,
+                8m,
+                null,
+                10m,
+                AccountReconciliationBaselineSource.Existing,
+                wrongAggregateCount: 1);
+            reconciliationEntry.Complete(2m);
+            var reconciliationDetail = new AccountReconciliationAggregateEntry(
+                userId,
+                reconciliationEntry.Id,
+                AggregateDateKind.Booking,
+                AggregatePeriod.Month,
+                new DateTime(2025, 3, 1, 0, 0, 0, DateTimeKind.Utc),
+                AggregateDeviationKind.WrongAmount,
+                8m,
+                null,
+                10m);
 
+            db.Users.Add(new User($"roundtrip-{userId:N}", "test-password-hash") { Id = userId });
             db.Contacts.Add(contact);
             db.Accounts.Add(account);
             db.SavingsPlans.Add(plan);
@@ -403,6 +428,9 @@ namespace FinanceManager.Tests.Infrastructure
             db.Notifications.Add(notification);
             db.AccountShares.Add(share);
             db.PortfolioKpiConfigurations.Add(kpiConfig);
+            db.AccountReconciliationRuns.Add(reconciliationRun);
+            db.AccountReconciliationEntries.Add(reconciliationEntry);
+            db.AccountReconciliationAggregateEntries.Add(reconciliationDetail);
             await db.SaveChangesAsync(CancellationToken.None);
 
             var expectedImport = import.ToBackupDto();
@@ -410,6 +438,9 @@ namespace FinanceManager.Tests.Infrastructure
             var expectedNotification = notification.ToBackupDto();
             var expectedShare = share.ToBackupDto();
             var expectedConfig = kpiConfig.ToBackupDto();
+            var expectedReconciliationRun = reconciliationRun.ToBackupDto();
+            var expectedReconciliationEntry = reconciliationEntry.ToBackupDto();
+            var expectedReconciliationDetail = reconciliationDetail.ToBackupDto();
             db.ChangeTracker.Clear();
 
             var temp = Path.Combine(Path.GetTempPath(), "fmtests", Guid.NewGuid().ToString());
@@ -479,6 +510,34 @@ namespace FinanceManager.Tests.Infrastructure
                 Assert.Equal(expectedConfig.ActiveTileIds, newConfig.ActiveTileIds);
                 Assert.Equal(expectedConfig.TileOrder, newConfig.TileOrder);
                 Assert.Equal(expectedConfig.UpdatedUtc, newConfig.UpdatedUtc);
+
+                var newReconciliationRun = await db.AccountReconciliationRuns.SingleAsync(CancellationToken.None);
+                Assert.Equal(expectedReconciliationRun.Id, newReconciliationRun.Id);
+                Assert.Equal(userId, newReconciliationRun.OwnerUserId);
+                Assert.Equal(expectedReconciliationRun.Status, newReconciliationRun.Status);
+                Assert.Equal(expectedReconciliationRun.AccountCount, newReconciliationRun.AccountCount);
+                Assert.Equal(expectedReconciliationRun.BalanceDeviationCount, newReconciliationRun.BalanceDeviationCount);
+                Assert.Equal(expectedReconciliationRun.AggregateDeviationCount, newReconciliationRun.AggregateDeviationCount);
+
+                var newReconciliationEntry = await db.AccountReconciliationEntries.SingleAsync(CancellationToken.None);
+                Assert.Equal(expectedReconciliationEntry.Id, newReconciliationEntry.Id);
+                Assert.Equal(newReconciliationRun.Id, newReconciliationEntry.RunId);
+                Assert.Equal(newAccount.Id, newReconciliationEntry.AccountId);
+                Assert.Equal(expectedReconciliationEntry.AccountName, newReconciliationEntry.AccountName);
+                Assert.Equal(expectedReconciliationEntry.PreviousBalance, newReconciliationEntry.PreviousBalance);
+                Assert.Equal(expectedReconciliationEntry.NewBalance, newReconciliationEntry.NewBalance);
+                Assert.Equal(expectedReconciliationEntry.Status, newReconciliationEntry.Status);
+                Assert.Equal(expectedReconciliationEntry.AppliedBalanceDelta, newReconciliationEntry.AppliedBalanceDelta);
+
+                var newReconciliationDetail = await db.AccountReconciliationAggregateEntries.SingleAsync(CancellationToken.None);
+                Assert.Equal(expectedReconciliationDetail.Id, newReconciliationDetail.Id);
+                Assert.Equal(newReconciliationEntry.Id, newReconciliationDetail.EntryId);
+                Assert.Equal(expectedReconciliationDetail.DateKind, newReconciliationDetail.DateKind);
+                Assert.Equal(expectedReconciliationDetail.Period, newReconciliationDetail.Period);
+                Assert.Equal(expectedReconciliationDetail.PeriodStart, newReconciliationDetail.PeriodStart);
+                Assert.Equal(expectedReconciliationDetail.Kind, newReconciliationDetail.Kind);
+                Assert.Equal(expectedReconciliationDetail.PreviousAmount, newReconciliationDetail.PreviousAmount);
+                Assert.Equal(expectedReconciliationDetail.NewAmount, newReconciliationDetail.NewAmount);
             }
             finally
             {
@@ -1020,6 +1079,148 @@ namespace FinanceManager.Tests.Infrastructure
                         Directory.Delete(temp, true);
                     }
                 }
+            }
+            finally
+            {
+                conn.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Full export/import round-trip (replaceExisting): the manual contact provenance flag of a draft
+        /// entry survives the backup cycle with the contact id remapped — covering both the v3 construction
+        /// path and the aggregate apply path via AssignBackupDto.
+        /// </summary>
+        [Fact]
+        public async Task BackupRestore_ContactManualFlag_RoundTrip()
+        {
+            await using var db = CreateDb(out var conn);
+            try
+            {
+                var userId = Guid.NewGuid();
+                var user = new FinanceManager.Domain.Users.User("u", "h", true);
+                FinanceManager.Tests.TestHelpers.TestEntityHelper.SetEntityId(user, userId);
+                db.Users.Add(user);
+
+                var contact = new Contact(userId, "Kontakt A", ContactType.Person, null, null);
+                db.Contacts.Add(contact);
+                await db.SaveChangesAsync(CancellationToken.None);
+
+                var draft = new StatementDraft(userId, "file.csv", null, null);
+                var entry = draft.AddEntry(DateTime.Today, 12m, "Zahlung", "Kontakt A", DateTime.Today, "EUR", "Buchung", false);
+                entry.AssignContactWithoutAccounting(contact.Id, manual: true);
+                db.StatementDrafts.Add(draft);
+                await db.SaveChangesAsync(CancellationToken.None);
+                db.ChangeTracker.Clear();
+
+                var temp = Path.Combine(Path.GetTempPath(), "fmtests", Guid.NewGuid().ToString());
+                try
+                {
+                    var svc = CreateBackupService(db, temp);
+                    var ndjson = await ReadBackupNdjsonAsync(db, svc, userId, temp);
+                    db.ChangeTracker.Clear();
+
+                    using var stream = new MemoryStream(Encoding.UTF8.GetBytes(ndjson));
+                    var importer = CreateImportService(db);
+                    await importer.ImportAsync(userId, stream, replaceExisting: true, CancellationToken.None);
+                    db.ChangeTracker.Clear();
+
+                    var newEntry = await db.StatementDraftEntries.SingleAsync(CancellationToken.None);
+                    Assert.True(newEntry.IsContactManual);
+                    Assert.NotNull(newEntry.ContactId);
+                    // contact reference was remapped onto the re-created contact
+                    var newContact = await db.Contacts.SingleAsync(c => c.Name == "Kontakt A", CancellationToken.None);
+                    Assert.Equal(newContact.Id, newEntry.ContactId);
+                }
+                finally
+                {
+                    if (Directory.Exists(temp))
+                    {
+                        Directory.Delete(temp, true);
+                    }
+                }
+            }
+            finally
+            {
+                conn.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// An old backup payload without the IsContactManual member stays readable and imports the flag with
+        /// its default value false.
+        /// </summary>
+        [Fact]
+        public async Task BackupImport_OldPayloadWithoutContactManual_DefaultsFalse()
+        {
+            await using var db = CreateDb(out var conn);
+            try
+            {
+                var userId = Guid.NewGuid();
+                var oldContactId = Guid.NewGuid();
+                var oldDraftId = Guid.NewGuid();
+
+                var data = new
+                {
+                    Contacts = new[]
+                    {
+                        new Contact.ContactBackupDto(oldContactId, userId, "Kontakt A", ContactType.Person, null, null, false, null)
+                    },
+                    StatementDrafts = new[]
+                    {
+                        new
+                        {
+                            Id = oldDraftId,
+                            OwnerUserId = userId,
+                            OriginalFileName = "alt.csv",
+                            AccountName = (string?)null,
+                            Description = (string?)null,
+                            DetectedAccountId = (Guid?)null,
+                            Status = StatementDraftStatus.Draft,
+                            UploadGroupId = (Guid?)null,
+                            CreatedUtc = DateTime.UtcNow,
+                            ModifiedUtc = (DateTime?)null,
+                            Entries = Array.Empty<object>(),
+                            IsPreliminary = false
+                        }
+                    },
+                    StatementDraftEntries = new[]
+                    {
+                        // No IsContactManual member -> default false expected.
+                        new
+                        {
+                            Id = Guid.NewGuid(),
+                            DraftId = oldDraftId,
+                            CreatedUtc = DateTime.UtcNow,
+                            ModifiedUtc = (DateTime?)null,
+                            BookingDate = DateTime.Today,
+                            ValutaDate = (DateTime?)null,
+                            Amount = 12m,
+                            Subject = "Zahlung",
+                            RecipientName = (string?)null,
+                            CurrencyCode = "EUR",
+                            BookingDescription = (string?)null,
+                            IsAnnounced = false,
+                            IsCostNeutral = false,
+                            Status = StatementDraftEntryStatus.Open,
+                            ContactId = (Guid?)oldContactId,
+                            SavingsPlanId = (Guid?)null,
+                            ArchiveSavingsPlanOnBooking = false,
+                            SplitDraftId = (Guid?)null,
+                            SecurityId = (Guid?)null,
+                            SecurityTransactionType = (SecurityTransactionType?)null,
+                            SecurityQuantity = (decimal?)null,
+                            SecurityFeeAmount = (decimal?)null,
+                            SecurityTaxAmount = (decimal?)null
+                        }
+                    }
+                };
+
+                await ImportPayloadAsync(db, userId, data);
+
+                var entry = await db.StatementDraftEntries.SingleAsync(CancellationToken.None);
+                Assert.NotNull(entry.ContactId);
+                Assert.False(entry.IsContactManual);
             }
             finally
             {

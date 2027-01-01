@@ -48,6 +48,58 @@ Beteiligte Komponenten:
 - `StatementDraftService.AssignSavingsPlanAsync`
 - `StatementDraftService.SetEntrySecurityAsync`
 
+#### Kontaktzuordnung mit Eindeutigkeitsprüfung
+
+Die Kontaktzuordnung nutzt den zentralen, zustandslosen `ContactMatcher`. Pipeline, Detail-API und MCP-Werkzeuge rufen dieselbe Implementierung auf; es existiert keine abweichende Matching-Replik mehr.
+
+1. `StatementDraftService.ClassifyInternalAsync` lädt Kontakte und `AliasName`-Muster strikt owner-gefiltert. Für jede nicht bereits gebuchte Entwurfszeile wird zunächst `StatementDraftEntry.ResetOpen()` ausgeführt; Duplikate werden wie bisher über `MarkAlreadyBooked()` ausgenommen. Vorgemerkte Zeilen (`IsAnnounced`) werden vor jeder Kontaktverarbeitung übersprungen und behalten Kontakt sowie Provenienz unverändert.
+2. `ContactMatcher.FindCandidates` normalisiert den jeweiligen Suchtext nach `ContactMatchNormalizationMode`: `Recipient` = `ToLowerInvariant().TrimEnd()` plus Umlautumschreibung, `PaymentSubject` = nur `ToLowerInvariant().TrimEnd()` (bewusst beibehaltene historische Asymmetrie). Ein leerer oder whitespace-only Suchtext erzeugt keine Kandidaten.
+3. Im ersten Matching-Durchlauf werden Namenstreffer (`Contains` des umlaut-normalisierten Kontaktnamens, `OrdinalIgnoreCase`) und vollverankerte Alias-Wildcard-Treffer (`*` → `.*`, `?` → `.`, `RegexOptions.IgnoreCase`) gemeinsam gesammelt und je Kontakt dedupliziert. Nur wenn dieser Durchlauf keinen einzigen Kandidaten ergibt, folgt ein zweiter Alias-Durchlauf gegen die whitespace-freie Variante des Suchtexts. Dadurch konkurriert ein rein whitespace-freier Treffer nicht mit einem verbatim Treffer eines anderen Kontakts. Leere Namen und leere Muster werden ignoriert; die Ergebnisliste ist alphabetisch nach Name und stabil nach Id sortiert.
+4. `ContactMatcher.ResolveAssignment` bildet daraus eine reine `ContactAssignmentDecision`. Mehrere distinkte Recipient-Kandidaten ergeben `AmbiguousRecipient`; bei einem eindeutig erkannten Zahlungsvermittler werden Subject-Kandidaten geprüft, und mehrere distinkte Subject-Kandidaten ergeben `AmbiguousPaymentIntermediarySubject`. Mehrdeutigkeit liefert niemals eine automatische `ContactId`. Die Sonderregeln bleiben erhalten: leerer Empfänger mit Bankkontakt → `EmptyRecipientBankFallback`, eindeutige Fremdbank → kostenneutrale Umlenkung auf den Self-Kontakt, eindeutiger Zahlungsvermittler ohne Subject-Treffer → Zuordnung ohne Kontierung (`AssignWithoutAccounting`), eindeutiger Subject-Endkontakt → Kontierung beziehungsweise bei erneutem Intermediary Zuordnung ohne Kontierung.
+5. `TryAutoAssignContact` mutiert erst nach dieser Entscheidung. Bei `AmbiguousRecipient` oder `AmbiguousPaymentIntermediarySubject` entfernt `ClearContact()` eine vorhandene nicht manuelle Zuordnung, sodass alte First-Match-Ergebnisse nicht weiterbestehen; der Status folgt dem vorherigen Reset und bleibt `Open`. Bei `None` bleibt eine vorhandene nicht manuelle Zuordnung unverändert erhalten. Bei eindeutiger Entscheidung ruft die Pipeline `MarkAccounted(contactId, manual: false)` oder `AssignContactWithoutAccounting(contactId, manual: false)` und setzt `IsCostNeutral` entsprechend der Entscheidung.
+6. Erkannte Mehrdeutigkeit unterdrückt `TryAutoCreateKnownContactAsync`; die automatische Known-Contact-Erzeugung darf die manuelle Eindeutigkeitsentscheidung nicht erneut automatisieren.
+7. Ein manuell geschützter Kontakt (`IsContactManual && ContactId.HasValue`) umgeht die automatische Suche vollständig. Die Pipeline markiert die Zeile mit dem vorhandenen Kontakt erneut als kontiert, wendet keine Fremdbank-/Self-Umlenkung an und stellt `IsCostNeutral` nach dem vorherigen `ResetOpen()` nur dann wieder her, wenn der manuell gewählte Kontakt der Self-Kontakt des Besitzers ist.
+
+```mermaid
+flowchart TD
+    A[Entwurfszeile klassifizieren] --> B{Bereits gebucht oder vorgemerkt?}
+    B -- Ja --> Z[Keine Kontaktmutation]
+    B -- Nein --> C{Manueller Kontakt geschuetzt?}
+    C -- Ja --> D[Bestehenden Kontakt erneut kontieren]
+    C -- Nein --> E[ContactMatcher.ResolveAssignment]
+    E --> F{Entscheidung}
+    F -- Eindeutig --> G[Kontakt zuordnen bzw. kontieren]
+    F -- Mehrdeutig --> H[Nicht manuelle Zuordnung entfernen; Entry offen]
+    F -- Kein Treffer --> I[Bestehende automatische Zuordnung belassen]
+    H --> J[Kein Known-Contact-Auto-Create]
+```
+
+Beteiligte Komponenten:
+- `ContactMatcher` (`FindCandidates`, `NormalizeSearchText`, `ResolveAssignment`)
+- `ContactMatchSource`, `ContactMatchCandidate`, `ContactAssignmentDecision`, `ContactAssignmentMatchKind`, `ContactMatchNormalizationMode`
+- `StatementDraftService.Classification` (`ClassifyInternalAsync`, `TryAutoAssignContact`, `TryAutoCreateKnownContactAsync`)
+- `StatementDraftEntry` (`MarkAccounted`, `AssignContactWithoutAccounting`, `ClearContact`, `ResetOpen`, `IsContactManual`)
+
+#### Provenienz manueller Kontaktzuordnungen
+
+`StatementDraftEntry.IsContactManual` speichert, ob die aktuelle Kontaktzuordnung explizit durch einen Benutzerauftrag entstanden ist. Die Entitätsmethoden `MarkAccounted(contactId, manual)` und `AssignContactWithoutAccounting(contactId, manual)` folgen einer gemeinsamen Regel: Explizites `manual: true` setzt das Flag immer; bei geänderter Kontakt-Id wird der übergebene Wert übernommen; bei unveränderter Kontakt-Id und `manual: false` bleibt die bisherige Provenienz erhalten. `ClearContact()` löscht Kontakt und Provenienz.
+
+Die verbindlichen Produktivpfade sind:
+
+- `SetEntryContactAsync`: Jede nicht-leere explizite Kontaktsetzung gilt als manuell (`manual: true`), auch bei unveränderter Id; Leeren löscht die Provenienz.
+- `SaveEntryAllAsync`: Eine geänderte nicht-leere Kontakt-Id gilt als manuell; eine unveränderte Id behält ihre bisherige Provenienz, weil der atomare Speicherpfad nicht erkennen kann, ob derselbe Wert bewusst bestätigt oder nur mitgesendet wurde. Der MCP-Schreibpfad `fm_statement_draft_complete` nutzt dieselbe Methode; eine dort gefüllte Kontaktlücke wird daher reklassifikationsfest.
+- `ParentAssignmentService.AssignContactToStatementDraftEntryAsync` (create-and-assign aus dem Lookup): Die neue Zuordnung gilt als manuell; der idempotente No-op bei bereits gleicher Id verändert nichts.
+- `ContactService.MergeAsync`: Der Merge überträgt die Kontakt-Id auf den Zielkontakt, liest `IsContactManual` vorher und erhält damit die ursprüngliche Provenienz.
+- Automatische Pipeline, Known-Contact-Auto-Create, Storno-Vorbelegungen und Demo-/Initialisierungsdaten gelten als automatisch (`manual: false`).
+- Batch-Statussetzung und Split-Parent-Ausgleich verwenden unveränderte Kontakt-Ids und erhalten die Provenienz über die Entitätsregel.
+- `SetupImportService` übernimmt `IsContactManual` aus dem Backup; alte Backups ohne das Feld erhalten den Default `false`.
+
+#### Kandidatentransport und Lookup-Anzeige
+
+`GET api/statement-drafts/{draftId}/entries/{entryId}` ruft zusätzlich `IStatementDraftService.GetEntryContactCandidatesAsync` auf. Diese read-only Methode lädt Draft, Entry, owner-gefilterte Kontakte, Alias-Muster, Bankkontakt und Self-Kontakt, berechnet erneut `ContactMatcher.ResolveAssignment` und liefert nur bei den beiden Mehrdeutigkeitsarten Kandidaten. Die Kandidaten werden um Kontakttyp, owner-gefilterten Kategorienamen, Beschreibung und interne Trefferinformationen (`MatchedByName`, `MatchedByAlias`, `MatchedPatterns`) angereichert und alphabetisch sortiert als `ContactCandidateDto` ausgegeben. Der Controller setzt sie in der init-only Property `ContactCandidates` des `StatementDraftEntryDetailDto`; ohne Mehrdeutigkeit ist das Array leer. Es wird keine Persistenz der Kandidaten und keine Mutation vorgenommen — Änderungen an Kontakt-Stammdaten oder Alias-Mustern wirken daher beim nächsten Laden sofort.
+
+`StatementDraftEntryCardViewModel.QueryLookupAsync` überschreibt das generische Lookup-Verhalten nur für den Lookup-Typ `Contact` bei leerem/whitespace-only Query und vorhandenen `ContactCandidates`. Dann werden ausschließlich die eintragsspezifischen Kandidaten als `LookupItem` zurückgegeben — bewusst vollständig und nicht auf die generische Paging-Größe begrenzt; das scrollbare Overlay übernimmt lange Listen. Die Detailzeile entsteht in `BuildContactCandidateDetail` aus lokalisiertem Kontakttyp, den Ressourcen `Lookup_ContactCandidate_MatchName`/`Lookup_ContactCandidate_MatchAlias`, Kategorie und Beschreibung. Getippte Queries und Entries ohne Kandidaten delegieren unverändert an `BaseViewModel.QueryLookupAsync`; die Kontakt-Neuanlage aus dem Lookup bleibt verfügbar.
+
 #### Postenart-Ermittlung
 
 `ClassifyInternalAsync` lädt neben dem erkannten Konto (`draft.DetectedAccountId`) dessen `AccountPostingRule`-Einträge (sortiert nach `OrderIndex`). Für jede Entwurfszeile mit `IsPostingTypeManual == false` ruft `ApplyAutomaticPostingType` die zentrale Domänenlogik `PostingTypeEvaluator.Evaluate(rules, entry.Subject, entry.BookingDescription, entry.Amount)` auf: Die Regeln werden in `OrderIndex`-Reihenfolge (Tiebreak `Id`) geprüft; das konfigurierte Textfeld und das `Pattern` werden identisch normalisiert (`NormalizeForRuleMatch`: Umlaut-Ersetzung, `ToLowerInvariant`, Whitespace-Entfernung) und per Teilstring-Abgleich verglichen — der erste Treffer liefert die `PostingType` der Regel. Ohne Treffer greift `EvaluateByAmountSign` (`Amount < 0` → `Outflow`, sonst `Inflow`). Die zuvor private `NormalizeUmlauts`-Implementierung wurde in `PostingTypeEvaluator` verlagert; die bestehenden Klassifikationsaufrufe delegieren dorthin.
@@ -67,10 +119,24 @@ Beteiligte Komponenten:
 
 Der Entwurf wird geprüft und in Buchungen geschrieben. Beim Buchen überträgt `CreateBankAndContactPostingAsync` die Postenart der Entwurfszeile auf den erzeugten `PostingKind.Bank`-Posting (`posting.SetPostingType(PostingTypeEvaluator.Resolve(e.PostingType, amount))` — ein `Unspecified`-Wert fällt auf die Vorzeichenlogik zurück); `BookSplitDraftGroupAsync` handhabt Split-Buchungen analog. Der `PostingKind.Contact`-Gegenposten bleibt `Unspecified`.
 
+#### Buchungswache und Transaktionsklammer
+
+`StatementDraftService.BookAsync` erfasst vor jeder Ausführung einen `UnitOfWorkSnapshot` des aktuellen Kontexts und beansprucht über `TryAcquireBookingGuardAsync` eine persistente Buchungssperre je `(OwnerUserId, DraftId)`. Die Sperre trägt ein zufälliges `LockToken` und eine zweiminütige Ablaufzeit; ein abgelaufener Eintrag wird bei relationalen Providern nur durch ein guardiertes `ExecuteUpdateAsync` übernommen, und `ReleaseBookingGuardAsync` entfernt ihn wiederum nur mit demselben Token. Dadurch kann ein parallel laufender oder ein nicht sauber beendeter Buchungslauf nicht versehentlich durch einen fremden Aufruf freigegeben werden.
+
+Bei relationalen Providern startet nach erfolgreicher Sperre eine Datenbanktransaktion; erst darin läuft `BookCoreAsync`. Die eigentliche Buchung erzeugt die Postings, aktualisiert über `UpsertAggregatesAsync` ihre Aggregate und passt den Saldo des Buchungskontos am selben getrackten `Account` an. Der äußere `CommitAsync` ist die letzte erfolgreiche Operation der Transaktionsklammer. Schlägt die fachliche Buchung fehl oder tritt vor dem Commit eine Ausnahme auf, führt `RollbackBookingTransactionAsync` das Datenbank-Rollback aus und stellt anschließend den EF-Tracker über `UnitOfWorkSnapshot.RestoreAfterRollback` wieder auf den Vorgängerzustand, damit ein wiederverwendeter Kontext keine verworfenen Änderungen weiterträgt. SQLite-Schreibkonflikte beim Sperrerwerb, Transaktionsstart oder in der Ausführung werden als wiederholbares `BOOKING_IN_PROGRESS` ausgegeben; bereits erfolgreich verarbeitete Ziele bleiben mit `BOOKING_ALREADY_PROCESSED` nicht wiederholbar. Der datenbankgestützte Portfolio-Analyse-Report-Cache wird bei sicherheitsrelevanter Buchung bereits innerhalb der Transaktion invalidiert; ein Fehler dort rollt die Buchung daher mit zurück. Security-spezifische Return-Analyse-Caches werden dagegen bewusst erst nach erfolgreichem Commit invalidiert, weil dieser Speicher nicht Teil der Datenbanktransaktion ist.
+
+#### Ersetzung vorläufiger Buchungen
+
+Ist der gebuchte Entwurf selbst nicht als vorläufig markiert, ruft `BookCoreAsync` vor dem Erzeugen der neuen Buchungen `ReversePreliminaryPostingsAsync` für dessen Konto auf. Die Methode sammelt zunächst alle noch nicht stornierten vorläufigen Bankpostings des Kontos und anschließend alle noch nicht stornierten Postings derselben Buchungsgruppen. Für jeden Originalposten entsteht ein nachvollziehbarer Marker mit denselben fachlichen Referenzen, Betrag `0`, leerer Menge und `REVERSAL:`-Betreff. Das Original speichert seinen früheren Betrag in `OriginalAmount`, wird auf Betrag `0` gesetzt und mit dem Marker bidirektional verknüpft.
+
+Bei relationalen Providern beansprucht `ClaimPreliminaryPostingForReplacementAsync` jeden Originalposten zusätzlich durch ein guardiertes `ExecuteUpdateAsync` mit der Bedingung `ReversedByPostingId == null`. Nur ein gleichzeitiger Ersetzungslauf kann denselben Posten gewinnen; ein verlorenes Rennen oder eine SQLite-Lock-Contention wirft `PreliminaryPostingClaimLostException`, die außen nach vollständigem Rollback als wiederholbares `BOOKING_IN_PROGRESS` klassifiziert wird. Der ursprüngliche Betrag wird genau einmal als negatives Delta über `IPostingAggregateService.ApplyAmountDeltaAsync` aus den Aggregaten entfernt; für Bankpostings wird dasselbe negative Delta über `AccountBalanceDeltaApplier.ApplyAsync` auf den Kontosaldo angewendet. Der Helfer nettet mehrere Deltas je Konto und führt pro Konto nur eine `AdjustBalance`-Mutation aus, ohne selbst `SaveChanges` aufzurufen. Betroffene Wertpapier-Ids werden außerdem gesammelt, damit ihre Return-Analyse-Caches nach dem erfolgreichen Commit auch dann invalidiert werden, wenn der echte Auszug dasselbe Wertpapier nicht erneut enthält.
+
 Beteiligte Komponenten:
 - `StatementDraftService.ValidateAsync`
-- `StatementDraftService.BookAsync`
-- `StatementDraftService.CommitAsync`
+- `StatementDraftService.BookAsync` / `TryAcquireBookingGuardAsync` / `RollbackBookingTransactionAsync` — Buchungswache, Transaktionsklammer und Tracker-Wiederherstellung
+- `StatementDraftService.BookCoreAsync` / `CommitAsync`
+- `StatementDraftService.ReversePreliminaryPostingsAsync` / `ClaimPreliminaryPostingForReplacementAsync` — atomare Ersetzung vorläufiger Postings
+- `AccountBalanceDeltaApplier` — Netting und genau-einmalige Saldenmutation je Konto innerhalb der bestehenden Transaktion
 - `StatementDraftService.CreateBankAndContactPostingAsync` / `BookSplitDraftGroupAsync` — `SetPostingType`-Übertrag auf den Bankposten
 - `PostingsQueryService` / `PostingsController` — `PostingType`-Projektion in `PostingServiceDto`
 
@@ -108,3 +174,9 @@ flowchart TD
 - Nicht autorisierte Draft-Zugriffe werden abgewiesen.
 - Laufende Hintergrundjobs (Klassifikation/Bulk-Booking) besitzen Status- und Cancel-Endpunkte.
 - Beim Export werden ungültige Formate (`Invalid format`) und eine Überschreitung des Zeilenlimits (`Export limit exceeded`) mit HTTP 400 beantwortet; fehlende oder fremde Entwürfe liefern HTTP 404.
+
+## Kandidatenauswahl und erneute Kontotypprüfung
+
+Die Ribbon-Aktion `AssignStatement` im `StatementDraftEntryCardViewModel` lädt über `StatementDrafts_GetAssignmentCandidatesAsync` den dedizierten Kandidatenabruf statt einer begrenzten offenen Liste mit lokalem Kontofilter. `StatementDraftService.GetAssignmentCandidatesAsync` prüft den Besitzer des Eltern-Entwurfs und liefert offene eigene Auszüge ohne Konto oder mit eigenem `CreditCard`-Konto, ohne Selbstbezug, ohne bereits als Split verknüpfte Entwürfe und ohne stilles Limit. Der Dialog verwendet die vorhandenen Dateinamen zur Auswahl.
+
+`SetEntrySplitDraftAsync` prüft Selbstbezug und Kontotyp vor der Mutation erneut — den Kontotyp des gewählten Entwurfs und den aller Entwürfe derselben Upload-Gruppe; bestehende Kontakt-, Upload-Gruppen- und In-use-Prüfungen bleiben wirksam. `SetAccountAsync` erlaubt bei bereits verknüpften Kindern weiterhin nur Kreditkartenkonten. `ValidateCoreAsync` prüft die Kontotypregel kontaktunabhängig auch für verarbeitete verschachtelte Split-Verweise und Upload-Gruppen. `BookCoreAsync` nutzt diese Validierung als Buchungsschranke; `forceWarnings` übergeht keine Fehler. Historisch ungültige Verweise müssen entfernt oder durch zulässige Auszüge ersetzt werden. Vertrag und Fehlerdetails stehen in [API](api.md) und [Business Rules](business-rules.md).

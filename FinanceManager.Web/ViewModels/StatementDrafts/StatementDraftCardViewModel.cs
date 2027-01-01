@@ -1,4 +1,5 @@
 using System.Globalization;
+using FinanceManager.Application.Accounts;
 using FinanceManager.Shared.Dtos.Statements;
 using FinanceManager.Web.ViewModels.Common;
 using Microsoft.Extensions.Localization;
@@ -20,6 +21,8 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
     public StatementDraftCardViewModel(IServiceProvider sp) : base(sp)
     {
     }
+
+    private int _bookingInProgress;
 
     /// <summary>
     /// Saves quick-edit changes collected from the embedded entries list.
@@ -198,7 +201,7 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
             Draft = await ApiClient.StatementDrafts_GetAsync(id, headerOnly: false, ct: CancellationToken.None);
             if (Draft == null)
             {
-                SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? "Draft not found");
+                SetError(ApiClient.LastErrorCode ?? "Error_StatementDraftNotFound", ApiClient.LastError ?? string.Empty);
                 CardRecord = new CardRecord(new List<CardField>());
                 return;
             }
@@ -241,7 +244,7 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
 
                 new CardField("Card_Caption_StatementDrafts_File", CardFieldKind.Text, text: Draft.OriginalFileName ?? string.Empty),
                 new CardField("Card_Caption_StatementDrafts_Description", CardFieldKind.Text, text: Draft.Description ?? string.Empty),
-                new CardField("Card_Caption_StatementDrafts_Status", CardFieldKind.Text, text: Draft.Status.ToString()),
+                new CardField("Card_Caption_StatementDrafts_Status", CardFieldKind.Text, text: GetLocalizedStatus(Draft.Status)),
                 new CardField("Card_Caption_StatementDrafts_IsPreliminary", CardFieldKind.Text, text: Draft.IsPreliminary ? (ServiceProvider.GetRequiredService<IStringLocalizer<Pages>>()["StatementDraft_IsPreliminary"].Value ?? "Yes") : string.Empty),
                 new CardField("Card_Caption_StatementDrafts_Entries", CardFieldKind.Text, text: $"{(Draft.Entries?.Count(e => e.Status != StatementDraftEntryStatus.AlreadyBooked && e.Status != StatementDraftEntryStatus.Announced) ?? 0)} ({(Draft.Entries?.Count ?? 0)})"),
                 // Sum of all entry amounts
@@ -275,12 +278,12 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
             }
             catch (Exception ex)
             {
-                SetError(null, ex.Message);
+                SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? ex.Message);
             }
         }
         catch (Exception ex)
         {
-            SetError(null, ex.Message);
+            SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? ex.Message);
             CardRecord ??= new CardRecord(new List<CardField>());
         }
         finally
@@ -290,8 +293,20 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
     }
 
     /// <summary>
+    /// Resolves the draft status through the shared enum resources and falls back to the enum name
+    /// only when no localized resource exists.
+    /// </summary>
+    /// <param name="status">The draft status to display.</param>
+    /// <returns>The localized status text.</returns>
+    private string GetLocalizedStatus(StatementDraftStatus status)
+    {
+        var localized = Localizer?[$"StatementDraftStatus_{status}"];
+        return localized == null || localized.ResourceNotFound ? status.ToString() : localized.Value;
+    }
+
+    /// <summary>
     /// Deletes the current draft via the API.
-    /// /// </summary>
+    /// </summary>
     /// <returns>True when deletion succeeded; otherwise false.</returns>
     public override async Task<bool> DeleteAsync()
     {
@@ -348,7 +363,7 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
         // Navigation group
         var navItems = new List<UiRibbonAction>
         {
-            new UiRibbonAction("Back", localizer["Ribbon_Back"].Value, "<svg><use href='icons/sprite.svg#back'/></svg>", UiRibbonItemSize.Large, Draft == null, null, new Func<Task>(() => { RaiseUiActionRequested("Back"); return Task.CompletedTask; })) { MobileShortcut = true },
+            new UiRibbonAction("Back", localizer["Ribbon_Back"].Value, "<svg><use href='icons/sprite.svg#back'/></svg>", UiRibbonItemSize.Large, false, null, new Func<Task>(() => { RaiseUiActionRequested("Back"); return Task.CompletedTask; })) { MobileShortcut = true },
             new UiRibbonAction("Prev", localizer["Ribbon_Prev"].Value, "<svg><use href='icons/sprite.svg#chevron-left'/></svg>", UiRibbonItemSize.Small, Draft == null || Draft.PrevInUpload == null, null, new Func<Task>(() => { RaiseUiActionRequested("Prev"); return Task.CompletedTask; })) { MobileShortcut = true },
             new UiRibbonAction("Next", localizer["Ribbon_Next"].Value, "<svg><use href='icons/sprite.svg#chevron-right'/></svg>", UiRibbonItemSize.Small, Draft == null || Draft.NextInUpload == null, null, new Func<Task>(() => { RaiseUiActionRequested("Next"); return Task.CompletedTask; })) { MobileShortcut = true }
         };
@@ -356,12 +371,31 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
 
         // Manage group
         // Manage group (primary actions)
+        var bookingInProgress = _bookingInProgress != 0;
+        var draftAlreadyProcessed = Draft?.Status == StatementDraftStatus.Committed;
+        var draftIsSplitChild = Draft?.IsSplitDraft == true || Draft?.ParentEntryId != null;
+        var bookDisabled = Draft == null || bookingInProgress || draftAlreadyProcessed || draftIsSplitChild;
+        var bookLabel = localizer[bookingInProgress ? "Ribbon_Book_InProgress" : "Ribbon_Book"].Value;
+        var bookIcon = bookingInProgress ? "<svg class='spin'><use href='icons/sprite.svg#spinner'/></svg>" : "<svg><use href='icons/sprite.svg#postings'/></svg>";
+        string? bookTooltip = null;
+        if (bookingInProgress)
+        {
+            bookTooltip = localizer["Ribbon_Book_Tooltip_InProgress"].Value;
+        }
+        else if (draftAlreadyProcessed)
+        {
+            bookTooltip = localizer["Ribbon_Book_Tooltip_AlreadyProcessed"].Value;
+        }
+        else if (draftIsSplitChild)
+        {
+            bookTooltip = localizer["Ribbon_Book_Tooltip_SplitChild"].Value;
+        }
         var manageItems = new List<UiRibbonAction>
         {
             // Save should be enabled when there are pending changes (including create-mode selections)
             new UiRibbonAction("Save", localizer["Ribbon_Save"].Value, "<svg><use href='icons/sprite.svg#save'/></svg>", UiRibbonItemSize.Large, !HasPendingChanges, null, new Func<Task>(async () => { await SaveAsync(); })) { MobileShortcut = true },
             new UiRibbonAction("Add", localizer["Ribbon_NewEntry"].Value, "<svg><use href='icons/sprite.svg#new'/></svg>", UiRibbonItemSize.Small, Draft == null, null, new Func<Task>(() => { Navigation.NavigateTo($"card/statement-drafts/entries/new?draftId={DraftId}"); return Task.CompletedTask; })),
-            new UiRibbonAction("Book", localizer["Ribbon_Book"].Value, "<svg><use href='icons/sprite.svg#postings'/></svg>", UiRibbonItemSize.Small, Draft == null, null, new Func<Task>(async () => { await BookAsync(); })),
+            new UiRibbonAction("Book", bookLabel, bookIcon, UiRibbonItemSize.Small, bookDisabled, bookTooltip, new Func<Task>(async () => { await BookAsync(); })),
             new UiRibbonAction("DeleteDraft", localizer["Ribbon_Delete"].Value, "<svg><use href='icons/sprite.svg#delete'/></svg>", UiRibbonItemSize.Small, Draft == null, null, new Func<Task>(() => { RaiseUiActionRequested("Delete"); return Task.CompletedTask; })),
             new UiRibbonAction("Classify", localizer["Ribbon_Reclassify"].Value, "<svg><use href='icons/sprite.svg#refresh'/></svg>", UiRibbonItemSize.Small, Draft == null, null, new Func<Task>(async () => { await ClassifyAsync(); })),
             new UiRibbonAction("Validate", localizer["Ribbon_Validate"].Value, "<svg><use href='icons/sprite.svg#check'/></svg>", UiRibbonItemSize.Small, Draft == null, null, new Func<Task>(async () => { await ValidateAsync(); }))
@@ -457,7 +491,7 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
             {
                 new CardField("Card_Caption_StatementDrafts_File", CardFieldKind.Text, text: Draft.OriginalFileName ?? string.Empty),
                 new CardField("Card_Caption_StatementDrafts_Description", CardFieldKind.Text, text: Draft.Description ?? string.Empty),
-                new CardField("Card_Caption_StatementDrafts_Status", CardFieldKind.Text, text: Draft.Status.ToString()),
+                new CardField("Card_Caption_StatementDrafts_Status", CardFieldKind.Text, text: GetLocalizedStatus(Draft.Status)),
                 new CardField("Card_Caption_StatementDrafts_Entries", CardFieldKind.Text, text: (Draft.Entries?.Count ?? 0).ToString())
             };
             CardRecord = new CardRecord(fields, Draft);
@@ -516,7 +550,7 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
         }
         catch (Exception ex)
         {
-            SetError(null, ex.Message);
+            SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? ex.Message);
         }
         finally
         {
@@ -574,70 +608,163 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
     public async Task BookAsync(bool ignoreWarnings = false)
     {
         if (DraftId == Guid.Empty) return;
+        if (Draft?.Status == StatementDraftStatus.Committed) return;
+        if (Interlocked.CompareExchange(ref _bookingInProgress, 1, 0) != 0) return;
 
-        // clear panels to avoid duplicate validation panels
-        RaiseUiActionRequested("ClearEmbeddedPanel");
-        Loading = true; SetError(null, null); LastValidationResult = null; RaiseStateChanged();
         try
         {
-            var res = await ApiClient.StatementDrafts_BookAsync(DraftId, ignoreWarnings, CancellationToken.None);
-            if (res == null)
-            {
-                SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? "Booking failed");
-                return;
-            }
-
-            if (!res.Success)
-            {
-                // booking withheld due to warnings/errors -> show validation on card and propagate to embedded list
-                LastValidationResult = res.Validation;
-                if (EmbeddedList is StatementDraftEntriesListViewModel entriesVm)
-                {
-                    entriesVm.ApplyValidationMessages(res.Validation);
-                }
-                // Show validation panel after ribbon
-                try
-                {
-                    var parameters = new Dictionary<string, object?> { ["ValidationResult"] = res.Validation, ["AllowProceed"] = true };
-                    var spec = new BaseViewModel.EmbeddedPanelSpec(typeof(FinanceManager.Web.Components.Shared.ValidationResultPanel), parameters, EmbeddedPanelPosition.AfterRibbon, true);
-                    RaiseUiEmbeddedPanelRequested(spec);
-                }
-                catch { }
-                // leave UI to display warnings; do not navigate
-                return;
-            }
-
-            // success -> notify UI consumers (pages) to navigate back to overview
-            // After booking the current draft, try to open the next draft in the upload group.
-            // If no next draft exists, navigate back to the overview.
+            RaiseStateChanged();
+            // clear panels to avoid duplicate validation panels
+            RaiseUiActionRequested("ClearEmbeddedPanel");
+            Loading = true; SetError(null, null); LastValidationResult = null; RaiseStateChanged();
             try
             {
-                var nextDraftId = Draft?.NextInUpload;
-                if (nextDraftId.HasValue && nextDraftId.Value != Guid.Empty)
+                var res = await ApiClient.StatementDrafts_BookAsync(DraftId, ignoreWarnings, CancellationToken.None);
+                if (res == null)
                 {
-                    // navigate to next draft card using Saved action so CardPage builds correct card URL
-                    RaiseUiActionRequested("Saved", nextDraftId.Value.ToString());
+                    SetError(ApiClient.LastErrorCode ?? "Err_Internal", ApiClient.LastError);
+                    return;
                 }
-                else
+
+                if (!res.Success)
                 {
-                    // no next draft -> return to overview
+                    // booking withheld due to warnings/errors -> show validation on card and propagate to embedded list
+                    LastValidationResult = res.Validation;
+                    if (EmbeddedList is StatementDraftEntriesListViewModel entriesVm)
+                    {
+                        entriesVm.ApplyValidationMessages(res.Validation);
+                    }
+                    // Show validation panel after ribbon
+                    try
+                    {
+                        var parameters = new Dictionary<string, object?> { ["ValidationResult"] = res.Validation, ["AllowProceed"] = true };
+                        var spec = new BaseViewModel.EmbeddedPanelSpec(typeof(FinanceManager.Web.Components.Shared.ValidationResultPanel), parameters, EmbeddedPanelPosition.AfterRibbon, true);
+                        RaiseUiEmbeddedPanelRequested(spec);
+                    }
+                    catch { }
+                    // leave UI to display warnings; do not navigate
+                    return;
+                }
+
+                if (Draft != null)
+                {
+                    Draft = Draft with { Status = StatementDraftStatus.Committed };
+                }
+
+                // success -> notify UI consumers (pages) to navigate back to overview
+                // After booking the current draft, try to open the next draft in the upload group.
+                // If no next draft exists, navigate back to the overview.
+                try
+                {
+                    var nextDraftId = Draft?.NextInUpload;
+                    if (nextDraftId.HasValue && nextDraftId.Value != Guid.Empty)
+                    {
+                        // navigate to next draft card using Saved action so CardPage builds correct card URL
+                        RaiseUiActionRequested("Saved", nextDraftId.Value.ToString());
+                    }
+                    else
+                    {
+                        // no next draft -> return to overview
+                        RaiseUiActionRequested("Back", null);
+                    }
+                }
+                catch
+                {
+                    // fallback to overview on any error
                     RaiseUiActionRequested("Back", null);
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // fallback to overview on any error
-                RaiseUiActionRequested("Back", null);
+                if (string.Equals(ApiClient.LastErrorCode, "BOOKING_ALREADY_PROCESSED", StringComparison.Ordinal) && Draft != null)
+                {
+                    Draft = Draft with { Status = StatementDraftStatus.Committed };
+                    var statusField = CardRecord?.Fields.FirstOrDefault(f => f.LabelKey == "Card_Caption_StatementDrafts_Status");
+                    if (statusField != null)
+                    {
+                        statusField.Text = GetLocalizedStatus(Draft.Status);
+                    }
+                }
+                SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? ex.Message);
             }
-        }
-        catch (Exception ex)
-        {
-            SetError(null, ex.Message);
         }
         finally
         {
-            Loading = false; RaiseStateChanged();
+            Loading = false;
+            Interlocked.Exchange(ref _bookingInProgress, 0);
+            RaiseStateChanged();
         }
+    }
+
+    private const int ExactAccountLookupPageSize = 200;
+
+    private async Task<Guid?> ResolvePendingAccountIdAsync(object? pendingAccount)
+    {
+        if (pendingAccount is LookupItem lookupItem)
+        {
+            return lookupItem.Key == Guid.Empty ? null : lookupItem.Key;
+        }
+
+        if (pendingAccount is Guid guid)
+        {
+            return guid == Guid.Empty ? null : guid;
+        }
+
+        if (pendingAccount is string text)
+        {
+            if (Guid.TryParse(text, out var parsed))
+            {
+                return parsed == Guid.Empty ? null : parsed;
+            }
+
+            return await ResolveExactAccountIdAsync(text.Trim());
+        }
+
+        return null;
+    }
+
+    private async Task<Guid?> ResolveExactAccountIdAsync(string text)
+    {
+        if (text.Length == 0 || text.Length > AccountSearchText.MaxLength)
+        {
+            return null;
+        }
+
+        var exactMatches = new HashSet<Guid>();
+        var skip = 0;
+        while (true)
+        {
+            var candidates = await ApiClient.GetAccountsAsync(skip, ExactAccountLookupPageSize, null, text, CancellationToken.None)
+                ?? Array.Empty<AccountDto>();
+            foreach (var candidate in candidates)
+            {
+                if (IsExactAccountTextMatch(candidate, text))
+                {
+                    exactMatches.Add(candidate.Id);
+                }
+            }
+
+            if (exactMatches.Count > 1 || candidates.Count < ExactAccountLookupPageSize)
+            {
+                break;
+            }
+
+            skip += ExactAccountLookupPageSize;
+        }
+
+        return exactMatches.Count == 1 ? exactMatches.Single() : null;
+    }
+
+    private static bool IsExactAccountTextMatch(AccountDto account, string text)
+    {
+        if (string.Equals(account.Name?.Trim(), text, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var normalizedText = AccountSearchText.NormalizeIban(text);
+        return normalizedText.Length > 0
+            && string.Equals(AccountSearchText.NormalizeIban(account.Iban ?? string.Empty), normalizedText, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -663,22 +790,10 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
             Guid? accountId = null;
             if (hasAccountPending)
             {
-                if (pendingAccount is LookupItem li)
-                {
-                    accountId = li.Key;
-                }
-                else if (pendingAccount is Guid g)
-                {
-                    accountId = g;
-                }
-                else if (pendingAccount is string s && Guid.TryParse(s, out var sg))
-                {
-                    accountId = sg;
-                }
-
+                accountId = await ResolvePendingAccountIdAsync(pendingAccount);
                 if (!accountId.HasValue)
                 {
-                    SetError(null, "No account selected");
+                    SetError("Error_StatementDraftAccountRequired", null);
                     return false;
                 }
             }
@@ -715,7 +830,7 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
                 var created = await ApiClient.StatementDrafts_CreateAsync(null, CancellationToken.None);
                 if (created == null)
                 {
-                    SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? "Failed to create draft");
+                    SetError(ApiClient.LastErrorCode ?? "Error_StatementDraftCreateFailed", ApiClient.LastError ?? string.Empty);
                     return false;
                 }
                 Draft = created;
@@ -728,7 +843,7 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
                 var updated = await ApiClient.StatementDrafts_SetAccountAsync(DraftId, accountId.Value, CancellationToken.None);
                 if (updated == null)
                 {
-                    SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? "Failed to set account");
+                    SetError(ApiClient.LastErrorCode ?? "Error_StatementDraftAssignAccountFailed", ApiClient.LastError ?? string.Empty);
                     return false;
                 }
                 Draft = updated;
@@ -740,7 +855,7 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
                 var updatedDesc = await ApiClient.StatementDrafts_SetDescriptionAsync(DraftId, description, CancellationToken.None);
                 if (updatedDesc == null)
                 {
-                    SetError(ApiClient.LastErrorCode ?? null, ApiClient.LastError ?? "Failed to set description");
+                    SetError(ApiClient.LastErrorCode ?? "Error_StatementDraftSaveDescriptionFailed", ApiClient.LastError ?? string.Empty);
                     return false;
                 }
                 Draft = updatedDesc;
@@ -761,9 +876,9 @@ public sealed class StatementDraftCardViewModel : BaseCardViewModel<(string Key,
             await LoadAsync(DraftId);
             return true;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            SetError(null, ex.Message);
+            SetError(ApiClient.LastErrorCode ?? "Error_Unhandled", ApiClient.LastError ?? string.Empty);
             return false;
         }
     }

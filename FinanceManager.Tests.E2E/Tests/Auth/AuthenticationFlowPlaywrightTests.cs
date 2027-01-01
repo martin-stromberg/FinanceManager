@@ -179,12 +179,26 @@ public sealed class AuthenticationFlowPlaywrightTests
             }
         };
 
-        await page.EvaluateAsync("""
-            () => {
-                document.querySelector('#Reload')?.click();
-                document.querySelector('#Reload')?.click();
-            }
-            """);
+        // Both clicks run synchronously inside a single JS turn, so they are always both
+        // dispatched before the browser starts processing the navigation they trigger. That
+        // navigation (the expected redirect towards /login) destroys the execution context,
+        // and if it wins the race the evaluate promise can no longer return - Playwright then
+        // throws "Execution context was destroyed" even though the clicks already happened.
+        // Tolerate exactly that outcome; any other error still fails the test.
+        try
+        {
+            await page.EvaluateAsync("""
+                () => {
+                    document.querySelector('#Reload')?.click();
+                    document.querySelector('#Reload')?.click();
+                }
+                """);
+        }
+        catch (Microsoft.Playwright.PlaywrightException ex) when (ex.Message.Contains("Execution context was destroyed"))
+        {
+            // Expected race: the redirect triggered by the clicks tore down the context first.
+        }
+
         await WaitForLoginUrlWithReturnUrlAsync(page, protectedRoute);
 
         Assert.Equal(1, loginDocumentNavigations);

@@ -202,7 +202,7 @@
         {
             // initialize from VM
             MapFromViewModel();
-            if ((_data.Count == 0) || ViewModel.Loading)
+            if (!ViewModel.HasLoadedData && !ViewModel.Loading)
             {
                 await ViewModel.LoadAsync(_period);
                 MapFromViewModel();

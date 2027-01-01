@@ -20,6 +20,7 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
     private readonly IReturnAnalysisCache _cache;
     private readonly ILogger<ReturnAnalysisService> _logger;
     private readonly IReturnAnalysisLocalizer _localizer;
+    private readonly IEffectiveSecurityTransactionService _effectiveTransactions;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ReturnAnalysisService"/>.
@@ -30,13 +31,15 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
     /// <param name="cache">Return analysis cache abstraction.</param>
     /// <param name="logger">Logger instance.</param>
     /// <param name="localizer">Localizer for KPI labels, formula texts and item notes.</param>
+    /// <param name="effectiveTransactions">Shared reversal-resolved transaction basis (Issue #740).</param>
     public ReturnAnalysisService(
         AppDbContext db,
         IReturnCalculationService calc,
         IFifoCostBasisCalculator fifo,
         IReturnAnalysisCache cache,
         ILogger<ReturnAnalysisService> logger,
-        IReturnAnalysisLocalizer localizer)
+        IReturnAnalysisLocalizer localizer,
+        IEffectiveSecurityTransactionService effectiveTransactions)
     {
         _db = db;
         _calc = calc;
@@ -44,6 +47,7 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
         _cache = cache;
         _logger = logger;
         _localizer = localizer;
+        _effectiveTransactions = effectiveTransactions;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -207,14 +211,11 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
         decimal sharesHeld = fifoResult.TotalSharesHeld;
         decimal currentMarketValue = sharesHeld * currentPricePerShare;
 
-        // Net dividends= sum of Dividend postings - sum of Tax postings (taxes reduce dividend income)
+        // Net dividends = gross dividends minus all taxes (SecurityCashflowHelper, Issue #740)
         decimal grossDividends = transactions
             .Where(t => t.Type == SecurityPostingSubType.Dividend)
             .Sum(t => t.Amount);
-        decimal taxes = transactions
-            .Where(t => t.Type == SecurityPostingSubType.Tax)
-            .Sum(t => Math.Abs(t.Amount));
-        decimal netDividends = grossDividends - taxes;
+        decimal netDividends = SecurityCashflowHelper.NetDividends(transactions);
 
         // Sales proceeds net of fees:
         // - Get all Sell transactions
@@ -272,7 +273,7 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
             .FirstOrDefault();
 
         // When position is fully sold, investment period ends at last sell date — not today.
-        DateTime cagrEndDate = sharesHeld <= 0m && sells.Count > 0
+        DateTime cagrEndDate = sharesHeld == 0m && sells.Count > 0
             ? sells.Max(t => t.Date)
             : DateTime.Today;
 
@@ -374,7 +375,7 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
         decimal totalFees = transactions
             .Where(t => t.Type == SecurityPostingSubType.Fee)
             .Sum(t => Math.Abs(t.Amount));
-        decimal netDividends = grossDividends - totalTaxes;
+        decimal netDividends = SecurityCashflowHelper.NetDividends(transactions);
 
         // Sales proceeds net of fees:
         // - Get all Sell transactions
@@ -495,7 +496,7 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
         // When the position is fully closed, only compute returns up to the last transaction year
         // to avoid showing empty years after the final sale.
         decimal sharesHeldToday = ComputeSharesHeldOnDate(transactions, DateTime.Today);
-        int lastYear = sharesHeldToday > 0m
+        int lastYear = sharesHeldToday != 0m
             ? currentYear
             : transactions.Max(t => t.Date).Year;
 
@@ -505,7 +506,7 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
         for (int year = firstYear; year <= lastYear; year++)
         {
             // isYtd only applies to the current calendar year while the position is still open
-            bool isYtd = year == currentYear && sharesHeldToday > 0m;
+            bool isYtd = year == currentYear && sharesHeldToday != 0m;
 
             var yearStartDate = new DateTime(year, 1, 1);
             var yearEndDate = isYtd ? DateTime.Today : new DateTime(year, 12, 31);
@@ -577,14 +578,11 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
                 && tx.Type != SecurityPostingSubType.Sell
                 && tx.Type != SecurityPostingSubType.Fee) continue;
 
-            // Sign convention (from the investor's perspective):
-            //   Buy / Fee: money flows INTO the position → positive cash flow
-            //              Amount is stored as negative in DB, so use Math.Abs
-            //   Sell:      money flows OUT of the position → negative cash flow
-            //              Amount is stored as positive in DB, so negate
-            decimal cf = tx.Type == SecurityPostingSubType.Sell
-                ? -tx.Amount
-                : Math.Abs(tx.Amount);
+            // Cash flow sign and magnitude (from the investor's perspective) come from the shared
+            // rule (SecurityCashflowHelper.ExternalCashflow), so the Modified-Dietz cash flow never
+            // drifts from the portfolio report's external-cashflow definition; only the day-precise
+            // weighting below stays specific to this single-security calculation.
+            decimal cf = SecurityCashflowHelper.ExternalCashflow([tx]);
 
             // Weight = fraction of period remaining when the cash flow occurred
             int dayIndex = (int)(tx.Date.Date - periodStart.Date).TotalDays;
@@ -850,11 +848,11 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
 
         decimal grossDividends = dividends.Sum(t => t.Amount);
         decimal totalTaxes = taxes.Sum(t => Math.Abs(t.Amount));
-        decimal netDividends = grossDividends - totalTaxes;
+        decimal netDividends = SecurityCashflowHelper.NetDividends(transactions);
         DateTime firstBuyDate = buys.Count > 0 ? buys.Min(t => t.Date) : DateTime.Today;
 
         // When position is fully sold, investment period ends at last sell date — not today.
-        DateTime cagrEndDate = sharesHeld <= 0m && sells.Count > 0
+        DateTime cagrEndDate = sharesHeld == 0m && sells.Count > 0
             ? sells.Max(t => t.Date)
             : DateTime.Today;
 
@@ -1015,9 +1013,11 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
 
         // ── InvestedCapital: FIFO cost basis of currently held shares (remaining lots) ──────
         var investedCapitalItems = new List<KpiBreakdownItem>();
-        if (sharesHeld <= 0m || fifoResult.RemainingLots.Count == 0)
+        if (sharesHeld == 0m || fifoResult.RemainingLots.Count == 0)
         {
-            investedCapitalItems.Add(new KpiBreakdownItem(DateTime.Today, 0m, _localizer["Item_PositionFullySold"]));
+            // A negative net quantity is an open (inconsistent) position, not a fully sold one.
+            investedCapitalItems.Add(new KpiBreakdownItem(DateTime.Today, 0m,
+                _localizer[sharesHeld < 0m ? "Item_PositionNegativeInconsistent" : "Item_PositionFullySold"]));
         }
         else
         {
@@ -1263,7 +1263,9 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
     }
 
     /// <summary>
-    /// Loads all security transactions for the given security, enforcing ownership via JOIN on Security (Blocker S-1).
+    /// Loads the reversal-resolved ("effective") transactions for the given security via
+    /// <see cref="IEffectiveSecurityTransactionService"/>, enforcing ownership through the owning
+    /// security (Blocker S-1). Shared with the portfolio analysis report (Issue #740).
     /// </summary>
     /// <param name="securityId">The security id.</param>
     /// <param name="ownerUserId">The owner user id.</param>
@@ -1272,28 +1274,8 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
     private async Task<List<SecurityTransaction>> LoadPostingsAsync(
         Guid securityId, Guid ownerUserId, CancellationToken ct)
     {
-        // S-1: Posting has no OwnerUserId → ownership enforced by JOIN through Security.OwnerUserId
-        return await _db.Postings
-            .AsNoTracking()
-            .Join(
-                _db.Securities,
-                p => p.SecurityId,
-                s => (Guid?)s.Id,
-                (p, s) => new { p, s })
-            .Where(x =>
-                x.p.SecurityId == securityId
-                && x.s.OwnerUserId == ownerUserId
-                && x.p.SecuritySubType != null)
-            .OrderBy(x => x.p.BookingDate)
-            .ThenBy(x => x.p.Id)
-            .Select(x => new SecurityTransaction(
-                x.p.Id,
-                x.p.BookingDate,
-                x.p.SecuritySubType!.Value,
-                x.p.Amount,
-                x.p.Quantity,
-                x.p.GroupId))
-            .ToListAsync(ct);
+        var effective = await _effectiveTransactions.LoadAsync(ownerUserId, securityId, ct);
+        return effective.TryGetValue(securityId, out var result) ? result.ActiveTransactions.ToList() : [];
     }
 
     /// <summary>
@@ -1363,8 +1345,10 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
     }
 
     /// <summary>
-    /// Builds IRR cashflows from transactions. Buys are negative, sells and dividends (net of taxes) are positive.
-    /// The current market value is added as the terminal inflow on <paramref name="terminalDate"/>.
+    /// Builds IRR cashflows from transactions using their stored amount signs. By domain convention buys,
+    /// fees and taxes are negative outflows while sells and dividends are positive inflows; inconsistent
+    /// inverse remnants deliberately keep their stored sign. The signed current market value is added as
+    /// the terminal value on <paramref name="terminalDate"/> (negative for a visible negative position).
     /// </summary>
     /// <param name="transactions">The transactions.</param>
     /// <param name="currentMarketValue">The current market value.</param>
@@ -1385,8 +1369,9 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
             cashflows.Add(new CashflowPoint(tx.Date, tx.Amount));
         }
 
-        // Terminal inflow = current market value of remaining shares
-        if (currentMarketValue > 0m)
+        // Terminal value of the remaining signed position. A negative inconsistency must remain a
+        // negative terminal cashflow instead of being silently omitted; zero positions add no terminal flow.
+        if (currentMarketValue != 0m)
         {
             cashflows.Add(new CashflowPoint(terminalDate, currentMarketValue));
         }
@@ -1698,15 +1683,13 @@ public sealed class ReturnAnalysisService : IReturnAnalysisService
 
         for (int year = firstYear; year <= lastYear; year++)
         {
-            decimal gross = transactions
-                .Where(t => t.Type == SecurityPostingSubType.Dividend && t.Date.Year == year)
+            var yearTx = transactions.Where(t => t.Date.Year == year).ToList();
+
+            decimal gross = yearTx
+                .Where(t => t.Type == SecurityPostingSubType.Dividend)
                 .Sum(t => t.Amount);
 
-            decimal taxes = transactions
-                .Where(t => t.Type == SecurityPostingSubType.Tax && t.Date.Year == year)
-                .Sum(t => Math.Abs(t.Amount));
-
-            decimal net = gross - taxes;
+            decimal net = SecurityCashflowHelper.NetDividends(yearTx);
             cumulativeNet += net;
 
             result.Add(new AnnualDividendPoint(year, gross, net, cumulativeNet));

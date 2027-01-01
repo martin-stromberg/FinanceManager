@@ -110,6 +110,23 @@ public sealed class FifoCostBasisCalculator : IFifoCostBasisCalculator
         // capital for users who recorded fees without a matching GroupId.
         totalCostBasis += standaloneFeeTotal;
 
+        // Canonical position semantics (Issue #734): buy quantities are used with their sign and
+        // sell quantities with their absolute value. A negative net quantity is preserved as a data
+        // inconsistency instead of being clamped. Positive open FIFO lots combined with a non-positive
+        // net quantity are a phantom position (Issue #740): those lots are inconsistent, are discarded
+        // for reporting and make the displayed position exactly zero.
+        var netQuantity = CalculateNetQuantity(sorted);
+        totalSharesHeld = netQuantity;
+
+        IReadOnlyList<FifoLot>? discardedLots = null;
+        if (netQuantity <= 0m && remainingLots.Count > 0)
+        {
+            discardedLots = remainingLots.AsReadOnly();
+            remainingLots = [];
+            totalCostBasis = standaloneFeeTotal;
+            totalSharesHeld = 0m;
+        }
+
         return new FifoCostBasisResult(
             TotalCostBasis: totalCostBasis,
             RealizedGains: realizedGains,
@@ -117,8 +134,25 @@ public sealed class FifoCostBasisCalculator : IFifoCostBasisCalculator
             TotalSharesHeld: totalSharesHeld,
             HasOversellWarning: hasOversellWarning,
             OversellWarningMessage: oversellWarningMessage,
-            StandaloneFeeTotal: standaloneFeeTotal
+            StandaloneFeeTotal: standaloneFeeTotal,
+            DiscardedLots: discardedLots
         );
+    }
+
+    /// <summary>
+    /// Net active quantity across all transactions: buy quantities minus absolute sell quantities,
+    /// ignoring FIFO lot order. Used to detect a phantom position (open lots with no net holding).
+    /// </summary>
+    /// <param name="sorted">Transactions sorted by date.</param>
+    /// <returns>Buy quantities minus absolute sell quantities.</returns>
+    private static decimal CalculateNetQuantity(IReadOnlyList<SecurityTransaction> sorted)
+    {
+        return sorted.Sum(t => t.Type switch
+        {
+            SecurityPostingSubType.Buy => t.Quantity ?? 0m,
+            SecurityPostingSubType.Sell => -Math.Abs(t.Quantity ?? 0m),
+            _ => 0m
+        });
     }
 
     // ──────────────────────────────────────────────────────────────────────────
