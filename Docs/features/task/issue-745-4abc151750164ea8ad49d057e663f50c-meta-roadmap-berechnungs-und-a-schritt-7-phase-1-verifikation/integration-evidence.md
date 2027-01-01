@@ -1,6 +1,6 @@
 # Integrationsnachweis — Schritt 7 (PR #756, Merge, Pre-Release)
 
-Stand: in Erstellung — wird beim Merge fortgeschrieben.
+Stand: abgeschlossen — Merge, Pre-Release-Generierung und produktive Auto-Update-Installation nachgewiesen.
 
 ## PR #756
 
@@ -45,3 +45,13 @@ Historischer Vermerk der Blockade (2026-12-31 20:38-20:44 UTC): `GraphQL: At lea
 ## Bezug zum Verifikationsprotokoll
 
 Die Verifikation der sechs Referenzwerte, der Gegenprobe und des Reconciliationslaufs ist in `verification-prerelease.md` bzw. `verification-reconciliation.md` dokumentiert und verweist auf den hier nachgewiesenen Tag/Commit.
+
+
+## Produktive Auto-Update-Installation (2027-01-01)
+
+Die produktive Auto-Update-Kette hat den hier nachgewiesenen Pre-Release ohne manuellen Eingriff installiert:
+
+- Letzter erfolgreicher Adminstatus vor der Umstellung: **2027-01-01 02:00:18 UTC**, `installedVersion 1.40.0-rc.14`.
+- Erster erfolgreicher Adminstatus nach der Umstellung: **2027-01-01 02:01:20 UTC**, `installedVersion 1.40.0-rc.15`, `commitSha ad6319565359cf7adc6ea656e978acda1eb905f4`, `runtimeIdentifier linux-x64`, `status NoUpdate`, `lastCheckedAt 2027-01-01T02:01:05.8825207Z`, `downloadedAssetName FinanceManager-v1.40.0-rc.15-linux-x64.zip`, `lastError null`.
+- Die extern beobachtbare Umstellung liegt damit innerhalb einer Obergrenze von **62 Sekunden**; der exakte interne Installationsbeginn ist über MCP nicht sichtbar. Der Zeitpunkt entspricht dem konfigurierten Installationsfenster `scheduledInstallTime 03:00` bei serverlokaler UTC+1-Zeit.
+- Unmittelbar nach dem Start des neuen Prozesses lief der einmalige `AccountReconciliation`-Hintergrundtask erfolgreich (02:01:03–02:01:16 UTC). Details stehen in `verification-reconciliation.md`; die produktiven Referenzwerte stehen in `verification-prerelease.md` und `test-results.md`.

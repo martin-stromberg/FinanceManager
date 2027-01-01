@@ -70,3 +70,7 @@ Issue-Body #745 per `gh issue edit` aktualisiert (chirurgischer Diff gegen den z
 - #739 unverändert (Schritt 10 vorbehalten), #762-Verweis im Abschnitt „Bewusst nicht verfolgt" ergänzt.
 
 Keine Kommentare an #745/#756 abgesetzt (Projektleiter-Auftrag: nur Checkboxen; der Abschlussbericht erfolgt im Projekt-Protokoll, nicht als Issue-Kommentar).
+
+## 5. Produktiver Endstand nach dem Auto-Update (2027-01-01)
+
+Die produktive Installation von v1.40.0-rc.15 ist inzwischen nachgewiesen (Details integration-evidence.md/test-results.md). An den GitHub-Koordinationsentscheidungen ändert das nichts: #735/#734 bleiben erledigt, #741 bleibt bewusst nicht als erledigt markiert, weil der Frankfurter-Fix PR #763 noch nicht integriert ist und die übrigen fachlichen Produkt-/Datenentscheidungen offen sind. Es wurden keine weiteren Issue-Kommentare oder Checkbox-Änderungen vorgenommen.
