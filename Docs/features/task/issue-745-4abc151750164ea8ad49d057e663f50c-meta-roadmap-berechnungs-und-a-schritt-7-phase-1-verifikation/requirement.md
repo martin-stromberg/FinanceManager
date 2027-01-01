@@ -13,7 +13,7 @@ Nach den Korrekturen des Buchungskerns (Schritt 2), des Integritätsmonitors mit
 |---|---|
 | Kursperformance bereinigt | +5.527,88 EUR |
 | Nettodividenden | +1.923,43 EUR |
-| Nettoeinzahlungen | 21.421,80 EUR |
+| Nettoeinzahlungen | ~~21.421,80 EUR~~ **SUPERSEDED** — durch Anwenderentscheidung C6 (2026-12-31, siehe clarifications.md) verworfen: Der Wert steht nicht in der validierten xlsx, sondern stammte aus der naiven Programmreplikation. Kanonische Referenz: 19.283,22 EUR inkl. Gebühren (gebührenexklusiv 19.221,80 EUR) |
 | Soll-Bestand STOXX | 168,12989 |
 | Soll-Bestand MSCI EM | 61,30584 |
 | Soll-Bestand Xtrackers | 0 |
