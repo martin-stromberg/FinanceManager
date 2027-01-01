@@ -64,7 +64,7 @@ public sealed class FrankfurterFxRateProviderTests
         Assert.Equal(1.09m, rate.RatePerEur);
         Assert.Equal("Frankfurter", rate.Source);
         Assert.NotNull(seen);
-        Assert.Equal("https://api.frankfurter.dev/latest?from=EUR&to=USD", seen!.RequestUri!.ToString());
+        Assert.Equal("https://api.frankfurter.dev/v1/latest?from=EUR&to=USD", seen!.RequestUri!.ToString());
     }
 
     /// <summary>
@@ -86,7 +86,7 @@ public sealed class FrankfurterFxRateProviderTests
         Assert.NotNull(rate);
         Assert.Equal(new DateTime(2024, 1, 12), rate.Date);
         Assert.Equal(1.08m, rate.RatePerEur);
-        Assert.Equal("https://api.frankfurter.dev/2024-01-14?from=EUR&to=USD", seen!.RequestUri!.ToString());
+        Assert.Equal("https://api.frankfurter.dev/v1/2024-01-14?from=EUR&to=USD", seen!.RequestUri!.ToString());
     }
 
     /// <summary>
@@ -120,6 +120,33 @@ public sealed class FrankfurterFxRateProviderTests
         var rate = await provider.GetRateAsync("USD", new DateTime(2024, 1, 15), CancellationToken.None);
 
         Assert.Null(rate);
+    }
+
+    /// <summary>
+    /// A configured base URL that already carries the <c>/v1</c> version segment (a
+    /// widespread workaround configuration from the outage period) must not produce a
+    /// duplicated <c>/v1/v1</c> path — the provider owns exactly one version segment.
+    /// </summary>
+    /// <param name="baseUrl">The configured base URL variant under test.</param>
+    [Theory]
+    [InlineData("https://api.frankfurter.dev/v1")]
+    [InlineData("https://api.frankfurter.dev/v1/")]
+    [InlineData("https://api.frankfurter.dev/V1")]
+    [InlineData("https://api.frankfurter.dev/")]
+    public async Task GetLatestRateAsync_BaseUrlVariants_ExactlyOneVersionSegment(string baseUrl)
+    {
+        HttpRequestMessage? seen = null;
+        var provider = NewProvider(req =>
+        {
+            seen = req;
+            return Json("{\"amount\":1.0,\"base\":\"EUR\",\"date\":\"2024-01-15\",\"rates\":{\"USD\":1.09}}");
+        }, new FxOptions { BaseUrl = baseUrl });
+
+        var rate = await provider.GetLatestRateAsync("USD", CancellationToken.None);
+
+        Assert.NotNull(rate);
+        Assert.NotNull(seen);
+        Assert.Equal("https://api.frankfurter.dev/v1/latest?from=EUR&to=USD", seen!.RequestUri!.ToString());
     }
 
     /// <summary>
