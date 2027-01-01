@@ -1,0 +1,60 @@
+      Starting statement booking for draft 3ab0f784-7b30-4b6f-b9ab-6948dbcc60c8, entry (null), owner 5b69e93f-aafb-44db-9b92-a15e50955617, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 5b69e93f-aafb-44db-9b92-a15e50955617 from 2026-10 to 2026-10
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft a2ee1443-0a46-4be8-ae61-3a0321f753cf, entry (null), owner 5b69e93f-aafb-44db-9b92-a15e50955617, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 5b69e93f-aafb-44db-9b92-a15e50955617 from 2026-10 to 2026-10
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft a19f5009-dc8f-417b-9293-59d58a37b00f, entry (null), owner 5b69e93f-aafb-44db-9b92-a15e50955617, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 5b69e93f-aafb-44db-9b92-a15e50955617 from 2026-10 to 2026-10
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft d4e71402-c7bf-4ad1-ae37-0ff9623430bb, entry (null), owner 5b69e93f-aafb-44db-9b92-a15e50955617, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 5b69e93f-aafb-44db-9b92-a15e50955617 from 2026-10 to 2026-10
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft c9464716-e6e1-47f6-830d-ecfc5caa3630, entry (null), owner 5b69e93f-aafb-44db-9b92-a15e50955617, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 5b69e93f-aafb-44db-9b92-a15e50955617 from 2026-11 to 2026-11
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft c0a30b76-f93e-47f0-99ed-2d31a2d686a7, entry (null), owner 5b69e93f-aafb-44db-9b92-a15e50955617, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 5b69e93f-aafb-44db-9b92-a15e50955617 from 2026-11 to 2026-11
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft 0e340dc6-5305-48b7-a3e6-7da32e48150a, entry (null), owner 5b69e93f-aafb-44db-9b92-a15e50955617, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 5b69e93f-aafb-44db-9b92-a15e50955617 from 2026-11 to 2026-11
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft fc0073b2-8fad-4108-aa4e-3b228444b30f, entry (null), owner 5b69e93f-aafb-44db-9b92-a15e50955617, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 5b69e93f-aafb-44db-9b92-a15e50955617 from 2026-11 to 2026-11
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft 8f258a92-a4bc-409d-8e46-0d35cec8242e, entry (null), owner 5b69e93f-aafb-44db-9b92-a15e50955617, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 5b69e93f-aafb-44db-9b92-a15e50955617 from 2026-12 to 2026-12
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft 2f1970d2-87d1-4b20-88a7-f9b504dabcee, entry (null), owner 5b69e93f-aafb-44db-9b92-a15e50955617, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 5b69e93f-aafb-44db-9b92-a15e50955617 from 2026-12 to 2026-12
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft 15b0b83c-ae7a-4053-bbf2-bb9c617409a6, entry (null), owner 5b69e93f-aafb-44db-9b92-a15e50955617, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 5b69e93f-aafb-44db-9b92-a15e50955617 from 2026-12 to 2026-12
+info: FinanceManager.Infrastructure.Statements.StatementDraftService[0]
+      Starting statement booking for draft 071822a5-0d7f-449c-99a6-2ae9b5777f0b, entry (null), owner 5b69e93f-aafb-44db-9b92-a15e50955617, forceWarnings True
+info: FinanceManager.Application.Budget.BudgetPlanningService[0]
+      Calculating planned values for 5b69e93f-aafb-44db-9b92-a15e50955617 from 2026-12 to 2026-12
+D:\Repositories\softwareschmiede\wt-schritt-9\FinanceManager.Tests.Integration\bin\Debug\net11.0\FinanceManager.Tests.Integration.dll (net11.0|x64) erfolgreich [+314/x0/?0] (9m 43s 236ms)
+
+  In Bearbeitung Dateiartefakte erstellt:
+    - D:\Repositories\softwareschmiede\wt-schritt-9\FinanceManager.Tests.Integration\TestResults\test-results-regular-integration.trx
+    - D:\Repositories\softwareschmiede\wt-schritt-9\FinanceManager.Tests.Integration\TestResults\coverage.cobertura.xml
+
+Testlaufzusammenfassung: Bestanden!
+  gesamt: 314
+  fehlgeschlagen: 0
+  erfolgreich: 314
+  übersprungen: 0
+  Dauer: 9m 44s 050ms
+INTEG_EXIT:0

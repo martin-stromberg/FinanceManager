@@ -34,20 +34,20 @@
 
 **Umsetzung:** `IMcpScopeEvaluator`, `McpScopeMatrix`, `McpRecordScopeFilter`.
 
-## Vorbereiteter Depot-Report bleibt bis zur Aktivierung unaufrufbar
+## Depot-Report als aktivierter read-only Vertrag
 
-**Beschreibung:** `fm_portfolio_analysis_report` ist als read-only Vertrag für den Depot-Analysebericht festgelegt und serialisierungstechnisch vorbereitet, aber bis zur ausdrücklichen Veröffentlichung kein Bestandteil des produktiven Werkzeugkatalogs.
+**Beschreibung:** `fm_portfolio_analysis_report` ist seit der Schritt-9-Aktivierung des Meta-Projekts #745 (Issue #742, Owner-Freigabe 2027-01-01) ein aktiver read-only Vertrag für den Depot-Analysebericht und Bestandteil des produktiven Werkzeugkatalogs.
 
 **Bedingungen:**
-- Der endgültige Vertrag verlangt ausschließlich `(Reports, Lesen)` und nutzt denselben `IPortfolioAnalysisReportCacheService`-Pfad wie die REST-API.
+- Der Vertrag verlangt ausschließlich `(Reports, Lesen)` und nutzt denselben `IPortfolioAnalysisReportCacheService`-Pfad wie die REST-API.
 - `forceRefresh` darf nur den internen Berichtscache über denselben gemeinsamen Pfad erneuern und keine Fachdaten verändern.
 
 **Verhalten:**
-- Vor der Aktivierung ist das Werkzeug weder in `tools/list` sichtbar noch über `tools/call` erreichbar; ein Aufruf endet als `Err_Mcp_UnknownTool`.
-- Der spätere Vollbericht ist eine Ganzes-oder-Fehler-Auskunft: Aktive datensatzscharfe Einschränkungen der relevanten Quellarten führen zu `Err_Mcp_ReportVisibilityRestricted`, nicht zu einem Teilbericht oder zu unvollständigen Summen.
+- Das Werkzeug ist in `tools/list` sichtbar und über `tools/call` aufrufbar; der parameterlose Aufruf liefert den vollständigen Bericht, `sections` schränkt auf die dokumentierten Bereiche ein.
+- Der Vollbericht ist eine Ganzes-oder-Fehler-Auskunft: Aktive datensatzscharfe Einschränkungen der relevanten Quellarten führen zu `Err_Mcp_ReportVisibilityRestricted`, nicht zu einem Teilbericht oder zu unvollständigen Summen.
 - Das unbefüllte `Risk`-Objekt wird nicht exponiert. Stammdaten- und Freitexte erscheinen unter `untrusted_data`; FX-Kursalter und fehlende Kurse bleiben über `fxStale`, `fxAsOf` und `missingFxRate` transparent.
 
-**Umsetzung:** nicht registrierter `FmPortfolioAnalysisReportToolHandler`, `McpPortfolioAnalysisReportProjection`, gemeinsamer detaillierter Pfad `GetPortfolioReportDetailedAsync`.
+**Umsetzung:** registrierter `FmPortfolioAnalysisReportToolHandler`, `McpPortfolioAnalysisReportProjection`, gemeinsamer detaillierter Pfad `GetPortfolioReportDetailedAsync`.
 
 ## Kontofreigaben deckeln MCP-Rechte
 

@@ -11,8 +11,8 @@ using System.Text.Json;
 namespace FinanceManager.Tests.Web.Mcp.Tools;
 
 /// <summary>
-/// Direct contract tests of the prepared but intentionally unregistered
-/// <c>fm_portfolio_analysis_report</c> handler and JSON projection.
+/// Direct contract tests of the <c>fm_portfolio_analysis_report</c> handler and JSON
+/// projection — the same adapter logic the productive dispatch uses since the step-9 activation.
 /// </summary>
 public sealed class FmPortfolioAnalysisReportToolTests : McpToolTestBase
 {
@@ -29,7 +29,9 @@ public sealed class FmPortfolioAnalysisReportToolTests : McpToolTestBase
         var scope = Assert.Single(descriptor.RequiredScopes);
         Assert.Equal(McpDataType.Reports, scope.DataType);
         Assert.Equal(McpRightKind.Read, scope.Right);
-        Assert.Null(descriptor.SinceVersion);
+        // Since the step-9 activation the descriptor follows the pre-release catalog convention:
+        // no override — the active registry version (katalog-v1) applies like for every other tool.
+        Assert.Equal("katalog-v1", descriptor.SinceVersion);
     }
 
     /// <summary>Verifies the parameterless full contract, including FX metadata, untrusted text wrappers and complete FIFO lots, without a risk object.</summary>

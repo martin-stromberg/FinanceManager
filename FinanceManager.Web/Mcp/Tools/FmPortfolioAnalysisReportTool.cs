@@ -6,14 +6,14 @@ using System.Text.Json;
 namespace FinanceManager.Web.Mcp.Tools;
 
 /// <summary>
-/// Descriptor of the prepared read-only report contract <c>fm_portfolio_analysis_report</c>.
-/// The descriptor is intentionally not registered in dependency injection during step 8, so the
-/// tool is neither listed nor callable through the productive MCP endpoint. Activation is reserved
-/// for the separately approved publication step.
+/// Descriptor of the read-only report contract <c>fm_portfolio_analysis_report</c>. The contract
+/// was prepared in step 8 of meta project #745 and activated unchanged in step 9 after the owner
+/// approval of 2027-01-01 (issue #742): the descriptor is registered in dependency injection and
+/// the tool is listed and callable through the productive MCP endpoint.
 /// </summary>
 public sealed class FmPortfolioAnalysisReportDescriptor : McpToolDescriptorBase
 {
-    /// <summary>Final tool name of the prepared contract.</summary>
+    /// <summary>Final tool name of the contract.</summary>
     public const string ToolName = "fm_portfolio_analysis_report";
 
     private const string JsonSchema = "{\"type\":\"object\",\"properties\":{\"sections\":{\"type\":[\"array\",\"null\"],\"items\":{\"type\":\"string\",\"enum\":[\"structure\",\"performance\",\"cashflow\",\"depotDevelopment\",\"fxQuality\",\"dataQuality\"]},\"minItems\":1,\"uniqueItems\":true,\"description\":\"Optional logical report sections to include. Omitted or null means the full report. Empty arrays, unknown values and duplicates are invalid.\"},\"forceRefresh\":{\"type\":[\"boolean\",\"null\"],\"default\":false,\"description\":\"When true, recomputes the report through the shared calculation/cache path before answering. This updates internal cache state only and never changes business data.\"}},\"additionalProperties\":false}";
@@ -28,7 +28,7 @@ public sealed class FmPortfolioAnalysisReportDescriptor : McpToolDescriptorBase
 
     /// <inheritdoc />
     public override string Description
-        => "Reads the full portfolio analysis report of the access owner through the same shared calculation/cache path as the REST API. The parameterless call returns all sections; sections may contain structure, performance, cashflow, depotDevelopment, fxQuality and dataQuality. The unimplemented risk section is never emitted. Monetary report values are EUR; fxQuality carries per-position native values, priceCurrency, priceAsOf, fxRate (foreign currency units per 1 EUR), fxAsOf and honest fxStale/fallback metadata. forceRefresh defaults to false; true recalculates through the shared cache path without changing business data. Scope: (Reports, Lesen). Prepared contract: not registered or publicly callable until the separate activation step.";
+        => "Reads the full portfolio analysis report of the access owner through the same shared calculation/cache path as the REST API. The parameterless call returns all sections; sections may contain structure, performance, cashflow, depotDevelopment, fxQuality and dataQuality. The unimplemented risk section is never emitted. Monetary report values are EUR; fxQuality carries per-position native values, priceCurrency, priceAsOf, fxRate (foreign currency units per 1 EUR), fxAsOf and honest fxStale/fallback metadata. forceRefresh defaults to false; true recalculates through the shared cache path without changing business data. Scope: (Reports, Lesen).";
 
     /// <inheritdoc />
     public override McpToolSecurityClass SecurityClass => McpToolSecurityClass.Lesend;
@@ -39,14 +39,15 @@ public sealed class FmPortfolioAnalysisReportDescriptor : McpToolDescriptorBase
         new McpToolScope(McpDataType.Reports, McpRightKind.Read)
     };
 
-    /// <inheritdoc />
-    public override string? SinceVersion => null;
+    // SinceVersion is intentionally not overridden: the pre-release catalog practice of the
+    // project keeps every tool on the active registry version (katalog-v1) until the first
+    // stable release — the same convention the T39/T40 catalog additions follow.
 }
 
 /// <summary>
-/// Handler of the prepared <c>fm_portfolio_analysis_report</c> contract. It is deliberately not
-/// registered for production dispatch in step 8; direct tests exercise the same adapter logic that
-/// the later activation step can expose without a contract change.
+/// Handler of the <c>fm_portfolio_analysis_report</c> contract, registered for production
+/// dispatch since the step-9 activation (issue #742). The adapter logic is unchanged since the
+/// step-8 contract approval; direct tests exercise the same logic as the productive dispatch.
 /// </summary>
 public sealed class FmPortfolioAnalysisReportToolHandler : IMcpToolHandler
 {
