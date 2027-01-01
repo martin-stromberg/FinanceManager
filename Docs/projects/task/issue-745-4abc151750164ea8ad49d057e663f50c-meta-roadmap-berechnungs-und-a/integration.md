@@ -81,3 +81,7 @@ Schritt 7 nach unabhängiger Abnahme „erfüllt – externe Verifikation ausste
 ## Prozesslehre 2027-01-01: Statusartefakte bei jedem Übergang mitführen
 
 `status.html`, `steps.md` und `step-progress.md` dürfen nicht auseinanderlaufen: Bei jedem Schrittübergang (Start, Abnahme, Korrekturrunde, Merge, Scope-Änderung) sind alle drei Artefakte im selben Vorgang zu aktualisieren. Der Anwender nutzt status.html als primäre Schau — ein veralteter Stand untergräbt die Steuerungsfähigkeit. Ergänzend gilt: Branch-Namen für neue Schritte sind aus steps.md zu übernehmen oder Abweichungen dort sofort nachzuziehen.
+
+## Registrierter Folgepunkt 2027-01-01: Wire-Serialisierung klassifizierter MCP-Fehler
+
+Die Schritt-9-Abnahme fand eine systemweit vorbestehende Präzisierungslücke (niedrig, nicht schritt-9-verursacht): Bei `isError`-Werkzeugfehlern serialisiert `McpEndpointExtensions` nur die Meldung auf die Wire, nicht den stabilen `Err_*`-Code; `api.md` (Zeile ~195) behauptet jedoch, Code und Meldung stünden dort. Die Tests assertieren das maximal Mögliche. Folgepunkt für einen späteren Katalogschritt: entweder Doku präzisieren oder Protokoll erweitern (den stabilen Code maschinenlesbar ausliefern) — Produktentscheidung, kein Defekt dieses Projekts.

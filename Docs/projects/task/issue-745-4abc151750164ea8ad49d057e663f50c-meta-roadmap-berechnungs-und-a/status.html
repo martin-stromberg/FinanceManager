@@ -12,7 +12,7 @@ h1 { margin-bottom: .25rem; }
 .card { border: 1px solid #d8dee4; border-radius: 8px; padding: .75rem 1rem; background: #f8fafc; min-width: 9rem; }
 .card strong { display: block; font-size: 1.5rem; }
 .progress { height: 1rem; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin: 1rem 0 2rem; }
-.progress div { height: 100%; width: 62%; background: #2563eb; }
+.progress div { height: 100%; width: 69%; background: #2563eb; }
 table { border-collapse: collapse; width: 100%; margin: 1rem 0 2rem; }
 th, td { border: 1px solid #d8dee4; padding: .45rem .6rem; vertical-align: top; }
 th { background: #f3f4f6; text-align: left; }
@@ -24,13 +24,13 @@ code { overflow-wrap: anywhere; }
 </head>
 <body>
 <h1>Meta: Roadmap Berechnungs- und Aggregationsarchitektur</h1>
-<div class="meta">Projektstatus – erzeugt 2027-01-01 14:00:00 +0100<br>
+<div class="meta">Projektstatus – erzeugt 2027-01-01 18:45:00 +0100<br>
 Basisbranch: <code>task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a</code><br>
 Integrationsziel: <code>staging</code></div>
 
 <section class="summary">
 <div class="card"><strong>13</strong>Schritte gesamt</div>
-<div class="card"><strong>8</strong>Fertig</div>
+<div class="card"><strong>9</strong>Fertig</div>
 <div class="card"><strong>1</strong>In Arbeit</div>
 <div class="card"><strong>0</strong>Blockiert</div>
 <div class="card"><strong>9+2</strong>Externe Verifikationen offen / teilweise</div>
@@ -38,13 +38,14 @@ Integrationsziel: <code>staging</code></div>
 
 <h2>Fortschritt</h2>
 <div class="progress" aria-label="Projektfortschritt"><div></div></div>
-<p>62% abgeschlossen (8 von 13 Schritten)</p>
+<p>69% abgeschlossen (9 von 13 Schritten)</p>
 
 <h2>Aktueller Zwischenstand</h2>
 <p>Die vollständige append-only-Aufzeichnung liegt in <code>step-progress.md</code>. Letzte beobachtete Übergänge:</p>
 <table>
 <thead><tr><th>Zeit</th><th>Projektschritt</th><th>Phase</th><th>Zustand</th><th>Beleg oder Artefakt</th></tr></thead>
 <tbody>
+<tr><td>2027-01-01 18:45:00 +0100</td><td>9</td><td>Merge</td><td>Schritt 9 in Basisbranch gemergt — SCHRITT 9 FERTIG, #742 fachlich erfüllt</td><td>Owner-Freigabe 01.01.2027 umgesetzt: fm_portfolio_analysis_report registriert und aufrufbar, reine Aktivierung ohne Vertragsdrift. Unabhängige Abnahme „erfüllt" ohne Abweichungen — 6/6 Publication-Tests selbst ausgeführt, numerische REST-Gleichheit inkl. FIFO-Lots, fail-closed hart verdrahtet. Coverage 89,3% Line. Produktiver Endnachweis Projektabschluss vorbehalten.</td></tr>
 <tr><td>2027-01-01 14:00:00 +0100</td><td>13</td><td>Planung</td><td>Schritt 13 (Issue #766) nachträglich in den Projektscope aufgenommen</td><td>Anwenderentscheidung 01.01.2027: FX-Einstellungen, Kursübersichten, manueller Abruf, Fehlersichtbarkeit und Auflösung des C7-Aktualisierungsdefekts werden im Rahmen dieses Projekts erledigt. Issue #766 angelegt; project-plan.md/steps.md ergänzt; Meta-Abschluss (Schritt 12) hängt nun auch von 13 ab.</td></tr>
 <tr><td>2027-01-01 13:30:00 +0100</td><td>11</td><td>Implementierung</td><td>Lifecycle läuft</td><td>Planungscommit `24ecd0c0`; Implementierung durch Unteragent in Arbeit (nach Rate-Limit-Unterbrechung fortgesetzt).</td></tr>
 <tr><td>2027-01-01 13:00:00 +0100</td><td>–</td><td>Integration</td><td>PR #763 (Frankfurter-/v1-Fix, Befund C4) durch Anwender gemergt; v1.40.0-rc.16 produktiv</td><td>CI vollständig grün (build &amp; test pass 1h2m), Merge nach staging, Pre-Release rc.16 produktiv eingelesen. Automatischer FX-Abruf technisch wieder möglich; verbleibende C7-Semantiklücke (never refresh) in Schritt 13 zu lösen.</td></tr>
@@ -60,7 +61,6 @@ Integrationsziel: <code>staging</code></div>
 <h2>Blockaden und Entscheidungsbedarf</h2>
 <div class="warn"><strong>Keine technische Blockade.</strong> Offene Anwenderentscheidungen (nicht blockierend für Schritt 11/13, aber erforderlich für Schritt 9 bzw. Phasenabschlüsse):
 <ul>
-<li><strong>Schritt 9:</strong> Erneute ausdrückliche Owner-Freigabe für die MCP-Aktivierung des Portfolio-Reports — Detailvorlage liegt dem Anwender vor.</li>
 <li><strong>Produktentscheidungen aus der Phase-1-Verifikation:</strong> Orion-Bestand 350 vs. 149 (Datenbestandsfrage, beleggebunden); Gebühren-Nettoinvestitions-Kennzahldefinition; Xtrackers-Fachinterpretation vollständig verlinkter Storno-Paare. C7 ist durch Schritt 13 operationalisiert.</li>
 </ul></div>
 
@@ -76,7 +76,7 @@ Integrationsziel: <code>staging</code></div>
 <tr><td>6</td><td>Depotanalyse positionsweise währungsrichtig in EUR bewerten</td><td>1, 5</td><td><span class="status">Fertig</span></td><td>teilweise — Cashflow-/Positionsnachweise produktiv exakt; Kursperformance zerlegt, Produktentscheidungen offen</td></tr>
 <tr><td>7</td><td>Phase-1-Pre-Release-Verifikation und ersten Phasenabschluss durchführen</td><td>2, 3, 5, 6</td><td><span class="status">Fertig</span></td><td>erfüllt, Rest: Abweichungsakzeptanz durch Anwender offen</td></tr>
 <tr><td>8</td><td>Portfolio-Report-Vertrag und JSON-Serialisierung ohne Veröffentlichung vorbereiten</td><td>6</td><td><span class="status">Fertig</span></td><td>ausstehend (zugeordnet Schritt 9)</td></tr>
-<tr><td>9</td><td>Portfolio-Report im MCP nach erneuter Owner-Freigabe bereitstellen</td><td>6, 7, 8</td><td><span class="status">Wartet auf Owner-Freigabe</span></td><td>ungeprüft</td></tr>
+<tr><td>9</td><td>Portfolio-Report im MCP nach erneuter Owner-Freigabe bereitstellen</td><td>6, 7, 8</td><td><span class="status">Fertig</span></td><td>ausstehend (produktiver Endnachweis Projektabschluss vorbehalten)</td></tr>
 <tr><td>10</td><td>Phase-2-Abschluss für Verifizierbarkeit und MCP-Nachweise durchführen</td><td>4, 8, 9</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
 <tr><td>11</td><td>Zuordnungsfelder von Kontoauszug-Entwürfen direkt im MCP editierbar machen</td><td>Keine</td><td><span class="status">In Arbeit</span></td><td>ungeprüft</td></tr>
 <tr><td>12</td><td>Phase-3- und Meta-Abschluss inklusive Pre-Release-Nachweis durchführen</td><td>7, 10, 11, 13</td><td><span class="status">Offen</span></td><td>ungeprüft</td></tr>
