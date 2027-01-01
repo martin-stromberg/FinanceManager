@@ -1,0 +1,11 @@
+Windows: Microsoft Windows 11 Pro 10.0.26300
+--- dotnet SDKs:
+11.0.101 [C:\Program Files\dotnet\sdk]
+--- node:
+v24.15.0
+--- npm:
+11.10.0
+--- branch:
+task/issue-745-4abc151750164ea8ad49d057e663f50c-meta-roadmap-berechnungs-und-a-schritt-9-portfolio-report-mcp
+--- head:
+ac9345fe plan: MCP-Aktivierung fm_portfolio_analysis_report (Schritt 9, Issue #742)

@@ -102,7 +102,7 @@ vollständig verfügbar.
 | T05 | `fm_budget_overview` | Budgetlage: Zwecke (`BudgetPurpose`), Regeln (`BudgetRule` inkl. `PurposePattern`), Überschreibungen (`BudgetOverride`), Auslastung/Planung je Kategorie; je Zweck zusätzlich `parentBudget` (vererbte Regeln der Budgetkategorie), damit „keine eigene Regel" nicht mit „kein Budget" verwechselt wird | (Budgets, Lesen), (Budgetregeln, Lesen), (Budgetkategorien, Lesen) | `IBudgetPurposeService.ListAsync`/`ListOverviewAsync`, `IBudgetRuleService.ListByPurpose*`/`ListByCategoryAsync`, `IBudgetOverrideService`, `IBudgetPlanningService`, `IBudgetReportService` |
 | T06 | `fm_savings_plan_analysis` | Sparplan-Bestand und Fortschrittsanalyse (Zielbetrag, Zieldatum, Intervall, aktiv/archiviert) inkl. Rückstand zum beobachteten Einzahlungsrhythmus (`scheduleDeficit`/`expectedToDate`/`receivedToDate`/`observedMonthlyRate`/`disbursements`) | (Sparpläne, Lesen), (Sparplankategorien, Lesen) | `ISavingsPlanService.ListAsync`/`GetAsync`/`AnalyzeAsync`/`CountAsync`, `ISavingsPlanCategoryService` |
 | T07 | `fm_securities_analysis` | Wertpapierbestand, Kurse (`SecurityPrice`), Performance-/Renditeanalyse (FIFO), Portfolio-Report | (Wertpapiere, Lesen), (Wertpapierkategorien, Lesen) | `ISecurityService.ListAsync`/`GetAsync`, `ISecurityPriceService.ListAsync`/`GetLatestPricesAsync`, `ISecurityReportService`, `IPortfolioAnalysisReportService`, `IReturnAnalysisService` |
-| T41 (Entwurf, nicht aktiviert) | `fm_portfolio_analysis_report` | Vollständiger Depot-Analysebericht als eigenständiger read-only Report-Vertrag inklusive FIFO-Lots, Performance, Cashflow, Depotentwicklung, FX-/Datenqualität und Cache-Provenienz; produktiv bis zur separaten Aktivierung weder gelistet noch aufrufbar | (Reports, Lesen) | `IPortfolioAnalysisReportCacheService.GetPortfolioReportDetailedAsync` |
+| T41 | `fm_portfolio_analysis_report` | Vollständiger Depot-Analysebericht als eigenständiger read-only Report-Vertrag inklusive FIFO-Lots, Performance, Cashflow, Depotentwicklung, FX-/Datenqualität und Cache-Provenienz (seit Schritt 9 des Meta-Projekts #745 aktiviert, Issue #742) | (Reports, Lesen) | `IPortfolioAnalysisReportCacheService.GetPortfolioReportDetailedAsync` |
 | T08 | `fm_statement_imports_review` | Importierte Kontoauszüge/Belege einsehen: Import-Header (`StatementImport`) und gebuchte Einträge (`StatementEntry`, Status Pending/Booked/IgnoredDuplicate) | (Kontoauszüge, Lesen) | `IStatementImportQueryService` – **neu zu konzipierender Lese-Contract** auf `StatementImport`/`StatementEntry` (schreibgeschützte Belege); existiert heute nicht, Umsetzungsbaustein (siehe Nebenbedingungen 3.1) |
 | T09 | `fm_attachments_read` | Anhänge auflisten und Inhalt lesen (polymorph: `EntityKind` + `EntityId`; `Content` als byte[]/Download) | (Anhänge, Lesen) | `IAttachmentService.ListAsync`/`CountAsync`/`DownloadAsync` |
 | T10 | `fm_configuration_read` | Auswertungskonfiguration einsehen: Report-Favoriten (inkl. Filter-CSVs), Startseiten-KPIs (`HomeKpi`), Portfolio-KPI-Konfiguration | (Reports, Lesen), (KPI-Konfigurationen, Lesen) | `IReportFavoriteService.ListAsync`/`GetAsync`, `IHomeKpiService.ListAsync` |
@@ -198,14 +198,15 @@ vollständig verfügbar.
   unbekannte oder in einer der wirksamen Scope-Zeilen ausgefilterte
   Konten liefern die leckfreie Null-Response gleicher Form (genullte
   Perioden) ohne Existenzsignal.
-- *Finaler Vertragsentscheid (T41, 2027-01-01, Issue #742 — vorbereitet, nicht veröffentlicht):*
+- *Finaler Vertragsentscheid (T41, 2027-01-01, Issue #742 — seit Schritt 9 aktiviert):*
   `fm_portfolio_analysis_report` ist der verbindliche Name des eigenständigen,
   read-only Depot-Analyseberichts. Die Vorbereitung aus Meta-Projekt #745 Schritt 8
-  implementiert Descriptor, Handler und JSON-Projektion, registriert sie aber
-  absichtlich nicht: Der produktive Katalog bleibt `katalog-v1` ohne dieses Tool,
-  `tools/list` zeigt es nicht und ein produktiver `tools/call` endet bis zur
-  Aktivierung in `Err_Mcp_UnknownTool`. Erst Schritt 9 darf Registrierung,
-  Katalogsichtbarkeit und End-to-end-Abnahme vornehmen.
+  implementierte Descriptor, Handler und JSON-Projektion zunächst ohne Registrierung;
+  Schritt 9 hat den Vertrag nach der Owner-Freigabe vom 2027-01-01 unverändert aktiviert:
+  Descriptor und Handler sind in der MCP-DI-Registrierung eingetragen, das Werkzeug ist
+  Teil des produktiven Katalogs `katalog-v1` (Pre-Release-Konvention: kompatible Zugänge
+  erhöhen die Katalogversion erst mit versionierten Releases), erscheint in `tools/list`
+  und ist über `tools/call` aufrufbar.
   *Argumente:* `sections` optional/nullable als Array von exakt
   `structure|performance|cashflow|depotDevelopment|fxQuality|dataQuality`
   (unique, minItems 1); weggelassen oder `null` bedeutet Vollbericht. Leere Arrays,
@@ -817,6 +818,7 @@ Mindest-Freigabestufe → genehmigungspflichtig.
 | `fm_budget_overview` | (Budgets/Budgetregeln/-kategorien, Lesen) | lesend | Analyse | nein |
 | `fm_savings_plan_analysis` | (Sparpläne/-kategorien, Lesen) | lesend | Analyse | nein |
 | `fm_securities_analysis` | (Wertpapiere/-kategorien, Lesen) | lesend | Analyse | nein |
+| `fm_portfolio_analysis_report` | (Reports, Lesen) | lesend | Analyse | nein |
 | `fm_statement_imports_review` | (Kontoauszüge, Lesen) | lesend | Analyse | nein |
 | `fm_attachments_read` | (Anhänge, Lesen) | lesend | Analyse | nein |
 | `fm_configuration_read` | (Reports/KPI-Konfigurationen, Lesen) | lesend | Analyse | nein |

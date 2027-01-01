@@ -18,17 +18,17 @@ transparent vermerkt.
 | [x] | 5a | Offene Punkte prüfen (keine — Owner-Freigabe liegt vor) | `plan.md` |
 | [x] | 5b | Plan gegen Anforderung und Testbedarf prüfen | `plan-check.md` |
 | [x] | 5c | Planungscommit | – |
-| [ ] | 6 | Implementierung | Codeänderungen |
-| [ ] | 7 | Plan-Review | `review.md` |
-| [ ] | 8 | Usability-Review (keine UI-Änderung) | `review-usability.md` |
-| [ ] | 9 | Code-Review | `review-code.md` |
-| [ ] | 9b | Lizenzprüfung der Abhängigkeiten | `license-check.md` |
-| [ ] | 10 | Tests ausführen | `test-results.md` |
-| [ ] | – | Iteration oder Abschluss entscheiden | – |
-| [ ] | 11 | Folgeaufgaben dokumentieren (bei Schleifenabbruch) | `continue.md` |
-| [ ] | 12 | Dokumentation erstellen | `docs/help/` |
-| [ ] | 12b | README aktualisieren | `README.md` |
-| [ ] | 12c | Release Notes aktualisieren | `docs/RELEASE_NOTES.md` |
-| [ ] | – | Abschließendes Code-Review des endgültigen Diffs | `review-code.md` |
-| [ ] | – | Feature-Verzeichnis löschen (projektseitig: Aufbewahrung wie Schritt 8) | – |
-| [ ] | – | Commit durchführen | – |
+| [x] | 6 | Implementierung | Codeänderungen |
+| [x] | 7 | Plan-Review | `review.md` |
+| [x] | 8 | Usability-Review (keine UI-Änderung) | `review-usability.md` |
+| [x] | 9 | Code-Review | `review-code.md` |
+| [x] | 9b | Lizenzprüfung der Abhängigkeiten | `license-check.md` |
+| [x] | 10 | Tests ausführen | `test-results.md` |
+| [x] | – | Iteration oder Abschluss entscheiden (Abschluss: Vollständig umgesetzt / Keine Befunde / Keine Fehler) | – |
+| [x] | 11 | Folgeaufgaben dokumentieren (entfällt — kein Schleifenabbruch) | `continue.md` |
+| [x] | 12 | Dokumentation erstellen | `docs/help/` |
+| [x] | 12b | README aktualisieren (entfällt — README beschreibt den MCP-Server generisch ohne Werkzeugaufzählung, Zeile 24; keine Aktualisierung nötig) | `README.md` |
+| [x] | 12c | Release Notes aktualisieren | `docs/RELEASE_NOTES.md` |
+| [x] | – | Abschließendes Code-Review des endgültigen Diffs | `review-code.md` |
+| [x] | – | Feature-Verzeichnis löschen (projektseitig: Aufbewahrung wie Schritt 8 — das Verzeichnis bleibt als Nachweis versioniert) | – |
+| [x] | – | Commit durchführen | – |

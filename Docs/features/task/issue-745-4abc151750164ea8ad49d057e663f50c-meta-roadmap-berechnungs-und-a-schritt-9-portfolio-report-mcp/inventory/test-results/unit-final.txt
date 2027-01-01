@@ -1,0 +1,14 @@
+Ausführen von Tests von D:\Repositories\softwareschmiede\wt-schritt-9\FinanceManager.Tests\bin\Debug\net11.0\FinanceManager.Tests.dll (net11.0|x64)
+D:\Repositories\softwareschmiede\wt-schritt-9\FinanceManager.Tests\bin\Debug\net11.0\FinanceManager.Tests.dll (net11.0|x64) erfolgreich [+4361/x0/?0] (4m 03s 357ms)
+
+  In Bearbeitung Dateiartefakte erstellt:
+    - D:\Repositories\softwareschmiede\wt-schritt-9\FinanceManager.Tests\TestResults\test-results-regular-tests.trx
+    - D:\Repositories\softwareschmiede\wt-schritt-9\FinanceManager.Tests\TestResults\coverage.cobertura.xml
+
+Testlaufzusammenfassung: Bestanden!
+  gesamt: 4361
+  fehlgeschlagen: 0
+  erfolgreich: 4361
+  übersprungen: 0
+  Dauer: 4m 04s 069ms
+UNIT_EXIT:0

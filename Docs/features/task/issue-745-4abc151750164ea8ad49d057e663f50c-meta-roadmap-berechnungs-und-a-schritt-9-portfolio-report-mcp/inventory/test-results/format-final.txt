@@ -1,0 +1,2 @@
+Beim Laden des Arbeitsbereichs sind Warnungen aufgetreten. Legen Sie die Ausführlichkeitsoption auf "Diagnose" fest, um Warnungen zu protokollieren.
+FORMAT_EXIT:0
