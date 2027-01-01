@@ -34,6 +34,21 @@
 
 **Umsetzung:** `IMcpScopeEvaluator`, `McpScopeMatrix`, `McpRecordScopeFilter`.
 
+## Vorbereiteter Depot-Report bleibt bis zur Aktivierung unaufrufbar
+
+**Beschreibung:** `fm_portfolio_analysis_report` ist als read-only Vertrag für den Depot-Analysebericht festgelegt und serialisierungstechnisch vorbereitet, aber bis zur ausdrücklichen Veröffentlichung kein Bestandteil des produktiven Werkzeugkatalogs.
+
+**Bedingungen:**
+- Der endgültige Vertrag verlangt ausschließlich `(Reports, Lesen)` und nutzt denselben `IPortfolioAnalysisReportCacheService`-Pfad wie die REST-API.
+- `forceRefresh` darf nur den internen Berichtscache über denselben gemeinsamen Pfad erneuern und keine Fachdaten verändern.
+
+**Verhalten:**
+- Vor der Aktivierung ist das Werkzeug weder in `tools/list` sichtbar noch über `tools/call` erreichbar; ein Aufruf endet als `Err_Mcp_UnknownTool`.
+- Der spätere Vollbericht ist eine Ganzes-oder-Fehler-Auskunft: Aktive datensatzscharfe Einschränkungen der relevanten Quellarten führen zu `Err_Mcp_ReportVisibilityRestricted`, nicht zu einem Teilbericht oder zu unvollständigen Summen.
+- Das unbefüllte `Risk`-Objekt wird nicht exponiert. Stammdaten- und Freitexte erscheinen unter `untrusted_data`; FX-Kursalter und fehlende Kurse bleiben über `fxStale`, `fxAsOf` und `missingFxRate` transparent.
+
+**Umsetzung:** nicht registrierter `FmPortfolioAnalysisReportToolHandler`, `McpPortfolioAnalysisReportProjection`, gemeinsamer detaillierter Pfad `GetPortfolioReportDetailedAsync`.
+
 ## Kontofreigaben deckeln MCP-Rechte
 
 **Beschreibung:** Für per `AccountShare` geteilte Konten bildet die Freigaberolle die absolute Obergrenze aller MCP-Rechte auf kontoabhängige Daten (Buchungen, Auszugsdaten, verknüpfte IBANs, zugeordnete Entwürfe).

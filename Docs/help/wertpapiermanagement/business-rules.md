@@ -123,7 +123,7 @@ berechnet wurde.
 **Verhalten:**
 - `CacheValidUntilUtc` des Eintrags liegt in der Zukunft,
   `NeedsRefresh == false` und `Parameter` entspricht der aktuellen
-  `CacheSchemaVersion` (aktuell `"10"`): der gecachte Bericht wird
+  `CacheSchemaVersion` (aktuell `"11"`): der gecachte Bericht wird
   unverändert zurückgegeben.
 - `CacheValidUntilUtc` ist überschritten (Monatswechsel), der Eintrag fehlt,
   `NeedsRefresh == true` oder `Parameter` stammt aus einer älteren

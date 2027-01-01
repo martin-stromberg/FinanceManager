@@ -13,6 +13,7 @@ namespace FinanceManager.Shared.Dtos.Portfolio;
 /// <param name="CacheValidUntilUtc">UTC timestamp until which the report is considered valid (end of the current month).</param>
 /// <param name="DataQuality">Eliminated reversal pairs and remaining data inconsistencies (Issue #740).</param>
 /// <param name="FxQuality">Machine-readable foreign-exchange valuation quality metadata (Issue #741). Optional for backwards-compatible deserialization of older payloads.</param>
+/// <param name="ValuationDate">UTC calendar date on which current positions and FX rates were valued. Optional for backwards-compatible deserialization of older payloads; newer calculations always populate it.</param>
 /// <returns>A portfolio analysis report record.</returns>
 public sealed record PortfolioAnalysisReportDto(
     PortfolioStructureDto Structure,
@@ -23,4 +24,5 @@ public sealed record PortfolioAnalysisReportDto(
     DateTime GeneratedUtc,
     DateTime CacheValidUntilUtc,
     PortfolioDataQualityDto DataQuality,
-    PortfolioFxQualityDto? FxQuality = null);
+    PortfolioFxQualityDto? FxQuality = null,
+    DateTime? ValuationDate = null);

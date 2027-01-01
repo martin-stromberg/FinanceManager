@@ -36,12 +36,19 @@ Beteiligte Komponenten:
 
 - Ist ein Eintrag vorhanden, `NeedsRefresh == false`,
   `CacheValidUntilUtc >= DateTime.UtcNow` und
-  `entry.Parameter == CacheSchemaVersion` (aktuell `"10"`, zuletzt angehoben
-  mit der positionsweisen EUR-Bewertung und FX-Qualität aus Issue #741), wird der gecachte, als JSON
+  `entry.Parameter == CacheSchemaVersion` (aktuell `"11"`, zuletzt angehoben
+  mit dem expliziten `ValuationDate` aus Issue #742), wird der gecachte, als JSON
   gespeicherte `PortfolioAnalysisReportDto` deserialisiert und zurückgegeben.
   Ein abweichender `Parameter`-Wert gilt als Cache-Miss — so werden Einträge
   verworfen, die unter einer älteren DTO-Form oder einem älteren
   Berechnungsstand serialisiert wurden.
+- Intern delegiert `GetPortfolioReportAsync` seit Issue #742 auf
+  `GetPortfolioReportDetailedAsync(ownerUserId, forceRefresh: false, ct)`. Die
+  detaillierte Variante liefert zusätzlich `CacheHit`/`RefreshForced` und kann
+  mit `forceRefresh: true` denselben Benutzer-Cacheeintrag umgehen, neu berechnen
+  und anschließend überschreiben. Diese Variante ist derzeit nur für den vorbereiteten,
+  noch nicht aktivierten MCP-Vertrag vorgesehen; der öffentliche REST-Endpunkt ruft
+  weiterhin ausschließlich den unerzwungenen Pfad auf.
 - Andernfalls berechnet `PortfolioAnalysisReportService.GetPortfolioAnalysisReportAsync`
   den Bericht neu:
   - `LoadPositionsAsync` lädt alle `Security`-Datensätze des Benutzers samt
@@ -71,10 +78,11 @@ Beteiligte Komponenten:
     Kapital (`TotalCostBasis - StandaloneFeeTotal`) je Position, gruppiert nach
     Kategorie/Region/Sektor (fehlende Werte werden als "Ohne Kategorie" bzw.
     "Unbekannt" gruppiert) und bildet zwei Listen: `TopPositions` (Top 10) und
-    `AllPositions` (vollständig, gedeckelt auf 200 Einträge mit „und N
-    weitere"-Hinweis). Zusätzlich wird pro Wertpapier der
-    `InvestedCapitalBreakdown` (FIFO-Lots, ebenfalls gedeckelt auf 200
-    Einträge) berechnet.
+    `AllPositions` (vollständig und unpaginiert im DTO). Zusätzlich wird pro
+    Wertpapier der `InvestedCapitalBreakdown` mit allen verbleibenden FIFO-Lots
+    berechnet. Die Begrenzung auf 200 dargestellte Einträge mit „und N weitere"
+    ist ausschließlich eine Render-Begrenzung der Blazor-Erklärungslisten in
+    `PortfolioStructureCard`; der API-/Cache-Vertrag enthält die vollständigen Listen.
   - `BuildPerformanceAsync` berechnet je Kalenderjahr und je Kalendermonat eine
     Modified-Dietz-Periodenrendite (`ComputePeriodMetricsAsync`) und verkettet
     die Jahreswerte über `IReturnCalculationService.CalculateTwr` zur
@@ -114,7 +122,7 @@ Beteiligte Komponenten:
   `ReportCacheEntry` gespeichert (`entry.Update` bzw. `new ReportCacheEntry(...)`).
 
 Beteiligte Komponenten:
-- `PortfolioAnalysisReportCacheService.GetPortfolioReportAsync`
+- `PortfolioAnalysisReportCacheService.GetPortfolioReportAsync`, `GetPortfolioReportDetailedAsync`
 - `PortfolioAnalysisReportService.GetPortfolioAnalysisReportAsync`, `LoadPositionsAsync`, `EvaluateCurrentPositionsAsync`, `BuildStructure`, `BuildPerformanceAsync`, `BuildCashflow`, `BuildDepotDevelopmentAsync`, `GetSeriesYearRange`, `GetYearReferenceDate`, `GetPortfolioValueOnDateAsync`, `BuildFxQuality`
 - `PortfolioFxRateResolver.ResolveAsync`, `GetUsages`
 - `IEffectiveSecurityTransactionService.LoadAsync`, `SecurityReversalResolver.Resolve`

@@ -103,7 +103,7 @@ public sealed class PortfolioAnalysisReportService : IPortfolioAnalysisReportSer
         var now = DateTime.UtcNow;
         var validUntil = EndOfMonthUtc(now);
 
-        return new PortfolioAnalysisReportDto(structure, performance, cashflow, risk, depotDevelopment, now, validUntil, dataQuality, fxQuality);
+        return new PortfolioAnalysisReportDto(structure, performance, cashflow, risk, depotDevelopment, now, validUntil, dataQuality, fxQuality, reportDate);
     }
 
     /// <summary>

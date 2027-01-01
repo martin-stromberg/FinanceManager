@@ -102,6 +102,7 @@ vollständig verfügbar.
 | T05 | `fm_budget_overview` | Budgetlage: Zwecke (`BudgetPurpose`), Regeln (`BudgetRule` inkl. `PurposePattern`), Überschreibungen (`BudgetOverride`), Auslastung/Planung je Kategorie; je Zweck zusätzlich `parentBudget` (vererbte Regeln der Budgetkategorie), damit „keine eigene Regel" nicht mit „kein Budget" verwechselt wird | (Budgets, Lesen), (Budgetregeln, Lesen), (Budgetkategorien, Lesen) | `IBudgetPurposeService.ListAsync`/`ListOverviewAsync`, `IBudgetRuleService.ListByPurpose*`/`ListByCategoryAsync`, `IBudgetOverrideService`, `IBudgetPlanningService`, `IBudgetReportService` |
 | T06 | `fm_savings_plan_analysis` | Sparplan-Bestand und Fortschrittsanalyse (Zielbetrag, Zieldatum, Intervall, aktiv/archiviert) inkl. Rückstand zum beobachteten Einzahlungsrhythmus (`scheduleDeficit`/`expectedToDate`/`receivedToDate`/`observedMonthlyRate`/`disbursements`) | (Sparpläne, Lesen), (Sparplankategorien, Lesen) | `ISavingsPlanService.ListAsync`/`GetAsync`/`AnalyzeAsync`/`CountAsync`, `ISavingsPlanCategoryService` |
 | T07 | `fm_securities_analysis` | Wertpapierbestand, Kurse (`SecurityPrice`), Performance-/Renditeanalyse (FIFO), Portfolio-Report | (Wertpapiere, Lesen), (Wertpapierkategorien, Lesen) | `ISecurityService.ListAsync`/`GetAsync`, `ISecurityPriceService.ListAsync`/`GetLatestPricesAsync`, `ISecurityReportService`, `IPortfolioAnalysisReportService`, `IReturnAnalysisService` |
+| T41 (Entwurf, nicht aktiviert) | `fm_portfolio_analysis_report` | Vollständiger Depot-Analysebericht als eigenständiger read-only Report-Vertrag inklusive FIFO-Lots, Performance, Cashflow, Depotentwicklung, FX-/Datenqualität und Cache-Provenienz; produktiv bis zur separaten Aktivierung weder gelistet noch aufrufbar | (Reports, Lesen) | `IPortfolioAnalysisReportCacheService.GetPortfolioReportDetailedAsync` |
 | T08 | `fm_statement_imports_review` | Importierte Kontoauszüge/Belege einsehen: Import-Header (`StatementImport`) und gebuchte Einträge (`StatementEntry`, Status Pending/Booked/IgnoredDuplicate) | (Kontoauszüge, Lesen) | `IStatementImportQueryService` – **neu zu konzipierender Lese-Contract** auf `StatementImport`/`StatementEntry` (schreibgeschützte Belege); existiert heute nicht, Umsetzungsbaustein (siehe Nebenbedingungen 3.1) |
 | T09 | `fm_attachments_read` | Anhänge auflisten und Inhalt lesen (polymorph: `EntityKind` + `EntityId`; `Content` als byte[]/Download) | (Anhänge, Lesen) | `IAttachmentService.ListAsync`/`CountAsync`/`DownloadAsync` |
 | T10 | `fm_configuration_read` | Auswertungskonfiguration einsehen: Report-Favoriten (inkl. Filter-CSVs), Startseiten-KPIs (`HomeKpi`), Portfolio-KPI-Konfiguration | (Reports, Lesen), (KPI-Konfigurationen, Lesen) | `IReportFavoriteService.ListAsync`/`GetAsync`, `IHomeKpiService.ListAsync` |
@@ -197,6 +198,64 @@ vollständig verfügbar.
   unbekannte oder in einer der wirksamen Scope-Zeilen ausgefilterte
   Konten liefern die leckfreie Null-Response gleicher Form (genullte
   Perioden) ohne Existenzsignal.
+- *Finaler Vertragsentscheid (T41, 2027-01-01, Issue #742 — vorbereitet, nicht veröffentlicht):*
+  `fm_portfolio_analysis_report` ist der verbindliche Name des eigenständigen,
+  read-only Depot-Analyseberichts. Die Vorbereitung aus Meta-Projekt #745 Schritt 8
+  implementiert Descriptor, Handler und JSON-Projektion, registriert sie aber
+  absichtlich nicht: Der produktive Katalog bleibt `katalog-v1` ohne dieses Tool,
+  `tools/list` zeigt es nicht und ein produktiver `tools/call` endet bis zur
+  Aktivierung in `Err_Mcp_UnknownTool`. Erst Schritt 9 darf Registrierung,
+  Katalogsichtbarkeit und End-to-end-Abnahme vornehmen.
+  *Argumente:* `sections` optional/nullable als Array von exakt
+  `structure|performance|cashflow|depotDevelopment|fxQuality|dataQuality`
+  (unique, minItems 1); weggelassen oder `null` bedeutet Vollbericht. Leere Arrays,
+  unbekannte/doppelte Werte, unbekannte Top-Level-Argumente und nicht boolesche
+  `forceRefresh`-Werte sind `Err_Mcp_InvalidArguments`. `forceRefresh` ist nullable
+  boolean mit Default `false`; `true` umgeht den lesbaren Cacheeintrag und rechnet
+  über denselben gemeinsamen Application-/Cachepfad neu, ohne Fachdaten zu ändern.
+  Die Kosten entsprechen einer vollständigen Depotbericht-Neuberechnung inklusive
+  der im gemeinsamen Pfad nötigen Kurs-/FX-Auflösung; derselbe Benutzer-Cacheeintrag
+  wird anschließend ersetzt. Der gelieferte Berechnungsstand ist über
+  `generatedUtc`, `valuationDate`, `cacheHit: false` und `refreshForced: true`
+  erkennbar.
+  *Response-Metadaten immer:* `contractVersion: 1`, `reportingCurrency: "EUR"`,
+  `valuationDate` (UTC-Kalendertag `yyyy-MM-dd`), `generatedUtc`,
+  `cacheValidUntilUtc`, `cacheHit`, `refreshForced` und `sections` in kanonischer
+  Reihenfolge. Das unbefüllte `Risk`-Objekt wird nicht ausgegeben. Alle Beträge der
+  Bereiche `structure`, `cashflow` und `depotDevelopment` sind EUR-Werte des
+  gemeinsamen Berechnungspfads und tragen verbindlich das `Eur`-Suffix im
+  Feldnamen (z. B. `totalMarketValueEur`, `marketValueEur`,
+  `netDepositsCurrentYearEur`, `netFlowEur`); native Positionswerte stehen nur
+  in `fxQuality` und sind dort ausdrücklich als nativ gekennzeichnet (natives
+  `value` neben `valueEur`).
+  Kalendertage werden als `yyyy-MM-dd` serialisiert, UTC-Zeitmetadaten als
+  ISO-Zeitstempel. Fehlende Werte des gemeinsamen Pfads bleiben explizit `null`,
+  leere Mengen bleiben `[]`.
+  *Vollständigkeit:* `structure.allPositions` und
+  `structure.investedCapitalBreakdown[].lots` sind vollständig und nicht paginiert.
+  `fxQuality.positions[]` trägt je aktueller Position mindestens `securityId`,
+  `securityName` unter `untrusted_data`, `priceCurrency`, `price`, `priceAsOf`,
+  nativer `value`, `valueEur`, `fxRate` (Fremdwährungseinheiten je 1 EUR),
+  `fxAsOf`, `fxStale`, `fxRateIsManual`, `fxSource`, `isExcluded` und
+  `missingFxRate`. `fxStale` ist keine Korrektur, sondern die ehrliche
+  Fallback-/Cache-Auskunft des gemeinsamen FX-Resolvers; fehlende FX-Kurse bleiben
+  über `fxAsOf: null`/`missingFxRate: true` sichtbar und erzeugen keinen 1:1-Wert.
+  Fehlt ein gespeicherter Wertpapierkurs, ist `priceAsOf: null` der verbindliche
+  Missing-Marker; `price` bleibt dann der technische Nullwert des gemeinsamen
+  Pfads und ist nicht als realer Kurs zu interpretieren.
+  *untrusted_data:* Wertpapiernamen, Kategorien-, Regions- und Sektorlabels sowie
+  sonstige stammdatenbasierte Anzeigenamen werden ausschließlich als
+  `{ untrusted_data: … }` ausgegeben. IDs, Zahlen, Booleans, Enum-Namen,
+  Datumsangaben und Systemmetadaten sind strukturierte Felder.
+  *Berechtigung/Vollsicht:* Pflicht ist ausschließlich `(Reports, Lesen)`; fehlt
+  es, greift die Dispatcher-Standardverweigerung `Err_Mcp_ScopeDenied`. Zusätzlich
+  gilt fail-closed: Mindestens eine Reports-Lesen-Zeile muss ungefiltert sein. Für
+  `Securities`, `SecurityCategories`, `Postings` und `Accounts` bedeuten keine
+  Lesescope-Zeilen keine Zusatzanforderung (Reports-only ist zulässig), mindestens
+  eine ungefilterte Zeile volle Sicht, ausschließlich gefilterte Zeilen dagegen
+  `Err_Mcp_ReportVisibilityRestricted`. Es gibt keinen Teilbericht und keine
+  unvollständigen Summen. Die Matrix nutzt dieselbe OR-Semantik über Scope-Zeilen
+  wie das Berechtigungsmodell.
 - *Offene Referenz (T08):* `fm_statement_imports_review` setzt einen
   dedizierten Lese-Contract `IStatementImportQueryService` voraus, der
   `StatementImport`/`StatementEntry` revisionssicher lesbar exponiert

@@ -20,9 +20,11 @@ public sealed class PortfolioAnalysisReportCacheService : IPortfolioAnalysisRepo
     /// Bump this whenever the DTO gains/loses non-nullable members, or whenever the underlying
     /// calculation changes (e.g. the canonical reversal/openQuantity semantics in Issue #734), so cache entries serialized
     /// under an older shape or computed with an older rule are treated as a miss instead of being
-    /// deserialized into a partially-null or stale DTO.
+    /// deserialized into a partially-null or stale DTO. Version 11 also invalidates otherwise valid entries written
+    /// before <see cref="PortfolioAnalysisReportDto.ValuationDate"/> existed, because the MCP projection requires that
+    /// valuation metadata even when deserializing the optional DTO member would technically succeed.
     /// </summary>
-    private const string CacheSchemaVersion = "10";
+    private const string CacheSchemaVersion = "11";
 
     private readonly AppDbContext _db;
     private readonly IPortfolioAnalysisReportService _service;
@@ -41,17 +43,27 @@ public sealed class PortfolioAnalysisReportCacheService : IPortfolioAnalysisRepo
     /// <inheritdoc />
     public async Task<PortfolioAnalysisReportDto> GetPortfolioReportAsync(Guid ownerUserId, CancellationToken ct)
     {
+        var result = await GetPortfolioReportDetailedAsync(ownerUserId, forceRefresh: false, ct);
+        return result.Report;
+    }
+
+    /// <inheritdoc />
+    public async Task<PortfolioAnalysisReportCacheResult> GetPortfolioReportDetailedAsync(Guid ownerUserId, bool forceRefresh, CancellationToken ct)
+    {
         var key = BuildCacheKey(ownerUserId);
         var now = DateTime.UtcNow;
 
         var entry = await _db.ReportCacheEntries
             .FirstOrDefaultAsync(e => e.OwnerUserId == ownerUserId && e.CacheKey == key, ct);
 
-        if (entry != null && !entry.NeedsRefresh && entry.CacheValidUntilUtc.HasValue && entry.CacheValidUntilUtc.Value >= now
+        if (!forceRefresh && entry != null && !entry.NeedsRefresh && entry.CacheValidUntilUtc.HasValue && entry.CacheValidUntilUtc.Value >= now
             && entry.Parameter == CacheSchemaVersion)
         {
             var cached = JsonSerializer.Deserialize<PortfolioAnalysisReportDto>(entry.CacheValue);
-            if (cached != null) { return cached; }
+            if (cached != null)
+            {
+                return new PortfolioAnalysisReportCacheResult(cached, CacheHit: true, RefreshForced: false);
+            }
         }
 
         var report = await _service.GetPortfolioAnalysisReportAsync(ownerUserId, ct);
@@ -69,7 +81,7 @@ public sealed class PortfolioAnalysisReportCacheService : IPortfolioAnalysisRepo
         }
 
         await _db.SaveChangesAsync(ct);
-        return report;
+        return new PortfolioAnalysisReportCacheResult(report, CacheHit: false, RefreshForced: forceRefresh);
     }
 
     /// <inheritdoc />

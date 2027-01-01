@@ -1,0 +1,7 @@
+PASS: Keine root-absoluten internen UI-Ziele in geaenderten/neuen Produktdateien - 0 Treffer
+PASS: Keine eingebetteten Secrets in geaenderten/neuen Produktdateien - 0 Treffer
+PASS: Keine produktive MCP-Registrierung des vorbereiteten Tools - kein Descriptor-/Handler-Treffer in McpServiceExtensions
+PASS: Neue Artefakte liegen an den AGENTS.md-Zielorten - alle erwarteten Pfade vorhanden
+PASS: Unit-TRX maschinell ausgewertet - total=4361, passed=4361, failed=0, notExecuted=0
+PASS: Integration-TRX maschinell ausgewertet - total=309, passed=309, failed=0, notExecuted=0
+PASS: Publication-Integrationstest im TRX als Passed verzeichnet - TestId im final-integration.trx vorhanden

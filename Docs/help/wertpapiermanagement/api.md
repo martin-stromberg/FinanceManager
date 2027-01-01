@@ -72,7 +72,7 @@ monatlichen Cache; bei Cache-Miss wird der Bericht neu berechnet.
 
 | Typ | Beschreibung |
 |-----|--------------|
-| `PortfolioAnalysisReportDto` | Enthält `Structure`, `Performance`, `Cashflow`, `Risk`, `DepotDevelopment`, `GeneratedUtc`, `CacheValidUntilUtc`, `DataQuality`, `FxQuality`. Marktwerte in `Structure`, `Performance` und `DepotDevelopment` sind positionsweise nach EUR umgerechnet; Buchungsbeträge sind unveränderte EUR-Abrechnungsbeträge. |
+| `PortfolioAnalysisReportDto` | Enthält `Structure`, `Performance`, `Cashflow`, `Risk`, `DepotDevelopment`, `GeneratedUtc`, `CacheValidUntilUtc`, `DataQuality`, `FxQuality` und seit Issue #742 zusätzlich das additive, nullable `ValuationDate`. `ValuationDate` ist der UTC-Kalendertag, auf den sich aktuelle Positionen und FX-Kurse beziehen; bei Neuberechnungen ist er immer befüllt und kann — etwa bei einer über Mitternacht laufenden Berechnung — vor dem Datum von `GeneratedUtc` liegen. Marktwerte in `Structure`, `Performance` und `DepotDevelopment` sind positionsweise nach EUR umgerechnet; Buchungsbeträge sind unveränderte EUR-Abrechnungsbeträge. |
 
 **DTO-Struktur `PortfolioFxQualityDto` (in `PortfolioAnalysisReportDto.FxQuality`, Issue #741):**
 
