@@ -28,3 +28,4 @@ Hinweis: Diese Umgebung kann technisch keine Unteragenten starten (der Orchestri
 | [x] | – | Abschließendes Code-Review | `review-code.md` |
 | [x] | – | Feature-Verzeichnis löschen | entfällt — Meta-Projekt-Praxis committet die Nachweise im Feature-Verzeichnis |
 | [x] | – | Commit durchführen | `Prepare portfolio analysis report MCP contract (Issue #742)`; finaler Commit-Hash im Abschlussbericht |
+| [x] | – | Korrekturrunde 1: Abweichung A1 — Vertragsdokumentation an implementierte `Eur`-Suffix-Feldnamen angeglichen (keine Code-Änderung) | `Docs/help/mcp-server/api.md`, `Docs/planung/mcp-integration/scope-und-toolkatalog.md`, Korrekturvermerke in `review.md`/`review-code.md`, Nachweis in `test-results.md` |

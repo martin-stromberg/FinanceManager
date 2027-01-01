@@ -91,3 +91,19 @@ Hinweis: Die lokalen Node-Guards liefen auf Node 24 erfolgreich. CI verwendet No
 ## Artefaktnachweis
 
 Die kuratierten Testartefakte liegen unter `inventory/test-results/`. `.log`-Dateien sind repositoryweit durch `.gitignore` ausgenommen; im Commit werden die maschinellen Nachweise (`.trx`, `.exit`, `.json`) sowie die lesbaren `.txt`-Kurzartefakte aufgenommen. Die vollständigen lokalen Logs bleiben im Feature-Arbeitsstand zur Prüfung vorhanden, werden aber nicht versioniert.
+
+## Korrekturrunde 1 — Abweichung A1 (Dokumentationskorrektur, keine Code-Änderung)
+
+Auslöser: Die unabhängige Abnahme bestätigte, dass `Docs/help/mcp-server/api.md` die Bereichsfeldnamen von `structure`/`cashflow`/`depotDevelopment` des vorbereiteten `fm_portfolio_analysis_report`-Vertrags ohne `Eur`-Suffix dokumentierte und explizit behauptete, die Feldnamen erhielten „kein zusätzliches `Eur`-Suffix" — die implementierte und getestete Projektion vergibt dagegen durchgehend `Eur`-Suffixe. Projektleiter-Entscheid: Die implementierte Konvention ist verbindlich; die Dokumentation wird an die Implementierung angeglichen.
+
+Geänderte Dokumentationsartefakte (keine Code-Änderung):
+
+| Datei | Korrektur |
+|---|---|
+| `Docs/help/mcp-server/api.md` | Bereichsfelder auf die implementierten Namen korrigiert (`totalMarketValueEur`, `investedCapitalEur`, `unrealizedGainLossEur`, `valueEur`, `marketValueEur`, `costPerUnitEur`, `totalCostEur`, `netDepositsCurrentYearEur`, `netDividendsCurrentYearEur`, `realizedGainsCurrentYearEur`, `liquidityCashBalanceEur`, `liquidityTotalMarketValueEur`, `yearStartValueEur`, `yearEndValueEur`, `netDividendsEur`, `cumulativeInvestedCapitalEur`, `netFlowEur`); die falsche „kein Eur-Suffix"-Behauptung durch die verbindliche Namensregel ersetzt (EUR-Betragsfelder tragen das `Eur`-Suffix; native Werte nur in `fxQuality`, ausdrücklich als nativ gekennzeichnet). |
+| `Docs/planung/mcp-integration/scope-und-toolkatalog.md` | Verbindliche `Eur`-Suffix-Regel am Vertragsabschnitt ergänzt (der Katalog nannte die Bereichsfeldnamen nicht einzeln, war aber ohne die Regel unvollständig). |
+| `review.md`, `review-code.md` (dieses Verzeichnis) | Korrekturvermerke an den damals falschen Feststellungen (F2) angebracht; der historische Wortlaut bleibt als Prozessbeleg erhalten. |
+
+Geprüft und nicht betroffen: `Docs/help/mcp-server/business-rules.md` (dortige `totalMarketValue`/`marketValue`-Nennungen gehören zu `fm_securities_analysis`, nicht zum Report-Vertrag), `requirement.md`/`plan.md` (enthalten nur korrekte `fxQuality`-Feldnamen).
+
+Konsistenzprobe (maschinell, Stichproben): Alle 17 implementierten EUR-Betragsfeldnamen sowie die nicht monetären Feldnamen (`liquidityRatio`, `percentage`, `purchaseDate`, `quantity`, `timeWeightedReturn`, `ytdReturn`) wurden aus `McpPortfolioAnalysisReportProjection.cs` extrahiert und in der korrigierten `api.md` exakt wiedergefunden; im Vertragsabschnitt verbleibt kein unsuffizierter Betragsfeldname und keine „kein Eur-Suffix"-Behauptung. Da keine Code-Änderung erfolgte, bleiben die obigen Suite-Ergebnisse (Unit 4361/4361, Integration 309/309) unverändert gültig; die dokumentierten Feldnamen entsprechen exakt denen, die die grünen Handler-/Projektionstests (`FmPortfolioAnalysisReportToolTests`) assertieren.

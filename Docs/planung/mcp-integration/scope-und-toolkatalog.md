@@ -223,7 +223,11 @@ vollständig verfügbar.
   `cacheValidUntilUtc`, `cacheHit`, `refreshForced` und `sections` in kanonischer
   Reihenfolge. Das unbefüllte `Risk`-Objekt wird nicht ausgegeben. Alle Beträge der
   Bereiche `structure`, `cashflow` und `depotDevelopment` sind EUR-Werte des
-  gemeinsamen Berechnungspfads; native Positionswerte stehen nur in `fxQuality`.
+  gemeinsamen Berechnungspfads und tragen verbindlich das `Eur`-Suffix im
+  Feldnamen (z. B. `totalMarketValueEur`, `marketValueEur`,
+  `netDepositsCurrentYearEur`, `netFlowEur`); native Positionswerte stehen nur
+  in `fxQuality` und sind dort ausdrücklich als nativ gekennzeichnet (natives
+  `value` neben `valueEur`).
   Kalendertage werden als `yyyy-MM-dd` serialisiert, UTC-Zeitmetadaten als
   ISO-Zeitstempel. Fehlende Werte des gemeinsamen Pfads bleiben explizit `null`,
   leere Mengen bleiben `[]`.

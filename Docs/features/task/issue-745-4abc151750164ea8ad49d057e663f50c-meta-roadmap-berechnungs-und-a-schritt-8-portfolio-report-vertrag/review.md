@@ -11,6 +11,8 @@ Eine bewusste, im Abschluss zu nennende Präzisierung gibt es beim Cacheschema: 
 
 Während der Endprüfung wurde außerdem eine Dokumentationsabweichung an den MCP-Feldnamen gefunden und korrigiert: Die Bereichsfelder behalten die Namen des gemeinsamen Berichtspfads (`totalMarketValue`, `netDepositsCurrentYear`, `yearStartValue` usw.); die EUR-Zugehörigkeit wird berichtsweit über `reportingCurrency: "EUR"` dokumentiert statt erfundene `Eur`-Suffixe zu verwenden.
 
+> **Korrekturvermerk (Korrekturrunde 1, Abweichung A1):** Diese damalige Feststellung war falsch. Die unabhängige Abnahme hat bestätigt, dass die implementierte und getestete Projektion (`McpPortfolioAnalysisReportProjection`) durchgehend `Eur`-Suffixe vergibt (`totalMarketValueEur`, `netDepositsCurrentYearEur`, `yearStartValueEur` usw.). Die Projektleitung hat die implementierte Konvention als verbindlich festgelegt; die Vertragsdokumentation wurde in der Korrekturrunde an die Implementierung angeglichen. Verbindliche Regel: Alle EUR-Betragsfelder tragen das `Eur`-Suffix; native Werte stehen nur in `fxQuality` und sind dort ausdrücklich als nativ gekennzeichnet.
+
 ## Checkliste des Plans
 
 | Planpunkt | Nachweis | Status |
