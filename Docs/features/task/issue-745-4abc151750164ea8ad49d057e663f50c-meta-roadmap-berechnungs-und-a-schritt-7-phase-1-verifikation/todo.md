@@ -19,6 +19,6 @@ Hinweis: Dies ist ein Verifikations- und Phasenabschluss-Schritt ohne Implementi
 | [x] | 11 | Blocker-Harmonisierung #740/#734/#741 dokumentieren | `blocker-harmonisierung.md` |
 | [x] | 12 | Checkboxen in #745 aktualisiert: #735/#734 erledigt, #741 integriert mit Klärungsvorbehalt (C4/C6), #762-Verweis | `github-koordination.md` |
 | [x] | 13 | Folgeissue FX-/Kurseffekt-Trennung angelegt: #762 | `github-koordination.md` |
-| [x] | 14 | Review der Protokolle (in-process) — Endfassung mit 6 Feststellungen | `review.md` |
+| [x] | 14 | Review der Protokolle (in-process) — Endfassung mit 7 Feststellungen | `review.md` |
 | [x] | 15 | Projektartefakte nachgeführt: pending-verification.md (Status+Nachweise inkl. produktivem rc.15-Nachweis), integration.md (Merge-/Update-Doku, neuer Draft-PR ab Schritt 8), step-progress.md (Endstand) | Projekt-Docs |
 | [x] | 16 | Abschlussbericht an Projektleiter | Gesprächsabschluss |
