@@ -77,3 +77,7 @@ Damit ist der Phase-1-Integrationsstand der Schritte 2, 3, 5, 6 und 4 nicht nur 
 ## 2027-01-01 – Merge Schritt 7
 
 Schritt 7 nach unabhängiger Abnahme „erfüllt – externe Verifikation ausstehend" mit `--no-ff` gemergt. Der Abnahmebericht liegt als acceptance-schritt-7.md vor; die Abweichungsliste der Abnahme wurde vor dem Merge teilweise aufgenommen (Superseded-Markierung des Referenzwerts 21.421,80 in requirement.md, project-plan.md und Issue #745 inkl. erklärendem Kommentar). Verifikation „ausstehend": ausstehende Anwenderentscheidungen Orion-Datenbestand, C7 FX-Lazy-Fill, Gebührenkennzahl, Xtrackers-Interpretation sowie Watchdog-Dauerbetrieb/EF-Migrationssperren-Beobachtung/produktive Protokoll-Direktsichtung — alle in pending-verification.md weitergeführt. Der Merge-Commit trägt gemäß Closing-Keyword-Abhilfe `Closes #735` und `Closes #740` (wirksam bei Main-Promotion). Branch gelöscht. Diff ist dokumentationsrein (kein Produktcode), Integrationsbuild dennoch ausgeführt.
+
+## Prozesslehre 2027-01-01: Statusartefakte bei jedem Übergang mitführen
+
+`status.html`, `steps.md` und `step-progress.md` dürfen nicht auseinanderlaufen: Bei jedem Schrittübergang (Start, Abnahme, Korrekturrunde, Merge, Scope-Änderung) sind alle drei Artefakte im selben Vorgang zu aktualisieren. Der Anwender nutzt status.html als primäre Schau — ein veralteter Stand untergräbt die Steuerungsfähigkeit. Ergänzend gilt: Branch-Namen für neue Schritte sind aus steps.md zu übernehmen oder Abweichungen dort sofort nachzuziehen.
