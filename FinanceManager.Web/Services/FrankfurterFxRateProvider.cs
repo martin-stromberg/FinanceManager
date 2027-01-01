@@ -10,12 +10,19 @@ namespace FinanceManager.Web.Services;
 /// <summary>
 /// <see cref="IFxRateProvider"/> implementation backed by the Frankfurter API
 /// (<c>https://api.frankfurter.dev</c>) — free, key-less ECB reference rates quoted as
-/// "foreign currency per 1 EUR". Endpoints: <c>GET /latest?from=EUR&amp;to={cc}</c> and
-/// <c>GET /{yyyy-MM-dd}?from=EUR&amp;to={cc}</c>. Transient failures get one retry; every
+/// "foreign currency per 1 EUR". Endpoints: <c>GET /v1/latest?from=EUR&amp;to={cc}</c> and
+/// <c>GET /v1/{yyyy-MM-dd}?from=EUR&amp;to={cc}</c>. Transient failures get one retry; every
 /// other failure (missing config, HTTP error, malformed payload) results in <c>null</c>.
 /// Rates are tagged with <see cref="SourceName"/> so stored rows honestly name the
 /// serving API (the underlying data are ECB reference rates).
 /// </summary>
+/// <remarks>
+/// The <c>/v1</c> version segment is part of the Frankfurter API contract and is owned by
+/// this provider: <see cref="FxOptions.BaseUrl"/> is the API server root (e.g.
+/// <c>https://api.frankfurter.dev</c>). A trailing <c>/v1</c> in the configured base URL —
+/// a widespread workaround configuration from the drift outage — is stripped during
+/// normalization so the effective request path always carries exactly one version segment.
+/// </remarks>
 public sealed class FrankfurterFxRateProvider : IFxRateProvider
 {
     /// <summary>Value stored/emitted as <see cref="FxRate.Source"/> for rates of this provider.</summary>
@@ -23,6 +30,13 @@ public sealed class FrankfurterFxRateProvider : IFxRateProvider
 
     /// <summary>Name of the configured <see cref="IHttpClientFactory"/> client.</summary>
     public const string HttpClientName = "Frankfurter";
+
+    /// <summary>
+    /// API version path segment owned by this provider. The Frankfurter API serves every
+    /// endpoint below this prefix; it is part of the API contract, not of deployment
+    /// configuration.
+    /// </summary>
+    private const string ApiVersionSegment = "/v1";
 
     private readonly IHttpClientFactory _httpFactory;
     private readonly ILogger<FrankfurterFxRateProvider> _logger;
@@ -49,13 +63,32 @@ public sealed class FrankfurterFxRateProvider : IFxRateProvider
     public Task<FxRate?> GetRateAsync(string currencyCode, DateTime date, CancellationToken ct)
         => FetchAsync(currencyCode, date.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ct);
 
+    /// <summary>
+    /// Normalizes the configured base URL to the API server root: whitespace and trailing
+    /// slashes are removed first; a trailing <c>/v1</c> (any casing, repeatedly) is then
+    /// stripped so configurations carried over from the drift-outage workaround never
+    /// produce a duplicated version segment. The provider appends exactly one
+    /// <see cref="ApiVersionSegment"/> itself.
+    /// </summary>
+    /// <param name="configuredBaseUrl">The configured <c>Fx:BaseUrl</c> value (may be <see langword="null"/> or empty).</param>
+    /// <returns>The server root without trailing slash and without any version segment; never <see langword="null"/>.</returns>
+    private static string NormalizeServerRoot(string? configuredBaseUrl)
+    {
+        var root = (configuredBaseUrl ?? string.Empty).Trim().TrimEnd('/');
+        while (root.EndsWith(ApiVersionSegment, StringComparison.OrdinalIgnoreCase))
+        {
+            root = root[..^ApiVersionSegment.Length].TrimEnd('/');
+        }
+        return root;
+    }
+
     private async Task<FxRate?> FetchAsync(string currencyCode, string path, CancellationToken ct)
     {
         if (!_options.Enabled || string.IsNullOrWhiteSpace(currencyCode)) { return null; }
         var currency = currencyCode.Trim().ToUpperInvariant();
-        var baseUrl = (_options.BaseUrl ?? string.Empty).TrimEnd('/');
+        var baseUrl = NormalizeServerRoot(_options.BaseUrl);
         if (baseUrl.Length == 0) { return null; }
-        var url = $"{baseUrl}/{path}?from=EUR&to={Uri.EscapeDataString(currency)}";
+        var url = $"{baseUrl}{ApiVersionSegment}/{path}?from=EUR&to={Uri.EscapeDataString(currency)}";
 
         // One retry on transient failures (timeout / network / 5xx), mirroring the
         // AlphaVantage provider's resilience pattern in compact form.

@@ -229,6 +229,24 @@ Alle Tests der Solution starten:
 dotnet test FinanceManager.sln
 ```
 
+### Opt-in-Livetests gegen externe APIs
+
+Die Suite ist absichtlich vollständig netzwerkunabhängig. Zusätzlich existieren opt-in
+Smoke-Tests, die den realen Vertrag externer APIs prüfen (derzeit die Frankfurter-API für
+Wechselkurse, `FinanceManager.Tests.Integration/ExternalApis/FrankfurterApiSmokeTests`).
+Sie überspringen sich selbst, solange die Umgebungsvariable `FM_LIVE_EXTERNAL_API_TESTS`
+nicht auf `1` gesetzt ist, und laufen in CI daher nie. Manueller Lauf (PowerShell):
+
+```powershell
+$env:FM_LIVE_EXTERNAL_API_TESTS = '1'
+dotnet test FinanceManager.Tests.Integration -- --filter-class FinanceManager.Tests.Integration.ExternalApis.FrankfurterApiSmokeTests
+```
+
+Hintergrund: Gemockte Unit-Tests assertieren die URL-Konstruktion nur gegen eigene
+Annahmen und können externe API-Drift nicht erkennen — die Livetests sind die manuell
+auslösbare Sonde für genau diesen Fehlerfall (z. B. die Umstellung der Frankfurter-API
+auf das Pfadpräfix `/v1`).
+
 Die aktuellen Testdateien enthalten unter anderem Abdeckung für:
 
 - Login, Registrierung, Logout

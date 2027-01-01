@@ -331,7 +331,7 @@
 
 **Bedingungen:**
 - Bewertungsbasis bleibt `openQuantity` × letzter **gespeicherter** Schlusskurs; der Wechselkurs gilt zum Kursdatum (`latestPrice.date`), nicht zum Abrufzeitpunkt — der Wert ist ein Stichtagswert, kein Live-Marktwert.
-- Der Kurs wird aus dem globalen `CurrencyExchangeRates`-Referenzpool (kein `OwnerUserId` — dokumentierte Ausnahme, Kurse sind für alle Benutzer identisch) bedient: neuster gespeicherter Kurs ≤ Kursdatum gewinnt; fehlt ein passender, fragt `FxRateService` den Frankfurter-Provider (EZB-Referenzkurse, „Fremdwährung je 1 EUR", konfigurierbar über `Fx:*`, `Enabled: false` = kein Provider-Verkehr) einmalig an und persistiert die Antwort; bei Provider-Ausfall greift der früheste gespeicherte Kurs der Währung als Fallback, sonst `null` — der Dienst wirft nie.
+- Der Kurs wird aus dem globalen `CurrencyExchangeRates`-Referenzpool (kein `OwnerUserId` — dokumentierte Ausnahme, Kurse sind für alle Benutzer identisch) bedient: neuster gespeicherter Kurs ≤ Kursdatum gewinnt; fehlt ein passender, fragt `FxRateService` den Frankfurter-Provider (EZB-Referenzkurse, „Fremdwährung je 1 EUR", konfigurierbar über `Fx:*`, `Enabled: false` = kein Provider-Verkehr; `Fx:BaseUrl` benennt die Server-Wurzel (Default `https://api.frankfurter.dev`) — das API-Versionsegment `/v1` ergänzt der Provider selbst, ein versehentlich konfiguriertes abschließendes `/v1` wird normalisiert) einmalig an und persistiert die Antwort; bei Provider-Ausfall greift der früheste gespeicherte Kurs der Währung als Fallback, sonst `null` — der Dienst wirft nie.
 - Kurskonvention „Fremdwährung je 1 EUR": `valueEur = openQuantity × close / ratePerEur` (Division); EUR-Positionen rechnen 1:1 ohne `fxRate`-Objekt (`fxRate: null` — keine Umrechnung).
 
 **Verhalten:**

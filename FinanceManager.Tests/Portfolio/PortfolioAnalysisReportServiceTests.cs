@@ -691,9 +691,14 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
     {
         var user = CreateUser();
         var security = CreateSecurity(user.Id, "Closed US Stock", currencyCode: "USD");
-        AddBuyPosting(security.Id, DateTime.Today.AddDays(-10), 1000m, 10m);
-        AddSellPosting(security.Id, DateTime.Today.AddDays(-5), 1100m, 10m);
-        AddPrice(security.Id, DateTime.Today.AddDays(-10), 100m);
+        // Relative dates keep the scenario in the past, but near a year boundary they fall into
+        // the previous year; the current-year cashflow expectation is therefore derived from the
+        // actual booking years instead of assuming both postings always land in the report year.
+        var buyDate = DateTime.Today.AddDays(-10);
+        var sellDate = DateTime.Today.AddDays(-5);
+        AddBuyPosting(security.Id, buyDate, 1000m, 10m);
+        AddSellPosting(security.Id, sellDate, 1100m, 10m);
+        AddPrice(security.Id, buyDate, 100m);
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var sut = CreateSut(new FinanceManager.Tests.TestHelpers.TestFxRateService((currency, date) =>
             currency == "USD" && date < DateTime.Today
@@ -702,7 +707,10 @@ public sealed class PortfolioAnalysisReportServiceTests : IDisposable
 
         var report = await sut.GetPortfolioAnalysisReportAsync(user.Id, CancellationToken.None);
 
-        Assert.Equal(-100m, report.Cashflow.NetDepositsCurrentYear);
+        var expectedNetDeposits = 0m;
+        if (buyDate.Year == report.GeneratedUtc.Year) { expectedNetDeposits += 1000m; }
+        if (sellDate.Year == report.GeneratedUtc.Year) { expectedNetDeposits -= 1100m; }
+        Assert.Equal(expectedNetDeposits, report.Cashflow.NetDepositsCurrentYear);
         Assert.Equal(0, report.FxQuality!.ExcludedPositionCount);
         Assert.True(report.FxQuality.IsComplete);
         Assert.DoesNotContain(report.FxQuality.Positions, p => p.SecurityId == security.Id);

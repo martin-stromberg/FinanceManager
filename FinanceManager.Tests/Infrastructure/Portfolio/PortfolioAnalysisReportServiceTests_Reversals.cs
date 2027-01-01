@@ -42,6 +42,14 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
     /// <summary>Releases the in-memory <see cref="AppDbContext"/> used by each test.</summary>
     public void Dispose() => _db.Dispose();
 
+    // Recent booking dates are deliberately placed strictly before the report date. Amount-based
+    // current-year assertions must therefore follow the calendar year that the relative date actually
+    // falls in: around a year boundary the strictly past date can belong to the previous year. On the
+    // first day of a year no strictly past booking can already belong to that year, so the year-aware
+    // expectation is the strongest calendar-invariant assertion possible for these cashflow tiles.
+    private static decimal AmountIfBookedInReportYear(DateTime bookingDate, DateTime generatedUtc, decimal amount)
+        => bookingDate.Year == generatedUtc.Year ? amount : 0m;
+
     private Security CreateSecurityFor(Guid ownerUserId, string name)
     {
         var security = new Security(ownerUserId, name, name.ToUpperInvariant(), null, null, "EUR", null);
@@ -55,8 +63,9 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
     /// quantity, price and fee directly. Structure, performance (including the annual/monthly return
     /// series), cashflow (including net dividends) and depot development (including net flow and net
     /// dividends per year) must be numerically identical between the two users, confirming the
-    /// equivalence "as if the faulty booking never existed". Bookings use the current year and a market
-    /// price so market value, year-end values and current-year cashflow are not trivially zero.
+    /// equivalence "as if the faulty booking never existed". Bookings use a strictly past date and a
+    /// market price so market value, annual/monthly series and depot development are not trivially empty;
+    /// year-dependent cashflow is compared like-for-like regardless of the calendar year the date falls in.
     /// </summary>
     [Fact]
     public async Task GetPortfolioAnalysisReportAsync_ShouldEqualReportWithoutFaultyBuy_WhenBuyWasReversedAndRebooked()
@@ -69,9 +78,8 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         var securityA = CreateSecurityFor(userA.Id, "Apple");
         var securityB = CreateSecurityFor(userB.Id, "Apple");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var bookingDate = new DateTime(currentYear, 1, 10);
-        var priceDate = new DateTime(currentYear, 2, 10);
+        var bookingDate = DateTime.UtcNow.Date.AddDays(-1);
+        var priceDate = bookingDate;
 
         var (faultyBuy, reversal, faultyFee, faultyFeeReversal) = SecurityReversalTestData.CreateLinkedPairWithFee(
             securityA.Id, bookingDate, SecurityPostingSubType.Buy, -500m, 50m,
@@ -174,10 +182,10 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Consume-Active-Lots");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var faultyDate = new DateTime(currentYear, 1, 5);
-        var activeBuyDate = new DateTime(currentYear, 2, 5);
-        var sellDate = new DateTime(currentYear, 3, 5);
+        var today = DateTime.UtcNow.Date;
+        var faultyDate = today.AddDays(-3);
+        var activeBuyDate = today.AddDays(-2);
+        var sellDate = today.AddDays(-1);
 
         var (faultyBuy, reversal) = SecurityReversalTestData.CreateLinkedPair(
             security.Id, faultyDate, SecurityPostingSubType.Buy, -500m, 50m, user.Id);
@@ -196,7 +204,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, TestContext.Current.CancellationToken);
 
         Assert.Equal(100m, report.Structure.InvestedCapital);
-        Assert.Equal(50m, report.Cashflow.RealizedGainsCurrentYear, 8);
+        Assert.Equal(AmountIfBookedInReportYear(sellDate, report.GeneratedUtc, 50m), report.Cashflow.RealizedGainsCurrentYear, 8);
         Assert.Equal(1, report.DataQuality.EliminatedPairs.Single(p => p.Type == SecurityPostingSubType.Buy).PairCount);
         Assert.Empty(report.DataQuality.Inconsistencies);
 
@@ -218,12 +226,11 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Buy-Sell-Reversed");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var buyDate = new DateTime(currentYear, 1, 10);
-        var sellDate = new DateTime(currentYear, 2, 10);
-        // Priced on the buy date itself (not an arbitrary later date): the report values the current
-        // year's row as of today, so a price dated after the buy but before "today" would make the
-        // year-end value calendar-dependent, reading 0 for part of the year.
+        var today = DateTime.UtcNow.Date;
+        var buyDate = today.AddDays(-2);
+        var sellDate = today.AddDays(-1);
+        // Priced on the buy date itself: the report values the current year's row as of today, and the
+        // strictly past price is therefore visible at that reference date on every calendar day.
         var priceDate = buyDate;
 
         var buy = SecurityReversalTestData.CreatePosting(security.Id, buyDate, SecurityPostingSubType.Buy, -400m, 40m);
@@ -242,8 +249,8 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         Assert.Equal(400m, report.Structure.TotalMarketValue);
         Assert.Equal(0m, report.Structure.UnrealizedGainLoss);
         Assert.Equal(0m, report.Cashflow.RealizedGainsCurrentYear);
-        Assert.Single(report.DepotDevelopment.Years);
-        Assert.Equal(400m, report.DepotDevelopment.Years[0].YearEndValue);
+        var currentYearRow = report.DepotDevelopment.Years.Single(y => y.Year == report.GeneratedUtc.Year);
+        Assert.Equal(400m, currentYearRow.YearEndValue);
         Assert.Equal(1, report.DataQuality.EliminatedPairs.Single(p => p.Type == SecurityPostingSubType.Sell).PairCount);
         Assert.Empty(report.DataQuality.Inconsistencies);
     }
@@ -260,9 +267,9 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Dividend-Group-Reversed");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var reversedDate = new DateTime(currentYear, 2, 1);
-        var activeDate = new DateTime(currentYear, 5, 1);
+        var today = DateTime.UtcNow.Date;
+        var reversedDate = today.AddDays(-2);
+        var activeDate = today.AddDays(-1);
 
         var (divOriginal, divReversal, taxOriginal, taxReversal) = SecurityReversalTestData.CreateLinkedPairWithFee(
             security.Id, reversedDate, SecurityPostingSubType.Dividend, 100m, null,
@@ -277,9 +284,8 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, TestContext.Current.CancellationToken);
 
-        Assert.Equal(40m, report.Cashflow.NetDividendsCurrentYear);
-        var year = Assert.Single(report.DepotDevelopment.Years);
-        Assert.Equal(currentYear, year.Year);
+        Assert.Equal(AmountIfBookedInReportYear(activeDate, report.GeneratedUtc, 40m), report.Cashflow.NetDividendsCurrentYear);
+        var year = report.DepotDevelopment.Years.Single(y => y.Year == activeDate.Year);
         Assert.Equal(40m, year.NetDividends);
 
         Assert.Equal(1, report.DataQuality.EliminatedPairs.Single(p => p.Type == SecurityPostingSubType.Dividend).PairCount);
@@ -303,9 +309,16 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Dividend-With-Tax");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var date = new DateTime(currentYear, 3, 15);
+        var today = DateTime.UtcNow.Date;
+        var date = today.AddDays(-1);
         var groupId = Guid.NewGuid();
+
+        // An unrelated open anchor position keeps the yearly series extended into the report year even
+        // when yesterday's dividend belongs to the previous calendar year at a year boundary.
+        var anchorSecurity = CreateSecurityFor(user.Id, "Anchor");
+        var anchorDate = today.AddDays(-10);
+        _db.Postings.Add(SecurityReversalTestData.CreatePosting(anchorSecurity.Id, anchorDate, SecurityPostingSubType.Buy, -1m, 1m));
+        _db.SecurityPrices.Add(new SecurityPrice(anchorSecurity.Id, anchorDate, 1m));
 
         var dividend = SecurityReversalTestData.CreatePosting(security.Id, date, SecurityPostingSubType.Dividend, 80m, null, groupId);
         var tax = SecurityReversalTestData.CreatePosting(security.Id, date, SecurityPostingSubType.Tax, -15m, null, groupId);
@@ -320,8 +333,10 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, TestContext.Current.CancellationToken);
 
-        Assert.Equal(45m, report.Cashflow.NetDividendsCurrentYear);
-        var currentYearRow = report.DepotDevelopment.Years.Single(y => y.Year == currentYear);
+        Assert.Equal(AmountIfBookedInReportYear(date, report.GeneratedUtc, 45m), report.Cashflow.NetDividendsCurrentYear);
+        var dividendYearRow = report.DepotDevelopment.Years.Single(y => y.Year == date.Year);
+        Assert.Equal(45m, dividendYearRow.NetDividends);
+        var currentYearRow = report.DepotDevelopment.Years.Single(y => y.Year == report.GeneratedUtc.Year);
         Assert.Equal(report.Cashflow.NetDividendsCurrentYear, currentYearRow.NetDividends);
     }
 
@@ -346,8 +361,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         var reversedSecurity = CreateSecurityFor(user.Id, "Reversed-Only");
         var activeSecurity = CreateSecurityFor(user.Id, "Active");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var date = new DateTime(currentYear, 2, 1);
+        var date = DateTime.UtcNow.Date.AddDays(-1);
 
         var (buy, reversal) = SecurityReversalTestData.CreateLinkedPair(
             reversedSecurity.Id, date, SecurityPostingSubType.Buy, -500m, 50m, user.Id);
@@ -359,7 +373,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
 
         var activeBuy = SecurityReversalTestData.CreatePosting(activeSecurity.Id, date, SecurityPostingSubType.Buy, -100m, 10m);
         _db.Postings.Add(activeBuy);
-        _db.SecurityPrices.Add(new SecurityPrice(activeSecurity.Id, date.AddDays(10), 20m));
+        _db.SecurityPrices.Add(new SecurityPrice(activeSecurity.Id, date, 20m));
 
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var report = await _sut.GetPortfolioAnalysisReportAsync(user.Id, TestContext.Current.CancellationToken);
@@ -382,8 +396,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Xtrackers-Mismatch");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var date = new DateTime(currentYear, 3, 1);
+        var date = DateTime.UtcNow.Date.AddDays(-1);
 
         var (original, reversal) = SecurityReversalTestData.CreateMismatchedPair(
             security.Id, date, SecurityPostingSubType.Buy, -600m, 60m, -600m, 60m, user.Id);
@@ -416,8 +429,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Reversal-Only-Linked");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var date = new DateTime(currentYear, 4, 1);
+        var date = DateTime.UtcNow.Date.AddDays(-1);
 
         var (original, reversal) = SecurityReversalTestData.CreateOneSidedReversalLink(
             security.Id, date, SecurityPostingSubType.Buy, -600m, 60m);
@@ -450,8 +462,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Original-Only-Marked");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var date = new DateTime(currentYear, 4, 1);
+        var date = DateTime.UtcNow.Date.AddDays(-1);
 
         var (original, reversal) = SecurityReversalTestData.CreateReverseOneSidedReversalLink(
             security.Id, date, SecurityPostingSubType.Buy, -600m, 60m, user.Id);
@@ -484,9 +495,9 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Unlinked-Negative-Buy");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var buyDate = new DateTime(currentYear, 1, 5);
-        var reversalDate = new DateTime(currentYear, 1, 15);
+        var today = DateTime.UtcNow.Date;
+        var buyDate = today.AddDays(-2);
+        var reversalDate = today.AddDays(-1);
 
         var activeBuy = SecurityReversalTestData.CreatePosting(security.Id, buyDate, SecurityPostingSubType.Buy, -200m, 20m);
         var fee = SecurityReversalTestData.CreatePosting(security.Id, buyDate, SecurityPostingSubType.Fee, -5m, null, activeBuy.GroupId);
@@ -523,7 +534,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
 
         var buyDate = new DateTime(priorYear, 3, 1);
         var reversalDate = new DateTime(priorYear, 6, 1);
-        var rebookDate = new DateTime(currentYear, 2, 1);
+        var rebookDate = DateTime.UtcNow.Date.AddDays(-1);
 
         var faultyBuy = SecurityReversalTestData.CreatePosting(security.Id, buyDate, SecurityPostingSubType.Buy, -400m, 40m);
         var reversal = SecurityReversalTestData.CreateUnlinkedReversalBuy(security.Id, reversalDate, 400m, 40m);
@@ -540,11 +551,11 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
     }
 
     /// <summary>
-    /// Two 30-share faulty buys in a prior year are followed by a single unlinked reversal of 60 shares
-    /// (no explicit reversal link exists), then a 60-share rebooking in the current year. No control-balance
-    /// matching is applied: both faulty buys and the rebooking remain in FIFO cost basis. The signed net
-    /// quantity at the end of the prior year is zero with positive open lots, however, so the time series
-    /// correctly shows a phantom-zero contribution there.
+    /// Two 30-share faulty buys in one fully closed year are followed by a single unlinked reversal of
+    /// 60 shares (no explicit reversal link exists), then by a 60-share rebooking in the next fully closed
+    /// year. No control-balance matching is applied: both faulty buys and the rebooking remain in FIFO cost
+    /// basis. The signed net quantity at the end of the reversal year is zero with positive open lots,
+    /// however, so the time series correctly shows a phantom-zero contribution there.
     /// </summary>
     [Fact]
     public async Task GetPortfolioAnalysisReportAsync_ShouldKeepBothFaultyBuysEffective_WhenTwoBuysTogetherMatchReversalQuantity()
@@ -554,12 +565,13 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         var security = CreateSecurityFor(user.Id, "Rebooked-After-Unlinked-Reversal");
 
         var currentYear = DateTime.UtcNow.Year;
-        var priorYear = currentYear - 1;
+        var reversalYear = currentYear - 2;
+        var rebookYear = currentYear - 1;
 
-        var buy1Date = new DateTime(priorYear, 1, 10);
-        var buy2Date = new DateTime(priorYear, 2, 10);
-        var reversalDate = new DateTime(priorYear, 3, 10);
-        var rebookDate = new DateTime(currentYear, 1, 10);
+        var buy1Date = new DateTime(reversalYear, 1, 10);
+        var buy2Date = new DateTime(reversalYear, 2, 10);
+        var reversalDate = new DateTime(reversalYear, 3, 10);
+        var rebookDate = new DateTime(rebookYear, 1, 10);
 
         var faultyBuy1 = SecurityReversalTestData.CreatePosting(security.Id, buy1Date, SecurityPostingSubType.Buy, -300m, 30m);
         var faultyBuy2 = SecurityReversalTestData.CreatePosting(security.Id, buy2Date, SecurityPostingSubType.Buy, -300m, 30m);
@@ -568,12 +580,12 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Postings.AddRange(faultyBuy1, faultyBuy2, reversal, rebooking);
 
         // Anchor security held continuously since before the faulty buys, so the depot development
-        // series extends back to the prior year and the rebooked security's own 0-share contribution
+        // series extends back to the reversal year and the rebooked security's own 0-share contribution
         // at that reference date can be isolated (its own Structure.InvestedCapital would otherwise
         // be masked by the portfolio-wide total).
         var anchorSecurity = CreateSecurityFor(user.Id, "Anchor");
-        var anchorBuyDate = new DateTime(priorYear - 2, 1, 1);
-        var anchorPriceDate = new DateTime(priorYear, 12, 1);
+        var anchorBuyDate = new DateTime(reversalYear - 2, 1, 1);
+        var anchorPriceDate = new DateTime(reversalYear, 12, 1);
         var anchorBuy = SecurityReversalTestData.CreatePosting(anchorSecurity.Id, anchorBuyDate, SecurityPostingSubType.Buy, -50m, 5m);
         _db.Postings.Add(anchorBuy);
         _db.SecurityPrices.Add(new SecurityPrice(anchorSecurity.Id, anchorPriceDate, 8m));
@@ -589,8 +601,8 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         var mainBreakdown = report.Structure.InvestedCapitalBreakdown.Single(b => b.SecurityId == security.Id);
         Assert.Equal(1_500m, mainBreakdown.InvestedCapital);
 
-        var endOfPriorYearRow = report.DepotDevelopment.Years.Single(y => y.Year == priorYear);
-        Assert.Equal(40m, endOfPriorYearRow.YearEndValue); // anchor's 5 shares * 8 only; the main security contributes 0
+        var endOfReversalYearRow = report.DepotDevelopment.Years.Single(y => y.Year == reversalYear);
+        Assert.Equal(40m, endOfReversalYearRow.YearEndValue); // anchor's 5 shares * 8 only; the main security contributes 0
 
         var row = report.DataQuality.Inconsistencies.Single(i => i.SecurityId == security.Id);
         Assert.Equal(SecurityDataInconsistencyKind.UnlinkedReversal, row.Kind);
@@ -714,11 +726,9 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Preliminary-Replaced");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var bookingDate = new DateTime(currentYear, 2, 1);
-        // Priced on the booking date itself (not an arbitrary later date): the report values the current
-        // year's row as of today, so a price dated after the booking but before "today" would make the
-        // year-end value calendar-dependent, reading 0 for part of the year.
+        var bookingDate = DateTime.UtcNow.Date.AddDays(-1);
+        // Priced on the booking date itself: the report values the current year's row as of today, and the
+        // strictly past price is therefore visible at that reference date on every calendar day.
         var priceDate = bookingDate;
 
         var (preliminary, replacement) = SecurityReversalTestData.CreatePreliminaryReplacement(
@@ -744,14 +754,14 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         Assert.Equal(5m, lot.Quantity);
         Assert.Equal(250m, lot.TotalCost);
 
-        var currentYearRow = report.DepotDevelopment.Years.Single(y => y.Year == currentYear);
+        var currentYearRow = report.DepotDevelopment.Years.Single(y => y.Year == report.GeneratedUtc.Year);
         Assert.Equal(300m, currentYearRow.YearEndValue); // 5 shares * 60, from the real buy alone
     }
 
     /// <summary>
     /// "Xtrackers" pattern with consistent reversal pairs: buys starting in 2021 are fully sold,
-    /// then two independently, consistently reversed buys from January of a recent year (60 shares
-    /// together) are booked. The net holding must be exactly 0, there must be no position and no
+    /// while two independently, consistently reversed recent buys (60 shares together) are present in the
+    /// booking chain. The net holding must be exactly 0, there must be no position and no
     /// inconsistency (consistent pairs never produce a warning), exactly two eliminated buy pairs must be
     /// reported, and the realized gain must come only from the genuinely active 2021 trade, excluding the
     /// reversed 60 shares entirely.
@@ -763,11 +773,11 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Xtrackers-Consistent");
 
-        var currentYear = DateTime.UtcNow.Year;
+        var today = DateTime.UtcNow.Date;
         var originalBuyDate = new DateTime(2021, 1, 10);
-        var sellDate = new DateTime(currentYear, 6, 1);
-        var reversedPair1Date = new DateTime(currentYear, 1, 10);
-        var reversedPair2Date = new DateTime(currentYear, 1, 20);
+        var reversedPair1Date = today.AddDays(-3);
+        var reversedPair2Date = today.AddDays(-2);
+        var sellDate = today.AddDays(-1);
 
         var originalBuy = SecurityReversalTestData.CreatePosting(security.Id, originalBuyDate, SecurityPostingSubType.Buy, -600m, 60m);
         var fullSell = SecurityReversalTestData.CreatePosting(security.Id, sellDate, SecurityPostingSubType.Sell, 700m, -60m);
@@ -785,7 +795,7 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         Assert.Empty(report.Structure.AllPositions);
         Assert.Equal(0m, report.Structure.TotalMarketValue);
         Assert.Equal(0m, report.Structure.InvestedCapital);
-        Assert.Equal(100m, report.Cashflow.RealizedGainsCurrentYear);
+        Assert.Equal(AmountIfBookedInReportYear(sellDate, report.GeneratedUtc, 100m), report.Cashflow.RealizedGainsCurrentYear);
         Assert.Equal(2, report.DataQuality.EliminatedPairs.Single(p => p.Type == SecurityPostingSubType.Buy).PairCount);
         Assert.Empty(report.DataQuality.Inconsistencies);
     }
@@ -805,10 +815,10 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Phantom-No-Reversal");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var day1 = new DateTime(currentYear, 1, 5);
-        var day2 = new DateTime(currentYear, 1, 10);
-        var day3 = new DateTime(currentYear, 1, 15);
+        var today = DateTime.UtcNow.Date;
+        var day1 = today.AddDays(-3);
+        var day2 = today.AddDays(-2);
+        var day3 = today.AddDays(-1);
 
         var sell = SecurityReversalTestData.CreatePosting(security.Id, day1, SecurityPostingSubType.Sell, 150m, -10m);
         var buy1 = SecurityReversalTestData.CreatePosting(security.Id, day2, SecurityPostingSubType.Buy, -44m, 4m);
@@ -827,8 +837,19 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         Assert.Equal(day2, row.FirstDate);
         Assert.Equal(day3, row.LastDate);
 
-        var yearRow = report.DepotDevelopment.Years.Single(y => y.Year == currentYear);
-        Assert.Equal(-40m, yearRow.NetFlow); // |-44| + |-66| - 150
+        var expectedNetFlowByYear = new[]
+        {
+            (Date: day1, Flow: -150m),
+            (Date: day2, Flow: 44m),
+            (Date: day3, Flow: 66m)
+        }
+            .GroupBy(x => x.Date.Year)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Flow));
+        foreach (var yearRow in report.DepotDevelopment.Years)
+        {
+            Assert.Equal(expectedNetFlowByYear.GetValueOrDefault(yearRow.Year), yearRow.NetFlow);
+        }
+        Assert.Equal(-40m, report.DepotDevelopment.Years.Sum(y => y.NetFlow)); // |-44| + |-66| - 150
     }
 
     /// <summary>
@@ -844,11 +865,11 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Correction-Chain-stoxx");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var d1 = new DateTime(currentYear, 1, 5);
-        var d2 = new DateTime(currentYear, 1, 10);
-        var d3 = new DateTime(currentYear, 1, 15);
-        var d4 = new DateTime(currentYear, 1, 20);
+        var today = DateTime.UtcNow.Date;
+        var d1 = today.AddDays(-4);
+        var d2 = today.AddDays(-3);
+        var d3 = today.AddDays(-2);
+        var d4 = today.AddDays(-1);
 
         const decimal baseQty = 166.61152m;
         const decimal correctionQty = 1.77362m;
@@ -888,10 +909,10 @@ public sealed class PortfolioAnalysisReportServiceTests_Reversals : IDisposable
         _db.Users.Add(user);
         var security = CreateSecurityFor(user.Id, "Correction-Chain-msci-em");
 
-        var currentYear = DateTime.UtcNow.Year;
-        var d1 = new DateTime(currentYear, 1, 5);
-        var d2 = new DateTime(currentYear, 1, 10);
-        var d3 = new DateTime(currentYear, 1, 15);
+        var today = DateTime.UtcNow.Date;
+        var d1 = today.AddDays(-3);
+        var d2 = today.AddDays(-2);
+        var d3 = today.AddDays(-1);
 
         const decimal baseQty = 43.58226m;
         const decimal correctionQty = 17.7235m;

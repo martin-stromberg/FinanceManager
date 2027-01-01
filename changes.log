@@ -50,6 +50,11 @@
 - Die Definition grenzt die Wertpapierseite eindeutig ab: Für die Geldseite nach #735 ist die Rohsumme inklusive invertierter Storno-Vorzeichen kanonisch; für die Abstimmungssicht nach #739 bleiben `excludeReversalPairs`, `includeAll` und `netted` clientseitig wählbare Modi. Eine Issue-Bezugsmatrix ordnet #734, #740, #741 und #742 sowie die Abgrenzungen zu #735 und #739 suchbar zu.
 - Der implementierte #740-Ausgangsbestand ist als Baseline mit Abweichungstabelle zur Zielsemantik dokumentiert; der Sichtbarkeitsweg bleibt die bestehende kompakte Datenqualitäts-/Storno-Diagnose aus #740, eine neue separate Datenqualitätsanwendung wird nicht geschaffen. Verlinkt ist die Definition aus der Wertpapier-Hilfe (`index.md`, Einordnungshinweis in `business-rules.md`) und aus dem Projektplan des Meta-Projekts #745.
 - Reine Dokumentations-/Semantikfestlegung ohne Produktivcode-, API-, MCP-, UI- oder Migrationsänderung; die Referenz steuert spätere Umsetzungen und begründet keinen separaten Ad-hoc-Filter und keine erneute #740-Implementierung.
+## 2027-01-01 — Frankfurter-FX-Abrufe nach externer API-Drift repariert (Produktdefekt C4)
+
+- Die Frankfurter-API bedient ihre Endpunkte nur noch unter dem Pfadpräfix `/v1`; `FrankfurterFxRateProvider` besitzt das Versionsegment jetzt selbst und baut Anfragen als `{Server-Wurzel}/v1/{latest|yyyy-MM-dd}`. Die Konfiguration `Fx:BaseUrl` bleibt unverändert die Server-Wurzel — Bestandsinstallationen mit Default-Konfiguration benötigen keinerlei Eingriff.
+- `NormalizeServerRoot` entfernt ein in der Konfiguration versehentlich oder als Workaround enthaltenes abschließendes `/v1` (auch wiederholt/großgeschrieben) sowie trailing slashes, sodass genau ein Versionsegment entsteht; `FxOptions`- und Provider-XML-Doku beschreiben die Verantwortungsteilung.
+- Neuer opt-in Live-Smoke-Test `FinanceManager.Tests.Integration/ExternalApis/FrankfurterApiSmokeTests` (aktiv nur mit `FM_LIVE_EXTERNAL_API_TESTS=1`) prüft manuell auslösbar die reale API-Vertragsform — die Unit-Tests blieben bei der Drift grün, weil sie die URL nur gegen eigene Annahmen assertieren; in CI bleibt die Suite netzwerkunabhängig.
 
 ## 2026-12-23 — Storno-Semantik in der Wertpapier-Analysekette (Issue #740)
 
